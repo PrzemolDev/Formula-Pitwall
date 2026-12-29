@@ -223,6 +223,8 @@ Wygląd to zwykłe dane (`src/look/look.ts`), zapisywane w przeglądarce i wysy�
 
 O blokadzie koła decyduje symulacja (`locks.ts`), a obraz i dźwięk tylko ją pokazują: koło staje, dymi i piszczy. Skutek w jeździe opisuje część o blokadach.
 
+`src/render/suspension.ts` liczy pracę zawieszenia tylko dla obrazu: z podłoża pod kołami i z przyspieszeń, które podała symulacja. Koło idzie za podłożem od razu, a nadwozie na sprężynie. Wzór sprężyny jest dokładny, więc liczba klatek niczego nie zmienia, a granice wynikają z prześwitu modelu. Wysokość tarek zapisuje się przy ich budowaniu (`src/render/scene/kerbs.ts`). W zwykłym wyścigu kierowcy prawie nie dotykają tarek, bo tak prowadzi ich symulacja, więc wjazd na tarkę widać głównie przy błędach i walce.
+
 ## Dźwięk
 
 `src/audio` tylko słucha wyścigu. Nie zmienia symulacji, nie wchodzi do zapisu wyścigu ani do sumy stanu, więc nie wpływa na zgodność gry przez sieć, a każdy gracz może mieć inną głośność.

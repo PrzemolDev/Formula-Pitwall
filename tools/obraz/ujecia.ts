@@ -126,23 +126,28 @@ const one = async (race: Race): Promise<void> => {
       await drawing(true);
       for (const [name, levels] of Object.entries(plan.variants)) {
         if (shot.only && !shot.only.includes(name)) continue;
-        const result = await browser.run((levels: Record<string, number> | null) => {
-          const g = window.pitwall;
-          if (levels) window.pitwallObraz?.setLevels(levels);
-          // przy zatrzymanym czasie rozmycie z poprzedniej chwili nie zdążyłoby zniknąć w alei
-          if (g.session.race.car(g.follow)?.pit) g.view.streak = 0;
-          g.update(0);
-          const { view } = g;
-          const canvas = view.renderer.domElement as HTMLCanvasElement;
-          const { x, y, z, dist, tilt, head } = view.rig.state;
-          return {
-            picture: canvas.toDataURL('image/png'),
-            facts: {
-              ...{ krok: g.session.race.step, auta: g.session.race.cars.length },
-              ...{ kamera: { x, y, z, dist, tilt, head }, obraz: [canvas.width, canvas.height], ...view.stats },
-            },
-          };
-        }, levels);
+        const result = await browser.run(
+          ({ levels, posed }: { levels: Record<string, number> | null; posed: boolean }) => {
+            const g = window.pitwall;
+            if (levels) window.pitwallObraz?.setLevels(levels);
+            // próbne ułożenie zaczyna się od razu w spoczynku
+            g.snapCamera ||= posed;
+            // przy zatrzymanym czasie rozmycie z poprzedniej chwili nie zdążyłoby zniknąć w alei
+            if (g.session.race.car(g.follow)?.pit) g.view.streak = 0;
+            g.update(0);
+            const { view } = g;
+            const canvas = view.renderer.domElement as HTMLCanvasElement;
+            const { x, y, z, dist, tilt, head } = view.rig.state;
+            return {
+              picture: canvas.toDataURL('image/png'),
+              facts: {
+                ...{ krok: g.session.race.step, auta: g.session.race.cars.length },
+                ...{ kamera: { x, y, z, dist, tilt, head }, obraz: [canvas.width, canvas.height], ...view.stats },
+              },
+            };
+          },
+          { levels, posed: !!shot.poses },
+        );
         writeFileSync(join(out, `${shot.id}-${name}.png`), Buffer.from(result.picture.split(',')[1]!, 'base64'));
         all.push({
           ujecie: shot.id,

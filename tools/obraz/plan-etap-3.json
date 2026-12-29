@@ -1,0 +1,116 @@
+{
+  "variants": {
+    "przed": {
+      "ride": 0
+    },
+    "po": {
+      "ride": 1
+    }
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "day",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "tarka",
+          "step": 1280,
+          "poses": {
+            "prz": {
+              "lateral": -7.0
+            },
+            "var": {
+              "lateral": -7.0
+            },
+            "lem": {
+              "lateral": -7.0
+            },
+            "fer": {
+              "lateral": -7.0
+            }
+          },
+          "camera": {
+            "follow": 2,
+            "turn": 180,
+            "tilt": 78,
+            "dist": 9
+          }
+        },
+        {
+          "id": "tarka-tyl",
+          "step": 1282,
+          "poses": {
+            "prz": {
+              "lateral": -7.0
+            },
+            "var": {
+              "lateral": -7.0
+            },
+            "lem": {
+              "lateral": -7.0
+            },
+            "fer": {
+              "lateral": -7.0
+            }
+          },
+          "camera": {
+            "follow": 2,
+            "turn": -60,
+            "tilt": 78,
+            "dist": 9
+          }
+        },
+        {
+          "id": "hamowanie",
+          "step": 1290,
+          "poses": {
+            "prz": {
+              "acceleration": -48,
+              "lateral": 0
+            },
+            "var": {
+              "acceleration": -48,
+              "lateral": 0
+            },
+            "lem": {
+              "acceleration": -48,
+              "lateral": 0
+            },
+            "fer": {
+              "acceleration": -48,
+              "lateral": 0
+            }
+          },
+          "camera": {
+            "follow": 2,
+            "turn": 90,
+            "tilt": 82,
+            "dist": 9
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "spielberg",
+        "timeOfDay": "day",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "spielberg-przechyl",
+          "step": 2726,
+          "camera": {
+            "follow": 2,
+            "turn": 180,
+            "tilt": 80,
+            "dist": 9
+          }
+        }
+      ]
+    }
+  ]
+}

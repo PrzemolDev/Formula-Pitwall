@@ -32,6 +32,7 @@ import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { Fluency } from './fluency.ts';
 import { Skids } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
+import { Suspension } from './suspension.ts';
 import { WHEELS, WheelMotion } from './wheels.ts';
 import type { Damage } from '../sim/damage.ts';
 import type { Torn } from '../sim/burst.ts';
@@ -126,6 +127,7 @@ export interface SafetyCarPose extends CarPose {
 interface CarObject {
   model: CarModel;
   wheels: WheelMotion;
+  ride: Suspension;
   readonly signal: RearSignal;
   pose: CarPose | null;
 }
@@ -150,6 +152,8 @@ const CAR_LENGTH = 5.4;
 /** Tyle efektów zostaje, gdy gracz wybierze ich mniej. */
 const SPARING = 0.4;
 /** Koła stojącego auta. */
+const FLAT_ROAD = [0, 0, 0, 0];
+const STILL = { y: 0, pitch: 0, roll: 0 };
 const PARKED = { angle: [0, 0, 0, 0], steer: [0, 0], blur: [0, 0, 0, 0] };
 /** Tylne światło względem środka auta (m). */
 const REAR_LAMP = { x: -2.75, y: 0.42 };
@@ -1010,7 +1014,13 @@ export class RaceView {
     keepSharp(model.g);
     this.scene.add(model.g);
     this.addLabel(d.id, String(d.number), d.code, d.id === this.playerId ? 'me' : '');
-    this.cars.set(d.id, { model, wheels: new WheelMotion(), signal: new RearSignal(), pose: null });
+    this.cars.set(d.id, {
+      model,
+      wheels: new WheelMotion(),
+      ride: new Suspension(),
+      signal: new RearSignal(),
+      pose: null,
+    });
   }
 
   private addLabel(id: string, sign: string, text: string, style: string): void {
@@ -1127,7 +1137,7 @@ export class RaceView {
       const scale = pit ? 1 + (this.carScale - 1) * smooth(110, 240, this.rig.state.dist) : this.carScale;
       if (pit) {
         const up = lifts(pit.stop, pose.step);
-        const dive = pit.stop ? 0 : clamp(-pose.acceleration / 60, 0, 0.35) * 0.03;
+        const dive = pit.stop ? 0 : clamp(-pose.acceleration / 60, 0, 0.35) * 0.03 * (1 - FX.ride.value);
         g.position.y += 0.05 * (up.front + up.rear);
         g.rotation.z += Math.atan((0.1 * (up.front - up.rear)) / 3.4) - dive;
         const { stop, old, fresh } = pit;
@@ -1157,6 +1167,7 @@ export class RaceView {
       const water = this.waterAt(pose);
       car.wheels.update(this.track, pose);
       car.model.setWheels(car.wheels);
+      this.ride(car, pose, scale, raceDt, snap);
       if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
       // na mokrym opona paruje, a nie dymi, i nie zostawia śladu gumy
       if (water > 0.2) {
@@ -1183,6 +1194,25 @@ export class RaceView {
       }
       this.follow(pose, p, g);
     }
+  }
+
+  /** Zawieszenie: podłoże pod każdym kołem i przeciążenia z tego, co policzył wyścig. Nic nie wraca do symulacji. */
+  private ride({ model, ride }: CarObject, pose: CarPose, scale: number, dt: number, snap: boolean): void {
+    const level = FX.ride.value;
+    if (level <= 0) return void model.setRide(FLAT_ROAD, STILL, 0);
+    const { pit, distance, lateral, speed, acceleration, slope, yaw, torn } = pose;
+    const { halfWidth, curvature } = this.track;
+    const turn = Math.atan(slope) + yaw;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const ground = WHEELS.map((w, i) => {
+      if (pit || i === torn?.wheel) return 0;
+      const [x, z] = [w.x * scale, w.side * w.z * scale];
+      const out = lateral + x * s + z * c;
+      return this.world!.kerbs.height(distance + x * c - z * s, Math.sign(out), Math.abs(out) - halfWidth) / scale;
+    });
+    const bend = pit ? 0 : sample(this.track, curvature, distance) * speed * speed;
+    ride.update({ ground, forward: acceleration, sideways: bend }, dt, snap);
+    model.setRide(ride.wheels, ride.body, level);
   }
 
   /** Auto bez koła siada na tym narożniku, a samo koło toczy się osobno, dopóki służby go nie zabiorą. */
@@ -1256,6 +1286,7 @@ export class RaceView {
         night: this.mood.night ? 1 : this.mood.rain ? 0.35 : 0,
       },
       ...{ flap: before.flap, forward: acceleration },
+      sideways: pit ? 0 : sample(this.track, this.track.curvature, pose.distance) * speed * speed * FX.ride.value,
     });
   }
 
