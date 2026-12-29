@@ -4,12 +4,17 @@
  * zapisuje cząstkę raz, w chwili wyrzucenia, a jej lot liczy karta graficzna.
  */
 import * as THREE from 'three';
+import { FX } from '../effects.ts';
 import { MOOD, RED_GLSL } from './mood.ts';
+import { puff } from './puff.ts';
 
 const MOST = 2600;
+/** Krople odrywające się od bieżnika mają własny, mały zapas, żeby nie skracały życia mgle. */
+const DROPS = 700;
+const ALL = MOST + DROPS;
 const FIELDS = 4;
-/** 0 mgła, 1 wachlarz, 2 rozbryzg, 3 błoto z pobocza. */
-type Kind = 0 | 1 | 2 | 3;
+/** 0 mgła, 1 wachlarz, 2 rozbryzg, 3 błoto z pobocza, 4 krople z bieżnika. */
+type Kind = 0 | 1 | 2 | 3 | 4;
 
 /** Auto wyrzucające wodę w tej klatce. */
 export interface Wet {
@@ -30,40 +35,18 @@ export interface Wet {
   readonly emitters: number;
 }
 
-/** Miękki kłąb drobnych kropel: nierówny, żeby nie wyglądał jak dym z balonów. */
-function cloud(): THREE.CanvasTexture {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [size * 2, size];
-  const x = canvas.getContext('2d')!;
-  const blob = (a: number, b: number, r: number, alpha: number): void => {
-    const g = x.createRadialGradient(a, b, 0, a, b, r);
-    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.fillRect(a - r, b - r, r * 2, r * 2);
-  };
-  for (let i = 0; i < 46; i++) {
-    const [a, d] = [i * 2.399963, Math.sqrt(i / 46) * 40];
-    blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 12 + ((i * 7) % 12), 0.2);
-  }
-  // druga połowa: krople, z których składa się wachlarz i rozbryzg
-  for (let i = 0; i < 90; i++) {
-    const [a, d] = [i * 2.399963, Math.sqrt(i / 90) * 52];
-    blob(192 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.8, 2 + ((i * 5) % 7), 0.75);
-  }
-  blob(192, 64, 56, 0.3);
-  return new THREE.CanvasTexture(canvas);
-}
-
 export class Spray {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
-  private readonly place = new Float32Array(MOST * FIELDS);
-  private readonly motion = new Float32Array(MOST * FIELDS);
-  private readonly shape = new Float32Array(MOST * FIELDS);
+  private readonly place = new Float32Array(ALL * FIELDS);
+  private readonly motion = new Float32Array(ALL * FIELDS);
+  private readonly shape = new Float32Array(ALL * FIELDS);
   private readonly buffers: THREE.InstancedBufferAttribute[];
   private next = 0;
   private fresh = 0;
+  /** To samo dla kropel: ich miejsca leżą za zwykłymi cząstkami. */
+  private nextDrop = 0;
+  private freshDrops = 0;
+  private drops = 0;
   private limit = 0;
   private now = 0;
   private quietAt = 0;
@@ -86,7 +69,7 @@ export class Spray {
       uniforms: {
         uGlow: MOOD.uGlow,
         uGlowC: MOOD.uGlowC,
-        uMap: { value: cloud() },
+        uMap: { value: puff() },
         uNow: { value: 0 },
         uTone: { value: new THREE.Color() },
         uFade: { value: 1 },
@@ -104,7 +87,7 @@ export class Spray {
           vec4 v=viewMatrix*vec4(p,1.);
           // woda ciągnie się wzdłuż drogi auta
           vec2 way=(viewMatrix*vec4(motion.x,0.,motion.z,0.)).xy; way=length(way)>.1?normalize(way):vec2(1.,0.);
-          float longer=mist?1.35:1.7;
+          bool drop=kind>3.5; float longer=mist?1.35:drop?4.5:1.7;
           vec2 q=position.xy*size*vec2(longer,1.);
           v.xy+=way*q.x+vec2(-way.y,way.x)*q.y;
           gl_Position=projectionMatrix*v;
@@ -114,7 +97,7 @@ export class Spray {
           vec2 c=vec2(cos(turn),sin(turn)),k=mist?vec2(position.x*c.x-position.y*c.y,position.x*c.y+position.y*c.x)*.7:position.xy;
           vUv=vec2((k.x*.5+.5)*.5+(mist?0.:.5),k.y*.5+.5);
           float gone=1.-age; vA=shape.z*uFade*(mist?smoothstep(0.,.07,age)*pow(gone,1.3):gone);
-          vC=kind>2.5?uTone*vec3(.62,.52,.40):uTone*(mist?1.:1.12);
+          vC=kind>2.5&&!drop?uTone*vec3(.62,.52,.40):uTone*(mist?1.:drop?1.3:1.12);
           for(int i=0;i<10;i++){
             if(uGlow[i].w<=0.)continue;
             vec3 d=uGlow[i].xyz-p; float q2=dot(d.xz,d.xz);
@@ -136,7 +119,8 @@ export class Spray {
   /** Najwięcej cząstek naraz; 0 wyłącza wodę. */
   setup(limit: number, night: boolean): void {
     this.limit = Math.min(MOST, limit);
-    this.mesh.geometry.instanceCount = this.limit;
+    this.drops = Math.round((DROPS * this.limit) / MOST);
+    this.mesh.geometry.instanceCount = this.limit + this.drops;
     (this.mesh.material.uniforms['uTone']!.value as THREE.Color).set(night ? '#2a3345' : '#c3ccd2');
     this.clear();
   }
@@ -154,17 +138,23 @@ export class Spray {
     alpha: number,
     kind: Kind,
   ): void {
-    const i = this.next * FIELDS;
-    this.next = (this.next + 1) % this.limit;
-    this.fresh++;
+    const drop = kind === 4;
+    const i = (drop ? this.limit + this.nextDrop : this.next) * FIELDS;
+    if (drop) {
+      this.nextDrop = (this.nextDrop + 1) % this.drops;
+      this.freshDrops++;
+    } else {
+      this.next = (this.next + 1) % this.limit;
+      this.fresh++;
+    }
     this.place.set([x, y, z, this.now], i);
     this.motion.set([vx, vy, vz, life], i);
     this.shape.set([from, to, alpha, kind + Math.random() * 0.99], i);
     this.quietAt = Math.max(this.quietAt, this.now + life);
   }
 
-  /** Woda wyrzucona przez jedno auto przez dt sekund. Stojące auto nie wyrzuca nic. */
-  emit({ at, tx, tz, speed, scale, water, off, puddle, crowd, emitters }: Wet, dt: number): void {
+  /** Woda wyrzucona przez jedno auto przez dt sekund. Stojące auto nie wyrzuca nic; near: auto widać z bliska. */
+  emit({ at, tx, tz, speed, scale, water, off, puddle, crowd, emitters }: Wet, dt: number, near: boolean): void {
     if (!this.limit || speed < 2.5 || water < 0.03) return;
     const fast = Math.min(1, speed / 82);
     // telefon rysuje mniej cząstek, więc każda jest trochę większa i gęstsza
@@ -238,6 +228,24 @@ export class Spray {
         off ? 3 : 1,
       );
     }
+    // krople, które bieżnik odrywa od asfaltu tuż za każdym kołem: krótkie i szybkie, więc widać, skąd bierze się mgła
+    if (near && !off)
+      for (let k = times(Math.min(speed, 45) * 2.6 * share * water * FX.bits.value); k > 0; k--) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        throwAt(
+          Math.random() < 0.6 ? -2.2 : 1.1,
+          side * (0.62 + Math.random() * 0.34),
+          0.05 + Math.random() * 0.3,
+          speed * (0.45 + Math.random() * 0.4),
+          side * (0.2 + Math.random() * 1.7),
+          1.2 + Math.random() * (1.2 + speed * 0.03),
+          0.16 + Math.random() * 0.16,
+          0.05,
+          0.11,
+          0.5 * (0.6 + 0.4 * thin) * water,
+          4,
+        );
+      }
     // kałuża: krótki i mocny rozbryzg na bok
     puddle.forEach((deep, i) => {
       if (deep <= 0 || speed < 8) return;
@@ -268,27 +276,34 @@ export class Spray {
     const u = this.mesh.material.uniforms;
     u['uNow']!.value = this.now;
     u['uFade']!.value = through ? 0.42 : 1 - 0.6 * Math.min(1, Math.max(0, (dist - 90) / 420));
-    if (!this.fresh) return;
+    if (!this.fresh && !this.freshDrops) return;
     // wysyłane są tylko nowe cząstki
-    const from = (this.next - this.fresh + this.limit * 2) % this.limit;
     for (const b of this.buffers) {
       b.clearUpdateRanges();
-      if (this.fresh >= this.limit) b.addUpdateRange(0, this.limit * FIELDS);
-      else if (from + this.fresh <= this.limit) b.addUpdateRange(from * FIELDS, this.fresh * FIELDS);
-      else {
-        b.addUpdateRange(from * FIELDS, (this.limit - from) * FIELDS);
-        b.addUpdateRange(0, this.next * FIELDS);
+      for (const [first, size, next, fresh] of [
+        [0, this.limit, this.next, this.fresh],
+        [this.limit, this.drops, this.nextDrop, this.freshDrops],
+      ] as const) {
+        if (!fresh) continue;
+        const from = (next - fresh + size * 2) % size;
+        if (fresh >= size) b.addUpdateRange(first * FIELDS, size * FIELDS);
+        else if (from + fresh <= size) b.addUpdateRange((first + from) * FIELDS, fresh * FIELDS);
+        else {
+          b.addUpdateRange((first + from) * FIELDS, (size - from) * FIELDS);
+          b.addUpdateRange(first * FIELDS, next * FIELDS);
+        }
       }
       b.needsUpdate = true;
     }
-    this.fresh = 0;
+    this.fresh = this.freshDrops = 0;
   }
 
   clear(): void {
     this.shape.fill(0);
-    this.next = 0;
+    this.next = this.nextDrop = 0;
     this.quietAt = 0;
     this.fresh = MOST;
+    this.freshDrops = DROPS;
     this.mesh.visible = false;
   }
 

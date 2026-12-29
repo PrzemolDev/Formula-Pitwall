@@ -1,97 +1,122 @@
-/** Iskry przy kontakcie aut: stała pula świecących punktów rysowana jednym poleceniem. */
+/**
+ * Iskry przy kontakcie aut, bariery i podłogi z asfaltem. Stała pula i jedno polecenie rysowania: procesor zapisuje iskrę
+ * raz, w chwili powstania, a jej lot i odbicie od jezdni liczy karta graficzna.
+ */
 import * as THREE from 'three';
+import { FX } from '../effects.ts';
 
-const COUNT = 160;
+export const SPARKS = 200;
 const LIFE = 0.55;
 
 type Vec3 = Readonly<Record<'x' | 'y' | 'z', number>>;
 
 export class Sparks {
-  readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly position = new Float32Array(COUNT * 3);
-  private readonly velocity = new Float32Array(COUNT * 3);
-  /** Wiek w częściach życia: 1 oznacza, że iskra zgasła. */
-  private readonly age = new Float32Array(COUNT).fill(1);
-  /** Wysokość jezdni, od której iskra się odbija. */
-  private readonly floor = new Float32Array(COUNT);
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly place = new Float32Array(SPARKS * 4);
+  private readonly motion = new Float32Array(SPARKS * 4);
+  private readonly buffers: THREE.InstancedBufferAttribute[];
   private next = 0;
-  private alive = 0;
+  private now = 0;
+  private quietAt = 0;
 
   constructor() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.position, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('age', new THREE.BufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage));
+    const g = new THREE.InstancedBufferGeometry();
+    // x: brzeg smugi, y: 0 ogon, 1 głowa
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const own = (name: string, data: Float32Array): THREE.InstancedBufferAttribute => {
+      const a = new THREE.InstancedBufferAttribute(data, 4).setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute(name, a);
+      return a as THREE.InstancedBufferAttribute;
+    };
+    this.buffers = [own('place', this.place), own('motion', this.motion)];
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
-      uniforms: { uScale: { value: 1 } },
-      vertexShader: `attribute float age; varying float vAge; uniform float uScale;
-        void main() {
-          vAge = age;
-          vec4 p = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = age >= 1.0 ? 0.0 : max(2.0, 0.34 * (1.0 - 0.6 * age) * uScale / -p.z);
-          gl_Position = projectionMatrix * p;
+      uniforms: { uNow: { value: 0 }, uScale: { value: 1 }, uScreen: { value: new THREE.Vector2(1, 1) }, uK: FX.bits },
+      vertexShader: `attribute vec4 place,motion; varying float vAge; varying vec2 vUv; uniform float uNow,uScale,uK; uniform vec2 uScreen;
+        // lot, a po nim odbicia od jezdni: za każdym razem niższe
+        vec3 at(float t){
+          vec3 p=place.xyz; float v=motion.y,h=.3,y,drag=.02+uK*1.1;
+          p.xz+=motion.xz*(1.-exp(-drag*t))/drag;
+          float land=(v+sqrt(v*v+19.6*h))/9.8;
+          if(t<land)y=h+v*t-4.9*t*t;
+          else{ t-=land; v=.4*(9.8*land-v); land=v/4.9; if(t>land){ t-=land; v*=.4; land=v/4.9; } y=t<land?v*t-4.9*t*t:0.; }
+          p.y+=y; return p;
+        }
+        void main(){
+          // iskry spod podłogi (o 10 więcej) są nowe, więc przy suwaku na zerze ich nie ma
+          float t=uNow-place.w,low=step(5.,motion.w); vAge=motion.w-10.*low+t/${LIFE.toFixed(2)};
+          if(t<0.||vAge>=1.||motion.w<0.||(low>.5&&uK<=0.)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+          vec4 head=viewMatrix*vec4(at(t),1.),tail=viewMatrix*vec4(at(max(0.,t-.026)),1.);
+          // okrągła iskra albo smuga: tyle drogi, ile przelatuje, gdy oko ją widzi
+          float size=max(2.,.34*(1.-.6*vAge)*uScale/-head.z),thin=max(1.5,.05*(1.-.5*vAge)*uScale/-head.z);
+          vec4 a=projectionMatrix*tail,b=projectionMatrix*head;
+          vec2 way=(b.xy/b.w-a.xy/a.w)*uScreen; float l=length(way); way=l>.01?way/l:vec2(0.,1.);
+          vec4 c=position.y>.5?b:a; vec2 across=vec2(-way.y,way.x);
+          vec2 streak=across*position.x*thin+way*(position.y*2.-1.)*thin;
+          vec2 dot_=(vec2(position.x,position.y*2.-1.))*size;
+          if(uK<.5){ c=b; c.xy+=dot_/uScreen*c.w; }else c.xy+=streak/uScreen*c.w;
+          gl_Position=c; vUv=vec2(position.x,position.y);
         }`,
-      fragmentShader: `varying float vAge;
-        void main() {
-          float r = length(gl_PointCoord - 0.5) * 2.0;
-          float a = smoothstep(1.0, 0.1, r) * (1.0 - vAge);
-          gl_FragColor = vec4(mix(vec3(1.0, 0.9, 0.6), vec3(1.0, 0.35, 0.06), vAge) * a * 1.6, a);
+      fragmentShader: `varying float vAge; varying vec2 vUv; uniform float uK;
+        void main(){
+          vec3 hot=mix(vec3(1.,.9,.6),vec3(1.,.35,.06),vAge); float a;
+          if(uK<.5)a=smoothstep(1.,.1,length(vec2(vUv.x,vUv.y*2.-1.)))*(1.-vAge)*1.6;
+          else a=(1.-vUv.x*vUv.x)*smoothstep(0.,.7,vUv.y)*smoothstep(1.,.93,vUv.y)*(1.-vAge*vAge)*2.4*uK;
+          gl_FragColor=vec4(hot*a,a);
         }`,
     });
-    this.points = new THREE.Points(g, material);
-    this.points.frustumCulled = false;
-    this.points.visible = false;
-    this.points.renderOrder = 13;
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 13;
+    this.clear();
   }
 
-  /** Snop iskier w punkcie kontaktu; lecą z autem i trochę na boki. */
-  burst({ x, y, z }: Vec3, vx: number, vz: number, count: number): void {
-    for (let n = 0; n < count; n++) {
+  /** Snop iskier w punkcie kontaktu; lecą z autem i trochę na boki. low: spod podłogi, więc płasko i do tyłu. */
+  burst({ x, y, z }: Vec3, vx: number, vz: number, count: number, low = false): void {
+    for (let n = 0; n < Math.min(count, SPARKS); n++) {
       const i = this.next;
-      this.next = (i + 1) % COUNT;
+      this.next = (i + 1) % SPARKS;
       const angle = Math.random() * 2 * Math.PI;
-      const out = 2 + Math.random() * 7;
-      const drag = 0.55 + Math.random() * 0.35;
-      this.position.set([x + (Math.random() - 0.5) * 0.5, y + 0.35, z + (Math.random() - 0.5) * 0.5], i * 3);
-      this.velocity.set(
-        [vx * drag + Math.cos(angle) * out, 1.5 + Math.random() * 3.5, vz * drag + Math.sin(angle) * out],
-        i * 3,
+      const out = low ? 0.5 + Math.random() * 3 : 2 + Math.random() * 7;
+      const drag = low ? 0.35 + Math.random() * 0.4 : 0.55 + Math.random() * 0.35;
+      this.place.set([x + (Math.random() - 0.5) * 0.5, y + 0.05, z + (Math.random() - 0.5) * 0.5, this.now], i * 4);
+      this.motion.set(
+        [
+          vx * drag + Math.cos(angle) * out,
+          low ? 0.3 + Math.random() * 2.2 : 1.5 + Math.random() * 3.5,
+          vz * drag + Math.sin(angle) * out,
+          Math.random() * 0.3 + (low ? 10 : 0),
+        ],
+        i * 4,
       );
-      this.floor[i] = y + 0.05;
-      this.age[i] = Math.random() * 0.3;
     }
-    this.alive = LIFE;
+    for (const b of this.buffers) b.needsUpdate = true;
+    this.quietAt = this.now + LIFE;
   }
 
-  update(dt: number, pixelsPerMetre: number): void {
-    this.points.visible = this.alive > 0;
-    if (!this.points.visible) return;
-    this.alive -= dt;
-    for (let i = 0; i < COUNT; i++) {
-      if (this.age[i]! >= 1) continue;
-      this.age[i] = Math.min(1, this.age[i]! + dt / LIFE);
-      this.velocity[i * 3 + 1]! -= 9.8 * dt;
-      for (let k = 0; k < 3; k++) this.position[i * 3 + k]! += this.velocity[i * 3 + k]! * dt;
-      // iskra odbija się od jezdni
-      if (this.position[i * 3 + 1]! < this.floor[i]!) {
-        this.position[i * 3 + 1] = this.floor[i]!;
-        this.velocity[i * 3 + 1]! *= -0.4;
-      }
-    }
-    this.points.material.uniforms['uScale']!.value = pixelsPerMetre;
-    this.points.geometry.attributes['position']!.needsUpdate = true;
-    this.points.geometry.attributes['age']!.needsUpdate = true;
+  update(dt: number, pixelsPerMetre: number, width: number, height: number): void {
+    this.now += dt;
+    this.mesh.visible = this.now < this.quietAt;
+    if (!this.mesh.visible) return;
+    const u = this.mesh.material.uniforms;
+    u['uNow']!.value = this.now;
+    u['uScale']!.value = pixelsPerMetre;
+    (u['uScreen']!.value as THREE.Vector2).set(width, height);
   }
 
   clear(): void {
-    this.age.fill(1);
-    this.alive = 0;
-    this.points.visible = false;
+    for (let i = 0; i < SPARKS; i++) this.motion[i * 4 + 3] = -1;
+    for (const b of this.buffers) b.needsUpdate = true;
+    this.now = this.quietAt = 0;
+    this.mesh.visible = false;
   }
   dispose(): void {
-    this.points.geometry.dispose();
-    this.points.material.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
   }
 }

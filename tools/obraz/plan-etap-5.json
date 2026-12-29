@@ -1,0 +1,52 @@
+{
+  "variants": { "przed": { "bits": 0 }, "po": { "bits": 1 } },
+  "races": [
+    {
+      "setup": { "track": "monza", "laps": 10 },
+      "shots": [
+        {
+          "id": "blokada",
+          "at": { "lap": 1, "s": 3590 },
+          "drawn": 1.5,
+          "camera": { "turn": 0, "tilt": 30, "dist": 24, "ahead": -8 }
+        }
+      ]
+    },
+    {
+      "setup": { "track": "monza", "laps": 10, "timeOfDay": "night" },
+      "shots": [
+        { "id": "noc-dym", "at": { "lap": 7, "s": 1775 }, "drawn": 2, "camera": { "turn": 30, "tilt": 35, "dist": 30 } }
+      ]
+    },
+    {
+      "setup": { "track": "spielberg", "laps": 5, "timeOfDay": "night" },
+      "shots": [
+        {
+          "id": "iskry",
+          "at": { "lap": 2, "s": 212 },
+          "drawn": 1.2,
+          "camera": { "turn": 0, "tilt": 25, "dist": 22, "ahead": -6 }
+        }
+      ]
+    },
+    {
+      "setup": { "track": "monza", "laps": 10, "weather": "rain" },
+      "shots": [
+        {
+          "id": "ulewa-szykana",
+          "at": { "lap": 1, "s": 650 },
+          "drawn": 1,
+          "sharp": true,
+          "camera": { "turn": 150, "tilt": 40, "dist": 22, "side": 7 }
+        },
+        {
+          "id": "ulewa-kola",
+          "at": { "lap": 3, "s": 3000 },
+          "drawn": 1.5,
+          "camera": { "turn": 150, "tilt": 14, "dist": 11 }
+        },
+        { "id": "ulewa-kamera-gry", "at": { "lap": 3, "s": 3600 }, "drawn": 1.5 }
+      ]
+    }
+  ]
+}

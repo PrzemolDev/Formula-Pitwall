@@ -17,6 +17,7 @@ import type { Flood, Mood, RedLight } from './scene/mood.ts';
 import { Rain } from './scene/rain.ts';
 import { keepSharp, MotionBlur, OVER_BLUR, streak } from './scene/motion-blur.ts';
 import { RearLights, RearSignal } from './scene/rear-lights.ts';
+import { Patter } from './scene/patter.ts';
 import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
 import { Sparks } from './scene/sparks.ts';
@@ -30,6 +31,7 @@ import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
+import { FloorContact } from './floor.ts';
 import { Fluency } from './fluency.ts';
 import { Skids, type Slide } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
@@ -129,6 +131,7 @@ interface CarObject {
   model: CarModel;
   wheels: WheelMotion;
   ride: Suspension;
+  readonly floor: FloorContact;
   readonly signal: RearSignal;
   pose: CarPose | null;
 }
@@ -164,6 +167,8 @@ const WING_LAMPS = { x: -2.75, y: 0.86, z: 0.56 };
 const GLOW = { middle: 2.3, side: 1.3 };
 /** Tyle metrów od środka obrazu auto jeszcze rozpryskuje wodę: dalej i tak jej nie widać. */
 const SPRAY_WITHIN = 150;
+/** Dalej od środka obrazu (m) dymu i iskier i tak nie widać, więc zostawiają miejsce bliższym. */
+const PARTICLES_WITHIN = 320;
 const SVG = 'http://www.w3.org/2000/svg';
 
 export class GraphicsUnavailable extends Error {}
@@ -195,6 +200,7 @@ export class RaceView {
   private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly smoke = new Smoke();
   private readonly rain = new Rain();
+  private readonly patter = new Patter();
   private readonly spray = new Spray();
   private readonly rearLights = new RearLights();
   private readonly blur = new MotionBlur();
@@ -275,15 +281,8 @@ export class RaceView {
     this.crews = new CrewModels(assets.wheels);
     this.loose = new LooseWheel(assets.loose);
     this.scene.add(this.loose.g);
-    this.scene.add(
-      this.ring,
-      this.smoke.points,
-      this.sparks.points,
-      this.debris.mesh,
-      this.crews.group,
-      this.skids.mesh,
-    );
-    this.scene.add(this.rain.mesh, this.spray.mesh, this.rearLights.points);
+    this.scene.add(this.ring, this.smoke.points, this.sparks.mesh, this.debris.mesh, this.crews.group, this.skids.mesh);
+    this.scene.add(this.rain.mesh, this.patter.mesh, this.spray.mesh, this.rearLights.points);
     // te rzeczy rysują się po rozmyciu, a bez niego razem z resztą
     for (const o of [this.ring, this.rain.mesh, this.rearLights.points]) o.layers.set(OVER_BLUR);
     this.camera.layers.enable(OVER_BLUR);
@@ -455,10 +454,11 @@ export class RaceView {
     this.lightAndLine(c, world);
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
-    this.sparks.update(raceDt, pixels);
+    const ratio = this.renderer.getPixelRatio();
+    this.sparks.update(raceDt, pixels, this.size.w * ratio, this.size.h * ratio);
     this.debris.update(raceDt);
     this.wear.update(raceDt);
-    this.weather(c, world, raceDt, pixels);
+    this.weather(c, world, raceDt, pixels, followed);
     this.renderer.info.reset();
     this.draw(followed, accident !== null, dt, snap);
     this.tags.classList.toggle('off', !!filmed || !!accident);
@@ -475,8 +475,8 @@ export class RaceView {
     const c = this.rig.whole(this.free, this.size);
     this.applyCamera(c);
     this.lightAndLine(c, world);
-    const later: THREE.Object3D[] = [this.smoke.points, this.sparks.points, this.debris.mesh, this.rearLights.points];
-    if (this.mood.rain) later.push(this.spray.mesh);
+    const later: THREE.Object3D[] = [this.smoke.points, this.sparks.mesh, this.debris.mesh, this.rearLights.points];
+    if (this.mood.rain) later.push(this.spray.mesh, this.patter.mesh);
     const before = later.map((o) => o.visible);
     for (const o of later) o.visible = true;
     for (const { model } of this.cars.values()) model.show('far');
@@ -508,7 +508,7 @@ export class RaceView {
   }
 
   /** Deszcz, woda spod kół i światła najbliższe temu, na co patrzy kamera. */
-  private weather(c: CameraState, world: World, raceDt: number, pixels: number): void {
+  private weather(c: CameraState, world: World, raceDt: number, pixels: number, followed: CarPose): void {
     const { night, rain } = this.mood;
     this.rearLights.end(pixels, this.size.h * this.renderer.getPixelRatio(), this.carScale);
     if (!night && !rain) return;
@@ -526,6 +526,7 @@ export class RaceView {
     const centre = low
       ? new THREE.Vector3((eye.x + c.x) / 2, c.y + 6, (eye.z + c.z) / 2)
       : new THREE.Vector3(c.x * 0.7 + eye.x * 0.3, c.y + high / 2 - 1, c.z * 0.7 + eye.z * 0.3);
+    const roofs = this.roofs(world, c);
     this.rain.update(
       {
         ...{ centre, size: new THREE.Vector3(wide, high, wide), dist: low ? 20 : away },
@@ -536,7 +537,27 @@ export class RaceView {
         ],
       },
       this.clock,
-      this.roofs(world, c),
+      roofs,
+    );
+    const a = this.path.at(followed.distance - 7);
+    const b = this.path.at(followed.distance + 7);
+    const run = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1;
+    const rise = (b.y - a.y) / run;
+    const at = this.where(followed);
+    this.patter.update(
+      {
+        road: [
+          at.tx,
+          at.tz,
+          followed.pit ? 0 : followed.lateral,
+          sample(this.track, this.track.curvature, followed.distance),
+        ],
+        half: this.track.halfWidth + (followed.pit ? 30 : -0.2),
+        ...{ at, slope: [(b.x - a.x) * rise, (b.z - a.z) * rise], dist: away },
+        screen: [this.size.w * this.renderer.getPixelRatio(), this.size.h * this.renderer.getPixelRatio()],
+      },
+      this.clock,
+      roofs,
     );
   }
 
@@ -917,6 +938,7 @@ export class RaceView {
     this.debris.dispose();
     this.skids.dispose();
     this.rain.dispose();
+    this.patter.dispose();
     this.spray.dispose();
     this.rearLights.dispose();
     this.blur.dispose();
@@ -959,6 +981,8 @@ export class RaceView {
     const q = QUALITY[this.quality];
     const part = rain ? (this.sparing ? SPARING : 1) : 0;
     this.rain.setup(Math.round(q.drops * part), night);
+    this.patter.setup(Math.round(q.drops * part * 0.31), night);
+    this.smoke.setTone(night ? 'rgb(62%, 63%, 69%)' : rain ? 'rgb(80%, 82%, 84%)' : 'rgb(94%, 94%, 93%)');
     this.spray.setup(Math.round(q.spray * part), night);
   }
   /** Spokojna kamera, rozmycie i oszczędne efekty z ustawień gracza. Działają od razu, także w trakcie wyścigu. */
@@ -1023,6 +1047,7 @@ export class RaceView {
       model,
       wheels: new WheelMotion(),
       ride: new Suspension(),
+      floor: new FloorContact(),
       signal: new RearSignal(),
       pose: null,
     });
@@ -1173,6 +1198,7 @@ export class RaceView {
       car.wheels.update(this.track, pose);
       car.model.setWheels(car.wheels);
       this.ride(car, pose, scale, raceDt, snap);
+      this.floor(car, pose, p, raceDt, snap, water);
       if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
       if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
       this.slide(pose, p, g, water);
@@ -1184,18 +1210,18 @@ export class RaceView {
       const w = pose.locked < 0 ? null : WHEELS[pose.locked === 1 ? 1 : 0];
       if (w && raceDt > 0) {
         const at = g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z));
-        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale, raceDt);
+        this.puff(at, p, pose.speed, this.carScale, raceDt);
       }
       if (pose.slipping && !pit && raceDt > 0) {
         // dymi mocniej obciążone, zewnętrzne koło napędowe
         const rear = WHEELS[2]!.side === pose.slipping ? WHEELS[2]! : WHEELS[3]!;
         const at = g.localToWorld(new THREE.Vector3(rear.x - 0.3, 0, rear.side * rear.z));
-        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale * 0.8, raceDt);
+        this.puff(at, p, pose.speed, this.carScale * 0.8, raceDt);
       }
       const off = !pit && Math.abs(pose.lateral) > this.track.halfWidth;
       if (raceDt > 0 && pose.speed > 6 && (off || pose.spinning)) {
         const at = g.localToWorld(new THREE.Vector3(-1.9, 0, 0));
-        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale * 1.25, raceDt, off ? 1 : 0);
+        this.puff(at, p, pose.speed, this.carScale * 1.25, raceDt, off ? 1 : 0);
       }
       this.follow(pose, p, g);
     }
@@ -1243,6 +1269,43 @@ export class RaceView {
     model.setRide(ride.wheels, ride.body, level);
   }
 
+  /** Dym albo kurz spod koła, o ile auto jest blisko środka obrazu. */
+  private puff(at: THREE.Vector3, { tx, tz }: Spot, speed: number, scale: number, dt: number, dust = 0): void {
+    if (FX.bits.value > 0 && this.beyond(at)) return;
+    this.smoke.emit(at, tx * speed, tz * speed, scale, dt, dust);
+  }
+  private beyond({ x, z }: Readonly<Record<'x' | 'z', number>>): boolean {
+    const { x: a, z: b, dist } = this.rig.state;
+    return Math.hypot(x - a, z - b) > PARTICLES_WITHIN + dist * 0.3;
+  }
+
+  /** Iskry spod podłogi: tylko w chwili, gdy auto naprawdę trąca asfalt, i nie w ulewie, bo woda je gasi. */
+  private floor({ floor }: CarObject, pose: CarPose, p: Spot, dt: number, snap: boolean, water: number): void {
+    const { pit, cleared, speed, distance, lateral, flat, torn } = pose;
+    if (pit || cleared || water > 0.2 || FX.bits.value <= 0) return floor.rest();
+    const out = Math.abs(lateral) + 0.9 - this.track.halfWidth;
+    const hit = floor.update(
+      {
+        speed,
+        dip: this.dip(distance) * speed * speed,
+        kerb: out > 0 ? this.world!.kerbs.height(distance, Math.sign(lateral), out) : 0,
+        bare: flat !== null || torn !== null,
+      },
+      dt,
+      snap,
+    );
+    if (!hit || this.beyond(p)) return;
+    const at = { x: p.x - p.tx * 1.2, y: p.y - 0.25, z: p.z - p.tz * 1.2 };
+    const count = Math.round((12 + 26 * hit) * (this.sparing ? SPARING : 1) * FX.bits.value);
+    this.sparks.burst(at, p.tx * speed, p.tz * speed, count, true);
+  }
+
+  /** Jak ostro droga zakręca tu w górę (1/m): dodatnie to zagłębienie. */
+  private dip(distance: number): number {
+    const [a, b, c] = [-12, 0, 12].map((d) => this.path.at(distance + d, 0).y) as [number, number, number];
+    return (a - 2 * b + c) / 144;
+  }
+
   /** Auto bez koła siada na tym narożniku, a samo koło toczy się osobno, dopóki służby go nie zabiorą. */
   private lost(torn: Torn & { readonly since: number }, compound: Compound, g: THREE.Group, cleared: boolean): void {
     const { front, side } = WHEELS[torn.wheel]!;
@@ -1282,6 +1345,7 @@ export class RaceView {
         emitters: spots.length,
       },
       this.sprayTime,
+      this.rig.state.dist < 130,
     );
   }
 
