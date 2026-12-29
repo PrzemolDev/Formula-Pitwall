@@ -3,17 +3,20 @@
  * miejscach, a stan każdego panelu jest liczbą, więc zmiana flagi nie tworzy żadnych obiektów.
  */
 import * as THREE from 'three';
-import { mod } from '../../sim/track.ts';
+import { KEPT_SHARP } from '../scene/motion-blur.ts';
 import { WALL_MOUNT } from './ground.ts';
 import { FONT, type Frame } from './kit.ts';
-import { placed, type Place } from './places.ts';
+import type { TrackObject } from './objects.ts';
 import { SIGNALS, type Signal } from './signals.ts';
 import { TILT, TURN, type Kit } from './signs.ts';
 
 const HOUSING = '#121316';
 const STEEL = '#3a3e45';
+const RIM = '#6d737c';
 /** Wielkość świecącej części (m); w ulicach panel jest mniejszy. */
 const PANEL = { width: 2.7, height: 1.7, foot: 2 };
+/** W nocy ten sam sygnał wystarczy ciemniejszy, żeby poświata nie zalewała drogi i auta z przodu. */
+const GAIN = { day: 1.12, night: 0.82 };
 /** Liczba diod w poziomie i w pionie. */
 const LEDS = [48, 30] as const;
 
@@ -103,16 +106,17 @@ const plate = (matrices: readonly THREE.Matrix4[], material: THREE.Material): TH
 export class LightPanels {
   readonly group = new THREE.Group();
   /** Panele w kolejności jazdy: z nich wynika, który pokazuje ostrzeżenie. */
-  readonly places: Place[];
+  readonly places: readonly TrackObject[];
   private readonly screens: THREE.InstancedMesh;
   private readonly states: THREE.InstancedBufferAttribute;
   private readonly image = pictures();
   private readonly blink = { value: 0 };
+  private readonly gain = { value: GAIN.day };
   private readonly parts: THREE.InstancedMesh[];
 
   constructor(kit: Kit) {
-    const { ground, solids, plan } = kit;
-    this.places = plan.lights.flatMap((p, i) => placed(plan, `panel-${i + 1}`, p) ?? []).sort((a, b) => a.s - b.s);
+    const { ground, sharp: solids } = kit;
+    this.places = [...kit.of('panel')].sort((a, b) => a.s - b.s);
     const faces: THREE.Matrix4[] = [];
     const halos: THREE.Matrix4[] = [];
     for (const place of this.places) {
@@ -122,8 +126,10 @@ export class LightPanels {
       const foot = (stand.wall ? WALL_MOUNT + 0.5 : PANEL.foot) + (place.up ?? 0);
       const base = ground.frame(place.s, place.side * stand.away, { yaw: TURN + ground.turn(place.s) * 0.7 });
       const face = base.tilted(0, foot, 0, TILT * 0.92);
-      // skrzynka z daszkiem i żebrami chłodzenia
+      // skrzynka z jaśniejszą ramą, daszkiem i żebrami chłodzenia; ramę widać także wtedy, gdy panel nie świeci
       solids.box(face, [-w - 0.14, w + 0.14], [-0.14, h + 0.14], [0.02, 0.34], HOUSING);
+      for (const r of [-w - 0.14, w + 0.05]) solids.box(face, [r, r + 0.09], [-0.14, h + 0.14], [-0.04, 0.02], RIM);
+      for (const u of [-0.14, h + 0.05]) solids.box(face, [-w - 0.14, w + 0.14], [u, u + 0.09], [-0.04, 0.02], RIM);
       solids.box(face, [-w - 0.2, w + 0.2], [h + 0.14, h + 0.2], [-0.42, 0.34], '#25282d');
       for (const r of [-w - 0.2, w + 0.14])
         solids.box(face, [r, r + 0.06], [h * 0.3, h + 0.2], [-0.3, 0.02], '#25282d');
@@ -133,12 +139,14 @@ export class LightPanels {
       }
       this.stand(solids, base, face, stand.wall, foot, h);
       faces.push(face.matrix(w * 2, h, 0, h / 2, -0.005));
+      const corners = face.corners([-w, w], [0, h], -0.005);
+      kit.spots.push({ id: place.id, s: place.s, side: place.side, face: corners, glyph: 0.6 });
       halos.push(face.matrix(w * 5, h * 3, 0, h / 2, -0.06));
     }
     this.states = new THREE.InstancedBufferAttribute(new Float32Array(faces.length), 1).setUsage(
       THREE.DynamicDrawUsage,
     );
-    const uniforms = { uImage: { value: this.image }, uBlink: this.blink };
+    const uniforms = { uImage: { value: this.image }, uBlink: this.blink, uGain: this.gain };
     const vertex = `attribute float state; varying vec2 vUv; varying float vState;
       void main() { vUv = uv; vState = state; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
     this.screens = plate(
@@ -147,7 +155,7 @@ export class LightPanels {
         uniforms,
         vertexShader: vertex,
         // pojedyncze diody widać z bliska, a gdy są mniejsze niż piksel, zostaje gładki kolor
-        fragmentShader: `uniform sampler2D uImage; uniform float uBlink; varying vec2 vUv; varying float vState;
+        fragmentShader: `uniform sampler2D uImage; uniform float uBlink; uniform float uGain; varying vec2 vUv; varying float vState;
           void main() {
             vec2 led = vUv * vec2(${LEDS[0]}.0, ${LEDS[1]}.0);
             vec2 at = (floor(led) + 0.5) / vec2(${LEDS[0]}.0, ${LEDS[1]}.0);
@@ -157,7 +165,10 @@ export class LightPanels {
             float row = floor(vState + 0.5);
             vec3 c = texture2D(uImage, vec2((p.x + uBlink) * 0.5, 1.0 - (row + 1.0 - clamp(p.y, 0.02, 0.98)) / ${SIGNALS.length}.0)).rgb;
             float dot_ = 1.0 - smoothstep(0.30, 0.46, length(fract(led) - 0.5));
-            c = c * mix(0.22 + 1.05 * dot_, 1.0, smoothly) * 1.15 + vec3(0.012);
+            // szczeliny między modułami 16×15 diod, widoczne tylko z bliska
+            vec2 part = abs(fract(led / vec2(16.0, 15.0) + 0.5) - 0.5) * vec2(16.0, 15.0);
+            float gap = 1.0 - 0.55 * (1.0 - smoothstep(0.12, 0.3, min(part.x, part.y))) * (1.0 - smoothly);
+            c = c * mix(0.22 + 1.05 * dot_, 1.0, smoothly) * gap * uGain + vec3(0.012);
             gl_FragColor = vec4(c, 1.0);
             #include <colorspace_fragment>
           }`,
@@ -171,18 +182,19 @@ export class LightPanels {
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         vertexShader: vertex,
-        fragmentShader: `uniform float uBlink; varying vec2 vUv; varying float vState;
+        fragmentShader: `uniform float uBlink; uniform float uGain; varying vec2 vUv; varying float vState;
           void main() {
             float s = floor(vState + 0.5);
             if (s < 0.5) discard;
             vec3 c = s < 1.5 || (s > 3.5 && s < 5.5) ? vec3(1.0, 0.72, 0.05) : s < 2.5 ? vec3(0.0, 0.8, 0.3) : s < 3.5 ? vec3(1.0, 0.1, 0.05) : vec3(0.1, 0.4, 1.0);
             vec2 q = abs(vUv - 0.5) * 2.0;
             float edge = 1.0 - smoothstep(0.0, 1.0, length(max(q - vec2(0.3), 0.0)) / 0.7);
-            gl_FragColor = vec4(c * edge * edge * mix(0.42, 0.24, uBlink), 1.0);
+            gl_FragColor = vec4(c * edge * edge * mix(0.42, 0.24, uBlink) * uGain, 1.0);
           }`,
       }),
     );
     halo.renderOrder = 14;
+    this.screens.layers.enable(KEPT_SHARP);
     this.parts = [this.screens, halo];
     for (const p of this.parts) p.geometry.setAttribute('state', this.states);
     this.group.add(...this.parts);
@@ -198,6 +210,10 @@ export class LightPanels {
     if (wall) return;
     solids.box(base, [-0.8, 0.8], [0, 0.18], [f - 0.35, f + 0.35], '#8b8f95');
     solids.rod(base.at(-0.5, 0.5, f), base.at(0.5, foot * 0.8, f), 0.035, STEEL, 4);
+  }
+
+  setNight(night: boolean): void {
+    this.gain.value = night ? GAIN.night : GAIN.day;
   }
 
   /** second: druga klatka migania; przy ograniczonych efektach zawsze false, czyli stały obraz. */
@@ -288,7 +304,7 @@ function row(kit: Kit, face: Frame, gap: number, size: number): Lamp[] {
  * Brama startowa: dwie kratownicowe wieże i cienka belka, która nie zasłania aut. Światła są na belce, a mniejsze
  * powtarzacze stoją po lewej stronie wzdłuż pól, więc każdy kierowca i jego kamera widzą całą sekwencję.
  */
-export function startLights(kit: Kit, slots: number): Lamp[] {
+export function startLights(kit: Kit): Lamp[] {
   const { ground, solids, faces, atlas } = kit;
   const base = ground.frame(3, 0);
   const left = Math.min(ground.barrier(3, -1) + 0.6, ground.half + 4.5);
@@ -310,13 +326,10 @@ export function startLights(kit: Kit, slots: number): Lamp[] {
     solids.box(plateAt, [-1.25, 1.25], [0, 0.8], [0, 0.08], STEEL);
     faces.face(plateAt, [-1.2, 1.2], [0.05, 0.75], -0.02, name);
   }
-  const length = 8 * slots + 6;
-  for (let m = 26, k = 1; m < length; m += 34, k++) {
-    const at = placed(kit.plan, `swiatla-startu-${k}`, { s: mod(-m, ground.path.len), side: -1 as const });
-    if (!at) continue;
+  for (const at of kit.of('swiatla-startu')) {
     const stand = ground.board(at, 2.6);
     const foot = stand.wall ? WALL_MOUNT + 0.6 : 2.3;
-    const b = ground.frame(at.s, -stand.away, { yaw: TURN });
+    const b = ground.frame(at.s, at.side * stand.away, { yaw: TURN });
     out.push(...row(kit, b.tilted(0, foot, 0, TILT), 0.52, 0.22));
     solids.rod(b.at(0, stand.wall ? WALL_MOUNT - 0.3 : 0, 0.25), b.at(0, foot + 0.05, 0.25), 0.07, STEEL);
   }
