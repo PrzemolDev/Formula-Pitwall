@@ -3,18 +3,19 @@ import { EFFECT_NAMES, FX, levels, setLevels } from '../src/render/effects.ts';
 import { DAY, shadowOf, shadowWidth } from '../src/render/scene/mood.ts';
 import { toneOf } from '../src/render/scene/tone.ts';
 
-const all = (v: number) => Object.fromEntries(EFFECT_NAMES.map((e) => [e, v]));
+const player = { ...Object.fromEntries(EFFECT_NAMES.map((e) => [e, 1])), live: 0, labels: 0 };
 
 describe('suwaki dodatków graficznych', () => {
-  afterEach(() => setLevels(all(1)));
+  afterEach(() => setLevels(player));
 
   it('gracz dostaje pełny efekt, a suwak nie wychodzi poza 0..1 i nie rusza pozostałych', () => {
-    expect(levels()).toEqual(all(1));
+    // próba obrazu na telebimach i podgląd nazw są tylko dla autora toru
+    expect(levels()).toEqual(player);
     setLevels({ contact: 7 });
     expect(FX.contact.value).toBe(1);
     setLevels({ contact: -2 });
     setLevels({ contact: NaN });
-    expect(levels()).toEqual({ ...all(1), contact: 0 });
+    expect(levels()).toEqual({ ...player, contact: 0 });
   });
 });
 

@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { tracksideFacts } from '../src/app/trackside.ts';
 import { peopleFrom } from '../src/app/people.ts';
 import { pageOf } from '../src/render/trackside/screens.ts';
+import { zonesOf } from '../src/render/scene/boards.ts';
 import { GREEN_TIME, NO_FLAGS, signalsAt, type FlagFacts } from '../src/render/trackside/signals.ts';
-import { automaticPlan, clearings, placed, planFor } from '../src/render/trackside/places.ts';
+import { clearings, objectsOf } from '../src/render/trackside/objects.ts';
+import { automaticPlan, planFor } from '../src/render/trackside/places.ts';
 import { GAME } from '../src/rules/fia2025.ts';
 import type { Race } from '../src/sim/race.ts';
 import { stateHash } from '../src/sim/replay.ts';
 import { raceConfig } from '../src/sim/setup.ts';
+import { pitLane } from '../src/sim/pit/lane.ts';
 import { getTrack, mod, TRACKS } from '../src/sim/track.ts';
+import { buildTrackside } from '../tools/otoczenie/bez-ekranu.ts';
 import { spinRace } from '../tools/sceny.ts';
 import { finish, fullRace } from './helpers.ts';
 
@@ -65,10 +69,43 @@ describe('panele i flagi pokazują stan wyścigu', () => {
       const all = [plan.lights, plan.posts, plan.screens, plan.cameras, plan.photographers, plan.towers].flat();
       for (const { s } of all) expect(s >= 0 && s < track.length).toBe(true);
       expect(new Set(plan.posts.map((p) => p.name)).size).toBe(plan.posts.length);
-      const [first] = plan.lights;
-      expect(placed({ ...plan, off: ['panel-1'] }, 'panel-1', first!)).toBeNull();
-      expect(placed({ ...plan, fix: { 'panel-1': { up: 2 } } }, 'panel-1', first!)).toEqual({ ...first, up: 2 });
+      const { objects, wrong } = objectsOf(track, { lane: pitLane(track) });
+      // literówka w nazwie poprawki albo przesunięta liczba metrów zostałaby niezauważona
+      expect(wrong).toEqual([]);
+      expect(new Set(objects.map((o) => o.id)).size).toBe(objects.length);
+      for (const { id } of objects)
+        expect(objectsOf(track, { plan: { ...plan, off: [...plan.off, id] } }).objects.map((o) => o.id)).not.toContain(
+          id,
+        );
       expect(clearings(track).every((c) => c.every(Number.isFinite))).toBe(true);
+    });
+
+    it(`${id}: znaki mówią to samo co wyścig: liczby do skrętu, strefy DRS, sektory i meta`, () => {
+      const { objects } = objectsOf(track, { lane: pitLane(track) });
+      const at = (kind: string) => objects.filter((o) => o.kind === kind);
+      const turns = zonesOf(track).map((z) => z.turnIn);
+      for (const b of at('tablica'))
+        expect(Math.min(...turns.map((s) => mod(s - b.s, track.length))), b.id).toBeCloseTo(Number(b.text), 5);
+      expect(at('drs-pomiar').map((o) => o.s)).toEqual(track.drs.map((z) => z.detection));
+      expect(at('drs-strefa').map((o) => o.s)).toEqual(track.drs.flatMap((z) => [z.activation, z.activation]));
+      for (const side of [-1, 1])
+        expect(
+          at('sektor')
+            .filter((o) => o.side === side)
+            .map((o) => [o.text, o.s]),
+        ).toEqual(track.sectorEnds.map((s, i) => [`S${i + 2}`, s]));
+      expect(at('meta').map((o) => o.side)).toEqual([-1, 1]);
+      for (const o of at('meta')) expect(o.s).toBeLessThan(1);
+    });
+
+    it(`${id}: żaden znak nie wystaje nad jezdnię i każdy ma na czym stać`, () => {
+      const { trackside, notes } = buildTrackside(track);
+      expect(notes.filter((n) => n.kind !== 'tłok' && n.kind !== 'widok')).toEqual([]);
+      // panele, tablice i ekrany z listy naprawdę powstały
+      const built = new Set(trackside.spots.map((x) => x.id));
+      for (const o of trackside.list.objects)
+        if (/^(tablica|drs|sektor|meta|panel|telebim|wieza)/.test(o.kind)) expect(built.has(o.id), o.id).toBe(true);
+      trackside.dispose();
     });
 
     it(`${id}: tor bez własnego planu też dostaje panele wystarczająco gęsto`, () => {
@@ -99,6 +136,20 @@ describe('telebimy opowiadają ten sam wyścig', () => {
     expect(signalsAt(planFor(getTrack('monza')).lights, again.flags).every((s) => s === 'off')).toBe(true);
   });
 
+  it('tablice DRS są przekreślone, gdy dyrekcja wyłączy DRS albo wyścig jest zneutralizowany', () => {
+    const race = fullRace(2);
+    while (race.phase !== 'racing') race.advance();
+    expect(facts(race).drsClosed).toBe(false);
+    race.submit({ type: 'direction', step: race.step, driverId: 'prz', drsEnabled: false });
+    race.advance();
+    expect(facts(race).drsClosed).toBe(true);
+    race.submit({ type: 'direction', step: race.step, driverId: 'prz', drsEnabled: true });
+    race.advance();
+    expect(facts(race).drsClosed).toBe(false);
+    race.drs.state.neutral = true;
+    expect(facts(race).drsClosed).toBe(true);
+  });
+
   it('wyniki są wstępne, dopóki ktoś jedzie, a potem końcowe', () => {
     const race = fullRace(1);
     while (race.cars.every((c) => c.finishTime === null)) race.advance();
@@ -116,7 +167,8 @@ describe('telebimy opowiadają ten sam wyścig', () => {
     const spin = () => race.events.find((e) => e.kind === 'spin');
     while (!(spin() && yellow().length) && race.phase !== 'finished') race.advance();
     const f = facts(race);
-    expect(pageOf(f)).toBe('incident');
+    // ostrzeżenie zajmuje cały ekran i nie czeka na swoją kolej wśród wyników
+    expect(pageOf(f)).toBe('safety');
     expect(race.track.corners.map((c) => c.name)).toContain(f.incident!.corner);
     expect(f.incident!.cars).toContain(spin()!.driverId);
     // kto dopiero nadjeżdża, mija zapalony panel, zanim dojedzie do obróconego bolidu
