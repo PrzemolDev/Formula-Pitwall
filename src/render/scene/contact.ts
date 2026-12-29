@@ -9,6 +9,9 @@
  * słońca leży na asfalcie i rozmywa się razem z nim, dlatego im mocniejsze rozmycie, tym wyraźniej ta sama płaszczyzna
  * rysuje go jeszcze raz, już ostro, prosto z mapy cieni. Liczy się tylko cień bryły tuż nad asfaltem, czyli auta: w cieniu
  * budynku nic drugi raz nie ciemnieje.
+ *
+ * W ulewie za autem wisi mgła wodna, a ona rozmywa się razem z torem. Cień narysowany po rozmyciu leżałby na mgle,
+ * a schowane w niej opony wyglądałyby jak wycięte z papieru. Dlatego w ulewie cień rysuje się jeszcze przed mgłą.
  */
 import * as THREE from 'three';
 import { FX } from '../effects.ts';
@@ -27,8 +30,12 @@ const SUN = {
   uCast: { value: 0 },
 };
 
+/** Czy cień ma leżeć pod mgłą wodną, czyli rysować się przed rozmyciem. */
+let underMist = false;
+
 /** Ile światła na asfalcie pochodzi z nieba albo z wielu lamp, a nie z jednego kierunku. */
 export function setContactLight({ night, rain }: Mood): void {
+  underMist = rain;
   SHARE.value = rain ? (night ? 0.75 : 0.9) : night ? 0.75 : 0.6;
 }
 
@@ -39,7 +46,8 @@ export function setSun(sun: THREE.DirectionalLight, strength: number, scale: num
   SUN.uSunView.value = matrix;
   SUN.uSunDepth.value = camera.far - camera.near;
   SUN.uSunReach.value = 1.9 * scale;
-  SUN.uCast.value = map ? strength : 0;
+  // przed rozmyciem cień słońca leży już na asfalcie, więc drugi raz tylko by go przyciemniał
+  SUN.uCast.value = map && !underMist ? strength : 0;
 }
 
 export class ContactShadow {
@@ -90,13 +98,18 @@ export class ContactShadow {
             float near=min(round.y,max(cap.x,cap.y));
             return near>max(round.x,min(cap.x,cap.y))&&vP.y+near*d.y<.08+lift+.008*length(d);
           }
+          // udział czterech sąsiednich punktów mapy (krzywa B-sklejana): bez niego brzeg cienia z bliska ma schodki
+          vec4 near4(float f){
+            float g=1.-f; return vec4(g*g*g,4.+f*f*(3.*f-6.),4.+g*g*(3.*g-6.),f*f*f)/6.;
+          }
           float cast_(){
-            vec3 c=(uSunView*vec4(vW,1.)).xyz; vec2 px=1.2/vec2(textureSize(uSun,0)); float sum=0.;
-            for(int i=-1;i<2;i++)for(int k=-1;k<2;k++){
-              float above=(c.z-unpackRGBAToDepth(texture2D(uSun,c.xy+vec2(i,k)*px)))*uSunDepth;
-              sum+=step(.05,above)*step(above,uSunReach);
+            vec3 c=(uSunView*vec4(vW,1.)).xyz; vec2 size=vec2(textureSize(uSun,0)), at=c.xy*size-.5, first=floor(at)-.5;
+            vec4 across=near4(fract(at.x)), along=near4(fract(at.y)); float sum=0.;
+            for(int i=0;i<4;i++)for(int k=0;k<4;k++){
+              float above=(c.z-unpackRGBAToDepth(texture2D(uSun,(first+vec2(i,k))/size)))*uSunDepth;
+              sum+=across[i]*along[k]*step(.05,above)*step(above,uSunReach);
             }
-            return sum/9.;
+            return sum;
           }
           void main(){
             for(int i=0;i<4;i++)if(uFitted[i]>.5&&tyre(uWheel[i],i<2?uSteer[i]:0.,uLift[i]))discard;
@@ -148,6 +161,7 @@ export function mixShadows(
 ): void {
   const level = FX.contact.value;
   fresh.mesh.visible = level > 0;
+  fresh.mesh.layers.set(underMist ? 0 : OVER_BLUR);
   old.visible = level < 1;
   old.material.opacity = full * (1 - level);
 }

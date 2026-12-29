@@ -6,7 +6,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
-- Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa.
+- Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.
 - Bolid pracuje na zawieszeniu: koło wspina się na tarkę, nadwozie nadąża za nim chwilę później, przy hamowaniu nos siada, a w zakręcie auto lekko się przechyla. To tylko obraz, jazda się nie zmienia.
