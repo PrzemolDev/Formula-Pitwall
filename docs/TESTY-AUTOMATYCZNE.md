@@ -96,7 +96,7 @@ Wzorce leżą tylko na komputerze, na którym je zatwierdzono: Git ich nie wysy�
 
 ## Obraz przed zmianą i po niej
 
-`node --experimental-strip-types tools/obraz/ujecia.ts <gra.html> <plan.json> <folder>` robi zdjęcia tej samej chwili wyścigu z różną siłą dodatków graficznych. Plan, na przykład `tools/obraz/plan-etap-1.json`, podaje tor, pogodę, krok wyścigu i kamerę. Obok zdjęć powstaje `ujecia.json` z kamerą, krokiem, rozdzielczością i kosztem klatki. Ułożenie `poses` zmienia tylko obraz, na przykład stawia auto kołem na tarce, więc takie zdjęcie nie jest chwilą z wyścigu.
+`node --experimental-strip-types tools/obraz/ujecia.ts <gra.html> <plan.json> <folder>` robi zdjęcia tej samej chwili wyścigu z różną siłą dodatków graficznych. Plan, na przykład `tools/obraz/plan-etap-1.json`, podaje tor, pogodę, krok wyścigu i kamerę. Zamiast kroku można podać okrążenie i miejsce (`at`), a krok policzy się sam. Obok zdjęć powstaje `ujecia.json` z kamerą, krokiem, rozdzielczością i kosztem klatki. Ułożenie `poses` zmienia tylko obraz, na przykład stawia auto kołem na tarce, więc takie zdjęcie nie jest chwilą z wyścigu.
 
 ## Zgłoszenie błędu z gry (F8)
 

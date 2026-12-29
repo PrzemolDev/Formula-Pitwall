@@ -1,0 +1,89 @@
+{
+  "variants": { "przed": { "wear": 0 }, "po": { "wear": 1 } },
+  "races": [
+    {
+      "setup": { "track": "monza", "laps": 20 },
+      "shots": [
+        {
+          "id": "okrazenie-1",
+          "at": { "lap": 1, "s": 1700 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 42, "dist": 34, "ahead": 14 }
+        },
+        {
+          "id": "okrazenie-10",
+          "at": { "lap": 10, "s": 1700 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 42, "dist": 34, "ahead": 14 }
+        },
+        {
+          "id": "okrazenie-19",
+          "at": { "lap": 19, "s": 1700 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 42, "dist": 34, "ahead": 14 }
+        }
+      ]
+    },
+    {
+      "setup": { "track": "monza", "laps": 10 },
+      "shots": [
+        {
+          "id": "blokada",
+          "at": { "lap": 1, "s": 3598 },
+          "drawn": 2,
+          "sharp": true,
+          "camera": { "turn": 0, "tilt": 38, "dist": 30, "ahead": -10 }
+        },
+        {
+          "id": "obrot",
+          "at": { "lap": 7, "s": 1806 },
+          "drawn": 3,
+          "sharp": true,
+          "camera": { "turn": 0, "tilt": 50, "dist": 44, "ahead": -20, "side": -3 }
+        },
+        {
+          "id": "brud",
+          "at": { "lap": 7, "s": 1935 },
+          "drawn": 10,
+          "sharp": true,
+          "camera": { "turn": 0, "tilt": 50, "dist": 44, "ahead": -22, "side": -2 }
+        },
+        { "id": "kamera-gry", "at": { "lap": 9, "s": 1690 }, "drawn": 0.5 }
+      ]
+    },
+    {
+      "setup": { "track": "monza", "laps": 10, "weather": "rain" },
+      "shots": [
+        {
+          "id": "ulewa",
+          "at": { "lap": 8, "s": 1700 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 42, "dist": 34, "ahead": 14 }
+        }
+      ]
+    },
+    {
+      "setup": { "track": "monaco", "laps": 10, "timeOfDay": "night" },
+      "shots": [
+        {
+          "id": "monako-noc",
+          "at": { "lap": 9, "s": 2230 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 42, "dist": 30, "ahead": 12 }
+        },
+        {
+          "id": "pola-startowe",
+          "at": { "lap": 10, "s": -20 },
+          "drawn": 0.4,
+          "sharp": true,
+          "camera": { "turn": 180, "tilt": 50, "dist": 50, "ahead": 10 }
+        }
+      ]
+    }
+  ]
+}

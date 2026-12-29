@@ -11,6 +11,7 @@ import { TEAMS } from '../teams.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './geo.ts';
 import { FX } from '../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from './mood.ts';
+import { WEAR, WEAR_GLSL, worn } from './wear.ts';
 import { Kerbs } from './kerbs.ts';
 import { HALF } from './path.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
@@ -104,6 +105,7 @@ const U = {
   cStripe: { value: new T.Color() },
   uSun: { value: new T.Vector2() },
   uFoot: FX.walls,
+  ...WEAR,
 };
 const GLSL = `
     uniform sampler2D uN,uCan,uMap; uniform vec4 uBox; uniform float uNight,uWet,uLen,uTime,uFoot; uniform vec3 cGrass,cGrass2,cForest,cFar,cAsph,cGravel,cPaved,cStripe;
@@ -140,7 +142,7 @@ function inject(mat, body, extra = '') {
         vW=(modelMatrix*vec4(transformed,1.)).xyz; vR=aR; vQ=aQ;`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL + MOOD_GLSL + extra)
+      .replace('#include <common>', '#include <common>\n' + GLSL + MOOD_GLSL + WEAR_GLSL + extra)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${body}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEmi;')
@@ -164,10 +166,9 @@ const ROAD = `
     float js=abs(fract(s/38.)-.5)*38.; c*=1.-.12*smoothstep(18.88,18.95,js);
     float d=lat-line,ru=exp(-d*d/3.4)*(.34+.34*brk)*(.6+.8*g.r);
     float tw=exp(-pow((abs(d)-.8)/.2,2.))*(.13+.42*brk)*smoothstep(.3,.62,g.r+.12);
-    c*=1.-clamp(ru+tw,0.,.72);
     /* kulki gumy poza linią jazdy, najwięcej tam, gdzie auta hamują i skręcają */
-    float mb=smoothstep(2.6,4.6,abs(d))*(.25+.75*brk)*smoothstep(.52,.72,texture2D(uN,vW.xz*4.1).r); c*=1.-.34*mb;
-    gRough=.94;
+    float mb=smoothstep(2.6,4.6,abs(d))*(.25+.75*brk)*smoothstep(.52,.72,texture2D(uN,vW.xz*4.1).r);
+    gRough=.94; ${worn('uWet', 0.72, 0.34)}
     float ew=smoothstep(aw,-aw,abs(abs(lat)-${(HALF - 0.22).toFixed(2)})-.11); c=mix(c,vec3(.86,.85,.81)*(.75+.35*f.r),ew*.92);
     if(vQ.x>.5){
       float q=s>uLen*.5?s-uLen:s;

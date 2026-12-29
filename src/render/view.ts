@@ -21,6 +21,7 @@ import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
 import { Sparks } from './scene/sparks.ts';
 import { Debris, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
+import { Wear } from './scene/wear.ts';
 import { scenePath, type ScenePath } from './scene/path.ts';
 import { buildVenue, loadVenue, type VenueImages, type World } from './scene/venue.ts';
 import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safety-car.ts';
@@ -30,7 +31,7 @@ import { Studio } from './studio.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { Fluency } from './fluency.ts';
-import { Skids } from './trackside/skids.ts';
+import { Skids, type Slide } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
 import { Suspension } from './suspension.ts';
 import { WHEELS, WheelMotion } from './wheels.ts';
@@ -213,6 +214,7 @@ export class RaceView {
   private readonly sparks = new Sparks();
   private readonly debris = new Debris();
   private readonly skids = new Skids();
+  private readonly wear = new Wear();
   private trackside: Trackside | null = null;
   private facts: TracksideFacts = NO_FACTS;
   /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
@@ -329,6 +331,7 @@ export class RaceView {
     this.rig = new CameraRig(path);
     this.rig.setShot(shot);
     if (zoom) Object.assign(this.rig.zoom, zoom);
+    this.wear.setTrack(path, track.halfWidth);
     this.buildScene();
     this.crews.setLane(path, this.lane);
     // znaki, panele i ekrany omijają bandy, więc powstają po otoczeniu
@@ -358,6 +361,7 @@ export class RaceView {
     this.sparks.clear();
     this.debris.clear();
     this.skids.clear();
+    this.wear.clear();
     this.spray.clear();
   }
 
@@ -453,6 +457,7 @@ export class RaceView {
     this.smoke.update(raceDt, pixels);
     this.sparks.update(raceDt, pixels);
     this.debris.update(raceDt);
+    this.wear.update(raceDt);
     this.weather(c, world, raceDt, pixels);
     this.renderer.info.reset();
     this.draw(followed, accident !== null, dt, snap);
@@ -1169,9 +1174,10 @@ export class RaceView {
       car.model.setWheels(car.wheels);
       this.ride(car, pose, scale, raceDt, snap);
       if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
-      // na mokrym opona paruje, a nie dymi, i nie zostawia śladu gumy
+      if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
+      this.slide(pose, p, g, water);
+      // na mokrym opona paruje, a nie dymi
       if (water > 0.2) {
-        this.skids.mark(pose.id, null);
         this.follow(pose, p, g);
         continue;
       }
@@ -1179,8 +1185,7 @@ export class RaceView {
       if (w && raceDt > 0) {
         const at = g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z));
         this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale, raceDt);
-        this.skids.mark(pose.id, [at.x, p.y + 0.045, at.z]);
-      } else this.skids.mark(pose.id, null);
+      }
       if (pose.slipping && !pit && raceDt > 0) {
         // dymi mocniej obciążone, zewnętrzne koło napędowe
         const rear = WHEELS[2]!.side === pose.slipping ? WHEELS[2]! : WHEELS[3]!;
@@ -1194,6 +1199,29 @@ export class RaceView {
       }
       this.follow(pose, p, g);
     }
+  }
+
+  /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */
+  private slide(pose: CarPose, p: Spot, g: THREE.Group, water: number): void {
+    const paved = water <= 0.2 && !pose.pit && !pose.cleared;
+    const turn = Math.atan(pose.slope) + pose.yaw;
+    const sideways = (w: (typeof WHEELS)[number]): number =>
+      pose.lateral + (w.x * Math.sin(turn) + w.side * w.z * Math.cos(turn)) * g.scale.x;
+    const loaded = pose.slipping === 0 ? -1 : WHEELS.findIndex((w, i) => i > 1 && w.side === pose.slipping);
+    WHEELS.forEach((w, i) => {
+      const how: Slide | null =
+        i === pose.torn?.wheel || !paved || Math.abs(sideways(w)) > this.track.halfWidth
+          ? null
+          : pose.spinning && pose.speed > 3
+            ? 'spin'
+            : i === pose.locked
+              ? 'lock'
+              : i === loaded
+                ? 'slip'
+                : null;
+      const at = how && g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z));
+      this.skids.mark(`${pose.id}${i}`, at && [at.x, p.y + 0.045, at.z], how ?? 'lock');
+    });
   }
 
   /** Zawieszenie: podłoże pod każdym kołem i przeciążenia z tego, co policzył wyścig. Nic nie wraca do symulacji. */

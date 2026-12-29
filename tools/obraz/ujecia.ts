@@ -8,7 +8,8 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_SETUP } from '../../src/sim/setup.ts';
+import { Race as Simulation } from '../../src/sim/race.ts';
+import { DEFAULT_SETUP, PLAYER_ID, setupConfig, withPlayers } from '../../src/sim/setup.ts';
 import { Browser } from '../dev/browser.ts';
 import { GameWindow } from '../dev/picture.ts';
 
@@ -27,6 +28,10 @@ interface Shot {
   readonly only?: readonly string[];
   /** Zamiast kroku: chwila, w której auto gracza stoi na stanowisku od tylu sekund. */
   readonly stopped?: number;
+  /** Zamiast kroku: chwila, w której auto gracza mija to miejsce toru (m od mety) na tym okrążeniu; kamera pilnuje gracza. */
+  readonly at?: { readonly lap: number; readonly s: number };
+  /** Bez rozmycia ruchu, żeby było widać samą jezdnię. */
+  readonly sharp?: boolean;
   /**
    * Próbne ułożenie aut tylko na obrazie, na przykład kołem na tarce. Wyścig o tym nie wie, a w spisie ujęć jest to
    * zapisane, żeby nikt nie wziął takiego zdjęcia za chwilę z gry.
@@ -52,6 +57,16 @@ const plan = JSON.parse(readFileSync(planFile, 'utf8')) as Plan;
 const { width = 1280, height = 720 } = plan;
 mkdirSync(out, { recursive: true });
 const all: unknown[] = [];
+
+/** Krok, w którym auto gracza mija to miejsce: ten sam wyścig policzony osobno, bez obrazu. */
+const passing = ({ setup, seed, commands }: Race, { lap, s }: { lap: number; s: number }): number => {
+  const config = setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 3, ...setup } as never, seed ?? 5);
+  const race = new Simulation(withPlayers(config, new Set([PLAYER_ID])));
+  for (const c of commands ?? []) race.submit(c as never);
+  const goal = (lap - 1) * race.track.length + s;
+  while (race.phase !== 'finished' && race.car(PLAYER_ID).distance < goal) race.advance();
+  return race.step;
+};
 
 const one = async (race: Race): Promise<void> => {
   const browser = await Browser.open({ width, height, timeout: 200 });
@@ -83,9 +98,10 @@ const one = async (race: Race): Promise<void> => {
       }, on);
     for (const shot of race.shots) {
       await drawing(false);
-      const { stopped } = shot;
-      const goal =
-        stopped === undefined
+      const { stopped, at } = shot;
+      const goal = at
+        ? passing(race, at)
+        : stopped === undefined
           ? shot.step!
           : await browser.run((stopped: number) => {
               const g = window.pitwall;
@@ -108,8 +124,13 @@ const one = async (race: Race): Promise<void> => {
         view.where = (p: { id: string }) => where.call(view, placed(p));
         view.render = (racing: { id: string }[], ...rest: unknown[]) => render.call(view, racing.map(placed), ...rest);
       }, shot.poses ?? null);
-      if (shot.camera) await w.aim({ follow: 1, hud: false, ...shot.camera } as Camera);
-      else
+      if (shot.camera) {
+        const mine = (): number => {
+          const g = window.pitwall;
+          return 1 + g.session.race.order().findIndex((c: { driverId: string }) => c.driverId === g.me);
+        };
+        await w.aim({ follow: at ? await browser.run(mine) : 1, hud: false, ...shot.camera } as Camera);
+      } else
         await browser.run(
           ({ zoom, shot }) => {
             const g = window.pitwall;
@@ -124,6 +145,7 @@ const one = async (race: Race): Promise<void> => {
           { zoom: shot.zoom ?? 0, shot: shot.shot ?? 'own' },
         );
       await drawing(true);
+      await browser.run((on: boolean) => (window.pitwall.view.blurOn = on), !shot.sharp);
       for (const [name, levels] of Object.entries(plan.variants)) {
         if (shot.only && !shot.only.includes(name)) continue;
         const result = await browser.run(
