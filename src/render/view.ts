@@ -454,7 +454,7 @@ export class RaceView {
     if (filmed || accident) this.ring.visible = false;
     this.placeCrews(poses, c);
     this.chooseDetail(c, followed);
-    this.trackside?.update(this.facts, c.dist, dt, {
+    this.trackside?.update(this.facts, c, dt, {
       calm: this.still,
       screenEvery: QUALITY[this.quality].screens,
     });
@@ -505,6 +505,7 @@ export class RaceView {
 
   /** Rysuje klatkę. Otoczenie rozmywa się tylko wtedy, gdy kamera jedzie z autem i nikt nie prosił o spokojny obraz. */
   private draw(followed: CarPose, still: boolean, dt: number, snap: boolean): void {
+    this.trackside?.broadcast(this.renderer, this.scene, this.camera, dt, [this.ring]);
     const able = this.blurs;
     const rides = able && !still && !followed.pit && this.rig.shot === 'own';
     const wanted = rides ? streak(followed.speed) : 0;

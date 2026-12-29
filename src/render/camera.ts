@@ -27,6 +27,8 @@ export const FOV = 26;
 const TAN = Math.tan((FOV * Math.PI) / 360);
 
 const OWN = { dist: 64, tilt: 0.74, turn: -0.72, lookAhead: 5, minZoom: 0.55, maxZoom: 7 };
+/** Zwykłe ujęcie za autem przy domyślnym przybliżeniu: z niego wynika, które miejsca przy torze widać najwcześniej. */
+export const OWN_VIEW = { dist: OWN.dist, turn: OWN.turn, lookAhead: OWN.lookAhead, tilt: OWN.tilt * (1.25 - 0.09) };
 const FULL = { tilt: 0.34, minZoom: 0.12, maxZoom: 1.15 };
 /** Najszybszy obrót kamery (rad/s): w szykanach kierunek zmienia się spokojnie. */
 const MAX_TURN = 0.55;

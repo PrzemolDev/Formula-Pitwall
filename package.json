@@ -9,6 +9,7 @@
   },
   "scripts": {
     "czysty-tor": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/czysty-tor.mjs",
+    "otoczenie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/otoczenie/lista.ts",
     "bariery": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/bariery.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

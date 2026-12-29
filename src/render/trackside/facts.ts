@@ -42,6 +42,8 @@ export interface TracksideFacts {
   /** Zwycięzca minął metę. Wyniki są wstępne, dopóki trwa wyścig innych aut albo rozpatrywanie zdarzenia. */
   readonly result: { readonly provisional: boolean } | null;
   readonly exitOpen: boolean;
+  /** Dyrekcja nie pozwala teraz używać DRS, na przykład na pierwszych okrążeniach albo w ulewie. */
+  readonly drsClosed: boolean;
 }
 
 export const NO_FACTS: TracksideFacts = {
@@ -58,4 +60,5 @@ export const NO_FACTS: TracksideFacts = {
   incident: null,
   result: null,
   exitOpen: true,
+  drsClosed: false,
 };

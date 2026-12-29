@@ -51,6 +51,7 @@ export function tracksideFacts(race: Race, people: People, follow: string, waiti
     incident: notice(race, yellow),
     result: cars[0]!.finishTime === null ? null : { provisional: phase !== 'finished' || pending(race) },
     exitOpen: phase !== 'countdown' && !race.pits?.closedTo,
+    drsClosed: !race.drs.state.enabled || race.drs.state.neutral,
   };
 }
 

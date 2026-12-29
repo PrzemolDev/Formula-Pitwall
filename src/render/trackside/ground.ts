@@ -54,6 +54,13 @@ export class Ground {
     if (to >= from) return { away: Math.min(this.half + VERGE + width / 2, to), wall: false };
     return { away: wall + Math.min(0.35, width / 6) - inset, wall: true };
   }
+  /** Miejsce małej tabliczki na bandzie. Za szerokim poboczem byłaby za daleko, więc tam stoi na własnych nogach. */
+  onBarrier({ s, side, away, inset = 0 }: Place): Stand {
+    if (away !== undefined) return { away, wall: false };
+    const wall = this.barrier(s, side) + 0.3;
+    const far = this.half + 7;
+    return wall <= far ? { away: wall - inset, wall: true } : { away: far, wall: false };
+  }
   /**
    * O ile kierunek kamery różni się od kierunku toru w tym miejscu (rad). Kamera wygładza kierunek i spóźnia się
    * za autem, więc w ciasnym zakręcie napis ustawiony do toru stałby dla niej bokiem.

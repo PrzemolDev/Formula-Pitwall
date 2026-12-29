@@ -129,7 +129,7 @@ export interface Asphalt {
   readonly rain?: number;
 }
 
-interface TrackSource {
+export interface TrackSource {
   id: string;
   name: string;
   /** Kształt: punkty GPS (długość i szerokość geograficzna) albo gotowa, równo podzielona nitka w metrach. */
@@ -370,7 +370,8 @@ function guardedStretches(
   });
 }
 
-function buildTrack(src: TrackSource, wet: boolean): Track {
+/** Tor z samego opisu. Gra bierze tory z getTrack, a testy budują stąd sztuczną pętlę, której nie ma w menu. */
+export function buildTrack(src: TrackSource, wet = false): Track {
   const n = Math.round(src.officialLength / SAMPLE);
   const { gps, line: ready } = src;
   const shape = ready ? ready.x.map((x, i): [number, number] => [x, ready.z[i]!]) : spline(project(gps!));

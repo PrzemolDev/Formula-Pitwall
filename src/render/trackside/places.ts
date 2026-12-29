@@ -3,9 +3,8 @@
  * z map toru FIA na sezon 2025 i przenieśliśmy na nitkę z gry (dokładność około 5-10 m). Nowy tor działa od razu
  * z rozmieszczeniem automatycznym, a po odczytaniu jego mapy wystarczy dopisać plan.
  */
-import { brakingZones } from '../../sim/corners.ts';
 import { mod, type Track } from '../../sim/track.ts';
-import { distanceBoards } from '../scene/boards.ts';
+import { heavyZones, zonesOf } from '../scene/boards.ts';
 
 export type Side = -1 | 1;
 
@@ -59,10 +58,15 @@ export interface TrackPlan {
   readonly tunnel: readonly [number, number] | null;
   /** Zakręty z dodatkową tablicą 200, licząc od 0 w kolejności mocnych hamowań. */
   readonly far: readonly number[];
-  /** Pojedyncze obiekty wyłączone po nazwie, na przykład "tablica-100-1010" albo "panel-7". */
+  /** Pojedyncze obiekty wyłączone po nazwie, na przykład "tablica-100-parabolica" albo "panel-7". */
   readonly off: readonly string[];
-  /** Ręczne poprawki pojedynczych obiektów po nazwie. */
+  /**
+   * Ręczne poprawki pojedynczych obiektów po nazwie. Nazwy wypisuje `npm run otoczenie -- <tor>`. Tablicy z odległością
+   * nie wolno przesuwać wzdłuż toru, bo zostałaby przy niej nieprawdziwa liczba: takie `s` jest pomijane i zgłaszane.
+   */
   readonly fix: Readonly<Record<string, Partial<Place>>>;
+  /** Plan ułożony z samych danych toru: strony i odstępy dobiera program, a nie człowiek. */
+  readonly automatic?: boolean;
 }
 
 const list = (text: string): Place[] =>
@@ -161,6 +165,8 @@ const MONZA: TrackPlan = {
   fix: {
     // po prawej tuż za murem biegnie jeszcze aleja, więc sędziowie stoją po drugiej stronie toru
     'posterunek-M0.3': { s: 300, side: -1 },
+    // budka stała dokładnie przed tabliczką mety
+    'posterunek-M0': { s: 8 },
   },
 };
 
@@ -179,7 +185,8 @@ const MONACO: TrackPlan = {
     16 2719P, 17 2841P, 18 2883L, 19A 2947P, 19B 2979L, 20A 3088L, 20B 3217L`,
   ),
   screens: [
-    { s: 3291, side: -1, width: 7 },
+    // jedyna przerwa w zabudowie przed metą: gdzie indziej ekran wchodził w ścianę domu
+    { s: 3263, side: -1, width: 7 },
     { s: 205, side: -1, width: 8 },
     { s: 925, side: -1, width: 8 },
     { s: 1170, side: -1, width: 7 },
@@ -235,21 +242,28 @@ const MONACO: TrackPlan = {
   far: [],
   off: [],
   fix: {
+    // mur stoi tu tuż przy jezdni
+    'meta-prawa': { inset: -0.35 },
     // po prawej stoi ściana wyjazdu z tunelu, która zasłaniała cyfry
-    'tablica-150-1910': { side: -1 },
-    'tablica-100-1960': { side: -1 },
-    'tablica-50-2010': { side: -1 },
+    'tablica-150-nouvelle-chicane': { side: -1 },
+    'tablica-100-nouvelle-chicane': { side: -1 },
+    'tablica-50-nouvelle-chicane': { side: -1 },
     // tuż za bandą stoi dom, którego ściana przecinała tablice
-    'tablica-100-1000': { inset: 1 },
-    'tablica-50-1050': { inset: 0.25 },
+    'tablica-50-sainte-devote': { inset: 0.55 },
+    'tablica-100-mirabeau': { inset: 1 },
+    'tablica-50-mirabeau': { inset: 0.25 },
+    // budki sędziów stały dokładnie przed tablicami i zasłaniały pierwszą cyfrę
+    'posterunek-21C': { s: 156 },
+    'posterunek-9D': { s: 2026 },
+    'posterunek-11C': { s: 2173 },
     // w tym miejscu z mapy kończy się w grze wyjazd z alei
     'posterunek-1B': { s: 278 },
     // panel na ścianie tunelu, w łuku: bez odsunięcia rogiem wystawał nad jezdnię
     'panel-12': { inset: -0.45 },
     // przed Tabac po prawej biegnie wyżej położona droga, która zasłaniała ostatnią tablicę
-    'tablica-150-2188': { side: -1 },
-    'tablica-100-2238': { side: -1 },
-    'tablica-50-2288': { side: -1 },
+    'tablica-150-tabac': { side: -1 },
+    'tablica-100-tabac': { side: -1 },
+    'tablica-50-tabac': { side: -1 },
   },
 };
 
@@ -269,11 +283,12 @@ const SPIELBERG: TrackPlan = {
     { s: 1100, side: -1, width: 9 },
     { s: 1420, side: -1, width: 8 },
     { s: 1890, side: -1, width: 9 },
-    { s: 2370, side: -1, width: 8 },
-    { s: 2830, side: -1, width: 8 },
+    // w szerokim żwirze banda stoi ponad 30 m od jezdni i kamera wyścigu nie widziała ekranu, więc stoi obok
+    { s: 2435, side: -1, width: 8 },
+    { s: 2712, side: -1, width: 8 },
     { s: 3460, side: -1, width: 9 },
-    { s: 3700, side: -1, width: 8 },
-    { s: 3930, side: -1, width: 8 },
+    { s: 2950, side: -1, width: 8 },
+    { s: 3982, side: -1, width: 8 },
   ],
   cameras: list('40L 345L 860L 1262L 1560L 2085L 2280L 2590P 2890P 3130L 3640L 3850L 4055L'),
   photographers: list('305L 1250L 2065L 2620P 2935P 3610L 3835L'),
@@ -298,7 +313,7 @@ const SPIELBERG: TrackPlan = {
     // po prawej biegnie aleja, a między nią i torem nie ma miejsca
     'panel-1': { s: 4134, side: -1 },
     'posterunek-M0': { s: 4182, side: -1 },
-    'drs-pomiar-3730-1': { s: 3730, side: -1 },
+    'drs-pomiar-3': { side: -1 },
     // za bandą stoi tu trybuna
     'posterunek-M2': { s: 262 },
     // przy wjeździe i wyjeździe sędziowie stoją za aleją
@@ -308,59 +323,65 @@ const SPIELBERG: TrackPlan = {
   },
 };
 
-const PLANS: Readonly<Record<string, TrackPlan>> = { monza: MONZA, monaco: MONACO, spielberg: SPIELBERG };
+/** Plany z map torów. Zamiast gotowego planu może stać funkcja, która bierze automatyczny i zmienia tylko to, co znamy. */
+const PLANS: Readonly<Record<string, TrackPlan | ((track: Track) => TrackPlan)>> = {
+  monza: MONZA,
+  monaco: MONACO,
+  spielberg: SPIELBERG,
+};
 
-/** Nowy tor bez własnego planu: panele co około 250 m, posterunki między nimi, ekrany i kamery przed hamowaniami. */
+/** Najkrótsze hamowanie (m), przed którym staje jeszcze tablica 200. */
+const LONG_BRAKING = 110;
+
+/**
+ * Nowy tor bez własnego planu: wszystko wynika z długości, zakrętów i hamowań. Program nie wymyśla dróg awaryjnych,
+ * tunelu ani niczego, czego nie ma w danych; to dopisuje autor toru. Strony i odstępy dobiera objects.ts.
+ */
 export function automaticPlan(track: Track): TrackPlan {
-  const n = Math.round(track.length / 250);
-  const each = track.length / n;
-  const zones = brakingZones(track);
-  const before = (m: number, side: (inside: number) => number): Place[] =>
-    zones.map((z) => ({ s: mod(z.turnIn - m, track.length), side: side(z.inside) as Side }));
+  const { length } = track;
+  const n = Math.max(4, Math.round(length / 250));
+  const each = length / n;
+  const zones = zonesOf(track);
+  const heavy = heavyZones(track);
+  const at = (s: number, side: number): Place => ({ s: mod(s, length), side: side as Side });
+  const around = (m: number, side: (inside: number) => number, list = zones): Place[] =>
+    list.map((z) => at(z.turnIn + m, side(z.inside)));
+  // siatka stoi tam, gdzie auto może wypaść najszybciej: po zewnętrznej mocnych hamowań i wzdłuż prostej startowej
+  const guard = (from: number, to: number, side: number): Array<readonly [number, number, Side]> => {
+    const a = mod(from, length);
+    const b = a + (to - from);
+    return b <= length
+      ? [[a, b, side as Side]]
+      : [
+          [a, length, side as Side],
+          [0, b - length, side as Side],
+        ];
+  };
   return {
-    lights: Array.from({ length: n }, (_, k) => ({ s: (k + 0.5) * each, side: k % 2 ? 1 : -1 })),
-    posts: Array.from({ length: n }, (_, k) => ({ name: `${k + 1}`, s: k * each + 60, side: k % 2 ? -1 : 1 })),
-    screens: [{ s: track.length - 14, side: -1 as const, width: 9 }].concat(
-      before(190, () => -1).map((p) => ({ s: p.s, side: -1 as const, width: 8 })),
+    lights: Array.from({ length: n }, (_, k) => at((k + 0.5) * each, k % 2 ? 1 : -1)),
+    posts: Array.from({ length: n }, (_, k) => ({ name: `${k + 1}`, ...at(k * each + 60, k % 2 ? -1 : 1) })),
+    screens: [at(-14, -1), ...around(-190, () => -1)].map((p, i) => ({ ...p, width: i ? 8 : 9 })),
+    cameras: around(40, (inside) => -inside),
+    photographers: around(15, (inside) => -inside),
+    vehicles: around(
+      55,
+      (inside) => -inside,
+      heavy.filter((_, i) => i % 2 === 0),
     ),
-    cameras: before(-40, (inside) => -inside),
-    photographers: before(-15, (inside) => -inside),
-    vehicles: [],
-    gates: [],
-    clocks: [],
+    gates: heavy.map((z) => at(z.exit + 120, z.inside)),
+    clocks: [at(-130, -1)],
     towers: [{ s: 22, side: -1 }],
     escapes: [],
-    fences: [],
+    fences: [...guard(-300, 60, -1), ...heavy.flatMap((z) => guard(z.turnIn - 60, z.apex + 40, -z.inside))],
     tunnel: null,
-    far: [],
+    far: heavy.flatMap((z, i) => (z.turnIn - z.brake >= LONG_BRAKING ? [i] : [])),
     off: [],
     fix: {},
+    automatic: true,
   };
 }
 
-export const planFor = (track: Track): TrackPlan => PLANS[track.id] ?? automaticPlan(track);
-
-/** Miejsce po ręcznych poprawkach albo null, gdy obiekt jest wyłączony. */
-export function placed<P extends Place>(plan: TrackPlan, id: string, place: P): P | null {
-  return plan.off.includes(id) ? null : { ...place, ...plan.fix[id] };
-}
-
-/** Wolne miejsce wokół znaków, paneli, posterunków i ekranów. Drzewa tam nie rosną, a budynki się rozstępują. */
-export function clearings(track: Track): Array<readonly [number, Side, number]> {
-  const plan = planFor(track);
-  const of = (places: readonly Place[], radius: number): Array<readonly [number, Side, number]> =>
-    places.map((p) => [p.s, p.side, radius]);
-  const both = track.drs
-    .flatMap((z) => [z.detection, z.activation])
-    .flatMap((s) => [-1, 1].map((side) => ({ s, side: side as Side })));
-  return [
-    ...of([...distanceBoards(track), ...both, ...plan.lights], 12),
-    // miejsca po ręcznych poprawkach, także gdy zmieniła się tylko strona toru
-    ...Object.entries(plan.fix).flatMap(([id, { s, side }]) => {
-      const at = s ?? Number(id.split('-').at(-1));
-      return side || s ? [[at, side ?? -1, 12] as const] : [];
-    }),
-    ...of([...plan.posts, ...plan.cameras, ...plan.photographers, ...plan.clocks, ...plan.vehicles], 9),
-    ...of([...plan.screens, ...plan.towers], 16),
-  ];
+export function planFor(track: Track): TrackPlan {
+  const own = PLANS[track.id] ?? automaticPlan;
+  return typeof own === 'function' ? own(track) : own;
 }
