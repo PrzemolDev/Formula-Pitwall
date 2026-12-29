@@ -4,9 +4,9 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { codeId, ROOT } from './env.ts';
+import { codeId, PRIVATE, ROOT } from './env.ts';
 import { loadCameras, type Graphics } from './picture.ts';
-import { difference, readPng, shrink, sideBySide, writePng, type Picture } from './png.ts';
+import { difference, readPng, shrink, sideBySide, smallest, ssim, writePng, type Picture } from './png.ts';
 import type { Problem } from './race.ts';
 import type { Report } from './report.ts';
 import type { Scenario } from './scenario.ts';
@@ -23,19 +23,22 @@ interface Reference {
   readonly date: string;
   readonly why: string;
   readonly panels: readonly string[];
+  /** Czy na zdjęciu są nazwy z folderu prywatne/. Starsze wzorce nie mają tego pola i powstały z prywatnymi nazwami. */
+  readonly data?: Names;
 }
-type Index = Record<string, Reference>;
+export type Names = 'prywatne' | 'demonstracyjne';
+export type Index = Record<string, Reference>;
 
 /** Wzorce mają połowę boku zdjęcia: mniej miejsca, a uśrednienie gasi drobny szum na krawędziach. */
 const SCALE = 2;
 /** O tyle może się zmienić kolor punktu (0–255), zanim policzymy go jako inny. */
 const COLOUR = 12;
 /** Gdy ujęcie nie ma własnej tolerancji w kamery.json: procent zmienionych punktów. */
-const USUAL = 0.1;
+export const USUAL = 0.1;
 
-const folder = (g: Graphics, base = join(ROOT, 'wzorce-obrazu')): string =>
+export const folder = (g: Pick<Graphics, 'kind'>, base = join(ROOT, 'wzorce-obrazu')): string =>
   join(base, g.kind === 'programowy' ? 'programowy' : 'karta');
-const readIndex = (dir: string): Index =>
+export const readIndex = (dir: string): Index =>
   existsSync(join(dir, 'wzorce.json')) ? (JSON.parse(readFileSync(join(dir, 'wzorce.json'), 'utf8')) as Index) : {};
 
 /** Co jest nie tak z obrazem względem wzorca; pusta lista znaczy, że wszystko się zgadza. */
@@ -147,9 +150,121 @@ export function approve(
     const key = `${s.id}-${s.track}-${camera}`;
     writeFileSync(join(dir, `${key}.png`), writePng(shrink(readPng(file), SCALE)));
     const date = new Date().toISOString().slice(0, 10);
-    index[key] = { version, build, browser: graphics.browser, date, why, panels };
+    index[key] = {
+      version,
+      build,
+      browser: graphics.browser,
+      date,
+      why,
+      panels,
+      data: PRIVATE ? 'prywatne' : 'demonstracyjne',
+    };
   }
   const sorted = Object.fromEntries(Object.entries(index).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(join(dir, 'wzorce.json'), `${JSON.stringify(sorted, null, 2)}\n`);
   report.notes.push(`Zatwierdzone wzorce: ${s.id}, ${[...photos.keys()].join(', ')}. Powód: ${why}`);
 }
+
+/** Stan wzorców przed audytem: gotowy, brakujący albo zrobiony w innych warunkach, więc nieporównywalny. */
+export interface Stock {
+  readonly ready: readonly string[];
+  readonly missing: readonly string[];
+  readonly unfit: ReadonlyArray<{ readonly key: string; readonly why: string }>;
+  /** Nazwy, z którymi trzeba zbudować grę, żeby zdjęcia dało się porównać z gotowymi wzorcami. */
+  readonly names: Names | null;
+}
+export function stock(
+  wanted: readonly string[],
+  index: Index,
+  here: { readonly browser: string; readonly names: readonly Names[]; readonly exists: (key: string) => boolean },
+): Stock {
+  const [ready, missing, unfit]: [string[], string[], { key: string; why: string }[]] = [[], [], []];
+  // jedna budowa gry ma jedne nazwy, więc przy mieszanych wzorcach liczą się te, których jest więcej
+  const count = (n: Names): number => wanted.filter((k) => index[k] && (index[k].data ?? 'prywatne') === n).length;
+  const names = [...here.names].sort((a, b) => count(b) - count(a))[0] ?? null;
+  for (const key of wanted) {
+    const r = index[key];
+    if (!r || !here.exists(key)) {
+      missing.push(key);
+      continue;
+    }
+    const data = r.data ?? 'prywatne';
+    const why =
+      r.browser !== here.browser
+        ? `przeglądarka ${r.browser}, a tu jest ${here.browser}`
+        : !here.names.includes(data)
+          ? `na wzorcu są nazwy ${data}, a tu ich nie ma`
+          : data !== names
+            ? `na wzorcu są nazwy ${data}, a większość wzorców ma ${names}`
+            : '';
+    if (why) unfit.push({ key, why });
+    else ready.push(key);
+  }
+  return { ready, missing, unfit, names: ready.length ? names : null };
+}
+
+export interface Difference {
+  readonly percent: number;
+  readonly limit: number;
+  readonly where: string;
+  readonly ssim: number;
+  readonly worst: number;
+  /** Najmocniej zmieniony kwadrat 24 × 24 punkty zdjęcia: procent i miejsce. */
+  readonly small: { readonly percent: number; readonly x: number; readonly y: number; readonly count: number };
+  readonly problems: ReadonlyArray<{ readonly rule: string; readonly expected: string; readonly actual: string }>;
+  readonly map: Picture;
+}
+/** Tyle punktów małego kwadratu musi się zmienić, żeby uznać, że zniknął albo zmienił się drobny element. */
+export const SMALL = 25;
+/** Tyle procent powierzchni może łagodnie zmienić barwę, zanim ktoś ma na to spojrzeć. */
+export const TINT = 1;
+/**
+ * Łagodna zmiana barwy większej powierzchni. Tarka, która zmieniła odcień o kilka stopni, nie ma ani jednego punktu
+ * ponad tolerancją, ale cała przesunęła się w tę samą stronę. Wynik to procent pól, w których średni kolor się przesunął.
+ */
+export function tint(a: Picture, b: Picture, shift = 5, side = 12): { percent: number; most: number } {
+  const [columns, rows] = [Math.floor(a.width / side), Math.floor(a.height / side)];
+  const sums = new Int32Array(columns * rows * 3);
+  for (let y = 0; y < rows * side; y++)
+    for (let x = 0; x < columns * side; x++) {
+      const [i, t] = [(y * a.width + x) * 3, (Math.floor(y / side) * columns + Math.floor(x / side)) * 3];
+      for (let k = 0; k < 3; k++) sums[t + k]! += b.rgb[i + k]! - a.rgb[i + k]!;
+    }
+  let [count, most] = [0, 0];
+  for (let t = 0; t < sums.length; t += 3) {
+    const moved = Math.max(...[0, 1, 2].map((k) => Math.abs(sums[t + k]!))) / (side * side);
+    if (moved > shift) count++;
+    most = Math.max(most, moved);
+  }
+  return { percent: +((300 * count) / Math.max(1, sums.length)).toFixed(1), most: +most.toFixed(1) };
+}
+/**
+ * Porównanie dwóch zdjęć tą samą miarą, której używają wzorce, i dodatkowo kontrola drobnych elementów. Zdjęcia
+ * z audytu są pełnej wielkości, a zapisany wzorzec jest już pomniejszony.
+ */
+export function differ(
+  before: { readonly picture: Picture; readonly panels: readonly string[] },
+  now: { readonly picture: Picture; readonly panels: readonly string[] },
+  limit: number,
+): Difference {
+  const [a, b] = [before.picture, now.picture];
+  const { percent, where, map, problems } = judge(a, b, limit, { before: before.panels, now: now.panels });
+  const small = smallest(a, b);
+  const { mean, worst } = ssim(a, b);
+  const colour = tint(a, b);
+  const found = [...problems];
+  if (percent <= limit && small.percent >= SMALL)
+    found.push({
+      rule: 'drobny element',
+      expected: `najwyżej ${SMALL}% zmian w każdym małym polu`,
+      actual: `${small.percent}% w polu obok punktu ${small.x * SCALE}, ${small.y * SCALE}`,
+    });
+  if (!found.length && colour.percent > TINT)
+    found.push({
+      rule: 'łagodna zmiana barwy',
+      expected: `najwyżej ${TINT}% powierzchni`,
+      actual: `${colour.percent}% powierzchni, najmocniej o ${colour.most} z 255`,
+    });
+  return { percent, limit, where, ssim: mean, worst, small, problems: found, map };
+}
+export const half = (file: Buffer): Picture => shrink(readPng(file), SCALE);

@@ -94,9 +94,13 @@ export function testsFor(changed: readonly string[]): Map<string, Near> {
 
 /** Najbliższe zmianie testy, które mieszczą się w budżecie sekund. Reszta trafia do raportu jako niesprawdzona. */
 /** Najbliższy test uruchamiamy nawet trochę ponad budżet: bez niego szybki przebieg nic by nie mówił o tej zmianie. */
-export function withinBudget(tests: ReadonlyMap<string, Near>, budget: number): { run: string[]; left: string[] } {
+export function withinBudget(
+  tests: ReadonlyMap<string, Near>,
+  budget: number,
+  lasts = duration,
+): { run: string[]; left: string[] } {
   const cores = Math.max(1, cpus().length - 1);
-  const time = (f: string): number => duration(`vitest ${posix.basename(f)}`);
+  const time = (f: string): number => lasts(`vitest ${posix.basename(f)}`);
   const sorted = [...tests]
     .sort(([f, a], [g, b]) => a.depth - b.depth || b.names - a.names || time(f) - time(g))
     .map(([f]) => f);
@@ -236,10 +240,18 @@ export const inShort = (message: string): string => {
   return at ? `${text} (${at})` : text;
 };
 /** files: null oznacza komplet. Jeden przypadek w raporcie to jeden plik testów. */
-export async function vitest(report: Report, files: readonly string[] | null, limit = 1200): Promise<void> {
+export async function vitest(
+  report: Report,
+  files: readonly string[] | null,
+  limit = 1200,
+  /** Część kompletu, na przykład 2/6, taka sama jak w GitHub Actions. */
+  shard?: string,
+): Promise<void> {
   if (files && !files.length) return;
   const out = join(report.dir, 'vitest.json');
-  const args = [local('vitest/vitest.mjs'), 'run', ...(files ?? []), '--reporter=json', `--outputFile=${out}`];
+  // część idzie obok innych zadań audytu, więc bierze tylko dwa rdzenie
+  const part = shard ? [`--shard=${shard}`, '--maxWorkers=2'] : [];
+  const args = [local('vitest/vitest.mjs'), 'run', ...(files ?? []), ...part, '--reporter=json', `--outputFile=${out}`];
   const e = await launch(process.execPath, args, limit);
   const data = read<VitestReport | null>(out, null);
   if (!data) {

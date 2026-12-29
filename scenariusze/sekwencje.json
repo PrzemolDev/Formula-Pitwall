@@ -1,0 +1,80 @@
+[
+  {
+    "id": "tarka",
+    "about": "Koła i nadwozie na tarce: auto próbnie przesunięte, tylko na obrazie",
+    "track": "spielberg",
+    "scenario": "dzien-sucho",
+    "step": 2720,
+    "count": 6,
+    "every": 4,
+    "lateral": 6.9,
+    "camera": {
+      "follow": 1,
+      "turn": 180,
+      "tilt": 80,
+      "dist": 9,
+      "hud": false
+    }
+  },
+  {
+    "id": "zblizenie",
+    "about": "Przełączanie dokładności bolidu przy zbliżeniu kamery, czas stoi",
+    "track": "spielberg",
+    "scenario": "noc-sucho",
+    "step": 2400,
+    "count": 8,
+    "every": 0,
+    "distTo": 6,
+    "camera": {
+      "follow": 1,
+      "turn": 215,
+      "tilt": 72,
+      "dist": 90,
+      "hud": false
+    }
+  },
+  {
+    "id": "iskry",
+    "about": "Iskry spod podłogi w zagłębieniu prostej startowej, drugie okrążenie",
+    "track": "spielberg",
+    "scenario": "noc-sucho",
+    "step": 4757,
+    "count": 6,
+    "every": 2,
+    "camera": {
+      "follow": 1,
+      "turn": 30,
+      "tilt": 78,
+      "dist": 14,
+      "hud": false
+    }
+  },
+  {
+    "id": "caly-tor",
+    "about": "Widok całego toru i powrót do swojego auta",
+    "track": "monaco",
+    "scenario": "dzien-sucho",
+    "step": 2100,
+    "count": 6,
+    "every": 30,
+    "shots": ["own", "full", "full", "full", "own", "own"],
+    "camera": {
+      "follow": 0,
+      "hud": true
+    }
+  },
+  {
+    "id": "caly-tor",
+    "about": "Widok całego toru i powrót do swojego auta",
+    "track": "monaco",
+    "scenario": "noc-ulewa",
+    "step": 2100,
+    "count": 6,
+    "every": 30,
+    "shots": ["own", "full", "full", "full", "own", "own"],
+    "camera": {
+      "follow": 0,
+      "hud": true
+    }
+  }
+]

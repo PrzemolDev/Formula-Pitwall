@@ -11,13 +11,17 @@ import { MODEL_VERSION } from '../../src/sim/params.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 /** Pakiet na laptop: narzędzie w jednym pliku obok gotowej gry, bez źródeł i bez instalowania czegokolwiek. */
 export const PACKAGED = existsSync(join(here, 'gra.html'));
-export const ROOT = PACKAGED ? here : join(here, '../..');
+/** PITWALL_KOD: audyt sprawdza czystą kopię commita narzędziami z innego folderu. */
+export const ROOT = PACKAGED ? here : (process.env.PITWALL_KOD ?? join(here, '../..'));
 export const SCENARIOS = join(ROOT, 'scenariusze');
 /** Własny folder narzędzia: czasy prób i to, co ostatnio przeszło. Nie należy do źródeł. */
 export const CACHE = join(ROOT, '.testy');
 /** W paczce raporty leżą obok Testuj-Gre.cmd, a nie w folderze programu. */
 export const REPORTS = PACKAGED ? join(here, '../raporty') : join(ROOT, 'raporty');
 export const GAME_HTML = PACKAGED ? join(here, 'gra.html') : join(ROOT, 'dist-plik/index.html');
+
+/** Czy zbudowana tu gra ma nazwy z folderu prywatne/ (vite.prywatne.ts). */
+export const PRIVATE = !PACKAGED && process.env.PUBLICZNA !== '1' && existsSync(join(ROOT, 'prywatne'));
 
 const SKIP = new Set([
   'node_modules',

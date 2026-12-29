@@ -166,19 +166,20 @@ describe('raport', () => {
 });
 
 describe('wybór testów po zmianie', () => {
+  /** Czasy na stałe, bo zmierzone na tym komputerze zmieniają się z każdym przebiegiem. */
+  const lasts = (key: string): number => (key.endsWith('uszkodzenia.test.ts') ? 8 : 5);
   it('błąd testu to treść i miejsce, bez stosu', () => {
     const stack =
       'AssertionError: jest 1, ma być 2\n    at C:\\gra\\tests\\state.test.ts:12:4\n    at vitest/run.js:1:1';
     expect(inShort(stack)).toBe('AssertionError: jest 1, ma być 2 (tests/state.test.ts:12)');
   });
   it('zmiana uszkodzeń uruchamia ich testy, a niewybrane są wymienione', () => {
-    const { run, left } = withinBudget(testsFor(['src/sim/damage.ts']), 12);
+    const { run, left } = withinBudget(testsFor(['src/sim/damage.ts']), 12, lasts);
     expect(run).toContain('tests/uszkodzenia.test.ts');
     expect(left.length).toBeGreaterThan(0);
   });
   it('najbliższy test idzie także wtedy, gdy sam nie mieści się w budżecie', () => {
-    // 4 s budżetu to mniej niż trwa uszkodzenia.test.ts
-    expect(withinBudget(testsFor(['src/sim/damage.ts']), 4).run).toContain('tests/uszkodzenia.test.ts');
+    expect(withinBudget(testsFor(['src/sim/damage.ts']), 4, lasts).run).toContain('tests/uszkodzenia.test.ts');
   });
   it('plik bez reguły uruchamia wszystkie próby w przeglądarce', () => {
     expect(trials().length).toBeGreaterThan(20);

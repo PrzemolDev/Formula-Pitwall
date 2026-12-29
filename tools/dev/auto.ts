@@ -26,7 +26,7 @@ import { zipFolders } from './zip.ts';
 import * as visual from './visual.ts';
 
 // ---- argumenty ----
-const FLAGS = new Set(['obraz', 'okno', 'zmienione', 'wszystko', 'zip', 'bez-pytan', 'pomoc']);
+const FLAGS = new Set(['obraz', 'okno', 'zmienione', 'wszystko', 'zip', 'bez-pytan', 'pomoc', 'ruch', 'kazda-klatka']);
 const VALUES = new Set([
   ...[
     'track',
@@ -43,7 +43,7 @@ const VALUES = new Set([
     'rozmiar',
     'minuty',
   ],
-  ...['expect', 'size', 'jakosc', 'krok', 'zapisz', 'wzorzec'],
+  ...['expect', 'size', 'jakosc', 'krok', 'zapisz', 'wzorzec', 'czesc', 'shard', 'klatki'],
   ...Object.keys(DEFAULT_SETUP),
   ...['timeOfDay', 'weather', 'scenario'],
 ]);
@@ -364,31 +364,50 @@ async function standard(report: Report, args: Args): Promise<void> {
   await visual.agreement(report, byId(['krotki-monako'])[0]!, 3600);
 }
 
+/**
+ * Części test-full. Razem dają cały zestaw, a osobno pozwalają audytowi rozdać je kilku procesom naraz, więc zakres
+ * jest z definicji ten sam. Nowa próba w test-full to nowa pozycja albo dopisek w istniejącej.
+ */
+const PARTS: Readonly<Record<string, (r: Report, a: Args) => Promise<unknown>>> = {
+  typy: suites.types,
+  testy: (r, a) => suites.vitest(r, null, 1200, a.values.get('shard')),
+  scenariusze: async (r, a) => {
+    const list = loadScenarios(SCENARIOS);
+    const tasks = list.map((scenario) => ({ scenario, seed: scenario.seed }));
+    const first = await races(r, tasks, a);
+    sameAsCloud(r, first);
+    await repeatable(r, first, list, a);
+  },
+  seria: (r, a) => series(r, a, 100),
+  okno: async (r) => {
+    await Promise.all([
+      visual.agreement(r, byId(['krotki-wyscig'])[0]!),
+      visual.agreement(r, byId(['krotki-monako'])[0]!),
+      visual.menu(r),
+    ]);
+    await visual.menu(r, { timeOfDay: 'night', weather: 'rain' }, false);
+  },
+  pogoda: weather,
+  karta: (r) => visual.realGraphics(r, byId(['krotki-wyscig'])[0]!),
+  bandy: suites.barriers,
+};
+const ONLY_IN_SOURCES = ['typy', 'testy', 'bandy'];
+
 async function full(report: Report, args: Args): Promise<void> {
+  const part = args.values.get('czesc');
+  if (part !== undefined) {
+    const run = PARTS[part];
+    if (!run) throw new Wrong(`Nie ma części „${part}”. Są: ${Object.keys(PARTS).join(', ')}`);
+    if (!PACKAGED && !['typy', 'testy', 'scenariusze', 'seria'].includes(part)) await suites.build(report);
+    return void (await run(report, args));
+  }
   if (!PACKAGED) {
     await suites.types(report);
     await suites.build(report);
-    await suites.vitest(report, null);
   }
-  const list = loadScenarios(SCENARIOS);
-  const first = await races(
-    report,
-    list.map((scenario) => ({ scenario, seed: scenario.seed })),
-    args,
-  );
-  sameAsCloud(report, first);
-  await repeatable(report, first, list, args);
-  await series(report, args, 100);
-  await Promise.all([
-    visual.agreement(report, byId(['krotki-wyscig'])[0]!),
-    visual.agreement(report, byId(['krotki-monako'])[0]!),
-    visual.menu(report),
-  ]);
-  await visual.menu(report, { timeOfDay: 'night', weather: 'rain' }, false);
-  await weather(report, args);
-  await visual.realGraphics(report, byId(['krotki-wyscig'])[0]!);
+  for (const [name, run] of Object.entries(PARTS))
+    if (name !== 'typy' && !(PACKAGED && ONLY_IN_SOURCES.includes(name))) await run(report, args);
   if (PACKAGED) return;
-  await suites.barriers(report);
   const changed = suites.changedSince('full');
   const wanted = args.flags.has('wszystko') ? suites.trials() : suites.trialsFor(changed ?? []);
   if (args.flags.has('wszystko')) {
@@ -603,7 +622,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     about: 'scenariusze po nazwie, na przykład scenariusz safety-car; --expect events.pass.min=3 zmienia oczekiwanie',
     run: async (r, a) => {
       if (!a.words[1]) throw new Wrong('Podaj nazwę scenariusza. Lista: npm run auto -- lista');
-      const list = byId(a.words.slice(1));
+      const track = a.values.get('track');
+      const list = byId(a.words.slice(1)).map((s) => (track ? { ...s, track } : s));
       await races(
         r,
         list.map((s) => ({ scenario: s, seed: whole(a, 'seed', s.seed), expect: expectations(a) })),
@@ -641,9 +661,21 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     about: 'zrzuty ze scenariusza: zdjecia krotki-monako --camera opona,asfalt --size 1920x1080 --jakosc high',
     run: async (r, a) => {
       if (!PACKAGED) await suites.build(r);
+      const track = a.values.get('track');
       for (const s of byId(a.words[1] ? a.words.slice(1) : ['krotki-wyscig']))
-        await visual.photos(r, s, { cameras: a.values.get('camera')?.split(','), ...photoSize(a) });
+        await visual.photos(r, track ? { ...s, track } : s, {
+          ...{
+            cameras: a.values.get('camera')?.split(','),
+            series: whole(a, 'klatki', 0),
+            motion: a.flags.has('ruch'),
+          },
+          ...{ drawAll: a.flags.has('kazda-klatka'), ...photoSize(a) },
+        });
     },
+  },
+  zbuduj: {
+    about: 'sama gra w jednym pliku; gotowej wersji nie buduje drugi raz',
+    run: async (r) => void (await suites.build(r)),
   },
   pogoda: {
     about: 'dzień i noc × sucho i ulewa: dane, zdjęcia i plansze 2 × 2; --track monaco',
@@ -730,7 +762,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     },
   },
 };
-const ONLY_SOURCES = ['przegladarka', 'siec'];
+const ONLY_SOURCES = ['przegladarka', 'siec', 'zbuduj'];
 
 const help = (): string =>
   [
@@ -841,7 +873,8 @@ async function main(): Promise<number> {
     'quick' | 'standard' | 'full' | undefined;
   // zestaw niepełny z powodu braku karty albo pogody potwierdza kod, ale nie obraz
   const codeFine = !report.cases.some((c) => c.status === 'FAIL' || c.status === 'ERROR');
-  if (level && codeFine && !interrupted && !PACKAGED) suites.markGreen(level, files);
+  // sama część zestawu niczego o całości nie mówi
+  if (level && codeFine && !interrupted && !PACKAGED && !args.values.has('czesc')) suites.markGreen(level, files);
   prune(out, (dir) => {
     try {
       return (JSON.parse(readFileSync(join(dir, 'raport.json'), 'utf8')) as ReportData).verdict;

@@ -246,8 +246,9 @@ describe('zderzenia: całe wyścigi', () => {
     expect(race.cars.every((c) => c.finishTime !== null)).toBe(true);
   };
 
-  it('cztery auta: nikt na nikogo nie nachodzi i wszyscy dojeżdżają', () => {
-    for (let k = 0; k < 12; k++) check(randomRace(4, k), `wyścig ${k}`);
+  // po trzy wyścigi na próbę, bo wszystkie naraz nie mieszczą się w limicie czasu na obciążonym komputerze
+  it.each([0, 3, 6, 9])('cztery auta: nikt na nikogo nie nachodzi i wszyscy dojeżdżają (wyścigi od %i)', (first) => {
+    for (let k = first; k < first + 3; k++) check(randomRace(4, k), `wyścig ${k}`);
   });
   it('dziesięć aut w ścisku: nikt na nikogo nie nachodzi i wszyscy dojeżdżają', () => {
     for (let k = 0; k < 3; k++) check(randomRace(10, k), `wyścig ${k}`);
