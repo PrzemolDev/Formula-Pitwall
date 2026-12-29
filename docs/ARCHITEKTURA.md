@@ -181,9 +181,10 @@ Aby dodać tor:
 
 1. podaj dane w `track.ts`, dane otoczenia w `city` i ustawienia w `path.ts`,
 2. zrób aleję serwisową: `node --experimental-strip-types tools/aleje.ts <folder z danymi>`,
-3. dopisz plan znaków, paneli i ekranów w `trackside/places.ts` (bez niego powstaje automatyczny),
-4. uruchom `npm run build:plik`, potem `npm run bariery`,
-5. uruchom `npm run czysty-tor -- <id>`. Program przegląda narysowaną scenę i wypisuje wszystko, co stoi nad jezdnią, nad aleją albo przed bandą, oraz miejsca, w których auta jechałyby na innej wysokości niż nawierzchnia.
+3. znaki, panele i ekrany powstają same; prawdziwe miejsca z mapy dopisz w `trackside/places.ts` według `docs/OTOCZENIE-TORU.md`,
+4. uruchom `npm run otoczenie -- <id>`: spis obiektów, pominięte z powodem i miejsca do ręcznej poprawki,
+5. uruchom `npm run build:plik`, potem `npm run bariery`,
+6. uruchom `npm run czysty-tor -- <id>`. Program przegląda narysowaną scenę i wypisuje wszystko, co stoi nad jezdnią, nad aleją albo przed bandą, oraz miejsca, w których auta jechałyby na innej wysokości niż nawierzchnia.
 
 ## Bandy
 
@@ -203,6 +204,10 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - `prepare()` w `src/render/view.ts` rysuje raz, jeszcze przy wczytywaniu toru, wszystko, co pojawia się dopiero w trakcie wyścigu. Nowy rodzaj obiektu trzeba tam dopisać, inaczej obraz stanie przy jego pierwszym pokazaniu.
 - `src/render/scene/contact.ts` rysuje cień styku pod autem z gotowej mapy (`cien.png`, robi ją `tools/cien-kontaktowy.py` z modelu). Rysuje się po rozmyciu ruchu, razem z autem, a zdjęte koło nie zostawia cienia. W ulewie rysuje się wcześniej, pod mgłą wodną, a dym na sucho później, bo oba mają go zasłaniać. Zacienianie całego obrazu (GTAO) zostało sprawdzone i odrzucone: rysowało całą scenę drugi raz i zostawiało obwódki na malowaniach leżących na asfalcie.
 - `src/render/scene/wear.ts` trzyma ślady wyścigu na jezdni: gumę, kulki gumy i ziemię z pobocza. To jedna mapa 2048 na 32 pola na całe okrążenie, więc pamięć nie rośnie z długością wyścigu. Auto dopisuje rzędy, które właśnie minęło, dlatego wynik nie zależy od liczby klatek. Po skoku w czasie albo dołączeniu w trakcie brakujące okrążenia liczą się linią jazdy. Mapa trafia na kartę graficzną najwyżej dwa razy na sekundę, a oba shadery jezdni nakładają ją pod białymi liniami. Symulacja o niej nie wie.
+- `src/render/trackside/objects.ts` układa jeden spis wszystkiego, co stoi przy torze, już po ręcznych poprawkach. Korzystają z niego rysowanie, wolne miejsca w drzewach i budynkach oraz kontrola (`check.ts`), więc obiekt nie może stać gdzie indziej, niż myśli reszta. Zasady i instrukcja dla nowego toru są w `docs/OTOCZENIE-TORU.md`.
+- `src/render/trackside/barriers.ts` dokłada do narysowanych band spoiny, opony, uchwyty i słupy. Leży na nich, a nie zamiast nich, więc bandy w symulacji się nie zmieniają. Słupy i zastrzały stoją tylko w promieniu 130 m od kamery.
+- `src/render/scene/kerbs.ts` ma wspólny shader tarek: spoiny, żebra, wytarta farba i guma. Kształt i wysokość tarki zostają.
+- `src/render/trackside/live.ts` to próba obrazu z toru na telebimach, domyślnie wyłączona, bo dokłada rysowanie sceny.
 - `src/render/trackside/skids.ts` rysuje ślady kół, które się ślizgają (blokada, buksowanie, obrót). Zapas ma 1000 odcinków, a 120 najstarszych stopniowo blednie.
 - Cząstki mają stałe zapasy, więc koszt nie rośnie w walce ani w wypadku: dym (`smoke.ts`, 420), iskry (`sparks.ts`, 200), woda (`spray.ts`, 2600 i osobne 700 na krople spod kół) i uderzenia deszczu (`patter.ts`, 2200). Iskry, wodę i deszcz liczy karta graficzna, a procesor zapisuje cząstkę tylko raz. Auta dalej niż 320 m od środka obrazu nie zabierają miejsca bliższym. Na sucho uderzenia deszczu się nie rysują.
 - `src/render/floor.ts` mówi, kiedy podłoga trąca asfalt: w zagłębieniu drogi z prawdziwego profilu toru, na wysokiej tarce albo bez opony. Jedno zdarzenie to jeden snop i przerwa. Monza ma w danych płaską drogę, więc tam iskry daje tylko tarka i kontakt.
