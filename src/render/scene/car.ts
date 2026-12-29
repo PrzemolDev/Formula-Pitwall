@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Look } from '../../look/look.ts';
+import type { Suspension } from '../suspension.ts';
 import { WHEELS, type WheelMotion } from '../wheels.ts';
 import contactMap from './bolid/cien.png?url';
 import farModel from './bolid/far.glb?url';
@@ -31,6 +32,8 @@ const FILES: Readonly<Record<Detail, { model: string; zones: string; size: numbe
 
 /** Zero modelu leży w połowie rozstawu osi, a środek auta w grze w połowie długości. */
 const CENTRE = 0.24;
+/** Wysokość osi koła na modelu (m). */
+const HUB_HEIGHT = 0.354;
 /** Kąt otwartej klapy: podnosi się jej przednia krawędź. */
 const FLAP_OPEN = 0.5;
 /** Pęknięta opona: koło mniejsze o ścianę opony. */
@@ -135,6 +138,7 @@ const shadowMaterial = (): THREE.MeshBasicMaterial =>
 
 interface Body {
   readonly group: THREE.Group;
+  readonly chassis: THREE.Group;
   readonly paint: Material;
   readonly solid: THREE.Mesh;
   readonly lamps: THREE.Mesh;
@@ -208,10 +212,13 @@ export class Car {
   private build({ root, solid, lights }: Level): Body {
     const group = new THREE.Group();
     group.position.x = -CENTRE;
+    // nadwozie rusza się osobno, a koła zostają na asfalcie
+    const chassis = new THREE.Group();
+    group.add(chassis);
     const paint = materialOf(root.getObjectByName('Body')!).clone();
-    const put = (o: THREE.Object3D, material?: Material): THREE.Object3D => {
+    const put = (o: THREE.Object3D, material?: Material, into = chassis): THREE.Object3D => {
       if (material && isMesh(o)) o.material = material;
-      group.add(o);
+      into.add(o);
       return o;
     };
     /** Kopia węzła z dziećmi; bryły i tekstury zostają wspólne. */
@@ -226,7 +233,7 @@ export class Car {
     put(copy('Helmet'), this.helmet);
     put(copy('TCam'), this.camera);
     const flap = put(copy('RearWingFlap'), paint);
-    const hubs = HUB.map((n) => put(copy(n)));
+    const hubs = HUB.map((n) => put(copy(n), undefined, group));
     const wheels = WHEEL.map((n, i) => hubs[i]!.getObjectByName(n)!);
     wheels.forEach((w, i) => ((w as THREE.Mesh).material = this.tyres[i]!));
     for (const [i, n] of UPRIGHT.entries()) {
@@ -235,7 +242,7 @@ export class Car {
     }
     for (const w of [flap, ...wheels]) w.castShadow = true;
     this.g.add(group);
-    return { group, paint, solid: shell, lamps, scratches, flap, hubs, wheels };
+    return { group, chassis, paint, solid: shell, lamps, scratches, flap, hubs, wheels };
   }
 
   /** Dokładna albo lekka wersja. Wszystkie części leżą w obu tak samo. */
@@ -293,6 +300,17 @@ export class Car {
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
     this.contact.setSteer(steer);
+  }
+
+  /** Praca zawieszenia: uniesienie kół i ruch nadwozia względem asfaltu, siła 0..1. */
+  setRide(wheels: readonly number[], { y, pitch, roll }: Suspension['body'], level: number): void {
+    this.contact.setLift(wheels, level);
+    for (const d of DETAILS) {
+      const { chassis, hubs } = this.bodies[d];
+      chassis.position.y = y * level;
+      chassis.rotation.set(-roll * level, 0, pitch * level);
+      hubs.forEach((h, i) => (h.position.y = HUB_HEIGHT + wheels[i]! * level));
+    }
   }
 
   /** Zakłada koła z podanymi oponami; null zdejmuje koło podczas zmiany. */

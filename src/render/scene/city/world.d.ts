@@ -1,3 +1,4 @@
+import type { Kerbs } from '../kerbs.ts';
 import type * as THREE from 'three';
 import type { Flood, Mood } from '../mood.ts';
 
@@ -27,6 +28,7 @@ export interface City {
   readonly sun: THREE.DirectionalLight;
   readonly env: THREE.Texture;
   readonly floods: readonly Flood[];
+  kerbs: Kerbs;
   readonly tunnel: readonly [number, number] | null;
   dispose(): void;
 }

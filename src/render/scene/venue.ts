@@ -5,6 +5,7 @@ import { PIT } from '../../sim/pit/params.ts';
 import { mod, sample, type Track } from '../../sim/track.ts';
 import { inLane } from '../pit/where.ts';
 import { buildCity, clock, loadGround, reveal, type Ground } from './city/world.js';
+import type { Kerbs } from './kerbs.ts';
 import type { ScenePath } from './path.ts';
 import type { Flood, Mood } from './mood.ts';
 import { buildWorld } from './world.ts';
@@ -16,6 +17,7 @@ export interface World {
   envI: number;
   /** Reflektory przy torze; w dzień lista jest pusta. */
   floods: readonly Flood[];
+  kerbs: Kerbs;
   /** Początek i koniec tunelu (m od linii mety) albo null. */
   tunnel: readonly [number, number] | null;
   th: { exposure: number; fog: string; sunDir: [number, number, number] };
@@ -98,6 +100,7 @@ export function buildVenue(
     env: city.env,
     envI: city.th.envI,
     floods: city.floods,
+    kerbs: city.kerbs.along(matched, path.ds),
     tunnel: city.tunnel,
     th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir },
     line: city.line,

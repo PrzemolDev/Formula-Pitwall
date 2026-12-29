@@ -11,6 +11,7 @@ import { TEAMS } from '../teams.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './geo.ts';
 import { FX } from '../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from './mood.ts';
+import { Kerbs } from './kerbs.ts';
 import { HALF } from './path.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
@@ -766,6 +767,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
   }
 
   /* tarki */
+  const kerbs = new Kerbs(P.N, P.ds);
   {
     const g = new Geo(),
       kr = [new T.Color(th.kerb[0]), new T.Color(th.kerb[1])],
@@ -785,6 +787,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
           B = P.at(b, side * (HALF - 0.05), 0.03),
           C = P.at(b, side * (HALF + w), h),
           D = P.at(a, side * (HALF + w), h);
+        kerbs.add(i, seg, side, w, inn ? 1.1 : 0);
         /* farba ściera się nierówno, najmocniej przy samej jezdni */
         const worn = 0.74 + 0.26 * nz(A.x, A.z, 9),
           m1 = P.at(a, side * (HALF + 0.4), 0.05),
@@ -1344,6 +1347,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
     env: env.texture,
     envI: th.envI,
     floods,
+    kerbs,
     tunnel: null,
     heightAt,
     dispose() {

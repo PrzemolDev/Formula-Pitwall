@@ -10,6 +10,7 @@ export const EFFECTS = {
   walls: 'Przyciemnienie pod bandami i garażami',
   soft: 'Miękkość cieni zależna od światła',
   tone: 'Światło na ekranie: jasne i ciemne szczegóły, barwy',
+  ride: 'Praca zawieszenia i kół',
 } as const;
 
 export type Effect = keyof typeof EFFECTS;

@@ -7,6 +7,7 @@ import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { FX } from '../../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
+import { Kerbs } from '../kerbs.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
@@ -1362,6 +1363,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   }
 
   /* ---------- tarki ---------- */
+  const kerbs = new Kerbs(N, ds);
   {
     const g = new Geo(),
       kr = M.kerb.map((c) => new T.Color(c)),
@@ -1382,6 +1384,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         const h = half[i],
           w = Math.min(inn ? 1.5 : 1.25, EXT[sdQ(side)][i] - h - 0.3);
         if (w < 0.4) continue;
+        kerbs.add(i, seg, side, w, inn && M.kerb2 ? 1 : 0);
         const a = i * ds,
           b = a + seg * ds,
           c = kr[((i / seg) | 0) % 2],
@@ -2349,6 +2352,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     hemi,
     env: env.texture,
     floods,
+    kerbs,
     tunnel: tun ? [bend(tun[0]) + tun[1], bend(tun[2]) + tun[3]] : null,
     night,
     hB,
