@@ -18,7 +18,7 @@ import {
 } from '../tools/dev/audit.ts';
 import { exactRuns, proofFor, sameWork, TWINS, WORKFLOW, type Job, type Run } from '../tools/dev/ci.ts';
 import { differ, stock, type Index } from '../tools/dev/compare.ts';
-import { ROOT, sha as digest } from '../tools/dev/env.ts';
+import { namesPrint, ROOT, sha as digest } from '../tools/dev/env.ts';
 import { shotState, verdictFor } from '../tools/dev/obrazy.ts';
 import { smallest, ssim, type Picture } from '../tools/dev/png.ts';
 import type { ReportData } from '../tools/dev/report.ts';
@@ -317,5 +317,21 @@ describe('arkusz i raport', () => {
     expect(md).toContain('--zadania seria');
     expect(md).toContain('brakujące 60');
     expect(md).toContain('Najdłuższy etap: zadania');
+  });
+});
+
+describe('nazwy w zbudowanej grze', () => {
+  it('gra z innymi nazwami nie uchodzi za gotową', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'nazwy-'));
+    try {
+      writeFileSync(join(folder, 'ustawienia.json'), '{"a":1}');
+      const first = namesPrint(folder);
+      expect(first).not.toBe(namesPrint(null));
+      expect(namesPrint(folder)).toBe(first);
+      writeFileSync(join(folder, 'ustawienia.json'), '{"a":2}');
+      expect(namesPrint(folder)).not.toBe(first);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

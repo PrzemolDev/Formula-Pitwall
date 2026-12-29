@@ -55,6 +55,19 @@ export function prints(): Record<string, string> {
   );
 }
 
+/**
+ * Czym różni się gra z nazwami prywatnymi od demonstracyjnej. Odcisk kodu tego nie widzi, bo folder prywatne/ nie
+ * należy do źródeł, a bez tej różnicy gotowa gra z jednymi nazwami uchodziłaby za grę z drugimi.
+ */
+export function namesPrint(folder: string | null): string {
+  if (!folder) return 'demonstracyjne';
+  const files = ['ustawienia.json', ...filesIn(join(folder, 'glosy')).map((f) => `glosy/${f}`)].sort();
+  const parts = files
+    .filter((f) => existsSync(join(folder, f)))
+    .map((f) => `${f} ${sha(readFileSync(join(folder, f)))}`);
+  return `prywatne-${sha(parts.join('\n')).slice(0, 12)}`;
+}
+
 export interface CodeId {
   readonly version: string;
   readonly model: number;

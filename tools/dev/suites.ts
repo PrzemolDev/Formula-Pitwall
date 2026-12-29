@@ -9,7 +9,7 @@ import { connect } from 'node:net';
 import { cpus, platform } from 'node:os';
 import { join, posix } from 'node:path';
 import { killTree, track } from './browser.ts';
-import { CACHE, codeId, filesIn, prints, ROOT, sha } from './env.ts';
+import { CACHE, codeId, filesIn, namesPrint, PRIVATE, prints, ROOT, sha } from './env.ts';
 import type { Problem, Status } from './race.ts';
 import type { Case, Report } from './report.ts';
 
@@ -191,7 +191,8 @@ export async function build(report: Report, server = false): Promise<Case> {
   const now = codeId().build;
   const outputs = { plik: join(ROOT, 'dist-plik/index.html'), serwer: join(ROOT, 'dist-serwer/serwer.mjs') };
   const before = read<Record<string, string>>(join(CACHE, 'budowa.json'), {});
-  const mark = (path: string): string => (existsSync(path) ? `${now} ${sha(readFileSync(path))}` : '');
+  const names = namesPrint(PRIVATE ? join(ROOT, 'prywatne') : null);
+  const mark = (path: string): string => (existsSync(path) ? `${now} ${names} ${sha(readFileSync(path))}` : '');
   const wanted = (server ? ['plik', 'serwer'] : ['plik']) as (keyof typeof outputs)[];
   const missing = wanted.filter((k) => !before[k] || before[k] !== mark(outputs[k]));
   const all: Ended[] = [];
