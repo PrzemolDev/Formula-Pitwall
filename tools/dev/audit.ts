@@ -198,6 +198,8 @@ const picture = (track: string, scenario: string, base: boolean): Task => ({
   about: `${base ? 'wersja odniesienia: ' : ''}pięć ujęć i ruch`,
   args: ['zdjecia', scenario, '--track', track, '--ruch', ...(scenario.endsWith('ulewa') ? ['--klatki', '6'] : [])],
 });
+/** Zmierzone czasy części testów (s). Najdłuższe ruszają pierwsze, żeby na końcu nie czekać na jedną. */
+const TESTS = [40, 90, 100, 70, 125, 125];
 /** Pełny zakres: części test-full, dane pogodowe z pozostałych torów i zdjęcia trzech torów. */
 export function allTasks(): Task[] {
   const part = (name: string, about: string, cores: number, usual: number, more: Partial<Task> = {}): Task => ({
@@ -215,7 +217,7 @@ export function allTasks(): Task[] {
   return [
     part('typy', 'kontrola typów', 1, 8, { bench: 'badana' }),
     ...Array.from({ length: SHARDS }, (_, i) =>
-      part(`testy-${i + 1}`, `testy kodu, część ${i + 1} z ${SHARDS}`, 2, 90, {
+      part(`testy-${i + 1}`, `testy kodu, część ${i + 1} z ${SHARDS}`, 2, TESTS[i] ?? 90, {
         ...{ bench: 'badana', memory: 0.7, args: ['test-full', '--czesc', 'testy', '--shard', `${i + 1}/${SHARDS}`] },
       }),
     ),
@@ -489,7 +491,9 @@ async function main(): Promise<number> {
 
   // które zdjęcia mają gotowe wzorce, a które trzeba porównać z wersją odniesienia
   const has = (t: string, w: string): boolean => cameras.every((c) => found.ready.includes(`${w}-${t}-${c.id}`));
-  const tasks = chosen(allTasks(), values.get('zadania'));
+  // z kartą graficzną okno gry zajmuje mniej pamięci niż przy rysowaniu na procesorze
+  const light = (t: Task): Task => (probe.kind === 'sprzętowy' && t.bench === 'zdjecia' ? { ...t, memory: 0.7 } : t);
+  const tasks = chosen(allTasks(), values.get('zadania')).map(light);
   const shooting = tasks.filter((t) => t.bench === 'zdjecia');
   const compared = ready.base ? shooting.filter((t) => !has(...(t.id.split('/') as [string, string]))) : [];
   const all = [...tasks, ...compared.map((t) => picture(...(t.id.split('/') as [string, string]), true))];

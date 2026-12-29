@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "opis": "Pomiar końcowej weryfikacji przed i po, w chmurze",
+  "commit": "286ce32b6625f3612dde6d9f0ba0779df257ccc8",
+  "srodowisko": {
+    "system": "linux",
+    "rdzenie": 4,
+    "pamiecGB": 15,
+    "node": "v22.24.0",
+    "przegladarka": "HeadlessChrome/159.0.8154.112",
+    "renderer": "programowy"
+  },
+  "przed": {
+    "sekundy": 1349.6,
+    "przebiegi": 1,
+    "etapy": {
+      "klon": 1.2,
+      "npm ci": 1.9,
+      "obraz monza": 141.4,
+      "pogoda spielberg": 243.2,
+      "pogoda monaco": 262.2,
+      "test-full": 699.8
+    }
+  },
+  "po": {
+    "swiezePobranie": {
+      "sekundy": [307.4, 303.8, 293.6],
+      "mediana": 303.8,
+      "wykonane": 18,
+      "actions": 7,
+      "wznowione": 0,
+      "czekanieNaActions": 0
+    },
+    "powtorka": {
+      "sekundy": 15.9,
+      "wykonane": 0,
+      "actions": 7,
+      "wznowione": 18
+    },
+    "odZera": {
+      "sekundy": 575.4,
+      "wykonane": 25,
+      "actions": 0,
+      "wznowione": 0,
+      "etapy": {
+        "przygotowanie": 2,
+        "zadania": 561.2,
+        "porównanie obrazów": 6.1,
+        "arkusz": 5.8
+      },
+      "najdluzszeZadanie": {
+        "id": "testy-5",
+        "sekundy": 126.4
+      }
+    },
+    "pominiete": ["karta"]
+  },
+  "naraz": {
+    "monza, 4 zestawy": {
+      "1": 117.0,
+      "2": 72.7,
+      "3": 63.9,
+      "4": 52.9
+    },
+    "spielberg i monaco, 8 zestawów": {
+      "4": 128.0,
+      "6": 141.9,
+      "8": 127.3
+    },
+    "szczytPamieciMB": {
+      "1": 1673,
+      "2": 2631,
+      "3": 3401,
+      "4": 4413
+    }
+  },
+  "zdjeciaBezZbednychKlatek": {
+    "zestawPrzed": 58,
+    "zestawPo": 24,
+    "sprawdzoneObrazy": 30,
+    "identyczne": 27,
+    "najwiecejInnychPunktow": 44
+  },
+  "probyWykrywania": {
+    "brak wzorca": "wykryty",
+    "usunięty panel": "wykryty",
+    "zabity proces": "wykryty",
+    "przerwany audyt": "wznowiony",
+    "Actions dla innego commita": "odrzucone"
+  }
+}
