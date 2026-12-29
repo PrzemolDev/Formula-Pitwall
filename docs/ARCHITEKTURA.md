@@ -217,7 +217,15 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 
 ## Bolid i jego wygląd
 
-`src/render/scene/car.ts` wczytuje jeden model w dwóch wersjach, dokładnej i lekkiej, a wszystkie auta dzielą jego bryły. `livery.ts` maluje obraz nadwozia ze wzoru, kolorów i sponsorów, `tyre.ts` opony.
+`src/render/scene/car.ts` wczytuje jeden model w trzech wersjach, a wszystkie auta dzielą jego bryły. `livery.ts` maluje obraz nadwozia ze wzoru, kolorów i sponsorów, `tyre.ts` opony.
+
+| Wersja  | Trójkąty | Kiedy                                                                                   |
+| ------- | -------- | --------------------------------------------------------------------------------------- |
+| `far`   | 4 944    | bolid krótszy na ekranie niż 70 pikseli, wraca do wyścigowej od 80                      |
+| `race`  | 27 159   | zwykła jazda i zdjęcia bolidu w menu                                                    |
+| `close` | 66 531   | bolid oglądanego gracza dłuższy niż 520 pikseli, wraca do wyścigowej poniżej 450, garaż |
+
+Wersja `close` doczytuje się w tle i ma ją naraz tylko jedno auto, bo jej malowanie zajmuje na karcie ponad 20 MB. Na niskiej jakości nie powstaje. Felgę ze szprychami składa `rim.ts` z opony wersji wyścigowej; te same koła trzymają mechanicy, gdy kamera pokazuje postój. Przy szybkim obrocie szprych się nie rysuje, bo obraz felgi jest już rozmyty.
 
 Wygląd to zwykłe dane (`src/look/look.ts`), zapisywane w przeglądarce i wysyłane innym graczom. Te same reguły sprawdza serwer: obrazek musi być plikiem PNG do 512 pikseli i około 36 kB, zapisanym w danych. Adresy z internetu są odrzucane. Wygląd nie wchodzi do symulacji ani do sumy stanu.
 

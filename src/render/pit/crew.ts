@@ -62,6 +62,11 @@ function helmetShape(): THREE.BufferGeometry {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+export interface HeldWheels {
+  readonly front: THREE.BufferGeometry;
+  readonly rear: THREE.BufferGeometry;
+}
+
 export class CrewModels {
   readonly group = new THREE.Group();
   private readonly limbs: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -78,7 +83,7 @@ export class CrewModels {
   private readonly b = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
 
-  constructor(wheels: { readonly front: THREE.BufferGeometry; readonly rear: THREE.BufferGeometry }) {
+  constructor(wheels: HeldWheels) {
     const cloth = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ roughness: 0.82 });
     const many = <M extends THREE.Material>(
       g: THREE.BufferGeometry,
@@ -115,6 +120,11 @@ export class CrewModels {
     for (const c of ['S', 'M', 'H', 'W'] as const)
       for (const front of [true, false])
         this.tyres.set(c + front, many(front ? wheels.front : wheels.rear, tyreMaterial(TYRES[c]), CREWS * 4));
+  }
+
+  /** Koła w rękach mechaników: lekkie z daleka albo dokładne, gdy kamera pokazuje postój z bliska. */
+  holdWheels({ front, rear }: HeldWheels): void {
+    for (const [key, mesh] of this.tyres) mesh.geometry = key.endsWith('true') ? front : rear;
   }
 
   /** Ramiona ze światłami stoją przy każdym stanowisku na stałe. */

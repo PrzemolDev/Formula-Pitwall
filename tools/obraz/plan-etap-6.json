@@ -1,0 +1,109 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "przed": {
+      "close": 0
+    },
+    "po": {
+      "close": 1
+    }
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "monza",
+        "laps": 3
+      },
+      "shots": [
+        {
+          "id": "garaz",
+          "step": 60,
+          "drawn": 0.2,
+          "garage": {
+            "turn": -1.85,
+            "lift": 0.42,
+            "dist": 13.5
+          }
+        },
+        {
+          "id": "garaz-przod",
+          "step": 60,
+          "drawn": 0.2,
+          "garage": {
+            "turn": 0.4,
+            "lift": 0.45,
+            "dist": 7.5
+          }
+        },
+        {
+          "id": "garaz-tyl",
+          "step": 60,
+          "drawn": 0.2,
+          "garage": {
+            "turn": 2.55,
+            "lift": 0.35,
+            "dist": 7.5
+          }
+        },
+        {
+          "id": "garaz-kolo",
+          "step": 60,
+          "drawn": 0.2,
+          "garage": {
+            "turn": 1.3,
+            "lift": 0.15,
+            "dist": 7.5
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "laps": 3
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "shots": [
+        {
+          "id": "postoj",
+          "stopped": 1.2,
+          "drawn": 1
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "spielberg",
+        "laps": 10
+      },
+      "shots": [
+        {
+          "id": "najblizej",
+          "at": {
+            "lap": 2,
+            "s": 700
+          },
+          "drawn": 1.5,
+          "zoom": 0.55
+        },
+        {
+          "id": "kamera-gry",
+          "at": {
+            "lap": 2,
+            "s": 1500
+          },
+          "drawn": 1
+        }
+      ]
+    }
+  ]
+}

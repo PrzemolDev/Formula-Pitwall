@@ -11,6 +11,7 @@
 | Model bolidu                                                                 | „2026 Redbull RB22 3D Model”, autor Tyler_Dave, Sketchfab, wersja przerobiona i bez logo      | CC BY 4.0, opis niżej                                                |
 | Krój Archivo                                                                 | github.com/Omnibus-Type/Archivo, przez pakiet Fontsource                                      | SIL OFL 1.1                                                          |
 | Grafika 3D                                                                   | three.js 0.160                                                                                | MIT                                                                  |
+| Odczyt spakowanego modelu bolidu                                             | meshoptimizer (dekoder dołączony do three.js), Arseny Kapoulkine                              | MIT                                                                  |
 | Interfejs                                                                    | React 19                                                                                      | MIT                                                                  |
 | Połączenie sieciowe serwera                                                  | ws 8.23                                                                                       | MIT                                                                  |
 | Program uruchamiający serwer w paczce dla Windows (nie ma go w repozytorium) | Node.js 22.24.0, oficjalny plik z nodejs.org                                                  | MIT i licencje składników, pełna treść w `program\LICENCJA-NODE.txt` |
@@ -41,7 +42,7 @@ Drużyny, malowania, reklamy i rywale są fikcyjni. Trybuny i drzewa powstają w
 
 [„2026 Redbull RB22 3D Model”](https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383), autor Tyler_Dave, licencja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Zmiany w stosunku do oryginału: model uproszczony do dwóch wersji, podzielony na części, przemalowany, bez logotypów, z oponami narysowanymi przez kod gry. Pliki są w `src/render/scene/bolid`, a ich tekstury przygotowuje `tools/bolid-tekstury.py`.
+Zmiany w stosunku do oryginału: model uproszczony do trzech wersji, podzielony na części, przemalowany, bez logotypów, z oponami narysowanymi przez kod gry. Pliki są w `src/render/scene/bolid`, a ich tekstury przygotowuje `tools/bolid-tekstury.py`. Najdokładniejszą wersję pakuje program gltfpack 1.3 (MIT), którego nie ma ani w repozytorium, ani w grze.
 
 - `src/render/scene/bolid/cien.png` to cień podłogi i kół policzony z tego samego modelu przez `tools/cien-kontaktowy.py`. Obowiązuje dla niego ta sama licencja i ten sam podpis.
 - `src/render/safety-car/cien.png` powstał tak samo z modelu Safety Cara, który jest własny.

@@ -152,6 +152,9 @@ const smooth = (a: number, b: number, v: number): number => {
 /** Od tylu pikseli długości bolidu na ekranie wystarcza lekki model. Zapas chroni przed mruganiem na granicy. */
 const FAR_BELOW = 70;
 const RACE_ABOVE = 80;
+/** Od tylu pikseli długości oglądany bolid dostaje wersję na zbliżenia: w garażu, przy postoju i po przybliżeniu. */
+const CLOSE_ABOVE = 520;
+const CLOSE_BELOW = 450;
 const CAR_LENGTH = 5.4;
 /** Tyle efektów zostaje, gdy gracz wybierze ich mniej. */
 const SPARING = 0.4;
@@ -247,7 +250,11 @@ export class RaceView {
   private carScale = 1.12;
   private duel = { x: 0, z: 0 };
   private duelOf = '';
-  private detail: Detail = 'race';
+  private detail: Exclude<Detail, 'close'> = 'race';
+  /** Czy kamera jest tak blisko oglądanego auta, że widać różnicę między wersją wyścigową a dokładną. */
+  private closeUp = false;
+  /** Jedyne auto, które ma teraz wersję na zbliżenia. */
+  private watched: string | null = null;
   /** Oglądanie bolidu z bliska, gdy gracz wybiera jego wygląd. Hala powstaje przy pierwszym wejściu. */
   readonly showroom = new Showroom();
   private hall: Studio | null = null;
@@ -430,7 +437,7 @@ export class RaceView {
     this.safetyFilmed = accident !== null && accident === safetyCar;
     this.placeCars(poses, dt, raceDt, accident !== null, snap);
     this.placeSafetyCar(safetyCar, dt, snap);
-    if (this.cold) this.prepare(world);
+    if (this.cold) this.prepare(world, followed);
     const target = this.cameraTarget(poses, followed, dt, snap);
     let c = this.rig.update(target, this.free, this.size, dt, snap);
     this.ring.visible = true;
@@ -446,7 +453,7 @@ export class RaceView {
     else this.applyCamera(c);
     if (filmed || accident) this.ring.visible = false;
     this.placeCrews(poses, c);
-    this.chooseDetail(c);
+    this.chooseDetail(c, followed);
     this.trackside?.update(this.facts, c.dist, dt, {
       calm: this.still,
       screenEvery: QUALITY[this.quality].screens,
@@ -468,9 +475,10 @@ export class RaceView {
   /**
    * Karta graficzna przygotowuje program i bryłę dopiero przy pierwszym rysowaniu, a obraz na to czeka. Dlatego pierwsza
    * klatka nowego toru, jeszcze pod napisem o budowaniu, rysuje raz to, co zatrzymywało obraz w trakcie wyścigu: cały
-   * tor z góry, ekipy w alei, Safety Cara, wodę spod kół, dym i rozmycie. Dalsza część klatki ustawia wszystko od nowa.
+   * tor z góry, ekipy w alei, Safety Cara, bolid gracza w wersji na zbliżenia, wodę spod kół, dym i rozmycie. Dalsza
+   * część klatki ustawia wszystko od nowa.
    */
-  private prepare(world: World): void {
+  private prepare(world: World, followed: CarPose): void {
     this.cold = false;
     const c = this.rig.whole(this.free, this.size);
     this.applyCamera(c);
@@ -480,6 +488,7 @@ export class RaceView {
     const before = later.map((o) => o.visible);
     for (const o of later) o.visible = true;
     for (const { model } of this.cars.values()) model.show('far');
+    if (this.closeUps) this.showCloseUp(followed.id);
     if (this.safetyCar.g.visible) this.safetyCar.showAll();
     if (this.lane) this.crews.showAll(c, this.mood.rain);
     // wszystkie programy naraz: karta składa je równolegle, a nie po jednym na każdą nową rzecz
@@ -733,6 +742,7 @@ export class RaceView {
   /** Garaż: bolid w osobnej hali. Tor i wyścig zostają nietknięte. */
   renderStudio(id: string, dt: number): void {
     const model = this.inHall(id);
+    if (this.closeUps) this.showCloseUp(id);
     this.tags.classList.add('off');
     this.studio.render(model.g, this.showroom, this.size, this.free, dt);
   }
@@ -763,12 +773,34 @@ export class RaceView {
     return Math.round(([0, 14, 40, 80][level] ?? 14) * (this.sparing ? SPARING : 1));
   }
 
-  private chooseDetail(c: CameraState): void {
+  private get closeUps(): boolean {
+    return this.quality !== 'low' && FX.close.value >= 0.5;
+  }
+
+  private showCloseUp(id: string): void {
+    if (id !== this.watched && this.watched) this.cars.get(this.watched)?.model.leaveCloseUp();
+    this.watched = id;
+    this.cars.get(id)?.model.show('close');
+  }
+
+  private chooseDetail(c: CameraState, followed: CarPose): void {
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     const length = (CAR_LENGTH * this.carScale * pixels) / c.dist;
     if (length > RACE_ABOVE) this.detail = 'race';
     else if (length < FAR_BELOW) this.detail = 'far';
     for (const { model } of this.cars.values()) model.show(this.detail);
+    const own = this.cars.get(followed.id);
+    if (own) {
+      const { position, scale } = own.model.g;
+      const { fov } = this.camera;
+      const tall = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((fov * Math.PI) / 360);
+      const seen = (CAR_LENGTH * scale.x * tall) / this.camera.position.distanceTo(position);
+      if (seen > CLOSE_ABOVE) this.closeUp = true;
+      else if (seen < CLOSE_BELOW) this.closeUp = false;
+      const near = this.closeUp && this.closeUps;
+      if (near) this.showCloseUp(followed.id);
+      this.crews.holdWheels((near && this.assets.closeWheels) || this.assets.wheels);
+    }
     // zaparkowany i daleko od środka obrazu wystarcza lekki
     const { x, z } = this.safetyCar.g.position;
     this.safetyCar.show(Math.hypot(x - c.x, z - c.z) > 250 ? 'far' : this.detail);

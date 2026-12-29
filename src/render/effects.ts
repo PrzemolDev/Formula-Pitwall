@@ -13,6 +13,7 @@ export const EFFECTS = {
   ride: 'Praca zawieszenia i kół',
   wear: 'Guma, brud i ślady opon na jezdni',
   bits: 'Dym, iskry i krople',
+  close: 'Dokładny bolid z bliska',
 } as const;
 
 export type Effect = keyof typeof EFFECTS;
