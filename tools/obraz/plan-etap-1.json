@@ -1,0 +1,197 @@
+{
+  "variants": {
+    "przed": {
+      "contact": 0,
+      "walls": 0,
+      "soft": 0
+    },
+    "po": {
+      "contact": 1,
+      "walls": 1,
+      "soft": 1
+    }
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "day",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "dzien-start",
+          "step": 280,
+          "camera": {
+            "follow": 1,
+            "ahead": 2,
+            "side": 0,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 22
+          }
+        },
+        {
+          "id": "dzien-prosta",
+          "step": 1700,
+          "camera": {
+            "follow": 2,
+            "ahead": 0,
+            "side": 0,
+            "turn": 60,
+            "tilt": 60,
+            "dist": 16
+          }
+        },
+        {
+          "id": "dzien-gra",
+          "step": 1800
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "night",
+        "weather": "rain"
+      },
+      "shots": [
+        {
+          "id": "nocdeszcz-bok",
+          "step": 1700,
+          "camera": {
+            "follow": 2,
+            "ahead": 0,
+            "side": 0,
+            "turn": 60,
+            "tilt": 60,
+            "dist": 16
+          }
+        },
+        {
+          "id": "nocdeszcz-gra",
+          "step": 1800
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "day",
+        "weather": "dry",
+        "laps": 3
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "shots": [
+        {
+          "id": "tarka-monza-dzien",
+          "step": 1310,
+          "camera": {
+            "follow": 1,
+            "ahead": 0,
+            "side": 0,
+            "turn": 200,
+            "tilt": 62,
+            "dist": 14
+          }
+        },
+        {
+          "id": "boksy-monza-dzien",
+          "stopped": 1.2,
+          "camera": {
+            "follow": 4,
+            "ahead": 0,
+            "side": 0,
+            "turn": 150,
+            "tilt": 60,
+            "dist": 17
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monaco",
+        "timeOfDay": "day",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "bandy-monako-dzien",
+          "step": 2400,
+          "camera": {
+            "follow": 2,
+            "turn": 40,
+            "tilt": 55,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monako-gra-dzien",
+          "step": 2700
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "spielberg",
+        "timeOfDay": "day",
+        "weather": "rain"
+      },
+      "shots": [
+        {
+          "id": "spielberg-deszcz",
+          "step": 2200,
+          "camera": {
+            "follow": 2,
+            "turn": 40,
+            "tilt": 62,
+            "dist": 22
+          }
+        },
+        {
+          "id": "spielberg-gra-deszcz",
+          "step": 2500
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "night",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "noc-start",
+          "step": 280,
+          "camera": {
+            "follow": 1,
+            "ahead": 2,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 22
+          }
+        },
+        {
+          "id": "noc-bok",
+          "step": 1700,
+          "camera": {
+            "follow": 2,
+            "turn": 62,
+            "tilt": 64,
+            "dist": 13
+          }
+        }
+      ]
+    }
+  ]
+}

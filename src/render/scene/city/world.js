@@ -5,7 +5,8 @@ import { along, pitLane } from '../../../sim/pit/lane.ts';
 import { PIT } from '../../../sim/pit/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
-import { MOOD, MOOD_GLSL, soaked } from '../mood.ts';
+import { FX } from '../../effects.ts';
+import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
@@ -130,9 +131,10 @@ const U = {
   cFog: { value: new T.Color() },
   ...MOOD,
   uCar: { value: new T.Vector4(0, 0, 0, 0) },
+  uFoot: FX.walls,
 };
 const GLSL = `
-    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
+    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
     ${MOOD_GLSL}
@@ -243,6 +245,8 @@ const VERGE = `
     float st=step(.5,fract((ad*.7+s)/16.))*smoothstep(.35,.7,vR.w)*step(H+2.,ad)*(1.-uStreet); pc=mix(pc,cStripe*(.7+.5*f.r)*mix(1.,.8,uNight),st*.34);
     c=mix(c,pc*mix(1.,pool(s,ad),smoothstep(40.,16.,ad)),pv);
     gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)); ${soaked('sw*pv')}
+    /* pod bandą asfalt i trawa widzą mniej nieba: ciemny pas przy samej podstawie i lekki kawałek dalej */
+    float gap=abs(ad-bd); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=tunnel(s,ad); diffuseColor.rgb=c;`;
 const WCOL =
   'vec3 a=texture2D(uN,vW.xz*.011+uTime*.004).rgb,b=texture2D(uN,vW.xz*.0021).rgb; vec2 mb=clamp((vW.xz-uOB.xy)/uOB.zw,.002,.998); vec4 mk=texture2D(uMA,mb); vec3 wc=cWater*(.78+.44*b.b)*(.9+.2*a.g)*mix(1.,.6,uNight);';
@@ -2325,7 +2329,8 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.08;
   // siła cienia, patrz mood.ts
-  sun.shadow.radius = mood.rain ? (night ? 0.4 : 0.35) : night > 0.9 ? 0.55 : 1;
+  sun.userData.shade = mood.rain ? (night ? 0.4 : 0.35) : night > 0.9 ? 0.55 : 1;
+  sun.shadow.radius = shadowOf(sun.userData.shade);
   G.add(sun, sun.target, hemi);
   const env = makeEnv(renderer, th);
   disp.push(env);

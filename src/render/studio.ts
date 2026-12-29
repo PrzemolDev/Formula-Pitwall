@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FOV, type Rect } from './camera.ts';
 import { canvasTex } from './scene/geo.ts';
-import { MOOD } from './scene/mood.ts';
+import { MOOD, shadowOf } from './scene/mood.ts';
 import { makeEnv } from './scene/world.ts';
 import type { Showroom } from './showroom.ts';
 
@@ -95,7 +95,7 @@ export class Studio {
     box.far = 40;
     this.sun.shadow.normalBias = 0.02;
     // w tej grze promień cienia to jego siła, patrz mood.ts
-    this.sun.shadow.radius = 0.85;
+    this.sun.shadow.radius = shadowOf(0.85);
     this.env = makeEnv(renderer, 'studio') as THREE.WebGLRenderTarget;
     this.scene.environment = this.env.texture;
     this.scene.background = new THREE.Color('#131416');

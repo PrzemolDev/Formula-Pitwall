@@ -94,6 +94,10 @@ Wzorce leżą tylko na komputerze, na którym je zatwierdzono: Git ich nie wysy�
 - Zmiana jazdy też zmienia obraz, bo auta stoją wtedy w innych miejscach. To nie jest usterka grafiki, tylko powód do nowych wzorców.
 - Karta graficzna rysuje inaczej niż procesor, więc ma osobny folder `karta`. Na razie jest pusty.
 
+## Obraz przed zmianą i po niej
+
+`node --experimental-strip-types tools/obraz/ujecia.ts <gra.html> <plan.json> <folder>` robi zdjęcia tej samej chwili wyścigu z różną siłą dodatków graficznych. Plan, na przykład `tools/obraz/plan-etap-1.json`, podaje tor, pogodę, krok wyścigu i kamerę. Obok zdjęć powstaje `ujecia.json` z kamerą, krokiem, rozdzielczością i kosztem klatki. Ułożenie `poses` zmienia tylko obraz, na przykład stawia auto kołem na tarce, więc takie zdjęcie nie jest chwilą z wyścigu.
+
 ## Zgłoszenie błędu z gry (F8)
 
 F8 w grze zapamiętuje obraz i stan z tej chwili, a potem pokazuje pole opisu. Ten sam przycisk jest w oknie F2 i w ustawieniach. Plik `BugReport-<data>.zip` trafia do folderu Pobrane i nic nie jest wysyłane. Przeglądarka nie pozwala grze otworzyć folderu na dysku, więc okno podpowiada Ctrl+J.

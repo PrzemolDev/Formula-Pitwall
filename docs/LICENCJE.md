@@ -43,6 +43,8 @@ Drużyny, malowania, reklamy i rywale są fikcyjni. Trybuny i drzewa powstają w
 
 Zmiany w stosunku do oryginału: model uproszczony do dwóch wersji, podzielony na części, przemalowany, bez logotypów, z oponami narysowanymi przez kod gry. Pliki są w `src/render/scene/bolid`, a ich tekstury przygotowuje `tools/bolid-tekstury.py`.
 
+- `src/render/scene/bolid/cien.png` to cień podłogi i kół policzony z tego samego modelu przez `tools/cien-kontaktowy.py`. Obowiązuje dla niego ta sama licencja i ten sam podpis.
+- `src/render/safety-car/cien.png` powstał tak samo z modelu Safety Cara, który jest własny.
 - Model został rozpoznany po nazwie pliku i liczbie trójkątów. Licencja jest podana na jego stronie.
 - Licencja modelu nie obejmuje znaków towarowych. Red Bull i inne nazwy należą do ich właścicieli, a gra nie jest z nimi związana.
 - Jeśli masz prawa do tego modelu i chcesz jego usunięcia, zgłoś to w zakładce Issues.

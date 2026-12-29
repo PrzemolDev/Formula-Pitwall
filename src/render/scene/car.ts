@@ -8,11 +8,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Look } from '../../look/look.ts';
-import type { WheelMotion } from '../wheels.ts';
+import { WHEELS, type WheelMotion } from '../wheels.ts';
+import contactMap from './bolid/cien.png?url';
 import farModel from './bolid/far.glb?url';
 import farZones from './bolid/far-strefy.jpg?url';
 import raceModel from './bolid/race.glb?url';
 import raceZones from './bolid/race-strefy.jpg?url';
+import { ContactShadow, loadContact, mixShadows } from './contact.ts';
 import { canvasTex } from './geo.ts';
 import { helmetTexture, numberTexture, readPictures, type LiveryPainter, type Paintable } from './livery.ts';
 import type { Compound } from '../../sim/pit/state.ts';
@@ -68,6 +70,8 @@ export type CarAssets = Readonly<Record<Detail, Level>> & {
   readonly wheels: { readonly front: THREE.BufferGeometry; readonly rear: THREE.BufferGeometry };
   /** Wszystkie cztery koła z dokładnej wersji: na koło urwane w wypadku. */
   readonly loose: readonly THREE.BufferGeometry[];
+  /** Mapa cienia kontaktowego. */
+  readonly contact: THREE.Texture;
 };
 
 const materialOf = (o: THREE.Object3D): Material => (o as THREE.Mesh<THREE.BufferGeometry, Material>).material;
@@ -105,12 +109,14 @@ export async function loadCar(): Promise<CarAssets> {
     const ground = materialOf(root.getObjectByName('Body')!).map!;
     return { root, solid, lights: shellOf(placed(LIGHTS)), parts, ground, zones, size };
   };
-  const [race, far] = await Promise.all([one('race'), one('far')]);
+  const [race, far, contact] = await Promise.all([one('race'), one('far'), loadContact(contactMap)]);
   const wheel = (name: string): THREE.BufferGeometry => (far.root.getObjectByName(name) as THREE.Mesh).geometry;
   const loose = WHEEL.map((n) => (race.root.getObjectByName(n) as THREE.Mesh).geometry);
-  return { race, far, wheels: { front: wheel('Wheel_FL'), rear: wheel('Wheel_RL') }, loose };
+  return { race, far, wheels: { front: wheel('Wheel_FL'), rear: wheel('Wheel_RL') }, loose, contact };
 }
 
+/** Dawny cień: jeden rozmyty prostokąt. Zostaje do porównań w trybie deweloperskim. */
+const OLD_SHADOW = 0.6;
 let shadowTexture: THREE.Texture | undefined;
 const shadowMaterial = (): THREE.MeshBasicMaterial =>
   new THREE.MeshBasicMaterial({
@@ -121,7 +127,7 @@ const shadowMaterial = (): THREE.MeshBasicMaterial =>
     }) as THREE.Texture),
     transparent: true,
     depthWrite: false,
-    opacity: 0.6,
+    opacity: OLD_SHADOW,
     polygonOffset: true,
     polygonOffsetFactor: -8,
     polygonOffsetUnits: -30,
@@ -160,6 +166,7 @@ export class Car {
   private readonly digits: Material;
   private readonly camera: Material;
   private readonly shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly contact: ContactShadow;
   private painted: Array<{ dispose(): void }> = [];
   private painting = 0;
   private open = 0;
@@ -188,7 +195,13 @@ export class Car {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.9).rotateX(-Math.PI / 2), shadowMaterial());
     this.shadow.position.y = 0.05;
     this.shadow.renderOrder = 8;
-    this.g.add(this.shadow);
+    this.contact = new ContactShadow(
+      assets.contact,
+      WHEELS[0].radius,
+      WHEELS.map(({ front, side, x, z }) => ({ x: x + CENTRE, z: z * side, half: front ? 0.163 : 0.205 })),
+    );
+    this.contact.mesh.position.x = -CENTRE;
+    this.g.add(this.shadow, this.contact.mesh);
     this.show('race');
   }
 
@@ -279,6 +292,7 @@ export class Car {
       hubs[1]!.rotation.y = -steer[1]!;
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
+    this.contact.setSteer(steer);
   }
 
   /** Zakłada koła z podanymi oponami; null zdejmuje koło podczas zmiany. */
@@ -288,6 +302,7 @@ export class Car {
       for (const d of DETAILS) this.bodies[d].wheels[i]!.visible = c !== null;
       if (c) this.tyres[i]!.map = tyreTexture(TYRES[c]);
     });
+    this.contact.setWheels(fitted.map((c) => c !== null));
     this.fitted = [...fitted];
   }
 
@@ -317,6 +332,7 @@ export class Car {
   /** rear: jasność czerwonych tylnych lamp, 0..1. */
   set({ open, rear }: { open: number; rear: number }): void {
     if (this.dirty) this.refresh();
+    mixShadows(this.shadow, OLD_SHADOW, this.contact);
     this.open += (open - this.open) * 0.12;
     for (const d of DETAILS) this.bodies[d].flap.rotation.z = FLAP_OPEN * this.open;
     this.lights.emissive.set('#ff2a1c').multiplyScalar(rear);
@@ -324,6 +340,7 @@ export class Car {
 
   dispose(): void {
     this.painting++;
+    this.contact.dispose();
     const own = [this.lights, this.helmet, this.digits, this.camera, this.shadow.material, this.shadow.geometry];
     for (const x of [...own, ...this.tyres, ...this.painted, ...DETAILS.map((d) => this.bodies[d].paint)]) x.dispose();
   }

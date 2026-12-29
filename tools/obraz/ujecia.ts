@@ -1,0 +1,165 @@
+/**
+ * Pary obrazów z tej samej chwili wyścigu: bez dodatków graficznych i z nimi.
+ *
+ *   node --experimental-strip-types tools/obraz/ujecia.ts <gra.html> <plan.json> <folder>
+ *
+ * Plan to lista wyścigów z ujęciami; wzór: tools/obraz/plan-*.json. Każde ujęcie zapisuje obraz PNG dla każdego
+ * wariantu, a na końcu ujecia.json z kamerą, krokiem, pogodą, rozdzielczością, liczbą aut, wywołań i trójkątów.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEFAULT_SETUP } from '../../src/sim/setup.ts';
+import { Browser } from '../dev/browser.ts';
+import { GameWindow } from '../dev/picture.ts';
+
+declare const window: any; // eslint-disable-line
+
+type Camera = Parameters<GameWindow['aim']>[0];
+interface Shot {
+  readonly id: string;
+  readonly step?: number;
+  /** Ile ostatnich sekund rysować klatka po klatce. */
+  readonly drawn?: number;
+  /** Własna kamera; bez niej kamera gry z podanym przybliżeniem. */
+  readonly camera?: Partial<Camera>;
+  readonly zoom?: number;
+  readonly shot?: 'own' | 'track';
+  readonly only?: readonly string[];
+  /** Zamiast kroku: chwila, w której auto gracza stoi na stanowisku od tylu sekund. */
+  readonly stopped?: number;
+  /**
+   * Próbne ułożenie aut tylko na obrazie, na przykład kołem na tarce. Wyścig o tym nie wie, a w spisie ujęć jest to
+   * zapisane, żeby nikt nie wziął takiego zdjęcia za chwilę z gry.
+   */
+  readonly poses?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+interface Race {
+  readonly setup: Record<string, unknown>;
+  readonly seed?: number;
+  /** Polecenia gracza, na przykład zjazd do boksów. */
+  readonly commands?: readonly unknown[];
+  readonly shots: readonly Shot[];
+}
+interface Plan {
+  readonly width?: number;
+  readonly height?: number;
+  readonly variants: Readonly<Record<string, Readonly<Record<string, number>> | null>>;
+  readonly races: readonly Race[];
+}
+
+const [html, planFile, out] = process.argv.slice(2) as [string, string, string];
+const plan = JSON.parse(readFileSync(planFile, 'utf8')) as Plan;
+const { width = 1280, height = 720 } = plan;
+mkdirSync(out, { recursive: true });
+const all: unknown[] = [];
+
+const one = async (race: Race): Promise<void> => {
+  const browser = await Browser.open({ width, height, timeout: 200 });
+  const w = Object.assign(Object.create(GameWindow.prototype) as GameWindow, { browser, width, height });
+  try {
+    await browser.before(`(() => {
+      localStorage.setItem('pitwall-jakosc', 'high');
+      let n = 1; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+      window.requestAnimationFrame = () => 1;
+    })()`);
+    await browser.goto(html);
+    await browser.until(
+      'ekran startowy',
+      () => !!document.querySelector('#start, #problem') && !!window.pitwall?.view,
+      90,
+    );
+    await w.start(
+      { ...DEFAULT_SETUP, track: 'monza', laps: 3, ...race.setup } as never,
+      race.seed ?? 5,
+      race.commands as never,
+    );
+    // droga do ujęcia liczy się bez rysowania: dym, ślady i krople powstają, a czeka się tylko na gotowy obraz
+    const drawing = (on: boolean): Promise<void> =>
+      browser.run((on: boolean) => {
+        const gl = window.pitwall.view.renderer.getContext();
+        for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])
+          if (on) delete gl[n];
+          else gl[n] = () => undefined;
+      }, on);
+    for (const shot of race.shots) {
+      await drawing(false);
+      const { stopped } = shot;
+      const goal =
+        stopped === undefined
+          ? shot.step!
+          : await browser.run((stopped: number) => {
+              const g = window.pitwall;
+              const { race } = g.session;
+              const { view } = g;
+              g.view = null;
+              for (let i = 0; i < 9000 && !race.car(g.me).pit?.stop; i++) g.update(0.1);
+              g.view = view;
+              return Math.round(race.step + stopped * 60);
+            }, stopped);
+      const step = await w.advance({ step: goal }, shot.drawn ?? 1.5);
+      await browser.run((poses: Record<string, Record<string, number>> | null) => {
+        const { view } = window.pitwall;
+        delete view.render;
+        delete view.where;
+        if (!poses) return;
+        const { render, where } = view;
+        const placed = (p: { id: string }): unknown => ({ ...p, ...poses[p.id] });
+        // kamera też celuje w próbne miejsce
+        view.where = (p: { id: string }) => where.call(view, placed(p));
+        view.render = (racing: { id: string }[], ...rest: unknown[]) => render.call(view, racing.map(placed), ...rest);
+      }, shot.poses ?? null);
+      if (shot.camera) await w.aim({ follow: 1, hud: false, ...shot.camera } as Camera);
+      else
+        await browser.run(
+          ({ zoom, shot }) => {
+            const g = window.pitwall;
+            const { rig } = g.view;
+            delete rig.update;
+            rig.setShot(shot);
+            if (zoom) rig.zoom[shot] = zoom;
+            g.follow = g.me;
+            g.snapCamera = true;
+            for (let i = 0; i < 3; i++) g.update(0);
+          },
+          { zoom: shot.zoom ?? 0, shot: shot.shot ?? 'own' },
+        );
+      await drawing(true);
+      for (const [name, levels] of Object.entries(plan.variants)) {
+        if (shot.only && !shot.only.includes(name)) continue;
+        const result = await browser.run((levels: Record<string, number> | null) => {
+          const g = window.pitwall;
+          if (levels) window.pitwallObraz?.setLevels(levels);
+          // przy zatrzymanym czasie rozmycie z poprzedniej chwili nie zdążyłoby zniknąć w alei
+          if (g.session.race.car(g.follow)?.pit) g.view.streak = 0;
+          g.update(0);
+          const { view } = g;
+          const canvas = view.renderer.domElement as HTMLCanvasElement;
+          const { x, y, z, dist, tilt, head } = view.rig.state;
+          return {
+            picture: canvas.toDataURL('image/png'),
+            facts: {
+              ...{ krok: g.session.race.step, auta: g.session.race.cars.length },
+              ...{ kamera: { x, y, z, dist, tilt, head }, obraz: [canvas.width, canvas.height], ...view.stats },
+            },
+          };
+        }, levels);
+        writeFileSync(join(out, `${shot.id}-${name}.png`), Buffer.from(result.picture.split(',')[1]!, 'base64'));
+        all.push({
+          ujecie: shot.id,
+          wariant: name,
+          ...race.setup,
+          ziarno: race.seed ?? 5,
+          zadanyKrok: step,
+          probneUlozenie: shot.poses,
+          ...result.facts,
+        });
+      }
+    }
+    if (browser.errors.length) console.log('BŁĘDY', browser.errors);
+  } finally {
+    await browser.close();
+  }
+};
+await Promise.all(plan.races.map(one));
+writeFileSync(join(out, 'ujecia.json'), JSON.stringify(all, null, 1));
+console.log(`${all.length} obrazów w ${out}`);
