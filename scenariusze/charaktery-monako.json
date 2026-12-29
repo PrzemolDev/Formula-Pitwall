@@ -1,0 +1,17 @@
+{
+  "id": "charaktery-monako",
+  "version": 1,
+  "about": "Cztery różne charaktery kierowców, te same auta",
+  "track": "monaco",
+  "laps": 5,
+  "seed": 3,
+  "setup": {
+    "characters": "varied"
+  },
+  "expect": {
+    "finished": {
+      "eq": 4
+    }
+  },
+  "sets": ["standard"]
+}

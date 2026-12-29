@@ -1,0 +1,49 @@
+# zależności i wyniki budowania
+node_modules/
+dist/
+dist-*/
+*.tsbuildinfo
+
+# raporty, zrzuty i pamięć narzędzi testowych
+raporty/
+.testy/
+wzorce-obrazu/
+*.log
+
+# prywatne pliki właściciela: model bolidu, nazwy i głosy z imionami, dawne raporty (przyklady/prywatne/CZYTAJ.md)
+/prywatne/
+/prywatne-wylaczone/
+
+# zapisy wyścigów i zgłoszenia błędów zawierają nicki graczy
+zapisy/
+*.zapis.json
+BugReport-*
+
+# hasła, klucze i konfiguracja sieci
+.env
+.env.*
+!.env.example
+*.conf
+!*.example.conf
+*.key
+*.pem
+*.pfx
+*.p12
+*.kdbx
+id_rsa*
+id_ed25519*
+
+# paczki i programy: gra jest przeglądarkowa, nie publikujemy gotowych paczek
+*.zip
+*.7z
+*.tgz
+*.exe
+*.msi
+
+# ustawienia edytorów i systemu
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

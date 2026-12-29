@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nie wpuszcza do historii haseł, kluczy, prywatnych adresów i prywatnych plików.
+exec node tools/skan.mjs --przygotowane

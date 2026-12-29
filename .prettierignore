@@ -1,0 +1,7 @@
+dist*
+raporty
+.testy
+prywatne
+node_modules
+src/render/scene/city/monaco.data.js
+src/render/scene/city/spielberg.data.js

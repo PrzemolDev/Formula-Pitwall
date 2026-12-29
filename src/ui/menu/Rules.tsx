@@ -1,0 +1,304 @@
+/** Zasady wyścigu w wyglądzie prototypu. Te same wybory ma gracz solo i gospodarz pokoju. */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { STOP_FROM_LAPS } from '../../sim/pit/advice.ts';
+import { PIT_DATA } from '../../sim/pit/data.ts';
+import {
+  CHARACTER_CHOICES,
+  CONTACT_CHOICES,
+  CREW_CHOICES,
+  DRS_CHOICES,
+  LAP_CHOICES,
+  LAYOUT_CHOICES,
+  SCENARIO_CHOICES,
+  STOP_CHOICES,
+  TIME_CHOICES,
+  WEATHER_CHOICES,
+  type RaceSetup,
+} from '../../sim/setup.ts';
+import { trackInfo } from '../../sim/track.ts';
+import { Ic } from './parts.tsx';
+import { lapsWord, minutes } from './words.ts';
+
+type Names<K extends keyof RaceSetup> = Readonly<Record<RaceSetup[K] & string, readonly [name: string, note: string]>>;
+const LAYOUTS: Names<'layout'> = {
+  close: ['Ciasny start', 'pola co 8 m, walka od pierwszego zakrętu'],
+  spread: ['Luźny start', 'pola co 50 m, najpierw porównanie tempa'],
+};
+const TIMES: Names<'timeOfDay'> = { day: ['Dzień', 'pełne słońce'], night: ['Noc', 'przy reflektorach'] };
+const WEATHERS: Names<'weather'> = { dry: ['Sucho', 'opony S, M i H'], rain: ['Ulewa', 'opony W, bez DRS'] };
+const SCENARIOS: Names<'scenario'> = {
+  none: ['Zwykły wyścig', 'zdarzy się to, co wyniknie z walki'],
+  crash: ['Wypadek w połowie', 'bolid komputera rozbija się i wyjeżdża Safety Car'],
+};
+const DRS: Readonly<Record<RaceSetup['drs'], string>> = {
+  on: 'Strefy jak na torze',
+  long: 'Dłuższe strefy, próba',
+  off: 'Wyścig bez DRS',
+};
+const CONTACTS: Readonly<Record<RaceSetup['contacts'], string>> = {
+  full: 'Pełne, z karami',
+  light: 'Tylko lekkie odbicie',
+};
+const STOPS: Readonly<Record<RaceSetup['stops'], string>> = {
+  auto: `Jeden od ${STOP_FROM_LAPS} okrążeń`,
+  one: 'Zawsze jeden',
+  none: 'Rywale nie zjeżdżają',
+};
+const CREWS: Readonly<Record<RaceSetup['crew'], string>> = {
+  sure: 'Bezbłędni',
+  real: 'Rzadki kłopot z kołem',
+};
+const CHARACTERS: Readonly<Record<RaceSetup['characters'], string>> = {
+  equal: 'Równe szanse',
+  varied: 'Różne charaktery',
+};
+
+export interface RulesProps {
+  readonly setup: RaceSetup;
+  readonly change: (part: Partial<RaceSetup>) => void;
+  /** Zasady w pokoju zmienia tylko gospodarz, i tylko przed wyścigiem. */
+  readonly disabled?: boolean;
+}
+
+/** Rząd dużych przycisków, z których wciśnięty jest jeden. data: nazwa atrybutu dla testów. */
+function Choice<T extends string | number>(p: {
+  legend: string;
+  list: readonly T[];
+  value: T;
+  names: (id: T) => readonly [name: ReactNode, note: ReactNode, icon?: ReactNode];
+  pick: (id: T) => void;
+  data: string;
+  disabled: boolean | undefined;
+}) {
+  return (
+    <fieldset className={`pick n${p.list.length}`} disabled={p.disabled}>
+      <legend>{p.legend}</legend>
+      {p.list.map((id) => {
+        const [name, note, icon] = p.names(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            className={p.value === id ? 'on' : ''}
+            aria-pressed={p.value === id}
+            {...{ [`data-${p.data}`]: id }}
+            onClick={() => p.pick(id)}
+          >
+            <b>
+              {icon}
+              {name}
+            </b>
+            <span>{note}</span>
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** Cztery gotowe dystanse, a pod nimi dowolna liczba okrążeń do długości prawdziwego Grand Prix na tym torze. */
+export const LapsPick = ({ setup, change, disabled }: RulesProps) => {
+  const { laps: full } = trackInfo(setup.track);
+  return (
+    <div className="dystans">
+      <Choice
+        legend="Dystans"
+        data="laps"
+        list={[...LAP_CHOICES, full]}
+        value={setup.laps}
+        names={(n) => [lapsWord(n), `${n === full ? 'pełne GP, ' : ''}ok. ${minutes({ ...setup, laps: n })}`]}
+        pick={(laps) => change({ laps })}
+        disabled={disabled}
+      />
+      <LapsField value={setup.laps} max={full} set={(laps) => change({ laps })} disabled={disabled} />
+    </div>
+  );
+};
+/** Suwak i pole z liczbą. Zmiana obowiązuje po chwili spokoju, bo w pokoju każda cofa gotowość graczy. */
+export function LapsField(p: { value: number; max: number; set: (n: number) => void; disabled?: boolean | undefined }) {
+  const [text, setText] = useState(String(p.value));
+  const timer = useRef(0);
+  const { set } = p;
+  useEffect(() => setText(String(p.value)), [p.value, p.max]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const put = (n: number): void => {
+    clearTimeout(timer.current);
+    const laps = Math.min(p.max, Math.max(1, Math.round(n) || 1));
+    setText(String(laps));
+    if (laps !== p.value) set(laps);
+  };
+  const type = (next: string): void => {
+    setText(next);
+    clearTimeout(timer.current);
+    if (next) timer.current = window.setTimeout(() => put(Number(next)), 350);
+  };
+  return (
+    <div className="own">
+      <label htmlFor="laps-own">Inna liczba okrążeń</label>
+      <input
+        id="laps-own"
+        type="range"
+        min={1}
+        max={p.max}
+        value={Number(text) || 1}
+        disabled={p.disabled}
+        onChange={(e) => type(e.target.value)}
+      />
+      <input
+        id="laps-number"
+        aria-label={`Liczba okrążeń, od 1 do ${p.max}`}
+        inputMode="numeric"
+        maxLength={2}
+        autoComplete="off"
+        value={text}
+        disabled={p.disabled}
+        onChange={(e) => type(e.target.value.replace(/\D/g, ''))}
+        onBlur={() => put(Number(text))}
+      />
+    </div>
+  );
+}
+export const LayoutPick = ({ setup, change, disabled }: RulesProps) => (
+  <Choice
+    legend="Ustawienie na starcie"
+    data="layout"
+    list={LAYOUT_CHOICES}
+    value={setup.layout}
+    names={(id) => LAYOUTS[id]}
+    pick={(layout) => change({ layout })}
+    disabled={disabled}
+  />
+);
+/** Pora dnia i pogoda: dwa wybory niezależne od toru i od siebie. */
+export const MoodPick = ({ setup, change, disabled }: RulesProps) => (
+  <div className="half">
+    <Choice
+      legend="Pora dnia"
+      data="timeofday"
+      list={TIME_CHOICES}
+      value={setup.timeOfDay}
+      names={(id) => [...TIMES[id], <Ic name={id === 'day' ? 'sun' : 'night'} />]}
+      pick={(timeOfDay) => change({ timeOfDay })}
+      disabled={disabled}
+    />
+    <Choice
+      legend="Pogoda"
+      data="weather"
+      list={WEATHER_CHOICES}
+      value={setup.weather}
+      names={(id) => [...WEATHERS[id], <Ic name={id === 'dry' ? 'dry' : 'rain'} />]}
+      pick={(weather) => change({ weather })}
+      disabled={disabled}
+    />
+  </div>
+);
+/** noRivals: wszystkimi bolidami jadą ludzie, więc nie ma się kto rozbić. */
+export const ScenarioPick = ({ setup, change, disabled, noRivals }: RulesProps & { noRivals?: boolean }) => (
+  <Choice
+    legend="Scenariusz"
+    data="scenario"
+    list={SCENARIO_CHOICES}
+    value={setup.scenario}
+    names={(id) => [
+      SCENARIOS[id][0],
+      id === 'crash' && noRivals ? 'potrzebny co najmniej jeden bolid komputera' : SCENARIOS[id][1],
+    ]}
+    pick={(scenario) => change({ scenario })}
+    disabled={disabled}
+  />
+);
+
+function Select<T extends string>(p: {
+  id: string;
+  name: string;
+  list: readonly T[];
+  value: T;
+  names: Readonly<Record<T, string>>;
+  set: (v: T) => void;
+  disabled: boolean | undefined;
+}) {
+  return (
+    <label htmlFor={p.id}>
+      {p.name}
+      <select id={p.id} value={p.value} disabled={p.disabled} onChange={(e) => p.set(e.target.value as T)}>
+        {p.list.map((id) => (
+          <option key={id} value={id}>
+            {p.names[id]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+/** Rzadziej zmieniane zasady. */
+export function MoreRules({ setup, change, disabled }: RulesProps) {
+  const off = disabled;
+  return (
+    <div className="adv">
+      {setup.weather === 'rain' ? (
+        <label htmlFor="pick-drs">
+          DRS
+          <select id="pick-drs" disabled value="rain">
+            <option value="rain">Wyłączony na czas ulewy</option>
+          </select>
+        </label>
+      ) : (
+        <Select
+          {...{ id: 'pick-drs', name: 'DRS', list: DRS_CHOICES, names: DRS, disabled: off }}
+          value={setup.drs}
+          set={(drs) => change({ drs })}
+        />
+      )}
+      <Select
+        {...{ id: 'pick-contacts', name: 'Skutki zderzeń', list: CONTACT_CHOICES, names: CONTACTS, disabled: off }}
+        value={setup.contacts}
+        set={(contacts) => change({ contacts })}
+      />
+      <Select
+        {...{ id: 'pick-characters', name: 'Kierowcy', list: CHARACTER_CHOICES, names: CHARACTERS, disabled: off }}
+        value={setup.characters}
+        set={(characters) => change({ characters })}
+      />
+      {PIT_DATA[setup.track] && (
+        <>
+          <Select
+            {...{ id: 'pick-stops', name: 'Postoje rywali', list: STOP_CHOICES, names: STOPS, disabled: off }}
+            value={setup.stops}
+            set={(stops) => change({ stops })}
+          />
+          <Select
+            {...{ id: 'pick-crew', name: 'Mechanicy', list: CREW_CHOICES, names: CREWS, disabled: off }}
+            value={setup.crew}
+            set={(crew) => change({ crew })}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Zasady jednym spojrzeniem. */
+export function RulesList({ setup }: { setup: RaceSetup }) {
+  const rows: ReadonlyArray<readonly [string, string]> = [
+    ['Start', LAYOUTS[setup.layout][0]],
+    ['Pora dnia', TIMES[setup.timeOfDay][0]],
+    ['Pogoda', WEATHERS[setup.weather][0]],
+    ['DRS', setup.weather === 'rain' ? 'Wyłączony na czas ulewy' : DRS[setup.drs]],
+    ['Zderzenia', CONTACTS[setup.contacts]],
+    ['Kierowcy', CHARACTERS[setup.characters]],
+    ['Postoje rywali', STOPS[setup.stops]],
+    ['Mechanicy', CREWS[setup.crew]],
+    ['Safety Car', 'Włączony'],
+    ['Scenariusz', SCENARIOS[setup.scenario][0]],
+  ];
+  return (
+    <ul className="rules">
+      {rows.map(([name, value]) => (
+        <li key={name}>
+          {name}
+          <b>{value}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -1,0 +1,471 @@
+/**
+ * Pokój gry: kto siedzi w którym bolidzie, kiedy rusza wyścig i jaki jest jego stan. To jedyne miejsce, w którym
+ * wyścig przez sieć jest rozstrzygany. Przeglądarki liczą ten sam wyścig tylko po to, żeby go płynnie pokazać.
+ *
+ * Klasa nie zna gniazd ani zegara: dostaje połączenia i czas z zewnątrz, więc testy sprawdzają ją bez sieci.
+ */
+import { newSeed } from '../src/seed.ts';
+import type { Look } from '../src/look/look.ts';
+import { rulesetName } from '../src/rules/fia2025.ts';
+import { DT, MODEL_VERSION } from '../src/sim/params.ts';
+import type { Race } from '../src/sim/race.ts';
+import { record, stateHash, type Recording } from '../src/sim/replay.ts';
+import { RaceSession } from '../src/sim/session.ts';
+import {
+  DEFAULT_SETUP,
+  driver,
+  DRIVERS,
+  PLAYER_ID,
+  RIVAL_ID,
+  setupConfig,
+  setupOf,
+  withTyres,
+} from '../src/sim/setup.ts';
+import type { Compound } from '../src/sim/pit/state.ts';
+import {
+  CHECK_EVERY,
+  cleanName,
+  CLOSE,
+  FULL,
+  MAX_PLAYERS,
+  pack,
+  PROTOCOL,
+  readClient,
+  TICK_EVERY,
+  type FromClient,
+  type FromServer,
+  type RaceInfo,
+  type RoomState,
+} from '../src/net/protocol.ts';
+
+/** Połączenie z jedną przeglądarką. */
+export interface Link {
+  send(text: string): void;
+  close(code: number, reason: string): void;
+}
+
+export interface RoomOptions {
+  readonly code: string;
+  readonly hostKey: string;
+  readonly log?: (text: string) => void;
+  /** Zapis zakończonego wyścigu albo wyścigu, w którym wykryto różnicę. */
+  readonly save?: (name: string, recording: Recording & { names: Readonly<Record<string, string>> }) => void;
+}
+
+interface Member {
+  readonly token: string;
+  readonly host: boolean;
+  name: string;
+  driverId: string;
+  ready: boolean;
+  link: Link | null;
+  ping: number | null;
+  /** Od kiedy nie ma połączenia (ms). */
+  goneAt: number;
+  /** Numer ostatniego polecenia w tym wyścigu i odpowiedzi na ostatnie z nich, na wypadek powtórek. */
+  lastCommand: number;
+  answers: Map<number, string | null>;
+  /** Czy jedzie w bieżącym wyścigu. Kto dołączył w trakcie, czeka na następny. */
+  racing: boolean;
+  look: Look | null;
+  /** Opony na start. */
+  tyres: Compound;
+  /** Wygląd bolidów, który ta przeglądarka już dostała. */
+  seen: Map<string, Look | null>;
+}
+
+interface Running {
+  readonly info: RaceInfo;
+  readonly session: RaceSession;
+  readonly hashes: Map<number, string>;
+  announced: number;
+  checks: number;
+  differences: number;
+  saved: boolean;
+}
+
+/** Kolejność, w jakiej goście dostają wolne auta. */
+const SEATS = [RIVAL_ID, 'fer', 'var', PLAYER_ID];
+/** Po tylu ms bez połączenia miejsce w pokoju się zwalnia. W trakcie wyścigu czeka do końca. */
+const KEEP_SEAT = 60_000;
+/** Gdy komputer gospodarza zatnie się na dłużej, wyścig po prostu trwa dłużej, zamiast przeskoczyć do przodu. */
+const LONGEST_STALL = 1000;
+const PING_REPORT = 2000;
+/** Ile wiadomości na sekundę wolno wysłać jednej przeglądarce i jaki ma zapas. */
+const RATE = 20;
+const BURST = 60;
+/** Duża wiadomość, czyli wygląd z obrazkami, zużywa zapas tak jak kilka małych: jedna na tyle znaków. */
+const BIG = 16_384;
+/** Ile ostatnich odpowiedzi na polecenia gracza pamięta pokój. */
+const REMEMBERED = 40;
+
+export class Room {
+  private members: Member[] = [];
+  private setup = DEFAULT_SETUP;
+  private running: Running | null = null;
+  private races = 0;
+  private last: number;
+  private rest = 0;
+  private reported = 0;
+  private readonly options: RoomOptions;
+
+  constructor(options: RoomOptions, now: number) {
+    this.options = options;
+    this.last = now;
+  }
+
+  // ---- połączenia ----
+
+  /** Nowe połączenie. Do chwili przywitania nie należy do nikogo. */
+  connect(link: Link): {
+    message: (text: string, now: number) => void;
+    closed: (now: number) => void;
+    ping: (ms: number) => void;
+  } {
+    let member: Member | null = null;
+    let budget = BURST;
+    let spent = 0;
+    return {
+      message: (text, now) => {
+        budget = Math.min(BURST, budget + ((now - spent) / 1000) * RATE);
+        spent = now;
+        budget -= Math.ceil(text.length / BIG);
+        if (budget < 0) return;
+        const m = readClient(text);
+        if (!m) return this.tell(link, { t: 'error', text: 'Serwer nie rozumie tej wiadomości. Odśwież stronę.' });
+        if (m.t === 'hello') {
+          if (!member) member = this.welcome(link, m, now);
+        } else if (member?.link === link) this.handle(member, m);
+      },
+      closed: (now) => {
+        // połączenie mogło zostać zastąpione nowszym, wtedy jego koniec nikogo nie rozłącza
+        if (member?.link !== link) return;
+        member.link = null;
+        member.ping = null;
+        member.goneAt = now;
+        this.log(`${this.nameOf(member)}: brak połączenia`);
+        this.announce();
+      },
+      ping: (ms) => {
+        if (member?.link === link) member.ping = Math.round(ms);
+      },
+    };
+  }
+
+  private welcome(link: Link, m: Extract<FromClient, { t: 'hello' }>, now: number): Member | null {
+    const refuse = (text: string, code: number = CLOSE.refused): null => {
+      this.tell(link, { t: 'error', text });
+      link.close(code, 'odmowa');
+      return null;
+    };
+    if (m.room !== this.options.code)
+      return refuse('Ten link jest nieaktualny. Poproś gospodarza o nowy, z bieżącego uruchomienia serwera.');
+    if (m.protocol !== PROTOCOL || m.model !== MODEL_VERSION || m.rules !== rulesetName)
+      return refuse('Ta karta ma inną wersję gry niż serwer. Odśwież stronę.');
+    const isHost = m.host !== undefined && m.host === this.options.hostKey;
+    let member = this.members.find((x) => x.token === m.token || (isHost && x.host));
+    if (!member) {
+      this.dropGone(now);
+      if (this.members.length >= MAX_PLAYERS)
+        return refuse('Pokój jest pełny: wszystkie cztery bolidy są zajęte. Próbuję dalej.', FULL);
+      const order = isHost ? [PLAYER_ID, ...SEATS] : SEATS;
+      const free = (id: string): boolean =>
+        this.members.every((x) => x.driverId !== id) &&
+        // bolid gospodarza czeka na niego, dopóki są inne wolne
+        (isHost || id !== PLAYER_ID || this.members.some((x) => x.host));
+      const driverId = order.find(free);
+      if (!driverId) return refuse('Najpierw musi dołączyć gospodarz. Próbuję dalej.', FULL);
+      member = {
+        token: m.token,
+        host: isHost,
+        name: '',
+        driverId,
+        ready: false,
+        link: null,
+        ping: null,
+        goneAt: now,
+        lastCommand: 0,
+        answers: new Map(),
+        racing: false,
+        look: null,
+        tyres: 'M',
+        seen: new Map(),
+      };
+      this.members.push(member);
+    }
+    const old = member.link;
+    member.link = link;
+    member.seen.clear();
+    old?.close(CLOSE.elsewhere, 'nowsza karta');
+    this.tell(link, { t: 'welcome', driverId: member.driverId, host: member.host });
+    this.log(`${this.nameOf(member)}: ${old ? 'nowa karta' : 'połączenie'}, bolid #${driver(member.driverId).number}`);
+    this.announce();
+    if (this.running && member.racing) this.sendState(member);
+    return member;
+  }
+
+  // ---- wiadomości graczy ----
+
+  private handle(member: Member, m: FromClient): void {
+    const { running } = this;
+    const refuse = (text: string): void => this.send(member, { t: 'error', text });
+    switch (m.t) {
+      case 'hello':
+        return;
+      case 'name':
+        member.name = cleanName(m.name);
+        return this.announce();
+      case 'seat':
+        if (running) return refuse('Bolid można zmienić dopiero w pokoju.');
+        if (this.members.some((x) => x !== member && x.driverId === m.driverId))
+          return refuse('Ten bolid jest już zajęty.');
+        member.driverId = m.driverId;
+        member.ready = false;
+        this.send(member, { t: 'you', driverId: m.driverId });
+        return this.announce();
+      case 'ready':
+        if (running) return;
+        member.ready = m.on;
+        return this.announce();
+      case 'look':
+        // po powrocie do gry przychodzi to samo, więc nie trzeba rozsyłać obrazków jeszcze raz
+        if (JSON.stringify(m.look) !== JSON.stringify(member.look)) member.look = m.look;
+        return this.shareLooks();
+      case 'tyres':
+        member.tyres = m.compound;
+        return;
+      case 'cmd':
+        return this.command(member, m);
+      case 'check':
+        return this.check(member, m);
+      case 'setup':
+      case 'free':
+      case 'start':
+      case 'lobby':
+        if (!member.host) return refuse('To może zrobić tylko gospodarz.');
+        return this.hostOrder(m, refuse);
+    }
+  }
+
+  private hostOrder(m: FromClient, refuse: (text: string) => void): void {
+    if (m.t === 'start') {
+      // podwójne kliknięcie albo powtórzona wiadomość: ten wyścig już ruszył
+      if (m.after !== this.races) return this.announce();
+      const waiting = this.waiting();
+      return waiting ? refuse(waiting) : this.start();
+    }
+    if (m.t === 'lobby') {
+      this.finishRecording('przerwany');
+      this.running = null;
+      for (const x of this.members) x.ready = x.racing = false;
+      return this.announce();
+    }
+    if (this.running) return refuse('Najpierw wróć do pokoju.');
+    if (m.t === 'setup') {
+      this.setup = setupOf(m);
+      // zmienione zasady trzeba zaakceptować od nowa
+      for (const x of this.members) x.ready = false;
+    }
+    if (m.t === 'free') {
+      const gone = this.members.find((x) => x.driverId === m.driverId && !x.host);
+      if (!gone) return;
+      this.members = this.members.filter((x) => x !== gone);
+      if (gone.link) this.tell(gone.link, { t: 'error', text: 'Gospodarz zwolnił Twoje miejsce.' });
+      gone.link?.close(CLOSE.refused, 'miejsce zwolnione');
+      this.log(`${this.nameOf(gone)}: miejsce zwolnione przez gospodarza`);
+    }
+    this.announce();
+  }
+
+  /**
+   * Polecenie działa od kroku, w którym dotarło do serwera. Nie ma więc spóźnionych poleceń ani cofania czasu:
+   * o kolejności dwóch poleceń decyduje to, które przyszło pierwsze.
+   */
+  private command(member: Member, m: Extract<FromClient, { t: 'cmd' }>): void {
+    const { running } = this;
+    const answer = (reason: string | null): void => {
+      member.answers.set(m.n, reason);
+      member.answers.delete(m.n - REMEMBERED);
+      this.send(member, { t: 'ack', race: m.race, n: m.n, reason });
+    };
+    if (!running || !member.racing || m.race !== running.info.race) return answer('Ten wyścig już się skończył.');
+    // powtórzona wiadomość nie działa drugi raz i dostaje tę samą odpowiedź co za pierwszym razem
+    if (m.n <= member.lastCommand)
+      return answer(member.answers.has(m.n) ? member.answers.get(m.n)! : 'To polecenie jest nieaktualne.');
+    member.lastCommand = m.n;
+    const { session } = running;
+    const { t: _, race: _race, n: _n, driverId, ...order } = m;
+    const result = session.order(member.token, driverId, order);
+    if (!result.ok) return answer(result.reason);
+    this.toRacers({ t: 'cmd', race: m.race, command: result.command });
+    answer(null);
+  }
+
+  private check(member: Member, m: Extract<FromClient, { t: 'check' }>): void {
+    const { running } = this;
+    if (!running || !member.racing || m.race !== running.info.race) return;
+    const mine = running.hashes.get(m.step);
+    if (mine === undefined) return;
+    running.checks++;
+    if (mine === m.hash) return;
+    running.differences++;
+    this.log(`${this.nameOf(member)}: inny stan w kroku ${m.step} (${m.hash} zamiast ${mine}), wysyłam poprawny`);
+    this.store(`wyscig-${running.info.race}-roznica-krok-${m.step}`);
+    this.sendState(member);
+  }
+
+  // ---- wyścig ----
+
+  /** Dlaczego nie można jeszcze zacząć. */
+  private waiting(): string | null {
+    const gone = this.members.filter((x) => !x.link).map((x) => this.nameOf(x));
+    if (gone.length) return `Bez połączenia: ${gone.join(', ')}`;
+    if (this.running) return null;
+    const busy = this.members.filter((x) => !x.host && !x.ready).map((x) => this.nameOf(x));
+    return busy.length ? `Czekamy na gotowość: ${busy.join(', ')}` : null;
+  }
+
+  private start(): void {
+    this.finishRecording('przerwany');
+    const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
+    const tyres = Object.fromEntries(this.members.map((x) => [x.driverId, x.tyres]));
+    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed()), tyres), seats);
+    const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
+    const info = { race: ++this.races, config: session.race.config, names };
+    this.running = { info, session, hashes: new Map(), announced: 0, checks: 0, differences: 0, saved: false };
+    this.rest = 0;
+    for (const x of this.members) {
+      x.racing = true;
+      x.lastCommand = 0;
+      x.answers.clear();
+    }
+    this.log(`Wyścig ${info.race}: ${this.setup.laps} okr., ${Object.values(names).join(', ')}`);
+    this.toRacers({ t: 'race', ...info });
+    this.announce();
+  }
+
+  /** Wywoływane często; samo liczy, ile kroków minęło. now w ms, z zegara, który się nie cofa. */
+  update(now: number): void {
+    const passed = Math.min(LONGEST_STALL, Math.max(0, now - this.last));
+    this.last = now;
+    if (this.dropGone(now)) this.announce();
+    if (now - this.reported > PING_REPORT) this.announce(now);
+    const { running } = this;
+    if (!running) return;
+    const { race } = running.session;
+    if (race.over) return;
+    this.rest += passed / 1000;
+    const steps = Math.floor(this.rest / DT + 1e-9);
+    this.rest = Math.max(0, this.rest - steps * DT);
+    for (let i = 0; i < steps && !race.over; i++) {
+      race.advance();
+      if (race.step % CHECK_EVERY === 0) running.hashes.set(race.step, stateHash(race, false));
+    }
+    if (race.step - running.announced >= TICK_EVERY || race.over) {
+      running.announced = race.step;
+      this.toRacers({ t: 'tick', race: running.info.race, step: race.step });
+    }
+    if (race.phase === 'finished' && !running.saved) {
+      this.finishRecording('');
+      const table = race
+        .order()
+        .map(
+          (c, i) =>
+            `${i + 1}. #${driver(c.driverId).number} ${this.who(c.driverId)}${c.penalty ? ` (kary: ${c.penalty} s)` : ''}`,
+        );
+      this.log(`Wyścig ${running.info.race}, meta: ${table.join(', ')}`);
+    }
+  }
+
+  /** Bieżący wyścig, do podglądu w testach i diagnostyce. */
+  get race(): Race | null {
+    return this.running?.session.race ?? null;
+  }
+  get agreement(): { checks: number; differences: number } {
+    const { checks = 0, differences = 0 } = this.running ?? {};
+    return { checks, differences };
+  }
+  get state(): RoomState {
+    return {
+      phase: this.running ? 'race' : 'lobby',
+      players: this.members.map((x) => ({
+        name: this.nameOf(x),
+        driverId: x.driverId,
+        host: x.host,
+        ready: x.host || x.ready,
+        online: x.link !== null,
+        ping: x.ping,
+      })),
+      races: this.races,
+      ...this.setup,
+      waiting: this.waiting(),
+    };
+  }
+
+  private finishRecording(note: string): void {
+    const { running } = this;
+    if (!running || running.saved || running.session.race.step === 0) return;
+    running.saved = true;
+    this.store(`wyscig-${running.info.race}${note ? `-${note}` : ''}`);
+  }
+
+  private store(name: string): void {
+    const { running } = this;
+    if (running) this.options.save?.(name, { ...record(running.session.race), names: running.info.names });
+  }
+
+  // ---- pomocnicze ----
+
+  /** W pokoju zwalnia miejsca osób, których długo nie ma. Gospodarz zawsze zachowuje swoje. */
+  private dropGone(now: number): boolean {
+    if (this.running) return false;
+    const before = this.members.length;
+    this.members = this.members.filter((x) => x.link || x.host || now - x.goneAt < KEEP_SEAT);
+    return this.members.length !== before;
+  }
+
+  private nameOf(x: Member): string {
+    return x.name || driver(x.driverId).name;
+  }
+  private who(driverId: string): string {
+    return this.running?.info.names[driverId] ?? driver(driverId).name;
+  }
+
+  private sendState(member: Member): void {
+    const { running } = this;
+    if (!running) return;
+    this.send(member, { t: 'state', ...running.info, saved: running.session.race.save(), n: member.lastCommand });
+    this.send(member, { t: 'tick', race: running.info.race, step: running.session.race.step });
+  }
+
+  private announce(now = this.last): void {
+    this.reported = now;
+    this.shareLooks();
+    const text = pack({ t: 'room', room: this.state } satisfies FromServer);
+    for (const x of this.members) x.link?.send(text);
+  }
+  /** Każdy dostaje wygląd bolidu tylko wtedy, gdy ma inny niż obecny. */
+  private shareLooks(): void {
+    for (const { id: driverId } of DRIVERS) {
+      const look = this.members.find((x) => x.driverId === driverId)?.look ?? null;
+      for (const x of this.members) {
+        if (!x.link || x.seen.get(driverId) === look) continue;
+        x.seen.set(driverId, look);
+        this.send(x, { t: 'look', driverId, look });
+      }
+    }
+  }
+  private toRacers(m: FromServer): void {
+    const text = pack(m);
+    for (const x of this.members) if (x.racing) x.link?.send(text);
+  }
+  private send(member: Member, m: FromServer): void {
+    if (member.link) this.tell(member.link, m);
+  }
+  private tell(link: Link, m: FromServer): void {
+    link.send(pack(m));
+  }
+  private log(text: string): void {
+    this.options.log?.(text);
+  }
+}

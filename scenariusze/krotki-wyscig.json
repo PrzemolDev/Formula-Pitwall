@@ -1,0 +1,14 @@
+{
+  "id": "krotki-wyscig",
+  "version": 1,
+  "about": "Zwykły wyścig z gry na Monzy, 3 okrążenia",
+  "track": "monza",
+  "laps": 3,
+  "seed": 1,
+  "expect": {
+    "finished": {
+      "eq": 4
+    }
+  },
+  "sets": ["quick", "standard"]
+}

@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.jpg binary
+*.png binary
+*.mp3 binary
+*.glb binary
+*.woff2 binary
+src/render/scene/city/*.data.js linguist-generated -diff
+package-lock.json linguist-generated

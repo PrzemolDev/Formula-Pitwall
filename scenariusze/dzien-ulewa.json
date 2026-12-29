@@ -1,0 +1,22 @@
+{
+  "id": "dzien-ulewa",
+  "version": 1,
+  "about": "Dzień i ulewa",
+  "track": "monza",
+  "laps": 10,
+  "seed": 5,
+  "setup": {
+    "timeOfDay": "day",
+    "weather": "rain"
+  },
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["pogoda", "standard"],
+  "tyresAlways": "W"
+}

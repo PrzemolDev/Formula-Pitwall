@@ -1,0 +1,307 @@
+/**
+ * Prawdziwa gra w przeglądarce, prowadzona krok po kroku: start z podanymi ustawieniami i ziarnem, zatrzymanie w wybranym
+ * kroku, własna kamera i zrzut. Korzysta z window.pitwall, które gra udostępnia próbom, i niczego w niej nie zmienia.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RaceSetup } from '../../src/sim/setup.ts';
+import type { Recording } from '../../src/sim/replay.ts';
+import type { Command, GridEntry } from '../../src/sim/types.ts';
+import { Browser } from './browser.ts';
+import { GAME_HTML, SCENARIOS } from './env.ts';
+
+export interface Camera {
+  readonly id: string;
+  readonly about: string;
+  /** Chwila zdjęcia: krok symulacji, ten sam w każdym wariancie pogody i pory dnia. */
+  readonly step: number;
+  /** Miejsce auta w kolejności na torze, licząc od 1. */
+  readonly follow: number;
+  /** Punkt, na który patrzy kamera: metry przed autem i w bok od niego. Bez tych pól zostaje zwykła kamera gry. */
+  readonly ahead?: number;
+  readonly side?: number;
+  /** Kierunek patrzenia względem kierunku jazdy (°), pochylenie od pionu (°) i odległość (m). */
+  readonly turn?: number;
+  readonly tilt?: number;
+  readonly dist?: number;
+  readonly hud: boolean;
+}
+export const loadCameras = (): Camera[] => JSON.parse(readFileSync(join(SCENARIOS, 'kamery.json'), 'utf8')) as Camera[];
+
+export type Renderer = 'sprzętowy' | 'programowy' | 'brak';
+export interface Graphics {
+  readonly kind: Renderer;
+  readonly name: string;
+  readonly size: string;
+  readonly quality: string;
+  readonly browser: string;
+}
+
+/** Dostęp do wnętrza gry z poziomu strony; nazwy pól są takie jak w src/app/game.ts i src/render/view.ts. */
+declare const window: { pitwall: any }; // eslint-disable-line
+
+export interface GameOptions {
+  readonly width?: number;
+  readonly height?: number;
+  readonly quality?: 'low' | 'medium' | 'high';
+  /** Prawdziwy czas i widoczna animacja zamiast klatek na żądanie. */
+  readonly live?: boolean;
+  readonly unlimited?: boolean;
+  readonly visible?: boolean;
+}
+
+export class GameWindow {
+  readonly browser: Browser;
+  readonly graphics: Graphics;
+  readonly width: number;
+  readonly height: number;
+
+  private constructor(browser: Browser, graphics: Graphics, width: number, height: number) {
+    this.browser = browser;
+    this.graphics = graphics;
+    this.width = width;
+    this.height = height;
+  }
+
+  static async open({
+    width = 1280,
+    height = 720,
+    quality = 'high',
+    live = false,
+    unlimited = false,
+    visible = false,
+  }: GameOptions = {}): Promise<GameWindow> {
+    const browser = await Browser.open({ width, height, visible, unlimited });
+    try {
+      await browser.before(`(() => {
+        localStorage.setItem('pitwall-jakosc', '${quality}');
+        // dym i iskry mają na każdym przebiegu te same losy, żeby obrazy dało się porównać
+        let number = 1;
+        Math.random = () => (number = (number * 16807) % 2147483647) / 2147483647;
+        if (${live}) return;
+        window.requestAnimationFrame = () => 1;
+      })()`);
+      await browser.goto(GAME_HTML);
+      await browser.until('ekran startowy gry', () => !!document.querySelector('#start, #problem'), 90);
+      const found = await browser.run(() => {
+        if (document.querySelector('#problem')) return null;
+        const gl = document.querySelector('canvas')!.getContext('webgl2');
+        const info = gl?.getExtension('WEBGL_debug_renderer_info');
+        return gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null;
+      });
+      const { product } = (await browser.send('Browser.getVersion', {}, false)) as { product: string };
+      const software = /swiftshader|llvmpipe|softpipe|basic render|software/i;
+      const kind = !found ? 'brak' : software.test(found) ? 'programowy' : 'sprzętowy';
+      const graphics = {
+        kind,
+        name: found ?? 'brak WebGL',
+        size: `${width}×${height}`,
+        quality,
+        browser: product,
+      } as const;
+      return new GameWindow(browser, graphics, width, height);
+    } catch (e) {
+      await browser.close();
+      throw e;
+    }
+  }
+
+  /** Start bez menu. Polecenia z zapisu wyścigu bez obrazu trafiają do kolejki i działają w swoich krokach. */
+  async start(setup: RaceSetup, seed: number, commands: readonly Command[] = []): Promise<void> {
+    await this.browser.run(
+      ({ setup, seed, commands }) => {
+        const g = window.pitwall;
+        // gra losuje ziarno przez Math.random, więc na chwilę startu podajemy właśnie to
+        const random = Math.random;
+        Math.random = () => seed / 4294967296;
+        try {
+          g.start(setup);
+        } finally {
+          Math.random = random;
+        }
+        for (const c of commands) g.session.race.submit(c);
+      },
+      { setup, seed, commands },
+    );
+    await this.browser.until('budowa toru', () => !window.pitwall.getSnapshot().building && !!window.pitwall.view);
+    await this.browser.run(() => document.fonts.ready.then(() => undefined));
+  }
+
+  /** Dokłada do bieżącego wyścigu próbne auta. Tylko do pomiaru: gra ma na razie cztery bolidy. */
+  async crowd(more: readonly GridEntry[]): Promise<number> {
+    return this.browser.run(async (more) => {
+      const g = window.pitwall;
+      const { view } = g;
+      // spis kierowców jest zamknięty w pliku gry, więc podpatrujemy go, gdy gra sama w nim szuka
+      const find = Array.prototype.find;
+      const known = await new Promise<Record<string, unknown>[]>((resolve) => {
+        Array.prototype.find = function (this: Record<string, unknown>[], ...a: [never]) {
+          if (this[0]?.code && this[0].team !== undefined && this[0].id) resolve(this);
+          return find.apply(this, a);
+        } as typeof find;
+      });
+      Array.prototype.find = find;
+      const { race, seats } = g.session;
+      const own = race.config.grid;
+      // opony i pozostałe pola jak u prawdziwych rywali, bo zależą od pogody
+      const grid = [
+        ...own,
+        ...more.map((m, i) => ({ ...own[1 + (i % (own.length - 1))], ...m, slot: own.length + i })),
+      ];
+      // widok zna tylko prawdziwych kierowców: dodatkowe auto rysujemy jako kopię rywala i zapisujemy pod nową nazwą
+      const people = { ...g.people };
+      more.forEach(({ driverId }, i) => {
+        const like = own[1 + (i % (own.length - 1))].driverId;
+        const code = `#${own.length + i + 1}`;
+        known.push({ ...known.find((d) => d.id === like), id: driverId, number: own.length + i + 1, code });
+        people[driverId] = { ...people[like], name: `Próbny ${i + 1}`, code };
+        const [car, label] = [view.cars.get(like), view.labels.get(like)];
+        view.addCar({ id: like, number: own.length + i + 1, code, name: `Próbny ${i + 1}` });
+        view.cars.set(driverId, view.cars.get(like));
+        view.labels.set(driverId, view.labels.get(like));
+        view.cars.set(like, car);
+        view.labels.set(like, label);
+      });
+      g.people = people;
+      g.session = new g.session.constructor({ ...race.config, grid }, seats);
+      // przy setkach klatek na sekundę pierwsza klatka wypada przed pierwszym krokiem i potrzebuje położeń wszystkich aut
+      g.remember();
+      return g.session.race.cars.length as number;
+    }, more);
+  }
+
+  /** Czasy kolejnych klatek (ms) w grze, która jedzie sama. */
+  async frames(warmUp: number, seconds: number): Promise<number[]> {
+    return this.browser.run(
+      ({ warmUp, seconds }) =>
+        new Promise<number[]>((resolve) => {
+          const all: number[] = [];
+          let last = 0;
+          const begin = performance.now() + warmUp * 1000;
+          const tick = (now: number): void => {
+            if (now > begin && last) all.push(now - last);
+            last = now;
+            if (now > begin + seconds * 1000) resolve(all);
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+      { warmUp, seconds },
+    );
+  }
+
+  /**
+   * Dojeżdża do podanego kroku. Ostatnie sekundy (drawn) rysuje klatka po klatce, żeby dym, ślady, a później deszcz
+   * i mgła wodna zdążyły powstać. Zwraca krok, na którym stanęła gra.
+   */
+  async advance({ step }: { step: number }, drawn = 0, fps = 20): Promise<number> {
+    const quietly = step - Math.round(drawn * 60);
+    for (;;) {
+      const state = await this.browser.run(
+        ({ step, quietly, parts }) => {
+          const g = window.pitwall;
+          const { race } = g.session;
+          const { view } = g;
+          const quiet = race.step < quietly;
+          if (quiet) g.view = null;
+          const to = quiet ? quietly : step;
+          for (let i = 0; i < (quiet ? 4000 : 8) && race.step < to && !race.over; i++)
+            g.update(Math.min(quiet ? 1 : parts, to - race.step) / 60);
+          g.view = view;
+          return { done: race.over || race.step >= step, step: race.step as number };
+        },
+        { step, quietly, parts: Math.max(1, Math.round(60 / fps)) },
+      );
+      if (state.done) return state.step;
+    }
+  }
+
+  /** Jazda do kroku nierównymi klatkami, jak na przeciążonym komputerze. Co dwusetna klatka jest naprawdę rysowana. */
+  async unevenly(step: number): Promise<void> {
+    for (;;) {
+      const done = await this.browser.run((step: number) => {
+        const g = window.pitwall;
+        const { race } = g.session;
+        const { view } = g;
+        const lengths = [1 / 60, 1 / 30, 0.05, 0.007, 0.1, 1 / 144, 0.021];
+        for (let i = 0; i < 1000 && race.step < step && !race.over; i++) {
+          const left = (step - race.step) / 60;
+          g.view = i % 200 === 7 ? view : null;
+          g.update(Math.min(lengths[i % lengths.length]!, left));
+        }
+        g.view = view;
+        return race.over || race.step >= step;
+      }, step);
+      if (done) return;
+    }
+  }
+  async progress(): Promise<{ step: number; over: boolean }> {
+    return this.browser.run(() => {
+      const { race } = window.pitwall.session;
+      return { step: race.step, over: race.over };
+    });
+  }
+
+  /** Obraz z wybranej kamery w bieżącej chwili wyścigu. Czas stoi, a kamera nie płynie. */
+  async shot(camera: Camera): Promise<Buffer> {
+    await this.aim(camera);
+    return this.browser.shot();
+  }
+  async aim(camera: Camera): Promise<void> {
+    await this.browser.run((c: Camera) => {
+      const g = window.pitwall;
+      const { race } = g.session;
+      const { view } = g;
+      const car = race.order()[Math.min(c.follow, race.cars.length) - 1];
+      g.follow = car.driverId;
+      g.hud = c.hud;
+      const { rig } = view;
+      delete rig.update;
+      if (c.dist !== undefined) {
+        const own = rig.update.bind(rig);
+        const rad = Math.PI / 180;
+        rig.update = (...args: unknown[]) => {
+          own(...args);
+          const at = view.where({ distance: car.distance, lateral: car.lateral, pit: null, id: car.driverId });
+          const next = view.where({ distance: car.distance + 3, lateral: car.lateral, pit: null, id: car.driverId });
+          const heading = Math.atan2(next.z - at.z, next.x - at.x);
+          const [ahead, side] = [c.ahead ?? 0, c.side ?? 0];
+          return Object.assign(rig.state, {
+            x: at.x + Math.cos(heading) * ahead - Math.sin(heading) * side,
+            y: at.y + 0.4,
+            z: at.z + Math.sin(heading) * ahead + Math.cos(heading) * side,
+            ...{ dist: c.dist, tilt: (c.tilt ?? 45) * rad, head: heading + (c.turn ?? 0) * rad },
+          });
+        };
+      }
+      // własna kamera patrzy na środek obrazu, a nie na środek miejsca wolnego od paneli
+      if (c.dist !== undefined) view.free = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+      g.snapCamera = false;
+      g.publish();
+      // bez paneli zostaje sam obraz 3D, także bez podpowiedzi o dźwięku
+      let style = document.querySelector('#proba-styl');
+      if (!style) document.head.append((style = Object.assign(document.createElement('style'), { id: 'proba-styl' })));
+      const hint = [...document.querySelectorAll('body *')].find(
+        (e) => !e.children.length && /włączyć dźwięk/.test(e.textContent ?? ''),
+      );
+      hint?.setAttribute('data-proba', 'ukryj');
+      style.textContent = c.hud
+        ? '[data-proba=ukryj]{display:none!important}'
+        : '#root *:not(canvas):not(:has(canvas)){visibility:hidden!important}';
+      for (let i = 0; i < 3; i++) g.update(0);
+    }, camera);
+    // dwie klatki przeglądarki: panele i obraz trafiają na ekran razem
+    await this.browser.run(() => new Promise<void>((r) => setTimeout(r, 120)));
+  }
+
+  /** Skrót stanu i zapis wyścigu z wnętrza gry. */
+  async recording(): Promise<Recording> {
+    return this.browser.run(() => JSON.parse(window.pitwall.diagnosticsText()).zapis as Recording);
+  }
+  async stats(): Promise<{ calls: number; triangles: number }> {
+    return this.browser.run(() => window.pitwall.view.stats);
+  }
+  close(): Promise<void> {
+    return this.browser.close();
+  }
+}

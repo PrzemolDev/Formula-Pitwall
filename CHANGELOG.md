@@ -1,0 +1,94 @@
+# Historia zmian
+
+Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficjalne wydanie powstanie dopiero po ukończeniu gry. Układ według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/).
+
+## Następna wersja
+
+### Dodane
+
+- Publiczne repozytorium z gałęziami `main` i `develop` oraz sprawdzaniem każdej zmiany w GitHub Actions.
+- `npm run skan`: strażnik, który nie wpuszcza do repozytorium haseł, kluczy, prywatnych adresów i danych osobowych.
+- Folder `prywatne` na własne nazwy kierowców i kwestie radiowe z imieniem. Git go nie wysyła.
+- Baner gry i polecenie `npm run grafika`, które robi go z prawdziwej gry.
+
+### Zmienione
+
+- Domyślne nazwy bolidów #17 i #24 to Gracz i Lemar. Wyniki wyścigów się nie zmieniają.
+
+## 0.4.7, 29 grudnia 2026
+
+- Nowe menu: szybki wyścig, gra ze znajomymi, garaż, sezon i ustawienia.
+- Trzeci tor: Spielberg, z bandami, aleją serwisową, znakami i telebimami.
+- Dowolna liczba okrążeń, od 1 do pełnego Grand Prix.
+- Inteligentny kierowca: pamięta rywala, przewiduje, planuje wyjście z zakrętu i mówi przez radio, co robi. Do wyboru równe szanse albo różne charaktery.
+- Rozmycie otoczenia przy dużej prędkości, z wyłącznikiem.
+- Własny dźwięk silnika Safety Cara.
+- Protokół sieci 14, model jazdy 16: wszyscy w pokoju muszą mieć tę samą wersję.
+
+## 0.4.6, 29 grudnia 2026
+
+- Noc i ulewa: opony deszczowe, wyłączony DRS, mgła wodna i mrugające światła.
+- Bandy stoją w symulacji dokładnie tam, gdzie je widać, a auta się od nich odbijają.
+- Scenariusz „Wypadek w połowie”.
+- Przejazd karny szybkim pasem alei.
+- Kierowca komputera nie zna już ukrytego tempa rywala.
+
+## 0.4.5, 29 grudnia 2026
+
+- Uszkodzenia konkretnych części auta, widoczne na bolidzie i odczuwalne w jeździe.
+- Wymiana przedniego skrzydła w boksie i rada, czy się opłaca.
+
+## 0.4.4, 29 grudnia 2026
+
+- Bateria ładowana hamowaniem i jeden przycisk Boost.
+- Przejazd karny i Stop & Go, kary odbywane na postoju.
+
+## 0.4.3, 29 grudnia 2026
+
+- Zablokowane koło naprawdę wydłuża hamowanie i psuje skręt.
+- Nowe tory jazdy: późny szczyt, długi łuk po zewnętrznej, wczesne odsunięcie i proste wyjście.
+
+## 0.4.2, 29 grudnia 2026
+
+- Inżynier uprzedza o ostatnim bezpiecznym zjeździe i podaje powód każdej rady.
+- Szybszy zjazd Safety Cara w Monako, auto zatrzymane za wrakiem samo go omija.
+
+## 0.4.1, 29 grudnia 2026
+
+- Żółta flaga, VSC i Safety Car po wypadku, bez udziału gracza.
+- Postój nie jest obowiązkowy, decydują same opony.
+
+## 0.4.0, 28 grudnia 2026
+
+- Zużycie i temperatura opon, trzy mieszanki i pęknięta opona.
+- Aleja serwisowa z pracą mechaników.
+- Nowa minimapa i otoczenie torów.
+
+## 0.3.3, 28 grudnia 2026
+
+- Kierowca nie hamuje na zapas za zwalniającym rywalem.
+
+## 0.3.2, 28 grudnia 2026
+
+- Jazda i obrona środkiem toru, nurkowanie po wewnętrznej i kontra w szykanie.
+- Silniki V10 i V6 do wyboru oraz głosy w radiu.
+
+## 0.3.1, 28 grudnia 2026
+
+- Tor Monako, nowy model bolidu i własne malowanie.
+
+## 0.3.0, 28 grudnia 2026
+
+- Zderzenia, DRS, sędziowie i kary, tablice przy torze.
+
+## 0.2.1, 28 grudnia 2026
+
+- Wyścig w 2 do 4 osób przez sieć i dźwięk.
+
+## 0.2.0, 28 grudnia 2026
+
+- Jazda obok siebie, wyprzedzanie i obrona.
+
+## 0.1.1, 28 grudnia 2026
+
+- Pierwszy grywalny wyścig: Monza, czterech kierowców i trzy tempa jazdy.

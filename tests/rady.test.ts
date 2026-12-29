@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { LAST_CALL } from '../src/app/tip.ts';
+import LINES from '../src/audio/glosy/kwestie.json' with { type: 'json' };
+import type { LineId } from '../src/audio/radio.ts';
+import { canWait } from '../src/sim/battle/rivals.ts';
+import type { Compound, Tempo } from '../src/sim/params.ts';
+import { pitForecast } from '../src/sim/pit/forecast.ts';
+import { Race } from '../src/sim/race.ts';
+import { DEFAULT_SETUP, setupConfig } from '../src/sim/setup.ts';
+import { Player } from '../tools/gracz.ts';
+
+interface Trial {
+  readonly player: Player;
+  readonly race: Race;
+  /** Ile sekund zostało do ostatniej chwili na decyzję, gdy inżynier zaczął mówić „zjedź”. */
+  readonly spare: number | null;
+  readonly burst: boolean;
+}
+
+/** Samotny wyścig na 10 okrążeń, w którym gracz słucha prawdziwego radia i klika z opóźnieniem. */
+function trial(trackId: string, compound: Compound, tempo: Tempo, x: { busy?: boolean; deaf?: boolean } = {}): Trial {
+  const race = new Race({
+    ...{ trackId, laps: 10, seed: 1 },
+    grid: [{ driverId: 'ja', slot: 0, pace: 1, tempo, tyres: compound, box: 0 }],
+  });
+  const car = race.car('ja');
+  const pits = race.pits!;
+  const player = new Player(race, 'ja', tempo, 3, (id) => !x.deaf || !id.startsWith('zjedz'));
+  const { radio } = player as unknown as { radio: { add(id: LineId, extra: object): void } };
+  let spare: number | null = null;
+  while (!race.over) {
+    // radio zajęte co kilka sekund innym zdaniem
+    if (x.busy && race.step % 240 === 0) radio.add('zolta-1', { rank: 3, wait: 9, valid: () => true });
+    player.look();
+    const gate = pits.entryOn(car.lap) - pits.lane.decide;
+    const before = car.distance;
+    race.advance();
+    const call = player.heard.find((h) => h.id.startsWith('zjedz'));
+    if (call && spare === null && before < gate && car.distance >= gate) spare = race.time - call.time;
+    // kto przeoczył wezwanie, zjeżdża przy następnej okazji
+    if (x.deaf && spare !== null && !car.pits.length) player.box();
+  }
+  return { player, race, spare, burst: race.events.some((e) => e.kind === 'burst') };
+}
+
+describe('ostatni bezpieczny zjazd', () => {
+  it.each([
+    ['monza', 'M', 'attack', false],
+    ['monaco', 'M', 'attack', false],
+    ['monza', 'M', 'attack', true],
+    ['monaco', 'M', 'attack', true],
+    ['monza', 'S', 'attack', true],
+    ['monaco', 'S', 'attack', true],
+  ] as const)(
+    '%s, %s, %s, radio zajęte: %s: wezwanie pada na czas, a kto zjedzie, nie przebija opony',
+    (track, compound, tempo, busy) => {
+      const { player, race, spare, burst } = trial(track, compound, tempo, { busy });
+      const call = player.heard.find((h) => h.id.startsWith('zjedz'))!;
+      // co najmniej 8 s na reakcję już po wypowiedzeniu całego zdania
+      expect(spare! - LINES[call.id].seconds).toBeGreaterThan(8);
+      expect(spare!).toBeLessThan(LAST_CALL + 5);
+      expect(burst).toBe(false);
+      expect(race.car('ja').pits.length).toBeGreaterThan(0);
+      expect(player.boxAt[0]!).toBeGreaterThan(call.time);
+    },
+  );
+
+  it.each(['monza', 'monaco', 'spielberg'])(
+    '%s: nikt nie zmusza do zjazdu, a kto zostanie, słyszy, czym ryzykuje',
+    (track) => {
+      const { player, race } = trial(track, 'M', 'attack', { deaf: true });
+      expect(player.heard.some((h) => h.id === 'zwolnij-dotrwaja' || h.id === 'nie-dotrwaja')).toBe(true);
+      const call = player.heard.find((h) => h.id.startsWith('zjedz'))!;
+      const entry = race.events.find((e) => e.kind === 'pit-entry')!;
+      expect(entry.time).toBeGreaterThan(call.time + 45);
+    },
+  );
+
+  it('jedna sytuacja to jedna rada: w całym wyścigu żadna nie powtarza się na tym samym okrążeniu', () => {
+    const { player, race } = trial('monza', 'M', 'normal');
+    const lapOf = (time: number): number =>
+      race
+        .car('ja')
+        .lapTimes.reduce((n, _, k, all) => (all.slice(0, k + 1).reduce((a, b) => a + b, 0) < time ? k + 2 : n), 1);
+    const said = player.heard
+      .filter((h) => /zjedz|dotrwaja|koncowka|korek|pusty|odpusc/.test(h.id))
+      .map((h) => `${h.id} ${lapOf(h.time)}`);
+    expect(said.length).toBeGreaterThan(0);
+    expect(new Set(said).size).toBe(said.length);
+  });
+});
+
+describe('prognoza i plany rywali', () => {
+  it('wezwanie rywala do boksu nie zdradza się w prognozie gracza', () => {
+    const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 7));
+    while (race.time < 120) race.advance();
+    const [me, rival] = race.cars.map((c) => c.driverId);
+    const before = pitForecast(race, me!);
+    race.submit({
+      type: 'pit',
+      step: race.step,
+      driverId: rival!,
+      compound: 'H',
+      lap: race.pits!.nextLap(race.car(rival!)),
+    });
+    const copy = Race.load(race.config, race.save());
+    race.advance();
+    expect(race.car(rival!).box).not.toBeNull();
+    copy.car(rival!).box = null;
+    while (copy.step < race.step) copy.advance();
+    copy.car(rival!).box = null;
+    expect(before).not.toBeNull();
+    expect(pitForecast(race, me!)).toEqual(pitForecast(copy, me!));
+  });
+
+  it('dwa równie dobre okrążenia na postój rywale dzielą między siebie losem ziarna, tak samo po powrocie do gry', () => {
+    const plan = (seed: number): string =>
+      setupConfig({ ...DEFAULT_SETUP, laps: 10 }, seed)
+        .grid.map((g) => g.rival?.stops?.[0]?.lap ?? '-')
+        .join();
+    const plans = new Set(Array.from({ length: 40 }, (_, seed) => plan(seed)));
+    expect(plans.size).toBeGreaterThan(3);
+    for (const p of plans)
+      for (const lap of p.split(',').filter((x) => x !== '-')) expect([5, 6]).toContain(Number(lap));
+    expect(plan(17)).toBe(plan(17));
+  });
+
+  it('rywal odkłada zjazd z powodu korka tylko wtedy, gdy opony wytrzymają dwa okrążenia dłużej', () => {
+    const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 7));
+    const { track } = race;
+    const { tyres } = race.cars[0]!;
+    const plan = { defends: false, tempos: [], stops: [{ lap: 5, compound: 'M' as const }] };
+    const car = (wear: number) => ({
+      ...race.cars[0]!,
+      distance: track.length * 4.5,
+      lap: 5,
+      pits: [],
+      tyres: { ...tyres, wear },
+    });
+    expect(canWait(track, 10, plan, car(0.9), 'normal')).toBe(true);
+    expect(canWait(track, 10, plan, car(0.15), 'normal')).toBe(false);
+    expect(canWait(track, 6, plan, car(0.9), 'normal')).toBe(false);
+  });
+});

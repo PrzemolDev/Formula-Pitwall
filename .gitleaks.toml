@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Przykładowy klucz WebSocket z dokumentu RFC 6455, to nie jest sekret"
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']

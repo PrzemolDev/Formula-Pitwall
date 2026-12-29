@@ -1,0 +1,15 @@
+Formula Pitwall: testy gry na laptopie
+
+1. Rozpakuj cały ZIP w dowolnym miejscu.
+2. Kliknij dwa razy Testuj-Gre.cmd i naciśnij Enter. Pełny test trwa kilka minut.
+3. Po teście otworzy się folder „raporty”. Wynikiem jest jeden plik: OSTATNI-RAPORT.zip.
+
+Nic się nie instaluje. Test uruchamia grę w Edge albo Chrome z osobnym, pustym profilem, w tle.
+Nie rusza Twoich zapisów, ustawień gry ani zakładek, nie robi zdjęć pulpitu i niczego nie wysyła.
+Raport zawiera model procesora i karty graficznej, wersję Windows i wyniki, bez nazwy użytkownika.
+
+Dla automatu, bez pytań i okien:
+  Testuj-Gre.cmd test-full
+  Testuj-Gre.cmd pogoda --track monaco
+  Testuj-Gre.cmd pomoc
+Kod wyjścia: 0 dobrze, 1 błąd, 2 awaria próby, 3 zestaw niepełny.

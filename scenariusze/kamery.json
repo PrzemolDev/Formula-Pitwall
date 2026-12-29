@@ -1,0 +1,51 @@
+[
+  {
+    "id": "start",
+    "about": "Pola startowe tuż przed zgaśnięciem świateł",
+    "step": 280,
+    "follow": 1,
+    "ahead": 4,
+    "side": 0,
+    "turn": 200,
+    "tilt": 68,
+    "dist": 46,
+    "hud": false
+  },
+  {
+    "id": "za-grupa",
+    "about": "Zza grupy bolidów, nisko nad torem",
+    "follow": 4,
+    "ahead": 20,
+    "side": 0,
+    "turn": 0,
+    "tilt": 74,
+    "dist": 56,
+    "hud": false,
+    "step": 1700
+  },
+  {
+    "id": "opona",
+    "about": "Zbliżenie opony",
+    "follow": 1,
+    "ahead": 0.6,
+    "side": 0.8,
+    "turn": 118,
+    "tilt": 72,
+    "dist": 6,
+    "hud": false,
+    "step": 1700
+  },
+  {
+    "id": "asfalt",
+    "about": "Fragment asfaltu przed autem",
+    "follow": 1,
+    "ahead": 22,
+    "side": -1,
+    "turn": 25,
+    "tilt": 52,
+    "dist": 13,
+    "hud": false,
+    "step": 1700
+  },
+  { "id": "zakret", "about": "Zakręt z góry, jak w zwykłej grze, z panelami", "follow": 3, "hud": true, "step": 1310 }
+]

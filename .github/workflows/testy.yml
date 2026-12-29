@@ -1,0 +1,110 @@
+# Sprawdza każdą zmianę: jakość, prywatność, testy i budowanie. Niczego nie publikuje: ani gry, ani paczek, ani wydań.
+name: Testy
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE: 22
+
+jobs:
+  jakosc:
+    name: Typy i format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run format:check
+
+  prywatnosc:
+    name: Strażnik prywatności
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE }}' }
+      - name: Pliki
+        run: node tools/skan.mjs
+      - name: Cała historia, autorzy i opisy commitów
+        run: node tools/skan.mjs --historia
+      - name: Sekrety w całej historii (gitleaks)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS/gitleaks_${GITLEAKS}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner
+
+  testy:
+    name: Testy ${{ matrix.czesc }} z 6
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        czesc: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.czesc }}/6
+
+  budowanie:
+    name: Budowanie i wyścig w przeglądarce
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ env.NODE }}', cache: npm }
+      - run: npm ci
+      - name: Wersja na serwer WWW
+        run: npm run build
+      - name: Gra w jednym pliku
+        run: npm run build:plik
+      - name: Serwer do gry ze znajomymi
+        run: npm run build:serwer
+      - name: Zbudowane pliki bez prywatnych danych
+        run: |
+          node tools/skan.mjs --folder dist
+          node tools/skan.mjs --folder dist-plik
+          node tools/skan.mjs --folder dist-serwer
+      - name: Serwer uruchamia się i podaje grę
+        run: |
+          cp dist-plik/index.html dist-serwer/gra.html
+          node dist-serwer/serwer.mjs --adres 127.0.0.1 --port 5317 --bez-przegladarki > /dev/null &
+          curl -sSf --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:5317/ | grep -q "Formula Pitwall"
+          kill %1
+      - name: Ten sam wyścig w przeglądarce i bez obrazu
+        run: npm run auto -- zgodnosc krotki-wyscig
+
+  wynik:
+    name: Wszystko sprawdzone
+    if: always()
+    needs: [jakosc, prywatnosc, testy, budowanie]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"

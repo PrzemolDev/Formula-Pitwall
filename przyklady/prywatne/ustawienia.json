@@ -1,0 +1,6 @@
+{
+  "kierowcy": {
+    "prz": { "name": "Twoja nazwa", "code": "TWO" },
+    "lem": { "name": "Znajomy", "code": "ZNA" }
+  }
+}

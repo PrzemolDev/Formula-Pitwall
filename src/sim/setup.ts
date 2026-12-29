@@ -1,0 +1,245 @@
+/** Obsada i ustawienie wyścigu. Drużyny i kierowcy rywali są fikcyjni. */
+import { LOCAL } from '../local.ts';
+import type { Persona } from './battle/traits.ts';
+import type { Tempo } from './params.ts';
+import { trackInfo } from './track.ts';
+import { pitWindow } from './pit/advice.ts';
+import type { CrewStyle } from './pit/crew.ts';
+import type { BoxOrder, Compound } from './pit/state.ts';
+import type { GridEntry, PlannedTempo, RaceConfig, RivalPlan } from './types.ts';
+
+export interface Driver {
+  readonly id: string;
+  readonly number: number;
+  readonly name: string;
+  readonly code: string;
+  /** Numer drużyny w tabeli barw. */
+  readonly team: number;
+}
+
+const CARS: readonly Driver[] = [
+  { id: 'fer', number: 19, name: 'Ferrand', code: 'FER', team: 4 },
+  { id: 'lem', number: 24, name: 'Lemar', code: 'LEM', team: 1 },
+  { id: 'prz', number: 17, name: 'Gracz', code: 'GRA', team: 0 },
+  { id: 'var', number: 36, name: 'Varga', code: 'VAR', team: 7 },
+];
+/** Na własnym komputerze nazwy mogą być inne (src/local.ts). Wyścig ich nie używa, liczą się tylko identyfikatory. */
+export const DRIVERS: readonly Driver[] = CARS.map((d) => ({ ...d, ...LOCAL.drivers[d.id] }));
+export const PLAYER_ID = 'prz';
+export const RIVAL_ID = 'lem';
+
+export const driver = (id: string): Driver => DRIVERS.find((d) => d.id === id)!;
+
+/**
+ * Plan tempa rywala na cały wyścig: ten sam układ powtarza się co cztery okrążenia, dlatego rywal raz ucieka,
+ * raz oszczędza i można go dogonić. Liczby to metry od linii startu w czterookrążeniowym układzie na Monzy;
+ * na innym torze te same zmiany wypadają w tych samych częściach okrążenia.
+ */
+const PLAN_LAP = 5793;
+const repeat = (pattern: ReadonlyArray<readonly [number, Tempo]>, laps: number, length: number): PlannedTempo[] =>
+  Array.from({ length: Math.ceil(laps / 4) }, (_, k) =>
+    pattern.map(([from, tempo]) => ({ from: k * length * 4 + (from * length) / PLAN_LAP, tempo })),
+  ).flat();
+
+const PLANS: Readonly<Record<string, { defends: boolean; tempos: ReadonlyArray<readonly [number, Tempo]> }>> = {
+  fer: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [7200, 'save'],
+      [11200, 'normal'],
+      [18500, 'attack'],
+    ],
+  },
+  lem: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [3000, 'save'],
+      [8200, 'normal'],
+      [13000, 'attack'],
+      [19000, 'save'],
+    ],
+  },
+  var: {
+    defends: false,
+    tempos: [
+      [0, 'normal'],
+      [4200, 'attack'],
+      [9800, 'normal'],
+      [15000, 'attack'],
+      [20500, 'normal'],
+    ],
+  },
+};
+const plan = (id: string, laps: number, length: number): RivalPlan | undefined => {
+  const found = PLANS[id];
+  return found && { defends: found.defends, tempos: repeat(found.tempos, laps, length) };
+};
+
+/**
+ * Charaktery, gdy gospodarz je włączy: wszyscy mają te same auta, a różnią się tym, jak ważą decyzje. Charakter należy do
+ * kierowcy, więc widać go przed startem przy wyborze bolidu i nie zmienia go nazwa gracza ani malowanie.
+ */
+export const CHARACTERS: Readonly<Record<string, Persona>> = {
+  fer: 'patient',
+  lem: 'defender',
+  prz: 'balanced',
+  var: 'aggressive',
+};
+
+/** Ustawienie na starcie: ciasne pola co 8 m albo dawny rozstaw co 48-64 m, w którym najpierw widać samo tempo. */
+export type StartLayout = 'close' | 'spread';
+const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = { close: [0, 1, 2, 3], spread: [0, 6, 14, 21] };
+const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998 };
+
+/** Zjazd rywala w zalecanym oknie: który z dwóch jego końców i jakie opony. Oba są równie dobre, więc ziarno je zamienia. */
+const STOP: Readonly<Record<string, readonly [number, Compound]>> = { fer: [0, 'H'], lem: [0, 'M'], var: [1, 'S'] };
+const stopsOf = (
+  id: string,
+  laps: number,
+  stops: RaceSetup['stops'],
+  seed: number,
+  rain: boolean,
+): readonly BoxOrder[] | undefined => {
+  const plan = STOP[id];
+  // gospodarz losuje ziarno raz na wyścig i trafia ono do zapisu, więc po powrocie do gry plan jest ten sam
+  const turn = (Math.imul(seed, 2654435761) >>> (29 - Object.keys(STOP).indexOf(id))) & 1;
+  const found = plan && ([plan[0] ^ turn, plan[1]] as const);
+  if (!found || laps < 2 || stops === 'none') return undefined;
+  const best = pitWindow(laps);
+  if (!best && stops === 'auto') return undefined;
+  const lap = best ? best[found[0]]! : Math.min(laps - 1, Math.floor(laps / 2) + found[0]);
+  return [{ lap: Math.max(1, lap), compound: rain ? 'W' : found[1] }];
+};
+/** Numer stanowiska w alei to numer drużyny, bo każda drużyna ma jedno. */
+const boxOf = (id: string): number => DRIVERS.find((d) => d.id === id)!.team;
+
+const grid = (
+  trackId: string,
+  laps: number,
+  layout: StartLayout,
+  withPlans: boolean,
+  rivalStops: RaceSetup['stops'] = 'none',
+  seed = 0,
+  rain = false,
+  characters: RaceSetup['characters'] = 'equal',
+): GridEntry[] =>
+  DRIVERS.map(({ id }, i) => {
+    const own = withPlans ? plan(id, laps, trackInfo(trackId).length) : undefined;
+    const stops = own ? stopsOf(id, laps, rivalStops, seed, rain) : undefined;
+    const rival = own && stops ? { ...own, stops } : own;
+    const entry = {
+      driverId: id,
+      slot: SLOTS[layout][i]!,
+      pace: PACE[id]!,
+      tempo: 'normal' as const,
+      box: boxOf(id),
+      ...(characters === 'varied' && { persona: CHARACTERS[id]! }),
+    };
+    return rival ? { ...entry, rival } : entry;
+  });
+
+/**
+ * Obsada po zajęciu miejsc: auto prowadzone przez człowieka nie ma planu rywala, więc nikt poza graczem nie zmienia
+ * mu tempa ani nie włącza obrony. Także wtedy, gdy gracz się rozłączy.
+ */
+export const withPlayers = (config: RaceConfig, drivers: ReadonlySet<string>): RaceConfig => ({
+  ...config,
+  grid: config.grid.map((entry) => {
+    if (!drivers.has(entry.driverId)) return entry;
+    const { rival: _, ...own } = entry;
+    return own;
+  }),
+});
+
+/** Opony wybrane przez graczy na start. Kto nie wybrał, rusza na pośrednich. */
+export const withTyres = (config: RaceConfig, tyres: Readonly<Record<string, Compound>>): RaceConfig => ({
+  ...config,
+  grid: config.grid.map((entry) => {
+    const chosen = tyres[entry.driverId];
+    return chosen ? { ...entry, tyres: chosen } : entry;
+  }),
+});
+
+/** Szybki wybór dystansu. Poza nim można podać każdą liczbę do długości prawdziwego Grand Prix (TrackInfo.laps). */
+export const LAP_CHOICES = [3, 5, 10] as const;
+export const lapsOn = (track: string, laps: number): number =>
+  Math.min(trackInfo(track).laps, Math.max(1, Math.round(laps) || 1));
+
+/** Wszystko, co można wybrać przed wyścigiem. Ten sam zestaw wybiera gracz solo i gospodarz pokoju. */
+export interface RaceSetup {
+  readonly track: string;
+  readonly laps: number;
+  readonly layout: StartLayout;
+  readonly drs: NonNullable<RaceConfig['drs']>;
+  readonly contacts: NonNullable<RaceConfig['contacts']>;
+  /**
+   * Zjazdy rywali prowadzonych przez grę. 'auto': jeden w środku wyścigu, gdy jest dość długi, żeby był potrzebny,
+   * 'one': jeden zawsze, 'none': do boksów zjeżdżają tylko gracze.
+   */
+  readonly stops: 'auto' | 'one' | 'none';
+  readonly crew: CrewStyle;
+  /** Pora dnia i pogoda: dwa niezależne wybory, stałe przez cały wyścig. */
+  readonly timeOfDay: NonNullable<RaceConfig['timeOfDay']>;
+  readonly weather: NonNullable<RaceConfig['weather']>;
+  /** Co ma się wydarzyć: zwykły wyścig albo wypadek jednego z bolidów gry w połowie dystansu. */
+  readonly scenario: NonNullable<RaceConfig['scenario']>;
+  /** Kierowcy równi albo z różnymi charakterami. Domyślnie równi, żeby o wyniku nie decydował wybór bolidu. */
+  readonly characters: 'equal' | 'varied';
+}
+export const LAYOUT_CHOICES: readonly StartLayout[] = ['close', 'spread'];
+export const DRS_CHOICES: ReadonlyArray<RaceSetup['drs']> = ['on', 'long', 'off'];
+export const CONTACT_CHOICES: ReadonlyArray<RaceSetup['contacts']> = ['full', 'light'];
+export const STOP_CHOICES: ReadonlyArray<RaceSetup['stops']> = ['auto', 'one', 'none'];
+export const CREW_CHOICES: readonly CrewStyle[] = ['sure', 'real'];
+export const TIME_CHOICES: ReadonlyArray<RaceSetup['timeOfDay']> = ['day', 'night'];
+export const WEATHER_CHOICES: ReadonlyArray<RaceSetup['weather']> = ['dry', 'rain'];
+export const SCENARIO_CHOICES: ReadonlyArray<RaceSetup['scenario']> = ['none', 'crash'];
+export const CHARACTER_CHOICES: ReadonlyArray<RaceSetup['characters']> = ['equal', 'varied'];
+export const DEFAULT_SETUP: RaceSetup = {
+  track: 'monza',
+  laps: 3,
+  layout: 'close',
+  drs: 'on',
+  contacts: 'full',
+  stops: 'auto',
+  crew: 'sure',
+  timeOfDay: 'day',
+  weather: 'dry',
+  scenario: 'none',
+  characters: 'equal',
+};
+/** Same wybory, bez niczego, co przyszło razem z nimi: wspólne dla przeglądarki i serwera. */
+export const setupOf = (from: RaceSetup): RaceSetup => {
+  const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters } = from;
+  return { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters };
+};
+
+/** seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do zapisu. */
+export const setupConfig = (
+  { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters }: RaceSetup,
+  seed = 0,
+): RaceConfig => ({
+  trackId: track,
+  laps,
+  timeOfDay,
+  weather,
+  scenario,
+  grid: grid(track, laps, layout, true, stops, seed, weather === 'rain', characters),
+  drs,
+  contacts,
+  crew,
+  seed,
+});
+export const raceConfig = (laps: number, layout: StartLayout = 'close', trackId = 'monza'): RaceConfig => ({
+  trackId,
+  laps,
+  grid: grid(trackId, laps, layout, true),
+});
+/** Ci sami kierowcy bez planu rywali: każdy trzyma tempo, które dostał. Do pomiarów i testów. */
+export const steadyConfig = (laps: number, layout: StartLayout = 'spread', trackId = 'monza'): RaceConfig => ({
+  trackId,
+  laps,
+  grid: grid(trackId, laps, layout, false),
+});

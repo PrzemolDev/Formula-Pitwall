@@ -1,0 +1,1349 @@
+/** Widok 3D: scena, bolidy, kamera i podpisy. Dostaje gotowe położenia aut i niczego nie zmienia w wyścigu. */
+import * as THREE from 'three';
+import { mod, sample, type Track } from '../sim/track.ts';
+import { puddleAt, soaked, underRoof } from '../sim/water.ts';
+import type { Driver } from '../sim/setup.ts';
+import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type Rect } from './camera.ts';
+import { nearestAlong, placeLabels, type LabelBox } from './labels.ts';
+import type { Look } from '../look/look.ts';
+import { Car as CarModel, type CarAssets, type Detail } from './scene/car.ts';
+import { LiveryPainter } from './scene/livery.ts';
+import { DAY, MOOD, pickLights, sameMood, setWater, type Flood, type Mood, type RedLight } from './scene/mood.ts';
+import { Rain } from './scene/rain.ts';
+import { keepSharp, MotionBlur, OVER_BLUR, streak } from './scene/motion-blur.ts';
+import { RearLights, rearLight } from './scene/rear-lights.ts';
+import { Smoke } from './scene/smoke.ts';
+import { Spray } from './scene/spray.ts';
+import { Sparks } from './scene/sparks.ts';
+import { Debris, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
+import { scenePath, type ScenePath } from './scene/path.ts';
+import { buildVenue, loadVenue, type VenueImages, type World } from './scene/venue.ts';
+import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safety-car.ts';
+import { SafetyCarWheels } from './safety-car/wheels.ts';
+import { Showroom } from './showroom.ts';
+import { Studio } from './studio.ts';
+import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
+import { Trackside, type DrsMarks } from './trackside/index.ts';
+import { Skids } from './trackside/skids.ts';
+import { TEAM_LOOKS } from './teams.ts';
+import { WHEELS, WheelMotion } from './wheels.ts';
+import type { Damage } from '../sim/damage.ts';
+import type { Torn } from '../sim/burst.ts';
+import { crashShot, SAFETY_FILM } from './accident-film.ts';
+import { clearOfWall } from './clear-wall.ts';
+import { LooseWheel, wheelSpot } from './scene/loose-wheel.ts';
+import type { CarState } from '../sim/types.ts';
+import type { Tyres } from '../sim/tyres.ts';
+import { STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
+import { SAFETY_CAR_ID } from '../sim/seen.ts';
+import { pitLane, type PitLane } from '../sim/pit/lane.ts';
+import { PIT } from '../sim/pit/params.ts';
+import type { Compound, PitState } from '../sim/pit/state.ts';
+import { CrewModels, type CrewSpot } from './pit/crew.ts';
+import { filmShot, FILM_AFTER, type FilmShot } from './pit/film.ts';
+import { crewScene, fitted, lifts } from './pit/moves.ts';
+import { inLane, type Spot } from './pit/where.ts';
+import type { Scene } from '../audio/sound.ts';
+
+export type Quality = 'high' | 'medium' | 'low';
+interface QualitySettings {
+  readonly trees: number;
+  /** Rozdzielczość mapy cieni; 0 wyłącza cienie. */
+  readonly shadow: number;
+  readonly pixelRatio: number;
+  /** Co ile sekund odświeżać telebimy. */
+  readonly screens: number;
+  /** Ile smug deszczu i cząstek wody spod kół najwyżej naraz. */
+  readonly drops: number;
+  readonly spray: number;
+  /** Rozmycie otoczenia przy dużej prędkości. */
+  readonly blur: boolean;
+}
+export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
+  high: { trees: 4600, shadow: 2048, pixelRatio: 2, screens: 0.25, drops: 7000, spray: 2600, blur: true },
+  medium: { trees: 2100, shadow: 1024, pixelRatio: 1.25, screens: 0.25, drops: 5000, spray: 1600, blur: true },
+  low: { trees: 700, shadow: 0, pixelRatio: 1, screens: 0.5, drops: 4200, spray: 800, blur: false },
+};
+
+/** Położenie auta do narysowania, już wygładzone między krokami symulacji. */
+export interface CarPose {
+  readonly id: string;
+  readonly distance: number;
+  readonly lateral: number;
+  readonly speed: number;
+  readonly acceleration: number;
+  /** Zmiana położenia bocznego na metr drogi. */
+  readonly slope: number;
+  readonly tempo: Tempo;
+  /** Obrót nadwozia po utracie panowania (rad), dodatni w prawo. */
+  readonly yaw: number;
+  /** Otwarte skrzydło DRS. */
+  readonly drs: boolean;
+  readonly spinning: boolean;
+  /** Koło zablokowane przy hamowaniu (0 lewe przednie, 1 prawe przednie, -1 żadne) i stan opon, prosto z symulacji. */
+  readonly locked: CarState['locked'];
+  /** Tył wyraźnie ucieka przy dodawaniu gazu: w którą stronę, albo 0. */
+  readonly slipping: -1 | 0 | 1;
+  /** Koło z pękniętą oponą albo null i auto zabrane z toru. */
+  readonly flat: number | null;
+  readonly cleared: boolean;
+  /** Scenariusz z wypadkiem: sekundy od utraty panowania i urwane koło z czasem od uderzenia. */
+  readonly crash: number | null;
+  readonly torn: (Torn & { readonly since: number }) | null;
+  /** Uszkodzenia prosto z symulacji. */
+  readonly damage: Damage;
+  readonly tyres: Tyres;
+  /** Auto w alei serwisowej: położenie i postój z symulacji oraz opony zdejmowane i zakładane. */
+  readonly pit:
+    | (Pick<PitState, 'u' | 'w' | 'slope' | 'phase' | 'box' | 'stop' | 'holdFor'> & {
+        readonly old: Compound;
+        readonly fresh: Compound | null;
+      })
+    | null;
+  /** Sekundy od powrotu z alei na tor. */
+  readonly sinceLane: number | null;
+  /** Krok wyścigu razem z ułamkiem klatki. */
+  readonly step: number;
+}
+
+/** Safety Car na torze albo na swoim miejscu w alei. */
+export interface SafetyCarPose extends CarPose {
+  /** Stoi zaparkowany i nie bierze udziału w wyścigu: nie ma podpisu i kamera go nie szuka. */
+  readonly parked: boolean;
+  readonly signal: Signal;
+  /** Czas wyścigu (s): od niego zależy rytm świateł, więc u każdego gracza jest taki sam. */
+  readonly time: number;
+}
+
+interface CarObject {
+  model: CarModel;
+  wheels: WheelMotion;
+  pose: CarPose | null;
+}
+/** Podpis auta: tabliczka, a z daleka także kropka z linią. */
+interface Label {
+  tag: HTMLElement;
+  link: SVGLineElement;
+  dot: SVGCircleElement;
+  /** Wygładzone odsunięcie podpisu od auta. */
+  shift: { x: number; y: number } | null;
+}
+
+const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+const smooth = (a: number, b: number, v: number): number => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+/** Od tylu pikseli długości bolidu na ekranie wystarcza lekki model. Zapas chroni przed mruganiem na granicy. */
+const FAR_BELOW = 70;
+const RACE_ABOVE = 80;
+const CAR_LENGTH = 5.4;
+/** Tyle efektów zostaje, gdy gracz wybierze ich mniej. */
+const SPARING = 0.4;
+/** Koła stojącego auta. */
+const PARKED = { angle: [0, 0, 0, 0], steer: [0, 0], blur: [0, 0, 0, 0] };
+/** Tylne światło względem środka auta (m). */
+const REAR_LAMP = { x: -2.75, y: 0.42 };
+/** Tyle metrów od środka obrazu auto jeszcze rozpryskuje wodę: dalej i tak jej nie widać. */
+const SPRAY_WITHIN = 150;
+const SVG = 'http://www.w3.org/2000/svg';
+
+export class GraphicsUnavailable extends Error {}
+
+export class RaceView {
+  rig!: CameraRig;
+  path!: ScenePath;
+  /** Wolny od paneli fragment ekranu, w którym ma być widoczny cel kamery. */
+  free: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  /** Skala rozdzielczości obniżana automatycznie, gdy brakuje płynności. */
+  autoScale = 1;
+  quality: Quality;
+  /** Czy pokazywać filmowe ujęcia postoju zamiast widoku z góry. */
+  film = true;
+  private lane: PitLane | null = null;
+  /** Czy ten wyścig ma scenariusz z wypadkiem i jego ujęciami. */
+  staged = false;
+  private readonly loose: LooseWheel;
+  /** Sekundy od ruszenia Safety Cara albo null, gdy stoi na swoim miejscu. */
+  private safetyOut: number | null = null;
+  /** Skąd słychać scenę podczas ujęcia filmowego: odległość kamery i kierunek patrzenia. */
+  private ear: { dist: number; head: number } | null = null;
+  /** Czy ujęcie z wypadku pokazuje teraz ruszający Safety Car. */
+  private safetyFilmed = false;
+  private readonly crews: CrewModels;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1.6, 1, 5000);
+  private readonly ring: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly smoke = new Smoke();
+  private readonly rain = new Rain();
+  private readonly spray = new Spray();
+  private readonly rearLights = new RearLights();
+  private readonly blur = new MotionBlur();
+  /** Długość smugi (m), wygładzona, i czy karta graficzna nadąża z rozmyciem. */
+  private streak = 0;
+  private blurAllowed = true;
+  /** Wybór gracza w ustawieniach. */
+  private blurOn = true;
+  private mood: Mood = DAY;
+  /** Światła garaży, stałe dla toru, i czerwone lampy aut z tej klatki. */
+  private floods: readonly Flood[] = [];
+  private reds: RedLight[] = [];
+  /** Zegar mrugania i kropel (s): biegnie także przed startem. */
+  private clock = 0;
+  private sprayTime = 0;
+  private readonly sparks = new Sparks();
+  private readonly debris = new Debris();
+  private readonly skids = new Skids();
+  private trackside: Trackside | null = null;
+  private facts: TracksideFacts = NO_FACTS;
+  /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
+  private readonly quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  /** To samo wybrane w ustawieniach gry. */
+  calm = false;
+  /** Mniej kropel, mgły wodnej, dymu i iskier. */
+  private sparing = false;
+  private readonly tags: HTMLElement;
+  private readonly links: SVGSVGElement;
+  private cornerTags: Array<{ el: HTMLElement; s: number }> = [];
+  private track!: Track;
+  private images: VenueImages = null;
+  private marks: readonly DrsMarks[] = [];
+  private playerId: string;
+  private cars = new Map<string, CarObject>();
+  private labels = new Map<string, Label>();
+  private readonly safetyCar: SafetyCar;
+  private readonly safetyWheels = new SafetyCarWheels();
+  /** Miejsce Safety Cara w alei z poprzedniej klatki i wygładzona klapa jego skrzydła. */
+  private safetyBefore = { u: null as number | null, flap: 0 };
+  private world: World | null = null;
+  private size = { w: 1, h: 1 };
+  private carScale = 1.12;
+  private slowFrames = 0;
+  private duel = { x: 0, z: 0 };
+  private duelOf = '';
+  private detail: Detail = 'race';
+  /** Oglądanie bolidu z bliska, gdy gracz wybiera jego wygląd. Hala powstaje przy pierwszym wejściu. */
+  readonly showroom = new Showroom();
+  private hall: Studio | null = null;
+  private readonly assets: CarAssets;
+  private readonly painter: LiveryPainter;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    tags: HTMLElement,
+    drivers: readonly Driver[],
+    playerId: string,
+    quality: Quality,
+    assets: CarAssets,
+    safetyCar: SafetyCarAssets,
+  ) {
+    this.assets = assets;
+    this.playerId = playerId;
+    this.quality = quality;
+    this.tags = tags;
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      throw new GraphicsUnavailable(String(e));
+    }
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.painter = new LiveryPainter(this.renderer);
+    this.links = document.createElementNS(SVG, 'svg');
+    tags.append(this.links);
+    this.ring = this.makeRing();
+    this.crews = new CrewModels(assets.wheels);
+    this.loose = new LooseWheel(assets.loose);
+    this.scene.add(this.loose.g);
+    this.scene.add(
+      this.ring,
+      this.smoke.points,
+      this.sparks.points,
+      this.debris.mesh,
+      this.crews.group,
+      this.skids.mesh,
+    );
+    this.scene.add(this.rain.mesh, this.spray.mesh, this.rearLights.points);
+    // te rzeczy rysują się po rozmyciu, a bez niego razem z resztą
+    for (const o of [this.ring, this.rain.mesh, this.rearLights.points]) o.layers.set(OVER_BLUR);
+    this.camera.layers.enable(OVER_BLUR);
+    this.renderer.info.autoReset = false;
+    for (const d of drivers) this.addCar(d);
+    this.safetyCar = new SafetyCar(safetyCar, quality === 'low' ? 1024 : 2048);
+    this.safetyCar.g.rotation.order = 'YZX';
+    this.safetyCar.g.visible = false;
+    keepSharp(this.safetyCar.g);
+    this.scene.add(this.safetyCar.g);
+    this.addLabel(SAFETY_CAR_ID, 'SC', '', 'safety');
+  }
+
+  /** Kamera toru albo null, zanim stanie pierwszy tor. */
+  get cameraRig(): CameraRig | null {
+    return this.rig ?? null;
+  }
+  private get still(): boolean {
+    return this.calm || !!this.quiet?.matches;
+  }
+
+  get trackId(): string | null {
+    return this.track?.id ?? null;
+  }
+
+  /** Czy na ekranie stoi już ten tor w takim świetle i pogodzie. */
+  shows(track: Track, mood: Mood): boolean {
+    // długość wyścigu zmienia tylko zużycie opon, a tablice z geometrią zostają wspólne
+    return this.track?.x === track.x && sameMood(this.mood, mood);
+  }
+
+  /** Stawia inny tor. Odczyt obrazów trwa chwilę, dlatego poprzedni tor znika dopiero, gdy wszystko jest gotowe. */
+  async setTrack(track: Track, mood: Mood, current: () => boolean): Promise<boolean> {
+    if (this.shows(track, mood)) return true;
+    const path = scenePath(track);
+    const images = await loadVenue(path);
+    if (!current()) return false;
+    this.clearTrack();
+    this.track = track;
+    this.mood = mood;
+    this.path = path;
+    this.lane = pitLane(track);
+    this.images = images;
+    const { shot, zoom } = this.rig ?? { shot: 'own', zoom: null };
+    this.rig = new CameraRig(path);
+    this.rig.setShot(shot);
+    if (zoom) Object.assign(this.rig.zoom, zoom);
+    this.buildScene();
+    this.crews.setLane(path, this.lane);
+    // znaki, panele i ekrany omijają bandy, więc powstają po otoczeniu
+    this.trackside = new Trackside(path, track, this.lane);
+    this.trackside.setDrs(this.marks);
+    this.trackside.setNight(mood.night);
+    this.scene.add(this.trackside.group);
+    this.light([this.trackside.group]);
+    this.cornerTags = track.corners.map((c) => {
+      const el = document.createElement('div');
+      el.className = 'corner';
+      el.textContent = c.name;
+      this.tags.append(el);
+      return { el, s: c.s };
+    });
+    return true;
+  }
+
+  private clearTrack(): void {
+    if (!this.track) return;
+    if (this.trackside) this.scene.remove(this.trackside.group);
+    this.trackside?.dispose();
+    this.trackside = null;
+    this.facts = NO_FACTS;
+    for (const { el } of this.cornerTags) el.remove();
+    this.smoke.clear();
+    this.sparks.clear();
+    this.debris.clear();
+    this.skids.clear();
+    this.spray.clear();
+  }
+
+  get stats(): { calls: number; triangles: number; pixelRatio: number } {
+    const { calls, triangles } = this.renderer.info.render;
+    return { calls, triangles, pixelRatio: this.renderer.getPixelRatio() };
+  }
+
+  setQuality(q: Quality): void {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.autoScale = 1;
+    this.blurAllowed = true;
+    if (!this.track) return;
+    this.buildScene();
+    this.resize(this.size.w, this.size.h);
+  }
+
+  /** Po utracie karty graficznej (uśpienie, nowy sterownik) three.js wraca sam, ale malowania i odbicia trzeba zrobić od nowa. */
+  restore(): void {
+    this.hall?.dispose();
+    this.hall = null;
+    if (this.track) this.buildScene();
+    for (const { model } of this.cars.values()) model.restore();
+  }
+
+  resize(w: number, h: number): void {
+    this.size = { w, h };
+    this.renderer.setPixelRatio(
+      Math.max(0.6, Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio) * this.autoScale),
+    );
+    this.renderer.setSize(w, h, false);
+  }
+
+  /** Gdy przez dłuższą chwilę brakuje płynności, lekko obniża rozdzielczość obrazu 3D (nie paneli). */
+  adapt(frameMs: number): void {
+    this.slowFrames = frameMs > 22 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 2);
+    if (this.slowFrames < 120 || this.autoScale <= 0.6) return;
+    this.slowFrames = 0;
+    // rozmycie jest ozdobą, więc znika, zanim ucierpi ostrość
+    if (this.blurAllowed && this.streak > 0) {
+      this.blurAllowed = false;
+      return;
+    }
+    this.autoScale = Math.max(0.6, this.autoScale * 0.82);
+    this.resize(this.size.w, this.size.h);
+  }
+
+  /** dt: czas obrazu, raceDt: czas, który w tej klatce minął w wyścigu (dym płynie z wyścigiem). */
+  render(
+    racing: readonly CarPose[],
+    safetyCar: SafetyCarPose | null,
+    followId: string,
+    dt: number,
+    raceDt: number,
+    snap = false,
+  ): void {
+    const world = this.world;
+    const free = racing.map((p) =>
+      p.spinning && !p.pit ? { ...p, lateral: clearOfWall(this.track, p, this.carScale) } : p,
+    );
+    const poses = safetyCar && !safetyCar.parked ? [...free, safetyCar] : free;
+    const followed = poses.find((p) => p.id === followId) ?? poses[0];
+    if (!world || !followed) return;
+    this.clock += dt;
+    MOOD.uRainT.value = this.clock % 1800;
+    if (snap) {
+      this.smoke.clear();
+      this.sparks.clear();
+      this.debris.clear();
+      this.skids.clear();
+      this.spray.clear();
+    }
+    this.sprayTime = raceDt;
+    this.safetyOut = !safetyCar || safetyCar.parked ? null : (this.safetyOut ?? 0) + raceDt;
+    const accident = this.accident(poses, safetyCar, followed);
+    this.safetyFilmed = accident !== null && accident === safetyCar;
+    this.placeCars(poses, dt, raceDt, accident !== null);
+    this.placeSafetyCar(safetyCar, dt, snap);
+    const target = this.cameraTarget(poses, followed, dt, snap);
+    let c = this.rig.update(target, this.free, this.size, dt, snap);
+    this.ring.visible = true;
+    // w mieście budynki rozstępują się tam, gdzie zasłaniałyby walkę
+    const { x, y, z } = this.where(followed);
+    world.uncover?.(x, y + 0.6, z, this.uncovered(c.dist));
+    world.animate?.(dt);
+    const film = this.rig.shot === 'own' && followed !== safetyCar;
+    const filmed = !film ? null : this.filmed(poses, followed);
+    this.ear = null;
+    if (accident) c = this.applyAccident(accident);
+    else if (filmed) c = this.applyFilm(filmed, followed);
+    else this.applyCamera(c);
+    if (filmed || accident) this.ring.visible = false;
+    this.placeCrews(poses, c);
+    this.chooseDetail(c);
+    this.trackside?.update(this.facts, c.dist, dt, {
+      calm: this.still,
+      screenEvery: QUALITY[this.quality].screens,
+    });
+    this.lightAndLine(c, world);
+    const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
+    this.smoke.update(raceDt, pixels);
+    this.sparks.update(raceDt, pixels);
+    this.debris.update(raceDt);
+    this.weather(c, world, raceDt, pixels);
+    this.renderer.info.reset();
+    this.draw(followed, accident !== null, dt, snap);
+    this.tags.classList.toggle('off', !!filmed || !!accident);
+    if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
+  }
+
+  /** Rysuje klatkę. Otoczenie rozmywa się tylko wtedy, gdy kamera jedzie z autem i nikt nie prosił o spokojny obraz. */
+  private draw(followed: CarPose, still: boolean, dt: number, snap: boolean): void {
+    const able = QUALITY[this.quality].blur && this.blurOn && this.blurAllowed && !this.quiet?.matches;
+    const rides = able && !still && !followed.pit && this.rig.shot === 'own';
+    const wanted = rides ? streak(followed.speed) : 0;
+    this.streak += (wanted - this.streak) * (snap ? 1 : 1 - Math.exp(-6 * dt));
+    if (!able || this.streak < 0.03) this.renderer.render(this.scene, this.camera);
+    else {
+      const { y, tx, tz } = this.where(followed);
+      this.blur.render(this.renderer, this.scene, this.camera, { y, tx, tz, metres: this.streak });
+    }
+  }
+
+  /** Deszcz, woda spod kół i światła najbliższe temu, na co patrzy kamera. */
+  private weather(c: CameraState, world: World, raceDt: number, pixels: number): void {
+    const { night, rain } = this.mood;
+    this.rearLights.end(pixels, this.size.h * this.renderer.getPixelRatio(), this.carScale);
+    if (!night && !rain) return;
+    pickLights(this.floods, this.reds, c.x, c.z, smooth(420, 900, c.dist));
+    if (!rain) return;
+    const eye = this.camera.position;
+    const away = eye.distanceTo(new THREE.Vector3(c.x, c.y, c.z));
+    // przy ujęciu z ziemi deszcz otacza kamerę, a z góry wypełnia drogę między nią a torem
+    const low = eye.y - c.y < 12;
+    this.spray.update(raceDt, c.dist, low);
+    // na telefonie trzymanym pionowo widać wąski pas, więc węższa bryła daje tam tyle samo kropel na obraz
+    const slim = Math.min(1, 0.35 + (0.65 * this.size.w) / this.size.h);
+    const wide = low ? 50 : Math.max(46, away * 1.35 * slim);
+    const high = low ? 16 : (eye.y - c.y) * 1.05 + 4;
+    const centre = low
+      ? new THREE.Vector3((eye.x + c.x) / 2, c.y + 6, (eye.z + c.z) / 2)
+      : new THREE.Vector3(c.x * 0.7 + eye.x * 0.3, c.y + high / 2 - 1, c.z * 0.7 + eye.z * 0.3);
+    this.rain.update(
+      {
+        ...{ centre, size: new THREE.Vector3(wide, high, wide), dist: low ? 20 : away },
+        pixels: [
+          pixels * Math.tan((this.camera.fov * Math.PI) / 360),
+          this.size.w * this.renderer.getPixelRatio(),
+          this.renderer.getPixelRatio(),
+        ],
+      },
+      this.clock,
+      this.roofs(world, c),
+    );
+  }
+
+  /** Odcinki tunelu najbliższe kamerze: tam deszcz nie pada. */
+  private roofs({ tunnel }: World, c: CameraState): Array<readonly [number, number, number]> {
+    if (!tunnel) return [];
+    const all: Array<readonly [number, number, number]> = [];
+    for (let s = tunnel[0] + 7; s < tunnel[1] - 5; s += 9) {
+      const p = this.path.at(s, 0);
+      all.push([p.x, p.z, 9.5]);
+    }
+    const far = ([x, z]: readonly [number, number, number]): number => Math.hypot(x - c.x, z - c.z);
+    return all.sort((a, b) => far(a) - far(b)).slice(0, 12);
+  }
+
+  /** Ile wody jest pod kołami: w tunelu tylko tyle, ile auta wniosły na pierwsze metry. */
+  private waterAt({ distance, pit }: CarPose): number {
+    if (!this.mood.rain) return 0;
+    return pit ? 1 : soaked(this.track, distance);
+  }
+
+  /** Miejsce auta w świecie: na torze albo w alei serwisowej. */
+  private where({ pit, distance, lateral }: CarPose): Spot {
+    return pit && this.lane ? inLane(this.path, this.lane, pit.u, pit.w) : this.path.at(distance, lateral);
+  }
+
+  /** Pochylenie drogi pod autem, z punktów o half metrów przed nim i za nim. */
+  private climb({ pit, distance }: Pick<CarPose, 'pit' | 'distance'>, half: number): number {
+    const y = (m: number): number =>
+      pit && this.lane ? inLane(this.path, this.lane, pit.u + m, pit.w).y : this.path.at(distance + m).y;
+    return Math.atan((y(half) - y(-half)) / (2 * half));
+  }
+
+  /** Ujęcie postoju dla obserwowanego auta albo null, gdy zostaje widok z góry. */
+  private filmed(poses: readonly CarPose[], car: CarPose): FilmShot | null {
+    const { lane } = this;
+    if (!this.film || !lane || !this.path.cfg.film) return null;
+    const along = car.pit?.u ?? null;
+    if (along === null && (car.sinceLane === null || car.sinceLane > FILM_AFTER)) return null;
+    let rival: number | null = null;
+    const { length } = this.track;
+    for (const p of poses) {
+      if (p === car || (p.pit && p.pit.u < lane.limitTo)) continue;
+      const gap = mod(p.distance - car.distance + length / 2, length) - length / 2;
+      if (rival === null || Math.abs(gap) < Math.abs(rival)) rival = gap;
+    }
+    const release = car.pit?.stop?.release ?? null;
+    return filmShot(
+      lane,
+      {
+        u: along ?? lane.leave,
+        phase: car.pit?.phase ?? 'out',
+        sinceRelease: car.pit && release !== null ? (car.step - release) / STEPS_PER_SECOND : null,
+        rival,
+      },
+      lane.stalls[car.pit?.box ?? 0]!,
+    );
+  }
+
+  /** Ustawia kamerę filmową. Zwraca jej odpowiednik z góry, od którego zależą cienie i wybór modelu. */
+  private applyFilm({ eye, look, on, fov }: FilmShot, car: CarPose): CameraState {
+    const lane = this.lane!;
+    const base = on === 'stall' ? inLane(this.path, lane, lane.stalls[car.pit!.box]!, PIT.stall) : this.where(car);
+    const point = ([ahead, up, side]: FilmShot['eye']): THREE.Vector3 =>
+      new THREE.Vector3(
+        base.x + base.tx * ahead - base.tz * side * lane.garages,
+        base.y + up,
+        base.z + base.tz * ahead + base.tx * side * lane.garages,
+      );
+    const cam = this.camera;
+    cam.up.set(0, 1, 0);
+    const [from, to] = [point(eye), point(look)];
+    cam.position.copy(from);
+    cam.lookAt(to);
+    this.ear = { dist: from.distanceTo(to), head: Math.atan2(to.z - from.z, to.x - from.x) };
+    // w wąskim kadrze telefonu auto mieści się w szerokości obrazu dopiero przy większym kącie
+    const narrow = clamp((1.5 * this.size.h) / this.size.w, 1, 1.7);
+    cam.fov = Math.min(78, fov * narrow);
+    cam.near = 0.3;
+    cam.far = 1400;
+    this.project();
+    return { ...this.rig.state, x: base.x, y: base.y, z: base.z, dist: 40 };
+  }
+
+  /** Kogo pokazać w scenariuszu z wypadkiem: rozbijający się bolid albo ruszający Safety Car. Null: zwykły widok. */
+  private accident(poses: readonly CarPose[], safetyCar: CarPose | null, followed: CarPose): CarPose | null {
+    if (!this.staged || !this.film || this.rig.shot !== 'own' || followed.pit) return null;
+    const victim = poses.find((p) => p.crash !== null && crashShot(p.crash, p.lateral, this.track.halfWidth));
+    if (victim) return victim;
+    return safetyCar?.pit && this.safetyOut !== null && this.safetyOut < SAFETY_FILM ? safetyCar : null;
+  }
+
+  private applyAccident(car: CarPose): CameraState {
+    const base = this.where(car);
+    const { lane } = this;
+    let from: THREE.Vector3;
+    let to: THREE.Vector3;
+    let fov: number;
+    if (car.pit && lane) {
+      // Safety Car: z przodu i z boku, od strony toru
+      const eye = inLane(this.path, lane, Math.min(car.pit.u + 13, lane.n - 1), -2.2);
+      from = new THREE.Vector3(eye.x, eye.y + 2.4, eye.z);
+      to = new THREE.Vector3(base.x, base.y + 0.7, base.z);
+      fov = 40;
+    } else {
+      const shot = crashShot(car.crash ?? 0, car.lateral, this.track.halfWidth)!;
+      const eye = this.path.at(car.distance - shot.back, shot.lateral);
+      const aim = this.path.at(car.distance + shot.ahead, car.lateral);
+      from = new THREE.Vector3(eye.x, eye.y + shot.up, eye.z);
+      to = new THREE.Vector3(aim.x, aim.y + shot.at, aim.z);
+      fov = shot.fov;
+    }
+    const cam = this.camera;
+    cam.up.set(0, 1, 0);
+    cam.position.copy(from);
+    cam.lookAt(to);
+    cam.fov = Math.min(74, fov * clamp((1.5 * this.size.h) / this.size.w, 1, 1.7));
+    cam.near = 0.3;
+    cam.far = 1400;
+    this.project();
+    return { ...this.rig.state, x: base.x, y: base.y, z: base.z, dist: 40 };
+  }
+
+  /** Ekipa każdego auta, które jest w alei. Przy jednym stanowisku liczy się auto, które właśnie stoi albo dojeżdża. */
+  private placeCrews(poses: readonly CarPose[], c: CameraState): void {
+    const { lane } = this;
+    const spots: CrewSpot[] = [];
+    // z bardzo daleka człowiek to mniej niż piksel
+    if (lane && c.dist < 420) {
+      const rank = ({ pit, step }: CarPose): number => {
+        const stop = pit!.stop;
+        if (stop && stop.release === null) return 0;
+        const gone = stop ? (step - stop.release!) / STEPS_PER_SECOND : Infinity;
+        if (gone < 1.4) return 1;
+        return pit!.phase === 'out' ? (gone < 9 ? 4 : 9) : pit!.phase === 'queue' ? 2 : 3;
+      };
+      const chosen = new Map<number, CarPose>();
+      for (const p of poses) {
+        if (!p.pit || rank(p) === 9 || (!p.pit.fresh && !p.pit.stop)) continue;
+        const now = chosen.get(p.pit.box);
+        if (!now || rank(p) < rank(now)) chosen.set(p.pit.box, p);
+      }
+      for (const [box, { id, pit, step }] of chosen) {
+        const u = lane.stalls[box]!;
+        const at = inLane(this.path, lane, u, PIT.stall);
+        const matrix = new THREE.Matrix4()
+          .makeRotationY(Math.atan2(-at.tz, at.tx))
+          .setPosition(at.x, at.y + 0.02, at.z);
+        const runFrom = Math.min(150, u - lane.enter - 5);
+        const scene = crewScene({
+          toStall: pit!.phase === 'out' ? 0 : u - pit!.u,
+          runFrom,
+          runTo: runFrom * 0.42,
+          side: lane.garages,
+          garage: this.crews.garage,
+          stop: pit!.stop,
+          step,
+          old: pit!.old,
+          fresh: pit!.fresh ?? pit!.old,
+        });
+        spots.push({ driverId: id, matrix, scene, go: pit!.stop?.release != null });
+      }
+    }
+    this.crews.draw(spots);
+  }
+
+  /** Promień (m), w którym budynki nie zasłaniają jezdni. Z daleka wracają na swoje miejsce. */
+  private uncovered(dist: number): number {
+    return dist * (1 - smooth(500, 900, dist));
+  }
+
+  /** Kamera krąży wokół stojącego bolidu. Zwraca jej odpowiednik z helikoptera, od którego zależą cienie. */
+  /** Garaż: bolid w osobnej hali. Tor i wyścig zostają nietknięte. */
+  renderStudio(id: string, dt: number): void {
+    const model = this.inHall(id);
+    this.tags.classList.add('off');
+    this.studio.render(model.g, this.showroom, this.size, this.free, dt);
+  }
+  /** Zdjęcie bolidu z góry na zwykłym płótnie, do ekranów menu. */
+  picture(id: string, into: HTMLCanvasElement): void {
+    const model = this.inHall(id);
+    this.studio.picture(model.g, into);
+    this.scene.add(model.g);
+    model.show(this.detail);
+  }
+  private get studio(): Studio {
+    return (this.hall ??= new Studio(this.renderer));
+  }
+  /** Bolid w stanie fabrycznym: bez uszkodzeń, z kołami na wprost. W wyścigu wszystko to wraca w następnej klatce. */
+  private inHall(id: string): CarModel {
+    const { model } = this.cars.get(id)!;
+    for (const [other, { model: m }] of this.cars) if (other !== id && m.g.parent !== this.scene) this.scene.add(m.g);
+    model.show('race');
+    model.setWreck(WHOLE_CAR);
+    model.setFlat(null);
+    model.setTyres(WHEELS.map(() => 'M'));
+    model.setWheels(PARKED);
+    model.set({ brake: 0, open: 0 });
+    return model;
+  }
+
+  private sparksFor(level: number): number {
+    return Math.round(([0, 14, 40, 80][level] ?? 14) * (this.sparing ? SPARING : 1));
+  }
+
+  private chooseDetail(c: CameraState): void {
+    const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
+    const length = (CAR_LENGTH * this.carScale * pixels) / c.dist;
+    if (length > RACE_ABOVE) this.detail = 'race';
+    else if (length < FAR_BELOW) this.detail = 'far';
+    for (const { model } of this.cars.values()) model.show(this.detail);
+    // zaparkowany i daleko od środka obrazu wystarcza lekki
+    const { x, z } = this.safetyCar.g.position;
+    this.safetyCar.show(Math.hypot(x - c.x, z - c.z) > 250 ? 'far' : this.detail);
+  }
+
+  /** Punkt, na który patrzy kamera. Przesunięcie w stronę rywala narasta i znika płynnie, także gdy rywal się zmienia. */
+  private cameraTarget(poses: readonly CarPose[], followed: CarPose, dt: number, snap: boolean): CameraTarget {
+    const { x, y, z } = this.where(followed);
+    // auto w alei nie walczy, więc kamera nie szuka mu pary
+    const others = followed.pit ? [] : poses.filter((p) => p !== followed && !p.pit).map((p) => this.where(p));
+    const duel = duelTarget({ x, y, z, s: followed.distance }, others);
+    const move = snap || followed.id !== this.duelOf ? 1 : 1 - Math.exp(-2.5 * dt);
+    this.duelOf = followed.id;
+    this.duel.x += (duel.x - x - this.duel.x) * move;
+    this.duel.z += (duel.z - z - this.duel.z) * move;
+    return { ...duel, x: x + this.duel.x, z: z + this.duel.z };
+  }
+
+  /** Stan wyścigu dla paneli, flag, świateł startowych i telebimów. */
+  setFacts(facts: TracksideFacts): void {
+    this.facts = facts;
+  }
+
+  /** Oznaczenia stref DRS tego wyścigu; pusta lista, gdy DRS nie działa. */
+  setDrs(zones: readonly DrsMarks[]): void {
+    this.marks = zones;
+    this.trackside?.setDrs(zones);
+  }
+
+  /** Iskry i dym w miejscu, w którym zetknęły się dwa auta. */
+  contact(a: string, b: string, level: number): void {
+    const [p, q] = [this.cars.get(a)?.pose, this.cars.get(b)?.pose];
+    if (!p || !q) return;
+    const [u, v] = [this.where(p), this.where(q)];
+    const at = { x: (u.x + v.x) / 2, y: (u.y + v.y) / 2, z: (u.z + v.z) / 2 };
+    this.sparks.burst(at, u.tx * p.speed, u.tz * p.speed, this.sparksFor(level));
+    if (level > 1) this.smoke.emit(at, u.tx * p.speed, u.tz * p.speed, this.carScale, 0.12);
+  }
+
+  /** Uderzenie w barierę: iskry i dym po tej stronie auta, po której jest bariera. */
+  scrape(id: string, level: number): void {
+    const p = this.cars.get(id)?.pose;
+    if (!p || p.pit) return;
+    const { x, y, z, tx, tz } = this.where(p);
+    const side = p.lateral < 0 ? -1 : 1;
+    const at = { x: x - tz * side + tx, y, z: z + tx * side + tz };
+    this.sparks.burst(at, tx * p.speed, tz * p.speed, this.sparksFor(level));
+  }
+
+  /** Kilka odłamków z uszkodzonej części: przednie skrzydło z przodu, tylne z tyłu. */
+  shed(id: string, part: string, color: string, serious: boolean): void {
+    const p = this.cars.get(id)?.pose;
+    if (!p || p.pit) return;
+    const { x, y, z, tx, tz } = this.where(p);
+    const along = part === 'rear' ? -2.2 : part === 'wing' ? 2.4 : 0;
+    const at = { x: x + tx * along, y, z: z + tz * along };
+    this.debris.burst(at, tx * p.speed, tz * p.speed, serious ? 9 : 4, color, this.carScale);
+  }
+
+  /** Stan auta na obrazie. Zdejmowane i zakładane skrzydło zmienia się dokładnie z pracą mechaników. */
+  private wreck({ damage, pit, step }: CarPose): Wreck {
+    const wreck = wreckOf(damage);
+    const nose = pit?.stop?.nose;
+    if (!nose || step < nose.off[1] || step >= nose.on[1]) return wreck;
+    let swap = this.swaps.get(wreck);
+    if (!swap)
+      this.swaps.set(
+        wreck,
+        (swap = [
+          { ...wreck, noNose: true },
+          { ...wreck, front: [0, 0] },
+        ]),
+      );
+    return step < nose.on[0] ? swap[0] : swap[1];
+  }
+  /** Ten sam bolid bez nosa i z już przyłożonym nowym. */
+  private readonly swaps = new WeakMap<Wreck, readonly [without: Wreck, fresh: Wreck]>();
+
+  /** Co słychać z miejsca kamery. Kierunek „w prawo” jest taki jak na ekranie. */
+  heard(
+    poses: readonly CarPose[],
+    safetyCar: SafetyCarPose | null,
+    followId: string,
+    start: Pick<Scene, 'revs' | 'garage'>,
+  ): Scene | null {
+    const followed = followId === SAFETY_CAR_ID ? safetyCar : poses.find((p) => p.id === followId);
+    if (!followed) return null;
+    const { dist, head } = this.ear ?? this.rig.state;
+    const at = (p: CarPose): Spot => this.where(p);
+    const { lane } = this;
+    const here = at(followed);
+    const across = (dx: number, dz: number): number => dz * Math.cos(head) - dx * Math.sin(head);
+    const place = (p: CarPose, { x, z }: Spot) => {
+      const { id, speed, acceleration } = p;
+      const [dx, dz] = [x - here.x, z - here.z];
+      return { id, speed, acceleration, away: Math.hypot(dx, dz), right: across(dx, dz) };
+    };
+    const cars = poses.map((p) => {
+      const spot = at(p);
+      const { tx, tz } = spot;
+      const { pit } = p;
+      return {
+        ...place(p, spot),
+        pit: pit &&
+          lane && {
+            stop: pit.stop,
+            limiter: pit.u >= lane.limitFrom && pit.u < lane.limitTo,
+            toStall: pit.phase === 'in' && pit.fresh ? lane.stalls[pit.box]! - pit.u : null,
+            // o ile w prawo na ekranie przesuwa metr do przodu i metr w prawo od auta
+            ahead: across(tx, tz),
+            side: across(-tz, tx),
+          },
+      };
+    });
+    const { length, curvature } = this.track;
+    const s = mod(followed.distance, length);
+    const gaps = this.path.cfg.stands.map(([from, to]) => {
+      const middle = (from + to) / 2;
+      const off = Math.abs(mod(s - middle + length / 2, length) - length / 2);
+      return Math.max(0, off - (to - from) / 2);
+    });
+    const wheel = followed.locked;
+    return {
+      cars,
+      safety: safetyCar && {
+        ...place(safetyCar, at(safetyCar)),
+        ...{ parked: safetyCar.parked, filmed: this.safetyFilmed },
+      },
+      followed: followId,
+      height: dist,
+      step: followed.step,
+      cornering: Math.abs(sample(this.track, curvature, followed.distance)) * followed.speed ** 2,
+      lockedSide: wheel < 0 ? 0 : WHEELS[wheel === 1 ? 1 : 0].side,
+      locked: wheel >= 0 || (followed.spinning && followed.speed > 6),
+      stands: Math.max(0, 1 - Math.min(...gaps) / 260),
+      ...this.wetScene(poses, followed),
+      ...start,
+    };
+  }
+
+  /** Tunel i ulewa dla dźwięku: te same kałuże i ten sam dach, które widać. */
+  private wetScene(poses: readonly CarPose[], car: CarPose): Pick<Scene, 'rain' | 'tunnel'> {
+    const { lane } = this;
+    const { length } = this.track;
+    const tunnel = car.pit ? 0 : underRoof(this.track, car.distance);
+    if (!this.mood.rain) return { tunnel, rain: null };
+    const water = this.waterAt(car);
+    const deep =
+      car.pit || !this.mood.rain
+        ? 0
+        : Math.max(...[-0.8, 0.8].map((d) => puddleAt(this.track, car.distance, car.lateral + d)));
+    const toStall =
+      car.pit && lane && car.id !== SAFETY_CAR_ID ? Math.abs(lane.stalls[car.pit.box]! - car.pit.u) : Infinity;
+    const gaps = poses
+      .filter((p) => p !== car && !p.pit && !car.pit)
+      .map((p) => mod(p.distance - car.distance, length));
+    const pitRoof = 1 - smooth(4, 30, toStall);
+    return { tunnel, rain: { pitRoof, tunnel, water, puddle: deep * water, ahead: Math.min(...gaps, 999) } };
+  }
+
+  dispose(): void {
+    this.clearTrack();
+    this.world?.dispose();
+    this.hall?.dispose();
+    this.smoke.dispose();
+    this.sparks.dispose();
+    this.debris.dispose();
+    this.skids.dispose();
+    this.rain.dispose();
+    this.spray.dispose();
+    this.rearLights.dispose();
+    this.blur.dispose();
+    this.crews.dispose();
+    this.loose.dispose();
+    this.painter.dispose();
+    for (const car of this.cars.values()) car.model.dispose();
+    this.safetyCar.dispose();
+    this.tags.replaceChildren();
+    this.renderer.dispose();
+  }
+
+  private buildScene(): void {
+    if (this.world) {
+      this.scene.remove(this.world.G);
+      this.world.dispose();
+    }
+    const q = QUALITY[this.quality];
+    this.renderer.shadowMap.enabled = q.shadow > 0;
+    const world = buildVenue(this.path, this.track, q, this.renderer, this.images, this.mood);
+    this.world = world;
+    this.scene.add(world.G);
+    // światła jednakowe w każdym przebiegu, inaczej karta składałaby materiały od nowa co klatkę
+    world.G.traverse((o) => {
+      if (o instanceof THREE.Light) o.layers.enableAll();
+    });
+    this.scene.environment = world.env;
+    this.scene.background = new THREE.Color(world.th.fog);
+    this.renderer.toneMappingExposure = world.th.exposure;
+    const { night, rain } = this.mood;
+    setWater(this.track, rain, night ? '#4c566b' : '#c4d2dc');
+    this.setDrops();
+    this.floods = night ? [...world.floods, ...this.garageLights()] : [];
+    this.light(this.scene.children);
+  }
+
+  private setDrops(): void {
+    const { night, rain } = this.mood;
+    const q = QUALITY[this.quality];
+    const part = rain ? (this.sparing ? SPARING : 1) : 0;
+    this.rain.setup(Math.round(q.drops * part), night);
+    this.spray.setup(Math.round(q.spray * part), night);
+  }
+  /** Spokojna kamera, rozmycie i oszczędne efekty z ustawień gracza. Działają od razu, także w trakcie wyścigu. */
+  setEffects({ calm, light, blur }: Record<'calm' | 'light' | 'blur', boolean>): void {
+    this.calm = calm;
+    // ponowne włączenie to nowa próba, nawet gdy wcześniej komputer nie nadążał
+    if (blur && !this.blurOn) this.blurAllowed = true;
+    this.blurOn = blur;
+    if (light === this.sparing) return;
+    this.sparing = light;
+    this.smoke.density = light ? SPARING : 1;
+    if (this.track) this.setDrops();
+  }
+
+  /** Ciepłe światło garaży przy każdym stanowisku. */
+  private garageLights(): Flood[] {
+    const { lane } = this;
+    if (!lane) return [];
+    return lane.stalls.map((u) => {
+      const { x, y, z } = inLane(this.path, lane, u, PIT.garages);
+      return { ...{ x, z, y: y + 4 }, color: [1, 0.86, 0.66], power: 0.8, reach: 7 };
+    });
+  }
+
+  /** Siła odbić nieba zależy od toru; bolidy mają własną. */
+  private light(parts: readonly THREE.Object3D[]): void {
+    for (const part of parts)
+      part.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m instanceof THREE.MeshStandardMaterial && !m.userData['bolid']) {
+          m.envMapIntensity = this.world!.envI;
+          m.needsUpdate = true;
+        }
+      });
+  }
+
+  /** Kto prowadzi moje auto, jak podpisać wszystkie i jak je pomalować. */
+  setPeople(
+    me: string,
+    people: Readonly<Record<string, { name: string; code: string; look: Look; number: number }>>,
+  ): void {
+    this.playerId = me;
+    for (const [id, { model }] of this.cars) {
+      const { tag, dot } = this.labels.get(id)!;
+      const { name, code, look, number } = people[id]!;
+      model.setLook(look, name, number);
+      tag.classList.toggle('me', id === me);
+      tag.querySelector('b')!.textContent = String(number);
+      tag.querySelector('span')!.textContent = code;
+      tag.style.setProperty('--c', look.c1);
+      dot.style.fill = look.c1;
+    }
+  }
+
+  private addCar(d: Driver): void {
+    const model = new CarModel(this.assets, this.painter, TEAM_LOOKS[d.id]!, d.number, d.name);
+    model.g.rotation.order = 'YZX';
+    keepSharp(model.g);
+    this.scene.add(model.g);
+    this.addLabel(d.id, String(d.number), d.code, d.id === this.playerId ? 'me' : '');
+    this.cars.set(d.id, { model, wheels: new WheelMotion(), pose: null });
+  }
+
+  private addLabel(id: string, sign: string, text: string, style: string): void {
+    const tag = document.createElement('div');
+    tag.className = `tag ${style}`.trim();
+    tag.dataset.driver = id;
+    const number = document.createElement('b');
+    number.textContent = sign;
+    const name = document.createElement('span');
+    name.textContent = text;
+    tag.append(number, name);
+    const link = document.createElementNS(SVG, 'line');
+    const dot = document.createElementNS(SVG, 'circle');
+    this.links.append(link, dot);
+    this.tags.append(tag);
+    this.labels.set(id, { tag, link, dot, shift: null });
+  }
+
+  private makeRing(): RaceView['ring'] {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const x = canvas.getContext('2d')!;
+    x.strokeStyle = x.fillStyle = '#fff';
+    x.lineWidth = 9;
+    x.beginPath();
+    x.arc(128, 128, 106, -2.2, 2.2);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(254, 128);
+    x.lineTo(222, 104);
+    x.lineTo(222, 152);
+    x.fill();
+    const material = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -9,
+      polygonOffsetUnits: -40,
+    });
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
+    ring.renderOrder = 10;
+    ring.rotation.order = 'YZX';
+    return ring;
+  }
+
+  private placeCars(poses: readonly CarPose[], dt: number, raceDt: number, close: boolean): void {
+    // z daleka bolidy są powiększone, ale nigdy tak, żeby wjechały na siebie
+    const nearest = nearestAlong(
+      poses.map((p) => p.distance),
+      this.track.length,
+    );
+    const wanted = Math.max(1, Math.min(clamp(this.rig.state.dist / 120, 1.12, 3.2), nearest / 6.4));
+    // w ujęciu z bliska wszystko ma prawdziwą wielkość
+    if (close) this.carScale = 1;
+    else
+      this.carScale =
+        wanted < this.carScale ? wanted : this.carScale + (wanted - this.carScale) * (1 - Math.exp(-1.5 * dt));
+    this.rearLights.begin();
+    this.reds = [];
+    const { rain } = this.mood;
+    const spots = rain ? poses.map((p) => this.where(p)) : [];
+    let index = -1;
+    this.loose.hide();
+    for (const pose of poses) {
+      const car = this.cars.get(pose.id);
+      index++;
+      if (!car) continue;
+      car.pose = pose;
+      if (car.model.g.parent !== this.scene) this.scene.add(car.model.g);
+      const p = this.where(pose);
+      const { pit } = pose;
+      const slope = pit ? pit.slope * this.lane!.garages : pose.slope;
+      const yaw = Math.atan(clamp(slope, -0.6, 0.6));
+      const g = car.model.g;
+      g.visible = !pose.cleared;
+      g.rotation.x = 0;
+      car.model.setFlat(pose.flat);
+      car.model.setWreck(this.wreck(pose));
+      g.position.set(p.x, p.y + 0.02, p.z);
+      g.rotation.y = Math.atan2(-p.tz, p.tx) - yaw - pose.yaw;
+      g.rotation.z = this.climb(pose, 1.7);
+      // na stanowisku auto musi mieć prawdziwą wielkość, bo stoją przy nim ludzie
+      const scale = pit ? 1 + (this.carScale - 1) * smooth(110, 240, this.rig.state.dist) : this.carScale;
+      if (pit) {
+        const up = lifts(pit.stop, pose.step);
+        const dive = pit.stop ? 0 : clamp(-pose.acceleration / 60, 0, 0.35) * 0.03;
+        g.position.y += 0.05 * (up.front + up.rear);
+        g.rotation.z += Math.atan((0.1 * (up.front - up.rear)) / 3.4) - dive;
+        const { stop, old, fresh } = pit;
+        car.model.setTyres(
+          WHEELS.map((_, i) => {
+            const state = stop && fresh ? fitted(stop.wheels[i]!, pose.step) : 'old';
+            return state === 'none' ? null : state === 'new' ? fresh : old;
+          }),
+        );
+      } else {
+        const { torn, tyres } = pose;
+        car.model.setTyres(WHEELS.map((_, i) => (i === torn?.wheel ? null : tyres.compound)));
+        if (torn) this.lost(torn, tyres.compound, g, pose.cleared);
+      }
+      g.scale.setScalar(scale);
+      g.updateMatrixWorld();
+      const shine = rearLight(rain, pose.acceleration < -6, this.clock, index * 0.37, this.still);
+      car.model.set({ brake: shine, open: pose.drs ? 1 : 0 });
+      if (g.visible && (rain || this.mood.night)) {
+        const lamp = g.localToWorld(new THREE.Vector3(REAR_LAMP.x, REAR_LAMP.y, 0));
+        const [bx, bz] = [-Math.cos(g.rotation.y), Math.sin(g.rotation.y)];
+        this.rearLights.add(lamp.x, lamp.y, lamp.z, bx, bz, shine * (rain ? 1 : 0.6));
+        if (shine > 0.01)
+          this.reds.push({ x: lamp.x + bx * 0.5, y: lamp.y + 0.1, z: lamp.z + bz * 0.5, power: shine, back: [bx, bz] });
+      }
+      const water = this.waterAt(pose);
+      car.wheels.update(this.track, pose);
+      car.model.setWheels(car.wheels);
+      if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
+      // na mokrym opona paruje, a nie dymi, i nie zostawia śladu gumy
+      if (water > 0.2) {
+        this.skids.mark(pose.id, null);
+        this.follow(pose, p, g);
+        continue;
+      }
+      const w = pose.locked < 0 ? null : WHEELS[pose.locked === 1 ? 1 : 0];
+      if (w && raceDt > 0) {
+        const at = g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z));
+        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale, raceDt);
+        this.skids.mark(pose.id, [at.x, p.y + 0.045, at.z]);
+      } else this.skids.mark(pose.id, null);
+      if (pose.slipping && !pit && raceDt > 0) {
+        // dymi mocniej obciążone, zewnętrzne koło napędowe
+        const rear = WHEELS[2]!.side === pose.slipping ? WHEELS[2]! : WHEELS[3]!;
+        const at = g.localToWorld(new THREE.Vector3(rear.x - 0.3, 0, rear.side * rear.z));
+        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale * 0.8, raceDt);
+      }
+      const off = !pit && Math.abs(pose.lateral) > this.track.halfWidth;
+      if (raceDt > 0 && pose.speed > 6 && (off || pose.spinning)) {
+        const at = g.localToWorld(new THREE.Vector3(-1.9, 0, 0));
+        this.smoke.emit(at, p.tx * pose.speed, p.tz * pose.speed, this.carScale * 1.25, raceDt, off ? 1 : 0);
+      }
+      this.follow(pose, p, g);
+    }
+  }
+
+  /** Auto bez koła siada na tym narożniku, a samo koło toczy się osobno, dopóki służby go nie zabiorą. */
+  private lost(torn: Torn & { readonly since: number }, compound: Compound, g: THREE.Group, cleared: boolean): void {
+    const { front, side } = WHEELS[torn.wheel]!;
+    const down = smooth(0, 0.25, torn.since);
+    g.rotation.x += side * 0.075 * down;
+    g.rotation.z += (front ? -0.035 : 0.035) * down;
+    if (cleared) return;
+    const spot = wheelSpot(this.track, torn, torn.since);
+    const p = this.path.at(spot.distance, spot.lateral);
+    this.loose.place(spot, p, Math.atan2(-p.tz, p.tx), this.carScale, { wheel: torn.wheel, compound });
+  }
+
+  /** Pierścień pod autem gracza. */
+  private follow(pose: CarPose, p: Spot, g: THREE.Group): void {
+    if (pose.id !== this.playerId) return;
+    this.ring.position.set(p.x, p.y + 0.07, p.z);
+    this.ring.rotation.set(0, g.rotation.y, g.rotation.z);
+    this.ring.scale.setScalar(8.4 * this.carScale);
+    // z bliska bolid widać i bez pierścienia, więc pierścień blednie
+    this.ring.material.opacity = 0.35 + 0.65 * smooth(45, 110, this.rig.state.dist);
+  }
+
+  /** Woda spod kół jednego auta. */
+  private splash(pose: CarPose, p: Spot, g: THREE.Group, water: number, spots: readonly Spot[]): void {
+    const { x, z } = this.rig.state;
+    if (Math.hypot(p.x - x, p.z - z) > SPRAY_WITHIN + this.rig.state.dist * 0.5) return;
+    const { pit, distance, lateral, speed } = pose;
+    const deep = (side: number): number =>
+      pit || water === 0 ? 0 : puddleAt(this.track, distance, lateral + side * 0.8) * water;
+    this.spray.emit(
+      {
+        ...{ at: g.position, tx: Math.cos(g.rotation.y), tz: -Math.sin(g.rotation.y), speed, water },
+        scale: g.scale.x,
+        off: !pit && Math.abs(lateral) > this.track.halfWidth,
+        puddle: [deep(-1), deep(1)],
+        crowd: spots.filter((o) => o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 22).length,
+        emitters: spots.length,
+      },
+      this.sprayTime,
+    );
+  }
+
+  /** Safety Car: na torze, w alei albo zaparkowany. Bez alei na torze nie ma go wcale. */
+  private placeSafetyCar(pose: SafetyCarPose | null, dt: number, snap: boolean): void {
+    const { g } = this.safetyCar;
+    g.visible = pose !== null;
+    if (!pose) return;
+    const { pit, speed, acceleration, parked, signal, time } = pose;
+    const p = this.where(pose);
+    const yaw = Math.atan(clamp(pit ? pit.slope * this.lane!.garages : pose.slope, -0.6, 0.6));
+    g.position.set(p.x, p.y + 0.02, p.z);
+    g.rotation.y = Math.atan2(-p.tz, p.tx) - yaw;
+    g.rotation.z = this.climb(pose, 1.4);
+    // przy ludziach i autach w alei ma prawdziwą wielkość
+    g.scale.setScalar(pit ? 1 + (this.carScale - 1) * smooth(110, 240, this.rig.state.dist) : this.carScale);
+    const before = this.safetyBefore;
+    if (pit) this.safetyWheels.roll(snap || before.u === null ? 0 : pit.u - before.u, speed, 0, 0, pit.slope);
+    else this.safetyWheels.update(this.track, pose);
+    this.safetyCar.setWheels(this.safetyWheels);
+    const braking = acceleration < -5;
+    before.u = pit?.u ?? null;
+    before.flap += ((braking ? 1 : 0) - before.flap) * (snap ? 1 : 1 - Math.exp(-7 * dt));
+    this.safetyCar.set({
+      ...{
+        signal,
+        time,
+        brake: acceleration < -2.5 ? 1 : 0,
+        lights: !parked,
+        night: this.mood.night ? 1 : this.mood.rain ? 0.35 : 0,
+      },
+      ...{ flap: before.flap, forward: acceleration },
+    });
+  }
+
+  private applyCamera(c: CameraState): void {
+    const cam = this.camera;
+    const ux = Math.cos(c.head);
+    const uz = Math.sin(c.head);
+    cam.position.set(
+      c.x - ux * Math.sin(c.tilt) * c.dist,
+      c.y + Math.cos(c.tilt) * c.dist,
+      c.z - uz * Math.sin(c.tilt) * c.dist,
+    );
+    cam.up.set(ux, 0, uz);
+    cam.lookAt(c.x, c.y, c.z);
+    cam.fov = FOV;
+    cam.near = Math.max(0.5, c.dist * 0.22);
+    cam.far = c.dist * 4 + 400;
+    this.project();
+  }
+
+  /** Środek obrazu wypada w środku miejsca wolnego od paneli. */
+  private project(): void {
+    const { w, h } = this.size;
+    const cam = this.camera;
+    cam.aspect = w / h;
+    const ox = -(this.free.x + this.free.w / 2 - w / 2);
+    const oy = -(this.free.y + this.free.h / 2 - h / 2);
+    cam.setViewOffset(w, h, ox, oy, w, h);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+
+  private lightAndLine(c: CameraState, world: World): void {
+    const size = clamp(c.dist * 0.42, 26, 1500);
+    const [dx, dy, dz] = world.th.sunDir;
+    const { sun } = world;
+    sun.target.position.set(c.x, c.y, c.z);
+    sun.position.set(c.x + dx * size * 2, c.y + dy * size * 2, c.z + dz * size * 2);
+    const box = sun.shadow.camera;
+    box.left = box.bottom = -size;
+    box.right = box.top = size;
+    box.near = 1;
+    box.far = size * 4.5;
+    box.updateProjectionMatrix();
+    sun.shadow.normalBias = size * 0.0011;
+    const u = world.line.material.uniforms;
+    u['uW']!.value = Math.max(7, c.dist * 0.0042);
+    u['uA']!.value = smooth(620, 1300, c.dist);
+    world.line.visible = u['uA']!.value > 0.01;
+    // z daleka żółty odcinek widać na samej nitce toru
+    const { yellow, time } = this.facts.flags;
+    const lit = yellow.flatMap((until, k) => (until > time ? [k] : []));
+    const each = this.track.length / Math.max(1, yellow.length);
+    (u['uFlag']!.value as THREE.Vector3[]).forEach((flag, i) => {
+      const k = lit[i];
+      if (k === undefined) flag.set(0, 0, 0);
+      else flag.set((k + 0.5) * each, each / 2 + 40, 1);
+    });
+  }
+
+  private toScreen({ x, y, z }: { x: number; y: number; z: number }): { x: number; y: number } {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: ((v.x + 1) / 2) * this.size.w, y: ((1 - v.y) / 2) * this.size.h };
+  }
+
+  private drawTags(poses: readonly CarPose[], followId: string, c: CameraState, dt: number): void {
+    const far = c.dist > 420;
+    const small = this.size.h < 520;
+    this.tags.classList.toggle('far', far);
+    const boxes: LabelBox[] = [];
+    const anchors = new Map<string, { x: number; y: number }>();
+    const visible: Rect = { x: 4, y: 4, w: this.size.w - 8, h: this.size.h - 8 };
+    for (const pose of poses) {
+      const p = this.where(pose);
+      const a = this.toScreen(p);
+      anchors.set(pose.id, a);
+      const me = pose.id === this.playerId;
+      const off = a.x < -40 || a.y < -40 || a.x > this.size.w + 40 || a.y > this.size.h + 40;
+      const car = this.labels.get(pose.id)!;
+      car.tag.hidden = off;
+      if (off) {
+        car.shift = null;
+        continue;
+      }
+      const lift = far ? 0 : ((this.size.h * 3.1 * this.carScale) / (c.dist * 0.4617)) * 0.8 + (me ? 24 : 18);
+      const w = far ? (me ? 46 : 34) : me ? 92 : pose.id === SAFETY_CAR_ID ? 44 : 80;
+      const h = far ? (me ? 46 : 34) : me ? 33 : 30;
+      boxes.push({ id: pose.id, x: a.x, y: a.y - lift, w, h, fixed: me });
+      // sylwetka mojego auta jest przeszkodą dla cudzych podpisów
+      if (me && !far) {
+        const body = (this.size.h * 5 * this.carScale) / (c.dist * 0.4617);
+        boxes.push({ id: 'body', x: a.x, y: a.y, w: body, h: body * 0.75, fixed: true });
+      }
+    }
+    // 1. docelowe miejsca bez nakładania, 2. płynne dojście do nich, 3. jeszcze raz rozsunięcie,
+    // bo podczas płynnego przejścia na drugą stronę podpisy mogłyby na siebie wjechać
+    const targets = placeLabels(boxes, visible);
+    const ease = 1 - Math.exp(-14 * dt);
+    boxes.forEach((b, i) => {
+      const car = this.labels.get(b.id);
+      const a = anchors.get(b.id);
+      if (!car || !a || b.fixed) return;
+      const p = targets.get(b.id)!;
+      const from = car.shift ?? { x: p.x - a.x, y: p.y - a.y };
+      const x = a.x + from.x + (p.x - a.x - from.x) * ease;
+      const y = a.y + from.y + (p.y - a.y - from.y) * ease;
+      boxes[i] = { ...b, x, y };
+    });
+    if (far) {
+      // nazwy pod kółkami i nazwy zakrętów są dodatkiem: znikają, gdy brakuje miejsca
+      for (const b of [...boxes])
+        boxes.push({ id: `name:${b.id}`, x: b.x, y: b.y + b.h / 2 + 11, w: 40, h: 17, optional: true });
+      this.cornerTags.forEach(({ s }, i) => {
+        const p = this.path.at(s, 0);
+        const inner = this.path.at(s, Math.sign(sample(this.track, this.track.curvature, s)) * -(c.dist * 0.022));
+        const q = this.toScreen(inner);
+        const o = this.toScreen(p);
+        boxes.push({
+          id: `corner:${i}`,
+          x: q.x + Math.sign(q.x - o.x) * 52,
+          y: q.y,
+          w: small ? 96 : 150,
+          h: 20,
+          optional: true,
+        });
+      });
+    }
+    const placed = placeLabels(boxes, visible);
+    for (const [id, car] of this.labels) {
+      const box = boxes.find((b) => b.id === id);
+      if (!box) car.tag.hidden = true;
+      const p = placed.get(id);
+      const a = anchors.get(id);
+      car.tag.classList.toggle('watched', id === followId);
+      const showLink = !!box && !!p && !!a && far;
+      car.link.style.display = car.dot.style.display = showLink ? '' : 'none';
+      if (!box || !p || !a) continue;
+      car.shift = { x: p.x - a.x, y: p.y - a.y };
+      const { x, y } = p;
+      car.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      car.tag.classList.toggle('noname', far && !placed.get(`name:${id}`)?.visible);
+      if (showLink) {
+        for (const [k, v] of Object.entries({ x1: a.x, y1: a.y, x2: x, y2: y })) car.link.setAttribute(k, v.toFixed(1));
+        car.dot.setAttribute('cx', a.x.toFixed(1));
+        car.dot.setAttribute('cy', a.y.toFixed(1));
+        car.dot.setAttribute('r', id === this.playerId ? '6' : '5');
+      }
+    }
+    this.cornerTags.forEach(({ el }, i) => {
+      const p = placed.get(`corner:${i}`);
+      el.hidden = !p?.visible;
+      if (p?.visible) el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`;
+    });
+  }
+}

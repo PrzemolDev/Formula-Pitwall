@@ -1,0 +1,154 @@
+/** Stan boksów dla interfejsu, widziany oczami jednego gracza. Tylko odczyt: niczego nie rozstrzyga. */
+import { compoundsOn, DT } from '../sim/params.ts';
+import { pitForecast, type PitForecast } from '../sim/pit/forecast.ts';
+import { hardest, lastsTo, stopWindow, suggested } from '../sim/pit/advice.ts';
+import type { BoxOrder, Compound, PitPhase, PitRecord, Tyres } from '../sim/pit/state.ts';
+import type { Race } from '../sim/race.ts';
+import { missedPass, type PassKind } from '../rules/stewards.ts';
+import type { TyreView } from './tyres.ts';
+
+/** Co dzieje się przy jednym kole. */
+export type WheelStatus = 'waiting' | 'off' | 'bare' | 'on' | 'retry' | 'done';
+
+export interface PitLive {
+  readonly driverId: string;
+  readonly phase: PitPhase;
+  readonly compound: Compound | null;
+  readonly limiter: boolean;
+  readonly limitKmh: number;
+  /** Metry do stanowiska albo null za nim. */
+  readonly toStall: number | null;
+  /** Zegar postoju (s) od zatrzymania; po ruszeniu pokazuje gotowy wynik. */
+  readonly standing: number | null;
+  /** Sekundy samej pracy mechaników. */
+  readonly service: number;
+  readonly penaltyLeft: number;
+  readonly wheels: readonly WheelStatus[];
+  /** Mechanicy skończyli, ale nadjeżdża to auto. */
+  readonly holdFor: string | null;
+  /** Sekundy od zielonego światła albo null przed nim. */
+  readonly sinceRelease: number | null;
+  readonly penalty: PassKind | null;
+  /** Wymiana przedniego skrzydła albo null, gdy mechanicy go nie ruszają. */
+  readonly nose: 'waiting' | 'off' | 'on' | 'done' | null;
+}
+
+export interface PitView {
+  readonly forecast: PitForecast | null;
+  readonly order: BoxOrder | null;
+  /** Kara do odbycia w alei: rodzaj, ostatnie okrążenie i sekundy doliczane za jej pominięcie. */
+  readonly owed: { readonly kind: PassKind; readonly until: number; readonly missed: number } | null;
+  readonly tyres: Tyres;
+  /** Opony do wyboru: w czasie ulewy tylko deszczowe. */
+  readonly choices: readonly Compound[];
+  /** Opony, które wskazuje przycisk BOX. */
+  readonly suggestion: Compound;
+  /** Zalecane okrążenia zjazdu albo null: postój niepotrzebny. */
+  readonly window: readonly [number, number] | null;
+  /** Okno kończy się na tym okrążeniu: na następnym opony mogą już pęknąć. */
+  readonly lastSafe: boolean;
+  /** Żadna mieszanka nie dojedzie w tym tempie od tego zjazdu do mety. */
+  readonly short: boolean;
+  /** Dlaczego teraz nie można wezwać auta albo null, gdy można. */
+  readonly blocked: string | null;
+  /** Spóźnione wezwanie czeka na potwierdzenie: zjazd dopiero na końcu tego okrążenia. */
+  readonly askLap: number | null;
+  readonly committed: boolean;
+  readonly live: PitLive | null;
+  /** Ostatni postój gracza, pokazywany przez chwilę po powrocie na tor. */
+  readonly summary: PitRecord | null;
+}
+
+const SUMMARY_TIME = 9;
+
+export function pitLive(race: Race, driverId: string): PitLive | null {
+  const car = race.car(driverId);
+  const { pit } = car;
+  const lane = race.pits?.lane;
+  if (!pit || !lane) return null;
+  const { stop, phase, u } = pit;
+  const { step } = race;
+  const stall = lane.stalls[pit.box]!;
+  const end = stop?.release ?? step;
+  const wheels =
+    stop && !pit.penalty
+      ? stop.wheels.map((w): WheelStatus => {
+          if (step >= w.done) return 'done';
+          if (w.retry && step >= w.gunOn[1]) return 'retry';
+          if (step >= w.on[0]) return 'on';
+          if (step >= w.off[0]) return 'bare';
+          return step >= w.gunOff[0] ? 'off' : 'waiting';
+        })
+      : [];
+  return {
+    driverId,
+    phase,
+    compound: pit.compound,
+    limiter: pit.limiter,
+    limitKmh: lane.data.limitKmh,
+    toStall: phase === 'in' || phase === 'queue' ? Math.max(0, stall - u) : null,
+    standing: stop ? (end - stop.at) * DT : null,
+    service: stop ? Math.max(0, Math.min(step, stop.ready) - stop.service) * DT : 0,
+    penaltyLeft: stop ? Math.max(0, stop.service - step) * DT : 0,
+    wheels,
+    holdFor: phase === 'stop' ? pit.holdFor : null,
+    sinceRelease: stop?.release != null ? (step - stop.release) * DT : null,
+    penalty: pit.penalty,
+    nose: !stop?.nose
+      ? null
+      : step >= stop.nose.on[1]
+        ? 'done'
+        : step >= stop.nose.on[0]
+          ? 'on'
+          : step >= stop.nose.off[0]
+            ? 'off'
+            : 'waiting',
+  };
+}
+
+export function pitView(
+  race: Race,
+  me: string,
+  askLap: number | null,
+  { laps }: Pick<TyreView, 'laps'>,
+  wing: boolean | null = null,
+): PitView | null {
+  const { pits, config } = race;
+  if (!pits) return null;
+  const car = race.car(me);
+  const forecast = pitForecast(race, me, wing);
+  const last = car.pits.at(-1);
+  const lap = forecast?.lap ?? config.laps;
+  const window =
+    car.pit || car.burst || car.out || car.finishTime !== null
+      ? null
+      : stopWindow(race.track, config.laps, car, laps[car.tempo], laps.save);
+  return {
+    forecast,
+    choices: compoundsOn(race.track),
+    order: car.box,
+    owed: car.pass && { ...car.pass, missed: missedPass(car.pass.kind) },
+    tyres: car.tyres,
+    suggestion:
+      (car.box?.penalty ? undefined : car.box?.compound) ?? suggested(race.track, config.laps - lap, car.tempo),
+    window,
+    lastSafe: window !== null && window[1] <= Math.max(car.lap, 1),
+    short:
+      (window !== null || (car.box !== null && !car.box.penalty)) &&
+      !lastsTo(race.track, hardest(race.track), config.laps - lap, car.tempo),
+    blocked:
+      car.finishTime !== null
+        ? 'wyścig skończony'
+        : car.out
+          ? 'auto rozbite'
+          : car.pit
+            ? 'auto jest w alei'
+            : forecast && !forecast.possible
+              ? 'nie ma już zjazdu przed metą'
+              : null,
+    askLap,
+    committed: pits.committed(car),
+    live: pitLive(race, me),
+    summary: last && (race.step - last.left) * DT < SUMMARY_TIME ? last : null,
+  };
+}

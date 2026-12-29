@@ -1,0 +1,22 @@
+{
+  "id": "noc-ulewa",
+  "version": 1,
+  "about": "Noc i ulewa",
+  "track": "monza",
+  "laps": 10,
+  "seed": 5,
+  "setup": {
+    "timeOfDay": "night",
+    "weather": "rain"
+  },
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["pogoda", "standard"],
+  "tyresAlways": "W"
+}

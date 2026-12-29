@@ -1,0 +1,16 @@
+{
+  "id": "walka-monza",
+  "version": 1,
+  "about": "Losowa czwórka z ciasnego startu: ataki i wyprzedzenia",
+  "track": "monza",
+  "laps": 3,
+  "seed": 0,
+  "field": "losowa",
+  "cars": 4,
+  "expect": {
+    "events.pass": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

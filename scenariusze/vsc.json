@@ -1,0 +1,25 @@
+{
+  "id": "vsc",
+  "version": 1,
+  "about": "Wypadek na Monzy: VSC i zielona flaga",
+  "track": "monza",
+  "laps": 6,
+  "seed": 114,
+  "field": "proba",
+  "trial": "vsc",
+  "expect": {
+    "retired": {
+      "eq": 1
+    },
+    "finished": {
+      "eq": 3
+    },
+    "events.vsc": {
+      "min": 1
+    },
+    "events.vsc-end": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

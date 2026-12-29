@@ -1,0 +1,113 @@
+/** Otoczenie toru: Monza ma własne, rysowane tylko dla niej, a tor uliczny powstaje z danych o prawdziwym mieście. */
+import * as THREE from 'three';
+import { pitLane } from '../../sim/pit/lane.ts';
+import { PIT } from '../../sim/pit/params.ts';
+import { mod, sample, type Track } from '../../sim/track.ts';
+import { inLane } from '../pit/where.ts';
+import { buildCity, clock, loadGround, reveal, type Ground } from './city/world.js';
+import type { ScenePath } from './path.ts';
+import type { Flood, Mood } from './mood.ts';
+import { buildWorld } from './world.ts';
+
+export interface World {
+  G: THREE.Group;
+  sun: THREE.DirectionalLight;
+  env: THREE.Texture;
+  envI: number;
+  /** Reflektory przy torze; w dzień lista jest pusta. */
+  floods: readonly Flood[];
+  /** Początek i koniec tunelu (m od linii mety) albo null. */
+  tunnel: readonly [number, number] | null;
+  th: { exposure: number; fog: string; sunDir: [number, number, number] };
+  line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Budynki nie zasłaniają jezdni w tym promieniu (m) od punktu; ujemny odsłania sam punkt, a 0 wyłącza. */
+  uncover?(x: number, y: number, z: number, radius: number): void;
+  /** Ruch wody (s). */
+  animate?(seconds: number): void;
+  dispose(): void;
+}
+
+export interface VenueQuality {
+  readonly trees: number;
+  readonly shadow: number;
+}
+
+/** Obrazy, bez których nie da się zbudować toru. Trzeba je odczytać wcześniej, bo samo budowanie na nic nie czeka. */
+export type VenueImages = Ground | null;
+export const loadVenue = (path: ScenePath): Promise<VenueImages> =>
+  path.cfg.city ? loadGround(path.id) : Promise.resolve(null);
+
+export function buildVenue(
+  path: ScenePath,
+  track: Track,
+  quality: VenueQuality,
+  renderer: THREE.WebGLRenderer,
+  images: VenueImages,
+  mood: Mood,
+): World {
+  if (!images) return buildWorld(path, quality, renderer, mood) as unknown as World;
+  // nitka z danych miasta ma trochę inny podział niż tor w grze, więc punkty dopasowuje położenie, a nie numer
+  let points: { x: Float32Array; z: Float32Array } = { x: new Float32Array(), z: new Float32Array() };
+  const city = buildCity(path.id, renderer, {
+    hi: quality.trees > 1000,
+    ground: images,
+    mood,
+    // na ulicach banda stoi tuż za krawędzią jezdni, więc wolne miejsce liczy się od niej
+    clear: path.cfg.clear.map(([s, side, radius]) => {
+      const p = path.at(s, side * (track.halfWidth + 5));
+      return [p.x, p.z, radius] as const;
+    }),
+    guide: (x, z) => {
+      points = { x, z };
+      const at = Array.from(x, (_, k) => path.near(x[k]!, z[k]!)[1]);
+      return {
+        RL: Float32Array.from(at, (i) => sample(track, track.lineLat, i * path.ds)),
+        BR: Float32Array.from(at, (i) => path.BR[i]!),
+      };
+    },
+  });
+  const n = points.x.length;
+  const far = (i: number, k: number): number =>
+    (points.x[mod(k, n)]! - path.X[i]!) ** 2 + (points.z[mod(k, n)]! - path.Z[i]!) ** 2;
+  let k = 0;
+  const matched = Array.from(path.X, (_, i) => {
+    while (far(i, k + 1) < far(i, k)) k++;
+    return mod(k, n);
+  });
+  const onPath = ([l, r]: readonly [Float32Array, Float32Array]) =>
+    [Float32Array.from(matched, (i) => l[i]!), Float32Array.from(matched, (i) => r[i]!)] as const;
+  path.BD = onPath(city.P.BD);
+  path.BG = onPath(city.P.BG);
+  if (path.cfg.slopes) path.GY = city.P.ground;
+  const lane = pitLane(track);
+  if (lane) {
+    // poza garażami obok alei jest już tylko zbocze, więc tam liczy się sama oś
+    const garages = (u: number): boolean => u > lane.stalls[0]! - 20 && u < lane.stalls.at(-1)! + 20;
+    const heights = (w: number): Float32Array =>
+      Float32Array.from({ length: lane.n }, (_, u) => {
+        const p = inLane(path, lane, u, garages(u) ? w : 0);
+        return city.P.laneY(p.x, p.z);
+      });
+    path.LY = [heights(0), heights(PIT.stall), heights(PIT.garages)];
+  }
+  city.sun.castShadow = quality.shadow > 0;
+  if (quality.shadow) city.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
+  return {
+    G: city.G,
+    sun: city.sun,
+    env: city.env,
+    envI: city.th.envI,
+    floods: city.floods,
+    tunnel: city.tunnel,
+    th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir },
+    line: city.line,
+    uncover: (x, y, z, radius) => reveal.set(x, y, z, radius),
+    animate: (seconds) => {
+      clock.value += seconds;
+    },
+    dispose: () => {
+      reveal.w = 0;
+      city.dispose();
+    },
+  };
+}

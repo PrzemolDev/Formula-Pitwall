@@ -1,0 +1,21 @@
+{
+  "id": "noc-sucho",
+  "version": 1,
+  "about": "Noc i sucho",
+  "track": "monza",
+  "laps": 10,
+  "seed": 5,
+  "setup": {
+    "timeOfDay": "night",
+    "weather": "dry"
+  },
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["pogoda", "standard"]
+}

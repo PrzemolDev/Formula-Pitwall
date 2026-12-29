@@ -1,0 +1,12 @@
+{
+  "id": "scisk-monako",
+  "version": 1,
+  "about": "Dziesięć aut w wąskim Monako",
+  "track": "monaco",
+  "laps": 3,
+  "seed": 3,
+  "field": "losowa",
+  "cars": 10,
+  "expect": {},
+  "sets": ["standard"]
+}

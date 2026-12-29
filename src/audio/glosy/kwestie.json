@@ -1,0 +1,827 @@
+{
+  "proba": {
+    "who": "engineer",
+    "text": "Jak mnie słyszysz?",
+    "seconds": 0.94
+  },
+  "k-glosno": {
+    "who": "driver",
+    "text": "Głośno i wyraźnie.",
+    "seconds": 1.07
+  },
+  "k-slysze": {
+    "who": "driver",
+    "text": "Słyszę cię dobrze.",
+    "seconds": 1.05
+  },
+  "start-1": {
+    "who": "engineer",
+    "text": "Spokojnie do jedynki. Będzie ciasno.",
+    "seconds": 1.92
+  },
+  "start-2": {
+    "who": "engineer",
+    "text": "Czekamy na światła. Powodzenia.",
+    "seconds": 1.69
+  },
+  "start-3": {
+    "who": "engineer",
+    "text": "Gramy o wszystko. Czyste ręce na starcie.",
+    "seconds": 2.37
+  },
+  "k-przyjalem": {
+    "who": "driver",
+    "text": "Przyjąłem.",
+    "seconds": 0.68
+  },
+  "k-jasne": {
+    "who": "driver",
+    "text": "Jasne.",
+    "seconds": 0.54
+  },
+  "k-zrozumialem": {
+    "who": "driver",
+    "text": "Zrozumiałem.",
+    "seconds": 0.85
+  },
+  "start-zysk": {
+    "who": "engineer",
+    "text": "Dobry start. Jesteśmy wyżej.",
+    "seconds": 1.64
+  },
+  "start-strata": {
+    "who": "engineer",
+    "text": "Straciliśmy na starcie. Spokojnie, mamy czas.",
+    "seconds": 2.76
+  },
+  "broni-1": {
+    "who": "engineer",
+    "text": "Zamyka wewnętrzną.",
+    "seconds": 1.09
+  },
+  "broni-2": {
+    "who": "engineer",
+    "text": "Pilnuje wewnętrznej.",
+    "seconds": 1.15
+  },
+  "znow-broni-1": {
+    "who": "engineer",
+    "text": "Znów broni środka. Spróbuj lepiej wyjść.",
+    "seconds": 2.46
+  },
+  "znow-broni-2": {
+    "who": "engineer",
+    "text": "Znów zamyka wewnętrzną. Nastaw się na wyjście.",
+    "seconds": 2.64
+  },
+  "k-widze": {
+    "who": "driver",
+    "text": "Widzę go.",
+    "seconds": 0.57
+  },
+  "utknal-1": {
+    "who": "engineer",
+    "text": "Utknął za wolniejszym. Masz szansę.",
+    "seconds": 2.35
+  },
+  "utknal-2": {
+    "who": "engineer",
+    "text": "Rywal jest przyblokowany. Teraz!",
+    "seconds": 1.71
+  },
+  "przed-nim-1": {
+    "who": "engineer",
+    "text": "Jesteś przed nim. Dobra robota.",
+    "seconds": 1.65
+  },
+  "przed-nim-2": {
+    "who": "engineer",
+    "text": "Masz go! Teraz odjedź.",
+    "seconds": 1.31
+  },
+  "przed-nim-3": {
+    "who": "engineer",
+    "text": "Udało się. Skup się na wyjściu.",
+    "seconds": 1.83
+  },
+  "prowadzisz": {
+    "who": "engineer",
+    "text": "Prowadzisz! Teraz spokojnie.",
+    "seconds": 1.69
+  },
+  "k-dzieki-krotko": {
+    "who": "driver",
+    "text": "Dzięki.",
+    "seconds": 0.62
+  },
+  "k-mam-go": {
+    "who": "driver",
+    "text": "Tak! Mam go!",
+    "seconds": 0.85
+  },
+  "za-nim-1": {
+    "who": "engineer",
+    "text": "Jest przed tobą. Trzymaj się blisko.",
+    "seconds": 2.1
+  },
+  "za-nim-2": {
+    "who": "engineer",
+    "text": "Straciliśmy miejsce. Odzyskamy je.",
+    "seconds": 1.97
+  },
+  "k-odzyskam": {
+    "who": "driver",
+    "text": "Zaraz go mam.",
+    "seconds": 0.77
+  },
+  "atak-wew": {
+    "who": "engineer",
+    "text": "Atakuje po wewnętrznej!",
+    "seconds": 1.11
+  },
+  "atak-zew": {
+    "who": "engineer",
+    "text": "Atakuje po zewnętrznej!",
+    "seconds": 1.18
+  },
+  "obok-1": {
+    "who": "engineer",
+    "text": "Jest obok ciebie. Zostaw mu miejsce.",
+    "seconds": 1.72
+  },
+  "obok-2": {
+    "who": "engineer",
+    "text": "Auto obok. Zostaw miejsce.",
+    "seconds": 1.51
+  },
+  "prawo": {
+    "who": "engineer",
+    "text": "Jesteś obok niego. Masz prawo do miejsca.",
+    "seconds": 2.41
+  },
+  "obronione": {
+    "who": "engineer",
+    "text": "Odpuścił. Dobra obrona.",
+    "seconds": 1.36
+  },
+  "kontakt-1": {
+    "who": "engineer",
+    "text": "Był kontakt. Jedź dalej.",
+    "seconds": 1.44
+  },
+  "kontakt-2": {
+    "who": "engineer",
+    "text": "Widziałem kontakt. Skup się na jeździe.",
+    "seconds": 2.3
+  },
+  "bariera": {
+    "who": "engineer",
+    "text": "Dotknąłeś bariery. Jedź dalej.",
+    "seconds": 1.73
+  },
+  "obrot": {
+    "who": "engineer",
+    "text": "Obrót! Czekaj na wolny tor.",
+    "seconds": 1.43
+  },
+  "k-obrocilo": {
+    "who": "driver",
+    "text": "Obróciło mnie.",
+    "seconds": 0.92
+  },
+  "k-jade-dalej": {
+    "who": "driver",
+    "text": "Jadę dalej.",
+    "seconds": 0.68
+  },
+  "limity-1": {
+    "who": "engineer",
+    "text": "Wyjechałeś poza tor. Uważaj na limity.",
+    "seconds": 2.25
+  },
+  "limity-ostrzezenie": {
+    "who": "engineer",
+    "text": "Ostrzeżenie za limity toru. Następny wyjazd to kara.",
+    "seconds": 2.86
+  },
+  "oddaj": {
+    "who": "engineer",
+    "text": "Oddaj mu pozycję, inaczej będzie kara.",
+    "seconds": 1.99
+  },
+  "oddana": {
+    "who": "engineer",
+    "text": "Pozycja oddana. Wracamy do walki.",
+    "seconds": 1.9
+  },
+  "musi-oddac": {
+    "who": "engineer",
+    "text": "Rywal musi ci oddać miejsce.",
+    "seconds": 1.43
+  },
+  "oddal": {
+    "who": "engineer",
+    "text": "Oddał ci pozycję.",
+    "seconds": 1.02
+  },
+  "sprawdzaja": {
+    "who": "engineer",
+    "text": "Sędziowie sprawdzają ten kontakt.",
+    "seconds": 1.7
+  },
+  "kara-kontakt-5": {
+    "who": "engineer",
+    "text": "Pięć sekund kary za kontakt. Doliczą ją na mecie.",
+    "seconds": 2.88
+  },
+  "kara-kontakt-10": {
+    "who": "engineer",
+    "text": "Dziesięć sekund kary za kontakt. Doliczą ją na mecie.",
+    "seconds": 3.1
+  },
+  "kara-limity-5": {
+    "who": "engineer",
+    "text": "Pięć sekund kary za limity toru. Doliczą ją na mecie.",
+    "seconds": 3.22
+  },
+  "kara-pozycja": {
+    "who": "engineer",
+    "text": "Kara za zatrzymaną pozycję. Doliczą ją na mecie.",
+    "seconds": 2.88
+  },
+  "kara-ogolna": {
+    "who": "engineer",
+    "text": "Dostaliśmy karę. Doliczą ją na mecie.",
+    "seconds": 2.06
+  },
+  "ostrzezenie": {
+    "who": "engineer",
+    "text": "Ostrzeżenie za ten kontakt. Uważaj.",
+    "seconds": 2.18
+  },
+  "bez-kary": {
+    "who": "engineer",
+    "text": "Incydent wyścigowy. Bez kary.",
+    "seconds": 1.7
+  },
+  "kara-rywala": {
+    "who": "engineer",
+    "text": "Rywal dostał karę. Jedź swoje.",
+    "seconds": 1.62
+  },
+  "zolta-1": {
+    "who": "engineer",
+    "text": "Żółta flaga przed nami. Zwolnij, nie wyprzedzaj.",
+    "seconds": 2.77
+  },
+  "zolta-2": {
+    "who": "engineer",
+    "text": "Uwaga, żółta flaga. Nie wyprzedzaj.",
+    "seconds": 2.03
+  },
+  "koniec-zoltej": {
+    "who": "engineer",
+    "text": "Koniec żółtej. Wracamy do walki.",
+    "seconds": 1.77
+  },
+  "tuz-za-1": {
+    "who": "engineer",
+    "text": "Masz go tuż za sobą.",
+    "seconds": 1.16
+  },
+  "tuz-za-2": {
+    "who": "engineer",
+    "text": "Rywal siedzi ci na ogonie.",
+    "seconds": 1.22
+  },
+  "doganiasz": {
+    "who": "engineer",
+    "text": "Doganiasz go. Jest w zasięgu.",
+    "seconds": 1.58
+  },
+  "uciekasz": {
+    "who": "engineer",
+    "text": "Uciekasz mu. Dobre tempo.",
+    "seconds": 1.25
+  },
+  "polowa": {
+    "who": "engineer",
+    "text": "Połowa wyścigu za nami.",
+    "seconds": 1.23
+  },
+  "ostatnie-za": {
+    "who": "engineer",
+    "text": "Ostatnie okrążenie. Jest tuż za tobą.",
+    "seconds": 2.33
+  },
+  "ostatnie-przed": {
+    "who": "engineer",
+    "text": "Ostatnie okrążenie. Masz go na wyciągnięcie ręki.",
+    "seconds": 2.69
+  },
+  "ostatnie": {
+    "who": "engineer",
+    "text": "Ostatnie okrążenie. Dowieź to do mety.",
+    "seconds": 2.05
+  },
+  "wygrana-monza": {
+    "who": "engineer",
+    "text": "Mamy to! Wygrywasz na Monzy!",
+    "seconds": 1.59
+  },
+  "wygrana-monako": {
+    "who": "engineer",
+    "text": "Mamy to! Zwycięstwo w Monako!",
+    "seconds": 1.66
+  },
+  "wygrana": {
+    "who": "engineer",
+    "text": "Mamy to! Wygrywasz wyścig!",
+    "seconds": 1.58
+  },
+  "k-walka": {
+    "who": "driver",
+    "text": "Ależ to była walka! Dzięki wszystkim!",
+    "seconds": 2.51
+  },
+  "k-dzieki-wszystkim": {
+    "who": "driver",
+    "text": "Dzięki wszystkim! Świetna robota!",
+    "seconds": 2.34
+  },
+  "zabraklo": {
+    "who": "engineer",
+    "text": "Zabrakło naprawdę niewiele. Dzięki za walkę.",
+    "seconds": 2.36
+  },
+  "k-szkoda": {
+    "who": "driver",
+    "text": "Szkoda. Następnym razem.",
+    "seconds": 1.62
+  },
+  "podium": {
+    "who": "engineer",
+    "text": "Kończymy na podium. Dobra robota.",
+    "seconds": 1.79
+  },
+  "meta": {
+    "who": "engineer",
+    "text": "Meta. Dzięki za ten wyścig.",
+    "seconds": 1.62
+  },
+  "meta-czekamy": {
+    "who": "engineer",
+    "text": "Na mecie jesteś pierwszy. Czekamy na decyzję sędziów.",
+    "seconds": 3.17
+  },
+  "meta-kary": {
+    "who": "engineer",
+    "text": "Jesteśmy na mecie. Czekamy na wyniki z karami.",
+    "seconds": 2.7
+  },
+  "po-decyzji-wygrana": {
+    "who": "engineer",
+    "text": "Wyniki potwierdzone. Wygrywasz!",
+    "seconds": 1.7
+  },
+  "po-decyzji-strata": {
+    "who": "engineer",
+    "text": "Wyniki potwierdzone. Tym razem bez zwycięstwa.",
+    "seconds": 2.63
+  },
+  "box-m": {
+    "who": "engineer",
+    "text": "Zjazd na tym okrążeniu. Zakładamy pośrednie.",
+    "seconds": 2.89
+  },
+  "box-s": {
+    "who": "engineer",
+    "text": "Zjazd na tym okrążeniu. Zakładamy miękkie.",
+    "seconds": 2.57
+  },
+  "box-h": {
+    "who": "engineer",
+    "text": "Zjazd na tym okrążeniu. Zakładamy twarde.",
+    "seconds": 2.55
+  },
+  "k-zjezdzam": {
+    "who": "driver",
+    "text": "Przyjąłem. Zjeżdżam.",
+    "seconds": 1.4
+  },
+  "zostan": {
+    "who": "engineer",
+    "text": "Zostajemy na torze. Powtarzam, zostań.",
+    "seconds": 1.98
+  },
+  "k-zostaje": {
+    "who": "driver",
+    "text": "Jasne, zostaję na torze.",
+    "seconds": 1.3
+  },
+  "box-odmowa": {
+    "who": "engineer",
+    "text": "Za późno na zjazd. Zostajemy na torze.",
+    "seconds": 2.26
+  },
+  "stanowisko-zajete": {
+    "who": "engineer",
+    "text": "Nasze stanowisko jest zajęte. Czekamy.",
+    "seconds": 2.17
+  },
+  "czekaj": {
+    "who": "engineer",
+    "text": "Czekaj, auto w alei!",
+    "seconds": 0.96
+  },
+  "jedz": {
+    "who": "engineer",
+    "text": "Jedź, jedź!",
+    "seconds": 0.62
+  },
+  "kolo": {
+    "who": "engineer",
+    "text": "Problem z kołem. Czekaj.",
+    "seconds": 1.32
+  },
+  "wyjazd-przed": {
+    "who": "engineer",
+    "text": "Jesteś przed nim. Uważaj na zimne opony.",
+    "seconds": 2.3
+  },
+  "wyjazd-za": {
+    "who": "engineer",
+    "text": "Wyjechał przed tobą. Jest w zasięgu.",
+    "seconds": 1.97
+  },
+  "wyjazd": {
+    "who": "engineer",
+    "text": "Dobry postój. Uważaj na zimne opony.",
+    "seconds": 2.18
+  },
+  "kara-w-boksie-5": {
+    "who": "engineer",
+    "text": "Pięć sekund kary za kontakt. Odbędziemy ją w boksie.",
+    "seconds": 3.1
+  },
+  "kara-w-boksie-10": {
+    "who": "engineer",
+    "text": "Dziesięć sekund kary za kontakt. Odbędziemy ją w boksie.",
+    "seconds": 3.3
+  },
+  "kara-w-boksie-limity": {
+    "who": "engineer",
+    "text": "Pięć sekund kary za limity toru. Odbędziemy ją w boksie.",
+    "seconds": 3.26
+  },
+  "kara-w-boksie": {
+    "who": "engineer",
+    "text": "Dostaliśmy karę. Odbędziemy ją w boksie.",
+    "seconds": 2.23
+  },
+  "kara-stoimy": {
+    "who": "engineer",
+    "text": "Najpierw kara. Nie ruszaj.",
+    "seconds": 1.34
+  },
+  "kara-odbyta": {
+    "who": "engineer",
+    "text": "Kara odbyta. Mamy to za sobą.",
+    "seconds": 1.77
+  },
+  "box-nastepne": {
+    "who": "engineer",
+    "text": "Zjeżdżamy na następnym okrążeniu.",
+    "seconds": 1.77
+  },
+  "wjazd-zajety": {
+    "who": "engineer",
+    "text": "Wjazd był zajęty. Spróbujemy za okrążenie.",
+    "seconds": 2.86
+  },
+  "wyjazd-za-nim": {
+    "who": "engineer",
+    "text": "Wracasz za nim. Jest w zasięgu.",
+    "seconds": 1.75
+  },
+  "wyjazd-zimne": {
+    "who": "engineer",
+    "text": "Jesteśmy na torze. Uważaj na zimne opony.",
+    "seconds": 2.11
+  },
+  "opony-20": {
+    "who": "engineer",
+    "text": "Opony mają dwadzieścia procent. Proponuję zjazd.",
+    "seconds": 2.79
+  },
+  "opony-20-meta": {
+    "who": "engineer",
+    "text": "Opony słabną, ale do mety wystarczą.",
+    "seconds": 1.89
+  },
+  "opony-10": {
+    "who": "engineer",
+    "text": "Zostało dziesięć procent opon! Zjeżdżaj, mogą pęknąć!",
+    "seconds": 3.62
+  },
+  "opony-10-koniec": {
+    "who": "engineer",
+    "text": "Opony są na granicy. Zwolnij, bo nie dojadą.",
+    "seconds": 2.64
+  },
+  "opony-5": {
+    "who": "engineer",
+    "text": "Opony już nie trzymają! Uważaj!",
+    "seconds": 2.06
+  },
+  "pekla": {
+    "who": "engineer",
+    "text": "Pękła opona. Jedź powoli do boksu.",
+    "seconds": 1.82
+  },
+  "pekla-meta": {
+    "who": "engineer",
+    "text": "Pękła opona. Spróbuj dojechać do mety.",
+    "seconds": 2.21
+  },
+  "rozbity": {
+    "who": "engineer",
+    "text": "Jesteś cały? To dla nas koniec wyścigu.",
+    "seconds": 2.4
+  },
+  "k-caly": {
+    "who": "driver",
+    "text": "Tak, nic mi się nie stało.",
+    "seconds": 1.2
+  },
+  "vsc": {
+    "who": "engineer",
+    "text": "Wirtualny Safety Car. Zwolnij i nie wyprzedzaj.",
+    "seconds": 2.63
+  },
+  "vsc-koniec": {
+    "who": "engineer",
+    "text": "Zaraz koniec neutralizacji. Przygotuj się.",
+    "seconds": 2.31
+  },
+  "sc": {
+    "who": "engineer",
+    "text": "Wyjeżdża Safety Car. Zwolnij i nie wyprzedzaj.",
+    "seconds": 2.73
+  },
+  "sc-zjezdza": {
+    "who": "engineer",
+    "text": "Safety Car zjeżdża. Przygotuj się na restart.",
+    "seconds": 2.89
+  },
+  "sc-lider": {
+    "who": "engineer",
+    "text": "Safety Car zjeżdża. Ty wznawiasz wyścig.",
+    "seconds": 2.44
+  },
+  "zielona": {
+    "who": "engineer",
+    "text": "Zielona flaga! Znów się ścigamy!",
+    "seconds": 1.97
+  },
+  "tani-postoj": {
+    "who": "engineer",
+    "text": "Teraz postój kosztuje mniej. Możemy zjechać.",
+    "seconds": 2.58
+  },
+  "zjedz-teraz": {
+    "who": "engineer",
+    "text": "Zjedź teraz! Na kolejnym kółku opony nie wytrzymają.",
+    "seconds": 3.25
+  },
+  "zjedz-albo-zwolnij": {
+    "who": "engineer",
+    "text": "Ostatni bezpieczny zjazd. Zjedź teraz albo zwolnij.",
+    "seconds": 3.18
+  },
+  "zwolnij-dotrwaja": {
+    "who": "engineer",
+    "text": "Zwolnij, a opony dotrwają do zjazdu.",
+    "seconds": 1.95
+  },
+  "nie-dotrwaja": {
+    "who": "engineer",
+    "text": "Opony nie dotrwają do zjazdu. Zwolnij i uważaj.",
+    "seconds": 2.92
+  },
+  "koncowka-normalnie": {
+    "who": "engineer",
+    "text": "Na tym tempie zabraknie opon na końcówkę. Wróć do normalnego.",
+    "seconds": 3.06
+  },
+  "koncowka-oszczedzaj": {
+    "who": "engineer",
+    "text": "Na tym tempie zabraknie opon do mety. Oszczędzaj je.",
+    "seconds": 2.99
+  },
+  "korek": {
+    "who": "engineer",
+    "text": "Po zjeździe trafisz w korek. Opony wytrzymają jeszcze jedno kółko.",
+    "seconds": 3.5
+  },
+  "pusty-tor": {
+    "who": "engineer",
+    "text": "Po zjeździe wyjedziesz na pusty tor. Możesz go wyprzedzić w boksie.",
+    "seconds": 3.48
+  },
+  "lider-zjechal": {
+    "who": "engineer",
+    "text": "Lider zjechał. Masz wolny tor i zapas na jedno szybkie okrążenie.",
+    "seconds": 3.33
+  },
+  "rywal-zjechal": {
+    "who": "engineer",
+    "text": "Zjechał do boksu. Masz wolny tor i zapas na szybkie okrążenie.",
+    "seconds": 3.37
+  },
+  "odpusc": {
+    "who": "engineer",
+    "text": "Grzejesz opony za rywalem. Odpuść na chwilę.",
+    "seconds": 2.75
+  },
+  "blokujesz": {
+    "who": "engineer",
+    "text": "Blokujesz przód. Spróbuj jedno kółko normalnie.",
+    "seconds": 2.68
+  },
+  "kara-przejazd": {
+    "who": "engineer",
+    "text": "Dostaliśmy przejazd karny przez boksy. Masz dwa okrążenia.",
+    "seconds": 3.56
+  },
+  "kara-stop-go": {
+    "who": "engineer",
+    "text": "Kara Stop & Go, dziesięć sekund. Masz dwa okrążenia.",
+    "seconds": 3.28
+  },
+  "po-kare": {
+    "who": "engineer",
+    "text": "Zjeżdżamy tylko po karę. Opony zostają.",
+    "seconds": 2.25
+  },
+  "kara-nieodbyta": {
+    "who": "engineer",
+    "text": "Nie odbyliśmy kary. Doliczą nam sekundy na mecie.",
+    "seconds": 2.77
+  },
+  "masz-energie": {
+    "who": "engineer",
+    "text": "Masz energię. Użyj Boosta na prostej.",
+    "seconds": 2.05
+  },
+  "skrzydlo-lekkie": {
+    "who": "engineer",
+    "text": "Przednie skrzydło lekko uszkodzone. Da się z tym jechać.",
+    "seconds": 3.01
+  },
+  "skrzydlo-ciezkie": {
+    "who": "engineer",
+    "text": "Straciliśmy część przedniego skrzydła. Warto zjechać.",
+    "seconds": 3.22
+  },
+  "tyl-uszkodzony": {
+    "who": "engineer",
+    "text": "Tylne skrzydło uszkodzone. Auto będzie niespokojne.",
+    "seconds": 2.81
+  },
+  "podloga": {
+    "who": "engineer",
+    "text": "Podłoga uszkodzona. Stracisz trochę w szybkich zakrętach.",
+    "seconds": 3.21
+  },
+  "zawieszenie": {
+    "who": "engineer",
+    "text": "Zawieszenie uszkodzone. Jedź spokojnie.",
+    "seconds": 2.26
+  },
+  "nowe-skrzydlo": {
+    "who": "engineer",
+    "text": "Przy okazji wymienimy przednie skrzydło.",
+    "seconds": 2.04
+  },
+  "skrzydlo-gotowe": {
+    "who": "engineer",
+    "text": "Nowe skrzydło na miejscu.",
+    "seconds": 1.16
+  },
+  "auto-nie-dojedzie": {
+    "who": "engineer",
+    "text": "Auto nie nadaje się do jazdy. Zatrzymaj się w bezpiecznym miejscu.",
+    "seconds": 3.47
+  },
+  "auto-cale": {
+    "who": "engineer",
+    "text": "Auto całe. Jedziemy dalej.",
+    "seconds": 1.37
+  },
+  "k-ciagnie": {
+    "who": "driver",
+    "text": "Auto ciągnie mi w bok.",
+    "seconds": 1.16
+  },
+  "box-w": {
+    "who": "engineer",
+    "text": "Zjazd na tym okrążeniu. Zakładamy deszczowe.",
+    "seconds": 2.74
+  },
+  "deszcz-drs": {
+    "who": "engineer",
+    "text": "W ulewie sędziowie wyłączyli DRS. Wyprzedzaj na hamowaniu.",
+    "seconds": 3.38
+  },
+  "start-deszcz": {
+    "who": "engineer",
+    "text": "Tor jest mokry od startu. Droga hamowania będzie dłuższa.",
+    "seconds": 3.07
+  },
+  "k-wewnetrzna": {
+    "who": "driver",
+    "text": "Jest miejsce po wewnętrznej.",
+    "seconds": 1.39
+  },
+  "k-zewnetrzna": {
+    "who": "driver",
+    "text": "Spróbuję po zewnętrznej.",
+    "seconds": 1.34
+  },
+  "k-zewnetrzna-znowu": {
+    "who": "driver",
+    "text": "Znowu broni środka. Spróbuję po zewnętrznej.",
+    "seconds": 2.85
+  },
+  "k-obok-dwoch": {
+    "who": "driver",
+    "text": "Jest miejsce obok nich. Jadę.",
+    "seconds": 1.67
+  },
+  "k-wyjscie": {
+    "who": "driver",
+    "text": "Traci na wyjściu. Mam szansę na prostej.",
+    "seconds": 2.5
+  },
+  "k-szeroko": {
+    "who": "driver",
+    "text": "Wyjechał szeroko. Mam szansę.",
+    "seconds": 1.93
+  },
+  "k-zblokowal": {
+    "who": "driver",
+    "text": "Zablokował koło. Mam szansę.",
+    "seconds": 2.05
+  },
+  "k-uslizg": {
+    "who": "driver",
+    "text": "Ślizga się. Mam szansę.",
+    "seconds": 1.59
+  },
+  "k-uszkodzony": {
+    "who": "driver",
+    "text": "Ma uszkodzone auto. Mam szansę.",
+    "seconds": 1.91
+  },
+  "k-walcza": {
+    "who": "driver",
+    "text": "Walczą przed nami. Poczekam na lukę.",
+    "seconds": 2.24
+  },
+  "k-nastepny": {
+    "who": "driver",
+    "text": "Teraz nie. Szykuję następny zakręt.",
+    "seconds": 2.26
+  },
+  "k-zamknal": {
+    "who": "driver",
+    "text": "Zamknął drzwi. Nie było miejsca.",
+    "seconds": 2.22
+  },
+  "k-zwod": {
+    "who": "driver",
+    "text": "Pokażę mu się po wewnętrznej.",
+    "seconds": 1.51
+  },
+  "k-nabral": {
+    "who": "driver",
+    "text": "Dał się nabrać. Zmieniam stronę.",
+    "seconds": 1.91
+  },
+  "k-woda": {
+    "who": "driver",
+    "text": "Dużo wody. Wychodzę z jego śladu.",
+    "seconds": 2.23
+  },
+  "k-przed-nim": {
+    "who": "driver",
+    "text": "Jestem przed nim. Jedziemy dalej.",
+    "seconds": 1.96
+  },
+  "k-kontra": {
+    "who": "driver",
+    "text": "Zostawiam mu środek. Skontruję na wyjściu.",
+    "seconds": 2.79
+  }
+}

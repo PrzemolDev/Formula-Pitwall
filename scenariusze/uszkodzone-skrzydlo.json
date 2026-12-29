@@ -1,0 +1,16 @@
+{
+  "id": "uszkodzone-skrzydlo",
+  "version": 1,
+  "about": "Auto gracza ma złamane skrzydło i dostaje nowe w boksie",
+  "track": "monza",
+  "laps": 4,
+  "seed": 7,
+  "field": "proba",
+  "trial": "skrzydlo",
+  "expect": {
+    "finished": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

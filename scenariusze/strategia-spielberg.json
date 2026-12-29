@@ -1,0 +1,17 @@
+{
+  "id": "strategia-spielberg",
+  "version": 1,
+  "about": "Spielberg, 10 okrążeń ze zjazdami do boksów",
+  "track": "spielberg",
+  "laps": 10,
+  "seed": 5,
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

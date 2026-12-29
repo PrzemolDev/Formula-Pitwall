@@ -1,0 +1,14 @@
+{
+  "id": "krotki-monako",
+  "version": 1,
+  "about": "Zwykły wyścig z gry w Monako, 3 okrążenia",
+  "track": "monaco",
+  "laps": 3,
+  "seed": 1,
+  "expect": {
+    "finished": {
+      "eq": 4
+    }
+  },
+  "sets": ["quick", "standard"]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "strategia-monza",
+  "version": 1,
+  "about": "10 okrążeń: zużycie opon wymusza zjazdy, gracz słucha rad inżyniera",
+  "track": "monza",
+  "laps": 10,
+  "seed": 2,
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 4
+    }
+  },
+  "sets": ["standard"]
+}

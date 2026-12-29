@@ -1,0 +1,122 @@
+import type { Game, Snapshot } from '../../app/game.ts';
+import { compoundsOn } from '../../sim/params.ts';
+import { compoundName, compoundNote } from '../../sim/pit/names.ts';
+import { DRIVERS } from '../../sim/setup.ts';
+import { getTrack, trackInfo } from '../../sim/track.ts';
+import { lapsText } from '../format.ts';
+import { CarTop, Foot, Screen, Ty } from './parts.tsx';
+import { life, plansFor } from './plans.ts';
+import { RoomStart } from './Rooms.tsx';
+import { characterOf, count, lapsWord, moodText } from './words.ts';
+import picture from './img/monza.jpg';
+
+/** Pola startowe: ustawienie, pierwsze opony i plany policzone z prawdziwego zużycia. */
+export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
+  const plan = s.net?.room ?? s.plan;
+  const track = getTrack(plan.track, plan.weather === 'rain', plan.laps);
+  const tyres = compoundsOn(track);
+  const chosen = plan.weather === 'rain' ? 'W' : s.startTyre;
+  const plans = plansFor(track, plan.laps);
+  const season = s.round === null ? null : s.career.season;
+  return (
+    <Screen name="start" scale={s.prefs.scale} picture={picture}>
+      <div className="scr">
+        <header className="lh">
+          <div>
+            <h1>Pola startowe</h1>
+            <p className="lead">
+              {season && `Runda ${s.round! + 1} z ${season.rounds.length}. `}
+              {trackInfo(plan.track).name}, {lapsWord(plan.laps)}, {moodText(plan)}.{' '}
+              {tyres.length > 1 ? 'Wybierz pierwsze opony. Potem pięć świateł i ruszacie.' : 'Pięć świateł i ruszacie.'}
+            </p>
+          </div>
+          <div className="lights" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <i key={n} />
+            ))}
+          </div>
+        </header>
+        <div className="cols st">
+          <section className="card gridc">
+            <ol aria-label="Ustawienie na starcie">
+              {DRIVERS.map((d, i) => (
+                <li key={d.id} className={d.id === s.me ? 'me' : ''}>
+                  <b>{i + 1}</b>
+                  <CarTop game={game} id={d.id} person={s.people[d.id]!} width={9.5} />
+                  <span>
+                    {s.people[d.id]!.name}
+                    <Character of={characterOf(d.id, plan)} />
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section className="card">
+            <h2>Pierwsze opony</h2>
+            <div className={`tyr n${tyres.length}`}>
+              {tyres.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  data-tyre={c}
+                  className={chosen === c ? 'on' : ''}
+                  aria-pressed={chosen === c}
+                  onClick={() => c !== 'W' && game.chooseTyre(c)}
+                >
+                  <Ty c={c} big />
+                  <b>{compoundName(c)}</b>
+                  <span>ok. {lapsText(life(track, c))}</span>
+                </button>
+              ))}
+            </div>
+            <h2>{plans.length > 1 ? 'Sensowne plany' : 'Plan'}</h2>
+            <div className="plans">
+              {plans.map(({ parts }) => (
+                <div key={parts[0]![0]} className={parts[0]![0] === chosen ? 'on' : ''}>
+                  <p>
+                    <b>{planName(parts.map(([c]) => compoundName(c)))}</b>
+                    <small>{compoundNote(parts[0]![0])}</small>
+                    <em>
+                      {parts.length === 1 ? 'bez postoju' : count(parts.length - 1, 'postój', 'postoje', 'postojów')}
+                    </em>
+                  </p>
+                  <i>
+                    {parts.map(([c, laps], i) => (
+                      <u key={i} className={c} style={{ flex: laps }}>
+                        {c} {laps} okr.
+                      </u>
+                    ))}
+                  </i>
+                </div>
+              ))}
+            </div>
+            <p className="hint">
+              Szacunek dla normalnego tempa i wolnej drogi. W walce opony zużywają się szybciej.
+              {plan.weather === 'rain' && ' Ulewa trwa przez cały wyścig.'}
+            </p>
+          </section>
+        </div>
+      </div>
+      <Foot>
+        {s.net ? (
+          <RoomStart game={game} s={s} />
+        ) : (
+          <>
+            <a href={season ? '#sezon' : '#gp'}>Wstecz</a>
+            <button className="pri go" onClick={() => game.start()}>
+              Do wyścigu
+            </button>
+          </>
+        )}
+      </Foot>
+    </Screen>
+  );
+}
+
+/** Zapowiedź sposobu jazdy pod nazwiskiem, gdy w tym wyścigu kierowcy mają różne charaktery. */
+const Character = ({ of }: { of: readonly [string, string] | null }) => of && <small title={of[1]}>{of[0]}</small>;
+
+const planName = (names: readonly string[]): string =>
+  new Set(names).size === 1
+    ? `${names[0]}${names.length > 1 ? `, ${names.length} komplety` : ''}`
+    : names.map((n, i) => (i ? n.toLowerCase() : n)).join(', potem ');

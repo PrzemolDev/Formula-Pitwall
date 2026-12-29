@@ -1,0 +1,25 @@
+{
+  "id": "safety-car",
+  "version": 1,
+  "about": "Wypadek w Monako: Safety Car wyjeżdża, zbiera stawkę i zjeżdża",
+  "track": "monaco",
+  "laps": 6,
+  "seed": 113,
+  "field": "proba",
+  "trial": "safety-car",
+  "expect": {
+    "retired": {
+      "eq": 1
+    },
+    "finished": {
+      "eq": 3
+    },
+    "events.sc": {
+      "min": 1
+    },
+    "events.sc-end": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

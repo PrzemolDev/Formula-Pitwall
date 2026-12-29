@@ -1,0 +1,21 @@
+{
+  "id": "dzien-sucho",
+  "version": 1,
+  "about": "Dzień i sucho: punkt odniesienia",
+  "track": "monza",
+  "laps": 10,
+  "seed": 5,
+  "setup": {
+    "timeOfDay": "day",
+    "weather": "dry"
+  },
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["pogoda", "standard"]
+}

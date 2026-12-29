@@ -1,0 +1,17 @@
+{
+  "id": "strategia-monako",
+  "version": 1,
+  "about": "10 okrążeń w Monako ze zjazdami",
+  "track": "monaco",
+  "laps": 10,
+  "seed": 2,
+  "expect": {
+    "finished": {
+      "eq": 4
+    },
+    "pits": {
+      "min": 4
+    }
+  },
+  "sets": ["standard"]
+}

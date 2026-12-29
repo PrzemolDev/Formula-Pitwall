@@ -1,0 +1,88 @@
+/** Słowa i opisy ekranów menu: odmiana po liczbach, daty, warunki wyścigu i opisy torów. */
+import type { RaceRecord } from '../../app/history.ts';
+import { PERSONA_NAMES } from '../../sim/battle/traits.ts';
+import { CHARACTERS, type RaceSetup } from '../../sim/setup.ts';
+import { trackInfo } from '../../sim/track.ts';
+import monaco from './img/monaco.jpg';
+import spielberg from './img/spielberg.jpg';
+import monza from './img/monza.jpg';
+
+/** 1 osoba, 2 osoby, 5 osób. */
+export function count(n: number, one: string, few: string, many: string): string {
+  const [ten, hundred] = [n % 10, n % 100];
+  return `${n} ${n === 1 ? one : ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? few : many}`;
+}
+export const lapsWord = (n: number): string => count(n, 'okrążenie', 'okrążenia', 'okrążeń');
+
+type Mood = Pick<RaceSetup, 'timeOfDay' | 'weather'>;
+export const moodText = ({ timeOfDay, weather }: Mood): string =>
+  `${timeOfDay === 'night' ? 'noc' : 'dzień'}, ${weather === 'rain' ? 'ulewa' : 'sucho'}`;
+/** Krótki opis warunków do wyników: null, gdy jest zwyczajnie, czyli sucho i w dzień. */
+export const moodName = (mood: Mood): string | null =>
+  mood.timeOfDay === 'day' && mood.weather === 'dry' ? null : moodText(mood);
+
+/** Charakter kierowcy i jego opis. null, gdy w tym wyścigu wszyscy jeżdżą jednakowo. */
+export const characterOf = (
+  id: string,
+  { characters }: Pick<RaceSetup, 'characters'>,
+): readonly [string, string] | null => (characters === 'varied' ? PERSONA_NAMES[CHARACTERS[id]!] : null);
+
+/** O tyle dłuższe jest okrążenie w czasie ulewy. */
+const RAIN_LAP = 1.15;
+/** Czas wyścigu w minutach. Zależy od toru i pogody. */
+export function minutes({ track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>): string {
+  const n = Math.round((laps * trackInfo(track).lap * (weather === 'rain' ? RAIN_LAP : 1)) / 60);
+  return n < 60 ? count(n, 'minuta', 'minuty', 'minut') : `${Math.floor(n / 60)} godz. ${n % 60} min`;
+}
+export const kilometres = (metres: number): string => `${(metres / 1000).toFixed(1).replace('.', ',')} km`;
+
+/** dzisiaj, wczoraj albo data. */
+export function when(at: number, now = Date.now()): string {
+  const day = (t: number): number => new Date(new Date(t).toDateString()).getTime();
+  const days = Math.round((day(now) - day(at)) / 86_400_000);
+  if (days === 0) return 'dzisiaj';
+  if (days === 1) return 'wczoraj';
+  return new Date(at).toLocaleDateString('pl', { day: 'numeric', month: 'long' });
+}
+export const seconds = (v: number, digits = 1): string => `${v.toFixed(digits).replace('.', ',')} s`;
+
+export interface Place {
+  readonly country: string;
+  readonly about: string;
+  readonly tip: string;
+  readonly picture?: string;
+  /** Kolor karty toru, który nie ma jeszcze zdjęcia. */
+  readonly color: string;
+}
+const PLACES: Readonly<Record<string, Place>> = {
+  monza: {
+    country: 'Włochy',
+    about: 'Park, stare trybuny, fragment dawnego owalu',
+    tip: 'Długie proste nagradzają cień aerodynamiczny. Zostaw Boost na pierwszą szykanę.',
+    picture: monza,
+    color: '#4a5a33',
+  },
+  monaco: {
+    country: 'Monako',
+    about: 'Port, tunel, bariery tuż przy torze',
+    tip: 'Pozycja startowa jest warta więcej niż tempo.',
+    picture: monaco,
+    color: '#174a6b',
+  },
+  spielberg: {
+    country: 'Austria',
+    about: 'Wzgórza Styrii i krótkie okrążenie',
+    tip: 'W pierwszej połowie okrążenia są trzy proste zakończone mocnym hamowaniem, czyli trzy okazje do ataku.',
+    picture: spielberg,
+    color: '#5b2a3a',
+  },
+};
+export const placeInfo = (track: string): Place =>
+  PLACES[track] ?? { country: '', about: 'Nowy tor', tip: 'Poznaj go w krótkim wyścigu.', color: '#4a5a33' };
+
+const WHERE: Readonly<Record<RaceRecord['where'], string>> = {
+  solo: 'szybki wyścig',
+  siec: 'ze znajomymi',
+  sezon: 'runda sezonu',
+};
+export const whereText = (r: RaceRecord): string => WHERE[r.where];

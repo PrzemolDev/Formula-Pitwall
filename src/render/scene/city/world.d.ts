@@ -1,0 +1,48 @@
+import type * as THREE from 'three';
+import type { Flood, Mood } from '../mood.ts';
+
+export type Ground = readonly [HTMLImageElement, HTMLImageElement, HTMLImageElement];
+export function loadGround(id: string): Promise<Ground>;
+
+/** Linia jazdy i siła hamowania w punktach nitki, z której zbudowane jest otoczenie. */
+export type Guide = (x: Float32Array, z: Float32Array) => { RL: Float32Array; BR: Float32Array };
+
+export interface City {
+  readonly G: THREE.Group;
+  readonly P: {
+    readonly BD: readonly [Float32Array, Float32Array];
+    readonly BG: readonly [Float32Array, Float32Array];
+    ground(x: number, z: number): number;
+    laneY(x: number, z: number): number;
+    readonly len: number;
+    readonly ds: number;
+  };
+  readonly th: {
+    readonly exp: number;
+    readonly fog: string;
+    readonly dir: [number, number, number];
+    readonly envI: number;
+  };
+  readonly line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly sun: THREE.DirectionalLight;
+  readonly env: THREE.Texture;
+  readonly floods: readonly Flood[];
+  readonly tunnel: readonly [number, number] | null;
+  dispose(): void;
+}
+export function buildCity(
+  id: string,
+  renderer: THREE.WebGLRenderer,
+  options: {
+    readonly hi: boolean;
+    readonly ground: Ground;
+    readonly guide: Guide;
+    readonly mood: Mood;
+    readonly clear: ReadonlyArray<readonly [number, number, number]>;
+  },
+): City;
+
+/** Punkt, który ma być widoczny mimo budynków (x, y, z) i promień odsłonięcia; 0 wyłącza. */
+export const reveal: THREE.Vector4;
+/** Zegar wody (s). */
+export const clock: { value: number };
