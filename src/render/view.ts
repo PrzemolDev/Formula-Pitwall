@@ -7,9 +7,12 @@ import type { Driver } from '../sim/setup.ts';
 import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type Rect } from './camera.ts';
 import { nearestAlong, placeLabels, type LabelBox } from './labels.ts';
 import type { Look } from '../look/look.ts';
+import { FX } from './effects.ts';
+import { setContactLight, setSun } from './scene/contact.ts';
 import { Car as CarModel, type CarAssets, type Detail } from './scene/car.ts';
 import { LiveryPainter } from './scene/livery.ts';
-import { DAY, MOOD, pickLights, sameMood, setWater, type Flood, type Mood, type RedLight } from './scene/mood.ts';
+import { DAY, MOOD, pickLights, sameMood, setWater, shadowOf, shadowWidth } from './scene/mood.ts';
+import type { Flood, Mood, RedLight } from './scene/mood.ts';
 import { Rain } from './scene/rain.ts';
 import { keepSharp, MotionBlur, OVER_BLUR, streak } from './scene/motion-blur.ts';
 import { RearLights, RearSignal } from './scene/rear-lights.ts';
@@ -934,6 +937,7 @@ export class RaceView {
     this.scene.background = new THREE.Color(world.th.fog);
     this.renderer.toneMappingExposure = world.th.exposure;
     const { night, rain } = this.mood;
+    setContactLight(this.mood);
     setWater(this.track, rain, night ? '#4c566b' : '#c4d2dc');
     this.setDrops();
     this.floods = night ? [...world.floods, ...this.garageLights()] : [];
@@ -1296,7 +1300,12 @@ export class RaceView {
     box.near = 1;
     box.far = size * 4.5;
     box.updateProjectionMatrix();
-    sun.shadow.normalBias = size * 0.0011;
+    const wide = shadowWidth(this.mood, (2 * size) / Math.max(1, sun.shadow.mapSize.x), FX.soft.value);
+    sun.shadow.radius = shadowOf(sun.userData['shade'] as number, wide);
+    // szersza krawędź sięga dalej, więc potrzebuje większego odsunięcia, żeby bryła nie cieniowała samej siebie
+    sun.shadow.normalBias = size * 0.0011 * (0.6 + 0.4 * wide);
+    // rozmyty asfalt rozmywa też cień auta, więc im mocniejsze rozmycie, tym wyraźniejszy ostry cień na wierzchu
+    setSun(sun, 0.6 * (sun.userData['shade'] as number) * smooth(0.15, 0.9, this.streak), this.carScale);
     const u = world.line.material.uniforms;
     u['uW']!.value = Math.max(7, c.dist * 0.0042);
     u['uA']!.value = smooth(620, 1300, c.dist);

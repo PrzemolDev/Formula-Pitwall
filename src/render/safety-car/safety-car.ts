@@ -7,7 +7,9 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import contactMap from './cien.png?url';
 import farModel from './far.glb?url';
+import { ContactShadow, loadContact, mixShadows } from '../scene/contact.ts';
 import { Glow, type Levels } from './glow.ts';
 import { paintSafetyCar, type SafetyCarColours } from './paint.ts';
 import raceModel from './race.glb?url';
@@ -39,7 +41,10 @@ export interface SafetyCarState {
   readonly sideways?: number;
 }
 
-export type SafetyCarAssets = Readonly<Record<SafetyCarDetail, THREE.Object3D>>;
+export type SafetyCarAssets = Readonly<Record<SafetyCarDetail, THREE.Object3D>> & {
+  /** Mapa cienia kontaktowego. */
+  readonly contact: THREE.Texture;
+};
 
 const WHEEL = ['FL', 'FR', 'RL', 'RR'] as const;
 const FLAP_UP = 0.5;
@@ -57,8 +62,8 @@ export async function loadSafetyCar(): Promise<SafetyCarAssets> {
     root.removeFromParent();
     return root;
   };
-  const [race, far] = await Promise.all([one(raceModel), one(farModel)]);
-  return { race, far };
+  const [race, far, contact] = await Promise.all([one(raceModel), one(farModel), loadContact(contactMap)]);
+  return { race, far, contact };
 }
 
 /**
@@ -94,6 +99,8 @@ type Lamp = THREE.MeshStandardMaterial;
 const lamp = (colour: string, glow: string): Lamp =>
   new THREE.MeshStandardMaterial({ color: colour, emissive: glow, emissiveIntensity: 0, roughness: 0.25 });
 
+/** Dawny cień, do porównań w trybie deweloperskim. */
+const OLD_SHADOW = 0.7;
 let shadowTexture: THREE.Texture | undefined;
 function shadowImage(): THREE.Texture {
   if (shadowTexture) return shadowTexture;
@@ -126,6 +133,7 @@ export class SafetyCar {
     green: lamp('#0a2f19', '#10ff50'),
   };
   private readonly shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly contact: ContactShadow;
   private roofBar = true;
 
   /** texture: bok obrazu malowania, 2048 albo 1024 na słabszy komputer. */
@@ -161,7 +169,7 @@ export class SafetyCar {
         map: shadowImage(),
         transparent: true,
         depthWrite: false,
-        opacity: 0.7,
+        opacity: OLD_SHADOW,
         polygonOffset: true,
         polygonOffsetFactor: -8,
         polygonOffsetUnits: -30,
@@ -169,7 +177,8 @@ export class SafetyCar {
     );
     this.shadow.position.set(-0.07, 0.04, 0);
     this.shadow.renderOrder = 8;
-    this.g.add(this.shadow, this.glow.group);
+    this.contact = new ContactShadow(assets.contact);
+    this.g.add(this.shadow, this.contact.mesh, this.glow.group);
     this.show('race');
     this.setRoofBar(true);
   }
@@ -266,6 +275,7 @@ export class SafetyCar {
   }
 
   set({ signal, brake, lights, night, time, flap = 0, forward = 0, sideways = 0 }: SafetyCarState): void {
+    mixShadows(this.shadow, OLD_SHADOW, this.contact);
     const { a, b, green } = signalLevels(signal, time);
     const stop = brake > 0.3 ? 1 : 0;
     const { lamps } = this;
@@ -290,6 +300,7 @@ export class SafetyCar {
     this.paint.map?.dispose();
     this.paint.roughnessMap?.dispose();
     for (const m of this.materials) m.dispose();
+    this.contact.dispose();
     this.shadow.geometry.dispose();
     this.shadow.material.dispose();
     this.glow.dispose();

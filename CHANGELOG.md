@@ -4,7 +4,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
-Jeszcze nic.
+### Zmienione
+
+- Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa.
+- Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
+- Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.
 
 ## 0.4.8, 29 grudnia 2026
 

@@ -9,7 +9,8 @@
 import * as T from 'three';
 import { TEAMS } from '../teams.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './geo.ts';
-import { MOOD, MOOD_GLSL, soaked } from './mood.ts';
+import { FX } from '../effects.ts';
+import { MOOD, MOOD_GLSL, shadowOf, soaked } from './mood.ts';
 import { HALF } from './path.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
@@ -101,9 +102,10 @@ const U = {
   cPaved: { value: new T.Color() },
   cStripe: { value: new T.Color() },
   uSun: { value: new T.Vector2() },
+  uFoot: FX.walls,
 };
 const GLSL = `
-    uniform sampler2D uN,uCan,uMap; uniform vec4 uBox; uniform float uNight,uWet,uLen,uTime; uniform vec3 cGrass,cGrass2,cForest,cFar,cAsph,cGravel,cPaved,cStripe;
+    uniform sampler2D uN,uCan,uMap; uniform vec4 uBox; uniform float uNight,uWet,uLen,uTime,uFoot; uniform vec3 cGrass,cGrass2,cForest,cFar,cAsph,cGravel,cPaved,cStripe;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ;
     float gWet=0.,gRough=.95,gMet=0.; vec3 gEmi=vec3(0.);
     float wetAt(float s){return uWet;}
@@ -181,7 +183,7 @@ const VERGE = `
     vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb; vec3 c=groundCol(vW.xz);
     float near_=smoothstep(26.,9.,ad);
     vec3 mow=mix(cGrass,cGrass2,(.5+.5*sin(s*.32))*.55)*(.5+.42*f.r+.6*texture2D(uN,vW.xz*1.9).r)*(.88+.24*h.g); c=mix(c,mow*mix(1.,.85,uNight),near_*.85*(1.-vQ.w));
-    float e0=${HALF.toFixed(1)}+1.6+vQ.y*7.,wb=(h.b-.5)*3.;
+    float e0=${HALF.toFixed(1)}+1.6,wb=(h.b-.5)*3.;
     float gr=smoothstep(e0+wb,e0+.7+wb,ad)*smoothstep(ext-3.+wb,ext-4.2+wb,ad)*smoothstep(.25,.4,vQ.x+(h.g-.5)*.15);
     vec3 gv=cGravel*(.38+.55*f.r+.62*texture2D(uN,vW.xz*2.6).r)*(.85+.3*texture2D(uN,vec2(ad*.16,s*.02)).g); c=mix(c,gv,gr);
     float pv=max(1.-smoothstep(e0-.2,e0,ad),vQ.w*(1.-smoothstep(ext-3.,ext-2.8,ad)));
@@ -189,6 +191,8 @@ const VERGE = `
     float st=step(.5,fract((lat*.7+s)/16.))*vQ.w*smoothstep(e0,e0+1.,ad); pc=mix(pc,cStripe*(.7+.5*f.r),st*.5*smoothstep(.2,.5,cor));
     c=mix(c,pc,pv*max(vQ.z,vQ.w));
     float pp=pv*max(vQ.z,vQ.w); gRough=.97; c*=mix(1.,.76,uWet*(1.-pp)); ${soaked('uWet*pp')}
+    /* pod bandą asfalt i trawa widzą mniej nieba: ciemny pas przy samej podstawie i lekki kawałek dalej */
+    float gap=abs(ad-vQ.y); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=mix(1.,mix(pool(s,lat)*.9,1.,smoothstep(ext-14.,ext-1.,ad)),uNight); diffuseColor.rgb=c;`;
 const TERRAIN = `vec3 c=groundCol(vW.xz); diffuseColor.rgb=c*mix(1.,.8,uWet);`;
 
@@ -641,6 +645,32 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
     const s = i * P.ds;
     return s > cfg.pitIn || s < cfg.pitOut;
   };
+  /* odległość bandy od osi toru */
+  const barD = (i, side) => {
+    const E = P.EXT[side > 0 ? 1 : 0][i];
+    let out = 0;
+    for (const o of [-24, -12, 0, 12]) out = Math.max(out, smooth(0.0022, 0.009, -P.KS[mod(i + o, P.N)] * side));
+    out = Math.max(out, P.BR[mod(i - 10, P.N)] * 0.9);
+    return Math.min(E - 2, lerp(HALF + 6.5, 44, out));
+  };
+  const BD = [-1, 1].map((side) => {
+    const A = Float32Array.from({ length: P.N }, (_, i) => barD(i, side));
+    return A.map((_, i) => {
+      let v = 0;
+      for (let k = -8; k <= 8; k++) v += A[mod(i + k, P.N)];
+      return v / 17;
+    });
+  });
+  P.BD = BD;
+  /* banda stoi wszędzie poza aleją, miejscami bez pobocza i wnętrzem ciasnych łuków, gdzie zwinęłaby się w ostry klin tuż
+     przy tarce */
+  const standing = (i, side) => {
+    if (side > 0 && isPit(i)) return false;
+    if (P.EXT[side > 0 ? 1 : 0][i] < 13) return false;
+    let tight = 0;
+    for (let k = -9; k <= 9; k++) tight = Math.max(tight, P.K[mod(i + k, P.N)] * side * BD[side > 0 ? 1 : 0][i]);
+    return tight <= 0.62;
+  };
   for (const side of [-1, 1]) {
     const E = P.EXT[side > 0 ? 1 : 0];
     const cols = (i) => {
@@ -656,11 +686,10 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
       let go = 0;
       for (const o of [0, -10, -20, 10]) go = Math.max(go, smooth(0.0028, 0.008, -P.KS[mod(i + o, P.N)] * side));
       go = Math.max(go, 0.75 * P.BR[mod(i - 8, P.N)] * smooth(0.002, 0.006, Math.abs(P.KS[mod(i + 24, P.N)])));
-      const pit = side > 0 && isPit(i) ? 1 : 0,
-        all = id === 'bahrain' ? 1 : 0.0;
+      const pit = side > 0 && isPit(i) ? 1 : 0;
       return [
         [d, k * P.ds, E[i], corn(i)],
-        [pit ? 0 : go * (1 - (all === 1 ? 1 : 0)), all, pit ? 1 : Math.max(0.0, corn(i)), pit ? 0 : all === 1 ? go : 0],
+        [pit ? 0 : go, standing(i, side) ? BD[side > 0 ? 1 : 0][i] : 99, pit ? 1 : Math.max(0.0, corn(i)), 0],
       ];
     };
     add(ribbon(P, 0, P.N, cols, at), mkMat(VERGE, -1), { order: 1, cull: false });
@@ -729,7 +758,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
         ],
       ),
       mkMat(
-        `float s=vR.y,lat=vR.x;vec3 f=texture2D(uN,vW.xz*.42).rgb;vec3 c=cPaved*(.9+.4*f.r)*1.25;gRough=.9;{float s=vR.z;${soaked('uWet')}}c*=mix(1.,1.2,uNight);diffuseColor.rgb=c;`,
+        `float s=vR.y,lat=vR.x;vec3 f=texture2D(uN,vW.xz*.42).rgb;vec3 c=cPaved*(.9+.4*f.r)*1.25;gRough=.9;{float s=vR.z;${soaked('uWet')}}c*=1.-uFoot*(.4*exp(-max(0.,${garageLat.toFixed(2)}-lat)/.35)+.22*exp(-max(0.,${garageLat.toFixed(2)}-lat)/1.4));c*=mix(1.,1.2,uNight);diffuseColor.rgb=c;`,
         -5,
       ),
       { order: 5 },
@@ -797,40 +826,19 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
     ads = new Geo(),
     lit = new Geo(),
     roofs = new Geo();
-  const barD = (i, side) => {
-    const E = P.EXT[side > 0 ? 1 : 0][i];
-    let out = 0;
-    for (const o of [-24, -12, 0, 12]) out = Math.max(out, smooth(0.0022, 0.009, -P.KS[mod(i + o, P.N)] * side));
-    out = Math.max(out, P.BR[mod(i - 10, P.N)] * 0.9);
-    return Math.min(E - 2, lerp(HALF + 6.5, 44, out));
-  };
-  const BD = [-1, 1].map((side) => {
-    const A = Float32Array.from({ length: P.N }, (_, i) => barD(i, side));
-    return A.map((_, i) => {
-      let v = 0;
-      for (let k = -8; k <= 8; k++) v += A[mod(i + k, P.N)];
-      return v / 17;
-    });
-  });
-  P.BD = BD;
   // reklamy powtarzają się całą liczbę razy, a ostatni odcinek kończy się dokładnie na linii startu
   const adLen = (P.N * P.ds) / Math.round((P.N * P.ds) / 64);
   const st = 3,
     wallC = ['#d9dadb', '#c3c6c9'];
   for (let i = 0; i < P.N; i += st)
     for (const side of [-1, 1]) {
-      if (side > 0 && isPit(i)) continue;
+      if (!standing(i, side)) continue;
       const B = BD[side > 0 ? 1 : 0],
         a = i * P.ds,
         step = Math.min(st, P.N - i),
         b = a + step * P.ds,
         d0 = B[i] * side,
         d1 = B[(i + step) % P.N] * side;
-      if (P.EXT[side > 0 ? 1 : 0][i] < 13) continue;
-      // po wewnętrznej ciasnego łuku bariera zwinęłaby się w ostry klin tuż przy tarce
-      let tight = 0;
-      for (let k = -9; k <= 9; k++) tight = Math.max(tight, P.K[mod(i + k, P.N)] * side * Math.abs(d0));
-      if (tight > 0.62) continue;
       const q = (s, d, h) => {
           const r = P.at(s, d, h);
           return [r.x, r.y, r.z];
@@ -1320,7 +1328,8 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.06;
   // siła cienia, patrz mood.ts
-  sun.shadow.radius = rain ? (night ? 0.4 : 0.35) : night ? 0.6 : 1;
+  sun.userData.shade = rain ? (night ? 0.4 : 0.35) : night ? 0.6 : 1;
+  sun.shadow.radius = shadowOf(sun.userData.shade);
   G.add(sun, sun.target, hemi);
   const env = makeEnv(renderer, theme);
   disp.push(env);

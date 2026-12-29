@@ -18,12 +18,27 @@ export const sameMood = (a: Mood, b: Mood): boolean => a.night === b.night && a.
 
 /*
  * Ta wersja three.js nie zna siły cienia, a przy miękkich cieniach nie używa też promienia rozmycia. Promień niesie więc
- * siłę: 1 i więcej to pełny cień, 0,4 to lekki cień pod chmurami. Bez tego cień bramy w ulewie był jak w słońcu.
+ * dwie rzeczy (shadowOf): w części ułamkowej siłę, bo cień bramy w ulewie był jak w słońcu, a w całkowitej szerokość
+ * krawędzi, bo pod chmurami i pod wieloma lampami cień nie jest ostry.
  */
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
-  'return shadow;',
-  'return mix( 1.0, shadow, clamp( shadowRadius, 0.0, 1.0 ) );',
-);
+{
+  const [before, soft] = THREE.ShaderChunk.shadowmap_pars_fragment
+    .replace('return shadow;', 'return mix( 1.0, shadow, clamp( fract( shadowRadius ) / 0.99, 0.0, 1.0 ) );')
+    .split('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )') as [string, string];
+  // te same próbki co zawsze, tylko szerzej rozstawione
+  const wide = soft
+    .replace('vec2( 1.0 ) / shadowMapSize', '( 1.0 + floor( shadowRadius ) * 0.02 ) / shadowMapSize')
+    .replace('uv * shadowMapSize + 0.5', 'uv / texelSize + 0.5');
+  THREE.ShaderChunk.shadowmap_pars_fragment = `${before}#elif defined( SHADOWMAP_TYPE_PCF_SOFT )${wide}`;
+}
+/** Siła cienia 0..1 i szerokość jego krawędzi, 1 to zwykła, zapisane w jednej liczbie, bo shader dostaje tylko promień. */
+export const shadowOf = (strength: number, wide = 1): number =>
+  Math.round((wide - 1) * 50) + Math.min(1, Math.max(0, strength)) * 0.99;
+/** Szerokość półcienia (m): ostre słońce, wiele lamp w nocy albo niebo zakryte chmurami. */
+const penumbra = ({ night, rain }: Mood): number => (rain ? 0.3 : night ? 0.14 : 0.03);
+/** Ile razy poszerzyć krawędź cienia, gdy jeden punkt jego mapy ma tyle metrów. */
+export const shadowWidth = (mood: Mood, texel: number, level: number): number =>
+  1 + (Math.min(2.6, Math.max(1, penumbra(mood) / (texel * 1.5))) - 1) * level;
 
 /** Najwięcej świateł naraz: reflektory, a po nich czerwone lampy. */
 export const FLOODS = 6;

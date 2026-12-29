@@ -4,6 +4,7 @@ import { watchErrors } from './app/bug-report.ts';
 import { Game } from './app/game.ts';
 import { activeRoom, invitationHere, isKnown } from './app/invitation.ts';
 import { App } from './ui/App.tsx';
+import { effectsPanel } from './ui/effects-panel.ts';
 import './ui/style.css';
 import './ui/menu/menu.css';
 
@@ -20,5 +21,6 @@ declare global {
   }
 }
 window.pitwall = game;
+effectsPanel();
 
 createRoot(document.getElementById('root')!).render(<App game={game} />);
