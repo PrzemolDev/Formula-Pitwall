@@ -160,7 +160,9 @@ function main([mode, dir]) {
     problems.push(...check(path, data, own, built));
   }
   if (!count && mode !== '--przygotowane') throw new Error('Nie ma czego sprawdzić.');
-  for (const { path, why, what } of problems) console.log(`BŁĄD ${path}: ${why}${what ? `: ${what}` : ''}`);
+  // logi GitHub Actions są publiczne, więc znaleziona wartość nie może się w nich pojawić
+  const open = !process.env.CI;
+  for (const { path, why, what } of problems) console.log(`BŁĄD ${path}: ${why}${open && what ? `: ${what}` : ''}`);
   console.log(
     `Sprawdzone: ${count}, problemy: ${problems.length}${own.words.length ? '' : ' (bez listy prywatnych słów)'}`,
   );
