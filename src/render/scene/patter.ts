@@ -70,7 +70,8 @@ export class Patter {
           if(abs(side)>uHalf)return;
           vec3 w=vec3(p.x,uAt.y+dot(p-uAt.xz,uSlope)+.03,p.y);
           vec4 v=viewMatrix*vec4(w,1.); float px=uScreen.y*projectionMatrix[1][1]*.5/max(.1,-v.z);
-          float wide=(.035+.07*seed.w)*(.35+.95*sqrt(age)),turn=seed.x*6.2832+n;
+          // z bliska rozbryzg ma prawdziwą wielkość, z daleka jest większy, żeby w ogóle było go widać
+          float wide=(.035+.07*seed.w)*(.35+.95*sqrt(age))*mix(.35,1.,smoothstep(8.,45.,-v.z)),turn=seed.x*6.2832+n;
           // z daleka rozbryzg nie znika w pikselach, tylko blednie
           float grow=max(1.,1.3/(wide*px)); vA=uK*(.95-.4*seed.w)/(grow*grow)*smoothstep(.5,3.,-v.z);
           // krople lecą w górę i na boki, a potem opadają
