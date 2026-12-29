@@ -85,6 +85,7 @@ export function check(path, data, own = { words: [], files: new Map() }, built =
   const add = (why, what = '') => found.push({ path, why, what: String(what).slice(0, 60) });
   if (!built) {
     for (const [bad, why, fine] of PATHS) if (bad.test(path) && !fine?.test(path)) add(why);
+    for (const word of own.words) if (wordRule(word).test(path)) add('prywatne słowo w nazwie pliku');
     if (data.length > MAX) add('duży plik', `${(data.length / 1e6).toFixed(1)} MB`);
   }
   const look = (bytes, inside) => {

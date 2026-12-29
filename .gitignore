@@ -13,6 +13,9 @@ wzorce-obrazu/
 # prywatne pliki właściciela: model bolidu, nazwy i głosy z imionami, dawne raporty (przyklady/prywatne/CZYTAJ.md)
 /prywatne/
 /prywatne-wylaczone/
+# dawne miejsca prywatnych plików, zostają na komputerze właściciela
+/docs/RAPORT-*
+/reference/
 
 # zapisy wyścigów i zgłoszenia błędów zawierają nicki graczy
 zapisy/

@@ -52,6 +52,7 @@ describe('strażnik prywatności', () => {
     };
     expect(why('a.ts', 'wygrywa ZENEK!', own)).toEqual(['prywatne słowo']);
     expect(why('a.ts', 'github.com/ZenekDev', own)).toEqual([]);
+    expect(why('src/audio/glosy/box-zenek.mp3', 'x', own)).toEqual(['prywatne słowo w nazwie pliku']);
     expect(check('model.glb', file, own).map((p) => p.why)).toEqual(['kopia prywatnego pliku']);
     const page = `<img src="data:model/gltf-binary;base64,${file.toString('base64')}">`;
     expect(why('index.html', page, own)).toEqual(['kopia prywatnego pliku (zaszyty w stronie)']);
