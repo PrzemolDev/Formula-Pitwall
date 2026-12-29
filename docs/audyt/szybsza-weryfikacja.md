@@ -58,6 +58,8 @@ Zatwierdzone wzorce nie były przy tym zmieniane. Usterki istniały tylko w kopi
 - **Łagodna zmiana barwy.** Czerwona tarka zmieniła odcień o około 11 stopni z 255 i porównanie pokazywało 0% różnic. Teraz jest na to osobny alarm. Znalazł trzy takie zdjęcia.
 - **SSIM** pomaga w kolejności oglądania: najniższe wartości (0,82–0,92) miały zbliżenia opony, gdzie naprawdę zmienił się kształt felgi i cień. Duży procent zmienionych punktów przy SSIM powyżej 0,99 oznaczał inne światło na trawie. Nie służy do zaliczania prób.
 
+- **Inne nazwy na zdjęciach.** Końcowy przebieg pokazał 14 różnic w tej samej wersji gry. Na wzorcach były nazwy demonstracyjne, a narzędzie opisało je jako prywatne, bo użyło gry zbudowanej wcześniej z innymi nazwami. Poprawiony jest opis wzorców, bez zmiany zdjęć, a narzędzie buduje teraz grę ponownie, gdy zmieniają się nazwy.
+
 ## Ograniczenia
 
 - Bez karty graficznej wynik całości to zawsze NIEPEŁNY. Część chmurowa jest podana osobno, a pomiar karty dołącza się opcją `--laptop`.
