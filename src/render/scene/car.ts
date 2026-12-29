@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Look } from '../../look/look.ts';
-import type { WheelMotion } from '../wheels.ts';
+import { WHEELS, type WheelMotion } from '../wheels.ts';
 import contactMap from './bolid/cien.png?url';
 import farModel from './bolid/far.glb?url';
 import farZones from './bolid/far-strefy.jpg?url';
@@ -195,7 +195,11 @@ export class Car {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.9).rotateX(-Math.PI / 2), shadowMaterial());
     this.shadow.position.y = 0.05;
     this.shadow.renderOrder = 8;
-    this.contact = new ContactShadow(assets.contact);
+    this.contact = new ContactShadow(
+      assets.contact,
+      WHEELS[0].radius,
+      WHEELS.map(({ front, side, x, z }) => ({ x: x + CENTRE, z: z * side, half: front ? 0.163 : 0.205 })),
+    );
     this.contact.mesh.position.x = -CENTRE;
     this.g.add(this.shadow, this.contact.mesh);
     this.show('race');
@@ -288,6 +292,7 @@ export class Car {
       hubs[1]!.rotation.y = -steer[1]!;
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
+    this.contact.setSteer(steer);
   }
 
   /** Zakłada koła z podanymi oponami; null zdejmuje koło podczas zmiany. */

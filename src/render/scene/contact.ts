@@ -45,8 +45,10 @@ export function setSun(sun: THREE.DirectionalLight, strength: number, scale: num
 export class ContactShadow {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly fitted = new THREE.Vector4(1, 1, 1, 1);
+  private readonly steer = new THREE.Vector2();
 
-  constructor(map: THREE.Texture) {
+  /** wheels: koła w kolejności WHEELS, w metrach od środka cienia; half to połowa szerokości opony. */
+  constructor(map: THREE.Texture, radius: number, wheels: readonly { x: number; z: number; half: number }[]) {
     this.mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(SIZE.x, SIZE.z).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
@@ -58,15 +60,34 @@ export class ContactShadow {
         uniforms: {
           uMap: { value: map },
           uFitted: { value: this.fitted },
+          uRadius: { value: radius },
+          uSteer: { value: this.steer },
+          uWheel: { value: wheels.map(({ x, z, half }) => new THREE.Vector3(x, z, half)) },
           uShare: SHARE,
           ...SUN,
           uLevel: FX.contact,
         },
-        vertexShader: `varying vec2 vUv; varying vec3 vW;
-          void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        vertexShader: `varying vec2 vUv; varying vec3 vW,vP,vEye;
+          void main(){
+            vUv=uv; vP=position; vEye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+            vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
+          }`,
         fragmentShader: `#include <packing>
           uniform sampler2D uMap,uSun; uniform vec4 uFitted; uniform mat4 uSunView;
-          uniform float uShare,uLevel,uCast,uSunDepth,uSunReach; varying vec2 vUv; varying vec3 vW;
+          uniform float uShare,uLevel,uCast,uSunDepth,uSunReach,uRadius; uniform vec3 uWheel[4]; uniform vec2 uSteer;
+          varying vec2 vUv; varying vec3 vW,vP,vEye;
+          // cień rysuje się bliżej kamery niż asfalt, więc nachodziłby na dół opony: czy promień wzroku trafia w koło
+          // (wyżej opona sama zasłania cień, więc drobna różnica kształtu nie zostawia jasnej obwódki)
+          bool tyre(vec3 w,float steer){
+            vec3 o=vP-vec3(w.x,uRadius,w.y), d=vEye-vP; float c=cos(steer),s=sin(steer);
+            o.xz=vec2(c*o.x+s*o.z,c*o.z-s*o.x); d.xz=vec2(c*d.x+s*d.z,c*d.z-s*d.x);
+            float a=dot(d.xy,d.xy), b=dot(o.xy,d.xy), h=b*b-a*(dot(o.xy,o.xy)-uRadius*uRadius);
+            if(h<=0.)return false;
+            float r=sqrt(h), z=d.z>=0.?max(d.z,1e-4):min(d.z,-1e-4);
+            vec2 round=vec2(-b-r,-b+r)/a, cap=vec2(-w.z-o.z,w.z-o.z)/z;
+            float near=min(round.y,max(cap.x,cap.y));
+            return near>max(round.x,min(cap.x,cap.y))&&vP.y+near*d.y<.08+.008*length(d);
+          }
           float cast_(){
             vec3 c=(uSunView*vec4(vW,1.)).xyz; vec2 px=1.2/vec2(textureSize(uSun,0)); float sum=0.;
             for(int i=-1;i<2;i++)for(int k=-1;k<2;k++){
@@ -76,6 +97,7 @@ export class ContactShadow {
             return sum/9.;
           }
           void main(){
+            for(int i=0;i<4;i++)if(uFitted[i]>.5&&tyre(uWheel[i],i<2?uSteer[i]:0.))discard;
             vec2 m=texture2D(uMap,vUv).rg;
             // koła: przód lewy, przód prawy, tył lewy, tył prawy; zdjęte nie zostawia cienia
             vec2 side=vUv.x>.5?uFitted.xy:uFitted.zw; m.g*=vUv.y>.5?side.x:side.y;
@@ -98,6 +120,11 @@ export class ContactShadow {
   /** Które koła są na aucie, w kolejności WHEELS. */
   setWheels(on: readonly boolean[]): void {
     this.fitted.fromArray(on.map(Number));
+  }
+
+  /** Skręt przednich kół (rad), taki sam jak na modelu. */
+  setSteer([left, right]: readonly number[]): void {
+    this.steer.set(left ?? 0, right ?? 0);
   }
 
   dispose(): void {

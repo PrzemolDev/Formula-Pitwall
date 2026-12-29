@@ -13,7 +13,7 @@ import { ContactShadow, loadContact, mixShadows } from '../scene/contact.ts';
 import { Glow, type Levels } from './glow.ts';
 import { paintSafetyCar, type SafetyCarColours } from './paint.ts';
 import raceModel from './race.glb?url';
-import type { SafetyCarWheels } from './wheels.ts';
+import { RADIUS, SAFETY_CAR_WHEELS, type SafetyCarWheels } from './wheels.ts';
 
 export type SafetyCarDetail = 'race' | 'far';
 const DETAILS: readonly SafetyCarDetail[] = ['race', 'far'];
@@ -177,7 +177,11 @@ export class SafetyCar {
     );
     this.shadow.position.set(-0.07, 0.04, 0);
     this.shadow.renderOrder = 8;
-    this.contact = new ContactShadow(assets.contact);
+    this.contact = new ContactShadow(
+      assets.contact,
+      RADIUS,
+      SAFETY_CAR_WHEELS.map(({ side, x, z }) => ({ x, z: z * side, half: 0.153 })),
+    );
     this.g.add(this.shadow, this.contact.mesh, this.glow.group);
     this.show('race');
     this.setRoofBar(true);
@@ -265,6 +269,7 @@ export class SafetyCar {
       hubs[0]!.rotation.y = -steer[0]!;
       hubs[1]!.rotation.y = -steer[1]!;
     }
+    this.contact.setSteer(steer);
     this.smear.forEach((m, i) => {
       const mix = blurMix(blur[i]!);
       m.opacity = mix;
