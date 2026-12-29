@@ -1,6 +1,24 @@
 /** Wysokość zewnętrznego brzegu tarki (m). */
 const TOP = 0.09;
 
+/**
+ * Tarka z bliska: spoiny między odlewami, poprzeczne żebra, farba starta przez koła i ślady gumy przy jezdni. Barwy
+ * i rytm pasów zostają te same. Szczegół znika, zanim stałby się cieńszy niż piksel, więc z daleka nic nie miga.
+ * Oczekuje vUv.x w odlewach (jeden ma około 2,5 m), vUv.y od jezdni (0) do zewnętrznego brzegu (1), uN i vW.
+ */
+export const KERB_GLSL = `{
+      float px=max(fwidth(vUv.x)*2.5,1e-4),py=max(fwidth(vUv.y)*1.4,1e-4);
+      float joint=abs(fract(vUv.x+.5)-.5)*2.5;
+      diffuseColor.rgb*=1.-.6*clamp((.02-joint)/px+.5,0.,1.)*min(1.,.05/px);
+      /* żebra co 28 cm: jaśniejszy grzbiet i ciemniejszy bok */
+      float rib=fract(vUv.x*9.); diffuseColor.rgb*=1.+(smoothstep(0.,.25,rib)*smoothstep(1.,.45,rib)-.55)*.24*smoothstep(.16,.05,px);
+      float rough_=texture2D(uN,vec2(vUv.x*.23,vUv.y*.35)).g,fine=texture2D(uN,vW.xz*1.7).r;
+      float gone=smoothstep(.52,.78,rough_*.75+fine*.25+.24*(1.-vUv.y))*smoothstep(.95,.5,vUv.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.295,.285)*(.7+.6*fine),gone*.45);
+      diffuseColor.rgb*=1.-.42*smoothstep(.34,.0,vUv.y)*(.35+.65*rough_);
+      diffuseColor.rgb*=1.-.3*clamp((.03-(1.-vUv.y)*1.4)/py+.5,0.,1.)*min(1.,.06/py);
+    }`;
+
 /** Wysokość tarek pod kołem, zapisana przy ich budowaniu, więc zgadza się z tym, co widać. Tylko dla obrazu. */
 export class Kerbs {
   /** Szerokość tarki (m) po lewej i po prawej w każdym punkcie toru, 0 tam, gdzie jej nie ma. */
