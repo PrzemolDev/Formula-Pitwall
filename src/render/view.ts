@@ -1016,6 +1016,8 @@ export class RaceView {
     this.patter.setup(Math.round(q.drops * part * 0.31), night);
     this.smoke.setTone(night ? 'rgb(62%, 63%, 69%)' : rain ? 'rgb(80%, 82%, 84%)' : 'rgb(94%, 94%, 93%)');
     this.spray.setup(Math.round(q.spray * part), night);
+    // dym ma zasłaniać cień pod autem, więc na sucho rysuje się po rozmyciu, za cieniem (w ulewie cień leży pod mgłą)
+    this.smoke.points.layers.set(rain ? 0 : OVER_BLUR);
   }
   /** Spokojna kamera, rozmycie i oszczędne efekty z ustawień gracza. Działają od razu, także w trakcie wyścigu. */
   setEffects({ calm, light, blur }: Record<'calm' | 'light' | 'blur', boolean>): void {
