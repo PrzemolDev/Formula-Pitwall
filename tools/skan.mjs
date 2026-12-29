@@ -40,7 +40,7 @@ const PRIVATE_IP =
   /(?<![\d.])(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}(?![\d.])/g;
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
 const EMAIL_OK = /(^|\.|\+)noreply@|@users\.noreply\.github\.com$|^git@github\.com$|@example\.(com|org)$/i;
-/** Treść, której nie wolno wysłać. Trzecie pole: co jest dozwolone. */
+/** Treść, której nie wolno wysłać. Trzecie pole: co jest dozwolone. Zmyślony użytkownik w testach ma na imię Jan. */
 const TEXT = [
   [/-----BEGIN (?:[A-Z]+ )*PRIVATE KEY/g, 'klucz prywatny'],
   [/(?:PrivateKey|PresharedKey)\s*=\s*[A-Za-z0-9+/]{42,}=*/g, 'klucz WireGuard'],
@@ -56,8 +56,8 @@ const TEXT = [
   ],
   [PRIVATE_IP, 'prywatny adres IP'],
   [EMAIL, 'adres e-mail', EMAIL_OK],
-  [/[A-Za-z]:\\+Users\\+[^\\\s"'<>%$]+/g, 'ścieżka z nazwą użytkownika Windows'],
-  [/(?<![\w.])\/(?:home|Users)\/[a-z][\w.-]*\//g, 'ścieżka z nazwą użytkownika', /^\/home\/runner\/$/],
+  [/[A-Za-z]:\\+Users\\+[^\\\s"'<>%$]+/g, 'ścieżka z nazwą użytkownika Windows', /\\Jan$/],
+  [/(?<![\w.])\/(?:home|Users)\/[a-z][\w.-]*\//g, 'ścieżka z nazwą użytkownika', /^\/home\/(runner|jan)\/$/],
 ];
 /** Ten plik i jego test opisują reguły, więc zawierają ich nazwy. */
 const RULES = new Set(['tools/skan.mjs', 'tests/skan.test.ts']);

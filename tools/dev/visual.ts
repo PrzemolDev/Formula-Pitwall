@@ -4,7 +4,8 @@ import { configMark, verify } from '../../src/sim/replay.ts';
 import { grid22 } from '../stawka.ts';
 import { Browser } from './browser.ts';
 import { GameWindow, loadCameras, type Camera } from './picture.ts';
-import { badPicture, difference, look, readPng, writePng } from './png.ts';
+import type { Photo } from './compare.ts';
+import { badPicture, look, readPng } from './png.ts';
 import { runRace, type Problem, type Status } from './race.ts';
 import type { Report } from './report.ts';
 import { missingIn, setupOf, type Scenario } from './scenario.ts';
@@ -20,6 +21,11 @@ export interface PhotoOptions {
   readonly height?: number;
   readonly quality?: 'low' | 'medium' | 'high';
   readonly cameras?: readonly string[] | undefined;
+  /**
+   * Przejdź po kolei także przez wcześniejsze ujęcia, choć zdjęć z nich nie trzeba. Mgła i kamera pamiętają, co było
+   * rysowane wcześniej, więc tylko wtedy wybrane ujęcie jest co do punktu takie jak w pełnym zestawie.
+   */
+  readonly inOrder?: boolean;
   /** Kolejne klatki co 0,1 s z ujęcia za grupą: ruch deszczu i wody widać dopiero w serii. */
   readonly series?: number;
   /** Czy brak funkcji w grze czyni zestaw niepełnym. */
@@ -27,8 +33,8 @@ export interface PhotoOptions {
 }
 
 /** Zdjęcia jednego scenariusza ze wszystkich ujęć. Zwraca pliki według ujęcia. */
-export async function photos(report: Report, s: Scenario, options: PhotoOptions = {}): Promise<Map<string, Buffer>> {
-  const files = new Map<string, Buffer>();
+export async function photos(report: Report, s: Scenario, options: PhotoOptions = {}): Promise<Map<string, Photo>> {
+  const files = new Map<string, Photo>();
   const again = `npm run auto -- zdjecia ${s.id}`;
   const missing = missingIn(s.setup);
   if (missing.length) {
@@ -55,9 +61,10 @@ export async function photos(report: Report, s: Scenario, options: PhotoOptions 
   let note = '';
   const details: Record<string, unknown> = {};
   try {
-    const cameras = loadCameras()
-      .filter((c) => !options.cameras?.length || options.cameras.includes(c.id))
-      .sort((a, b) => a.step - b.step);
+    const chosen = (c: Camera): boolean => !options.cameras?.length || options.cameras.includes(c.id);
+    const inTime = loadCameras().sort((a, b) => a.step - b.step);
+    const cameras = options.inOrder ? inTime.slice(0, inTime.findLastIndex(chosen) + 1) : inTime.filter(chosen);
+    if (!cameras.length) throw new Error(`Nie ma ujęcia ${options.cameras?.join(', ')}.`);
     // autopilot jedzie bez obrazu, a gra dostaje jego polecenia
     const plan = runRace(s, s.seed, { stopAt: Math.max(...cameras.map((c) => c.step)) + 600 });
     game = await GameWindow.open({ width, height, quality });
@@ -70,12 +77,16 @@ export async function photos(report: Report, s: Scenario, options: PhotoOptions 
       if (why) problems.push(problem(`obraz ${name}`, 'prawidłowa klatka', why, c.step));
       names.push(report.write(`${s.id}-${name}.png`, file));
       details[name] = { krok: c.step, ...(why ? {} : look(readPng(file))), ...(await game!.stats()) };
-      if (name === c.id) files.set(name, file);
+      const { panels, missing } = await game!.health();
+      if (missing.length) problems.push(problem(`tekstury ${name}`, 'wszystkie wczytane', missing.join(', '), c.step));
+      if (c.hud && !panels.length) problems.push(problem(`panele ${name}`, 'widoczne', 'nie ma żadnego', c.step));
+      if (name === c.id) files.set(name, { file, panels });
     };
     for (const c of cameras) {
       const step = await game.advance({ step: c.step }, 0.6, 15);
       if (step !== c.step) problems.push(problem(`chwila zdjęcia ${c.id}`, `krok ${c.step}`, `krok ${step}`, step));
-      await save(c, c.id);
+      if (chosen(c)) await save(c, c.id);
+      else await game.aim(c);
     }
     // kolejne klatki dopiero na końcu, bo przesuwają wyścig, a zdjęcia wszystkich wariantów mają być z tej samej chwili
     const group = cameras.find((c) => c.id === 'za-grupa');
@@ -435,11 +446,4 @@ export async function watchRace(report: Report, s: Scenario, rate: number, limit
     again,
     data: { table: plain.table, facts: plain.facts },
   });
-}
-
-/** Porównanie dwóch obrazów: procent zmienionych punktów i mapa różnic. */
-export function comparePictures(report: Report, name: string, before: Buffer, now: Buffer): number {
-  const { percent, map } = difference(readPng(before), readPng(now));
-  report.write(`roznica-${name}.png`, writePng(map));
-  return percent;
 }

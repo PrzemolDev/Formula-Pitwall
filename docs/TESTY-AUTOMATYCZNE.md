@@ -24,6 +24,7 @@ npm run auto -- seria --ile 100 --od 0                 # ziarna są w raporcie
 npm run auto -- ponow raporty/<folder>                 # tylko nieudane wyścigi, te same ziarna
 npm run auto -- odtworz raporty/<folder>/<plik>.zapis.json --krok 5000
 npm run auto -- zdjecia krotki-monako --camera opona,zakret
+npm run auto -- obraz noc-ulewa --camera zakret        # zdjęcie porównane z zatwierdzonym wzorcem
 npm run auto -- pogoda --track monaco                  # dzień i noc × sucho i ulewa, plansze 2 × 2
 npm run auto -- przegladarka --zmienione               # próby dotyczące zmienionych plików
 npm run auto -- przegladarka boksy postoj --watki 3
@@ -82,6 +83,29 @@ Plik JSON w `scenariusze/`. Nazwy ustawień są takie jak w `RaceSetup`, więc n
 - Dopóki gra nie zna ustawienia, scenariusz jest pomijany z nazwą brakującej funkcji.
 
 Ujęcia są w `scenariusze/kamery.json`: krok symulacji, auto według miejsca, kierunek (`turn`), pochylenie od pionu (`tilt`), odległość i panele. Bez `dist` zostaje zwykła kamera gry. Próbę menu dla pory dnia i pogody umożliwiają przyciski z atrybutami `data-timeofday="night"` i `data-weather="rain"`, tak jak tory mają `data-track`.
+
+## Porównywanie obrazu z wzorcem
+
+Wzorce leżą tylko na komputerze, na którym je zatwierdzono: Git ich nie wysyła, bo są duże i widać na nich lokalne nazwy. Po świeżym pobraniu projektu porównanie jest więc pomijane, dopóki nie zatwierdzisz własnych. `wzorce-obrazu/programowy/` trzyma zatwierdzone zdjęcia czterech wariantów pogody na Monzy z pięciu ujęć. `npm run auto -- obraz` robi te same zdjęcia i zgłasza błąd, gdy zmieniło się więcej punktów, niż pozwala `tolerance` ujęcia w `kamery.json`, albo gdy zniknął panel. `test-full` i `pogoda` porównują zdjęcia, które i tak robią. Każde zdjęcie jest też sprawdzane bez wzorca: pusta klatka, brak paneli i tekstura, która się nie wczytała.
+
+- Los, deszcz, mgła i kamera są w każdym przebiegu takie same, więc dwa przebiegi tej samej gry na tym samym komputerze dają 0% różnicy. Tolerancje są dlatego małe.
+- Po błędzie otwórz `porownanie-*.png` w raporcie: wzorzec, obraz teraz i różnice na czerwono.
+- Jeśli zmiana jest zamierzona, najpierw obejrzyj zdjęcia, a potem `npm run auto -- obraz --zapisz "powód zmiany"`. Powód, wersja gry i data zostają w `wzorce.json`. Nic innego nie zapisuje wzorców, a zdjęcie z błędem nie może nim zostać.
+- Zmiana jazdy też zmienia obraz, bo auta stoją wtedy w innych miejscach. To nie jest usterka grafiki, tylko powód do nowych wzorców.
+- Karta graficzna rysuje inaczej niż procesor, więc ma osobny folder `karta`. Na razie jest pusty.
+
+## Zgłoszenie błędu z gry (F8)
+
+F8 w grze zapamiętuje obraz i stan z tej chwili, a potem pokazuje pole opisu. Ten sam przycisk jest w oknie F2 i w ustawieniach. Plik `BugReport-<data>.zip` trafia do folderu Pobrane i nic nie jest wysyłane. Przeglądarka nie pozwala grze otworzyć folderu na dysku, więc okno podpowiada Ctrl+J.
+
+```
+npm run auto -- zgloszenie BugReport-….zip            # odtwarza wyścig i porównuje ostatnie 20 sekund z tym, co było u gracza
+npm run auto -- zgloszenie BugReport-….zip --obraz    # do tego zdjęcia 10, 5, 2 i 0 sekund przed zgłoszeniem
+```
+
+Raport podaje opis gracza, komunikaty błędów z gry i decyzje wszystkich kierowców z ostatnich 20 sekund (`decyzje.json`). Gdy przebieg się różni, wynikiem jest FAIL z pierwszą różną chwilą. Zgłoszenie z innej wersji modelu jazdy daje ERROR z nazwą wersji, której trzeba użyć.
+
+Z pliku usuwane są nazwy graczy, foldery, adresy i kod pokoju (`src/app/bug-report.ts`). Napisy i obrazki, które gracz sam umieścił na bolidzie, widać na zdjęciu, a opis zostaje taki, jak go wpisano, bez folderów i adresów.
 
 ## Jak to działa
 

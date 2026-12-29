@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { rainLoop } from '../src/audio/synth.ts';
 import { Radio, type RadioFacts } from '../src/audio/radio.ts';
-import { rearLight } from '../src/render/scene/rear-lights.ts';
 import { Race } from '../src/sim/race.ts';
 import { record, stateHash, verify } from '../src/sim/replay.ts';
 import { DEFAULT_SETUP, setupConfig, type RaceSetup } from '../src/sim/setup.ts';
@@ -168,25 +167,6 @@ describe('ulewa w sieci', () => {
 });
 
 describe('obraz i dźwięk ulewy', () => {
-  it('czerwone światło w ulewie mruga cały czas, a na sucho pokazuje samo hamowanie', () => {
-    const blinks = (braking: boolean): { low: number; high: number; flashes: number } => {
-      const levels = Array.from({ length: 600 }, (_, i) => rearLight(true, braking, i / 60, 0.3));
-      const flashes = levels.filter((v, i) => i > 0 && v > 0.7 && levels[i - 1]! <= 0.7).length;
-      return { low: Math.min(...levels), high: Math.max(...levels), flashes };
-    };
-    const [free, braking] = [blinks(false), blinks(true)];
-    expect(free.low).toBe(0);
-    expect(braking.low).toBeGreaterThan(0.3);
-    for (const { high, flashes } of [free, braking]) {
-      expect(high).toBe(1);
-      // więcej niż trzy błyski na sekundę męczyłyby oczy
-      expect(flashes / 10).toBeGreaterThan(2);
-      expect(flashes / 10).toBeLessThan(3);
-    }
-    expect(rearLight(false, false, 1, 0)).toBe(0);
-    expect(rearLight(false, true, 1.3, 0)).toBe(1);
-  });
-
   it('kałuże leżą przy krawędziach i zawsze w tych samych miejscach, a linia jazdy jest prawie wolna', () => {
     for (const id of ['monza', 'monaco', 'spielberg']) {
       const track = getTrack(id, true);

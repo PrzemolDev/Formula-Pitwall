@@ -8,7 +8,7 @@
 
 Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzisz na murku serwisowym i decydujesz o tempie, obronie, energii, oponach i zjeździe do boksu. Kierowca sam jedzie, wyprzedza, broni się i mówi przez radio, co próbuje zrobić.
 
-> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.4.7. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
+> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.4.8. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
 
 ## Co już działa
 
@@ -57,19 +57,20 @@ node dist-serwer\serwer.mjs --adres 127.0.0.1
 
 ## Sterowanie
 
-| Klawisz           | Działanie                                                            |
-| ----------------- | -------------------------------------------------------------------- |
-| 1, 2, 3           | tempo: Oszczędzaj, Normalnie, Atakuj                                 |
-| Q                 | obrona wewnętrznej przed zakrętem                                    |
-| E                 | Boost: jeden krótki impuls z baterii                                 |
-| B                 | BOX: zjazd po nowe opony, a przy złamanym skrzydle także po skrzydło |
-| D                 | DRS, gdy w menu włączysz ręczne otwieranie                           |
-| M                 | cały tor i powrót do mojego auta                                     |
-| kółko myszy, +, - | przybliżenie                                                         |
-| G                 | dźwięk                                                               |
-| F1 lub H          | panele                                                               |
-| F2                | diagnostyka: co kierowca porównywał i dlaczego wybrał dany tor jazdy |
-| Esc               | pauza                                                                |
+| Klawisz           | Działanie                                                                |
+| ----------------- | ------------------------------------------------------------------------ |
+| 1, 2, 3           | tempo: Oszczędzaj, Normalnie, Atakuj                                     |
+| Q                 | obrona wewnętrznej przed zakrętem                                        |
+| E                 | Boost: jeden krótki impuls z baterii                                     |
+| B                 | BOX: zjazd po nowe opony, a przy złamanym skrzydle także po skrzydło     |
+| D                 | DRS, gdy w menu włączysz ręczne otwieranie                               |
+| M                 | cały tor i powrót do mojego auta                                         |
+| kółko myszy, +, - | przybliżenie                                                             |
+| G                 | dźwięk                                                                   |
+| F1 lub H          | panele                                                                   |
+| F2                | diagnostyka: co kierowca porównywał i dlaczego wybrał dany tor jazdy     |
+| F8                | zgłoszenie błędu: obraz i cały wyścig w jednym pliku na Twoim komputerze |
+| Esc               | pauza                                                                    |
 
 Klawisze zmienisz w Ustawieniach. Na ekranie dotykowym te same polecenia są na przyciskach.
 

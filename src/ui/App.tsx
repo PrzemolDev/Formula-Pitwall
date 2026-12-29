@@ -11,6 +11,7 @@ import type { Game } from '../app/game.ts';
 import { loadSafetyCar } from '../render/safety-car/safety-car.ts';
 import { loadCar } from '../render/scene/car.ts';
 import { GraphicsUnavailable } from '../render/view.ts';
+import { BugReport } from './BugReport.tsx';
 import { Diagnostics } from './Diagnostics.tsx';
 import { Hud } from './Hud.tsx';
 import { Lost } from './Lost.tsx';
@@ -172,6 +173,7 @@ export function App({ game }: { game: Game }) {
       {race && s.net && <Lost game={game} net={s.net} />}
       {hint && <p id="soundhint">Kliknij albo naciśnij klawisz, aby włączyć dźwięk</p>}
       {s.diagnostics && <Diagnostics game={game} s={s} />}
+      {s.reporting && <BugReport game={game} net={s.net !== null} />}
     </div>
   );
 }

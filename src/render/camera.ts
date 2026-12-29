@@ -195,6 +195,11 @@ export class CameraRig {
     return c;
   }
 
+  /** Kadr całego toru, bez zmiany bieżącego ujęcia. */
+  whole(view: Rect, screen: { w: number; h: number }): CameraState {
+    return this.fit(view, screen);
+  }
+
   /** Kadr, w którym cały tor mieści się w wolnym od paneli prostokącie. */
   private fitKey = '';
   private fitted: CameraState = { ...this.state };

@@ -223,6 +223,15 @@ export class SafetyCar {
     for (const d of DETAILS) this.bodies[d].root.visible = d === detail;
   }
 
+  /** Obie wersje naraz, z ostrymi i rozmytymi kołami: do przygotowania karty graficznej przed wyścigiem. */
+  showAll(): void {
+    this.setWheels({ angle: [0, 0, 0, 0], steer: [0, 0], blur: [0.5, 0.5, 0.5, 0.5] });
+    for (const d of DETAILS) {
+      const { root, sharp, smear } = this.bodies[d];
+      for (const o of [root, ...sharp, ...smear]) o.visible = true;
+    }
+  }
+
   /** Belka świetlna na dachu, domyślnie założona. Dzisiejszy Safety Car w F1 jej nie ma, światła są tam tylko w skrzydle. */
   setRoofBar(on: boolean): void {
     this.roofBar = on;

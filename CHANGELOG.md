@@ -4,8 +4,14 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+Jeszcze nic.
+
+## 0.4.8, 29 grudnia 2026
+
 ### Dodane
 
+- Zgłaszanie błędu klawiszem F8: obraz, opis i cały wyścig w jednym pliku na komputerze gracza. Nic nie jest wysyłane.
+- Porównywanie zdjęć gry z zatwierdzonymi wzorcami (`npm run auto -- obraz`).
 - Publiczne repozytorium z gałęziami `main` i `develop` oraz sprawdzaniem każdej zmiany w GitHub Actions.
 - `npm run skan`: strażnik, który nie wpuszcza do repozytorium haseł, kluczy, prywatnych adresów i danych osobowych.
 - Folder `prywatne` na własne nazwy kierowców i kwestie radiowe z imieniem. Git go nie wysyła.
@@ -14,6 +20,14 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Zmienione
 
 - Domyślne nazwy bolidów #17 i #24 to Gracz i Lemar. Wyniki wyścigów się nie zmieniają.
+- Tylne światła migają przy odzysku energii, w ulewie, w alei i podczas neutralizacji.
+- Gra sama przywraca ostrość obrazu, gdy komputer przestaje być zajęty.
+
+### Naprawione
+
+- Pierwszy zjazd do boksów, wypadek i wyjazd Safety Cara nie zatrzymują już obrazu, a tory wczytują się szybciej.
+- Poszarpane brzegi kałuż na starcie Monzy.
+- Pamięć karty graficznej nie rośnie przy zmianach toru.
 
 ## 0.4.7, 29 grudnia 2026
 

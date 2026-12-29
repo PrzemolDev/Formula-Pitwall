@@ -76,8 +76,14 @@ export function writePng({ width, height, rgb }: Picture): Buffer {
   head.writeUInt32BE(width, 0);
   head.writeUInt32BE(height, 4);
   head.set([8, 2, 0, 0, 0], 8);
-  const raw = Buffer.alloc((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1);
+  // różnica względem punktu wyżej (filtr 2) zmniejsza plik gry mniej więcej o połowę
+  const row = width * 3;
+  const raw = Buffer.alloc((row + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const to = y * (row + 1);
+    raw[to] = y ? 2 : 0;
+    for (let i = 0; i < row; i++) raw[to + 1 + i] = rgb[y * row + i]! - (y ? rgb[(y - 1) * row + i]! : 0);
+  }
   return Buffer.concat([
     SIGNATURE,
     chunk('IHDR', head),
@@ -120,17 +126,71 @@ export function badPicture(file: Buffer | null, width: number, height: number): 
   return null;
 }
 
-/** Procent punktów, które różnią się o więcej niż tolerance w którymkolwiek kolorze, i obraz różnic. */
-export function difference(a: Picture, b: Picture, tolerance = 12): { percent: number; map: Picture } {
+/** Pomniejszenie przez uśrednienie kwadratów `by` × `by`. */
+export function shrink({ width, height, rgb }: Picture, by: number): Picture {
+  const [w, h] = [Math.floor(width / by), Math.floor(height / by)];
+  const out = new Uint8Array(w * h * 3);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let v = 0; v < by; v++)
+          for (let u = 0; u < by; u++) sum += rgb[((y * by + v) * width + x * by + u) * 3 + c]!;
+        out[(y * w + x) * 3 + c] = Math.round(sum / (by * by));
+      }
+  return { width: w, height: h, rgb: out };
+}
+
+/** Obrazy tej samej wysokości obok siebie. */
+export function sideBySide(pictures: readonly Picture[]): Picture {
+  const { height } = pictures[0]!;
+  const width = pictures.reduce((sum, p) => sum + p.width, 0);
+  const rgb = new Uint8Array(width * height * 3);
+  let left = 0;
+  for (const p of pictures) {
+    for (let y = 0; y < height; y++)
+      rgb.set(p.rgb.subarray(y * p.width * 3, (y + 1) * p.width * 3), (y * width + left) * 3);
+    left += p.width;
+  }
+  return { width, height, rgb };
+}
+
+const ROWS = ['u góry', 'w środku', 'u dołu'];
+const COLUMNS = ['po lewej', 'na środku', 'po prawej'];
+/**
+ * Procent punktów, które różnią się o więcej niż tolerance w którymkolwiek kolorze, obraz różnic i miejsce, w którym
+ * zmieniło się najwięcej (jedno z dziewięciu pól).
+ */
+export function difference(
+  a: Picture,
+  b: Picture,
+  tolerance = 12,
+): { percent: number; map: Picture; worst: { where: string; percent: number } } {
   if (a.width !== b.width || a.height !== b.height) throw new Error('Obrazy mają różne rozmiary.');
   const map = new Uint8Array(a.rgb.length);
+  const places = new Uint32Array(9);
   let changed = 0;
-  for (let i = 0; i < a.rgb.length; i += 3) {
-    const d = Math.max(...[0, 1, 2].map((c) => Math.abs(a.rgb[i + c]! - b.rgb[i + c]!)));
+  for (let i = 0, n = 0; i < a.rgb.length; i += 3, n++) {
+    const d = Math.max(
+      Math.abs(a.rgb[i]! - b.rgb[i]!),
+      Math.abs(a.rgb[i + 1]! - b.rgb[i + 1]!),
+      Math.abs(a.rgb[i + 2]! - b.rgb[i + 2]!),
+    );
     if (d > tolerance) {
       changed++;
+      const [x, y] = [n % a.width, Math.floor(n / a.width)];
+      places[Math.floor((y * 3) / a.height) * 3 + Math.floor((x * 3) / a.width)]!++;
       map.set([255, 40, 40], i);
     } else map.fill(a.rgb[i + 1]! >> 2, i, i + 3);
   }
-  return { percent: +((300 * changed) / a.rgb.length).toFixed(3), map: { width: a.width, height: a.height, rgb: map } };
+  const points = a.rgb.length / 3;
+  const most = places.indexOf(Math.max(...places));
+  return {
+    percent: +((100 * changed) / points).toFixed(3),
+    map: { width: a.width, height: a.height, rgb: map },
+    worst: {
+      where: `${ROWS[Math.floor(most / 3)]} ${COLUMNS[most % 3]}`,
+      percent: +((900 * places[most]!) / points).toFixed(1),
+    },
+  };
 }

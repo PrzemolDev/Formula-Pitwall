@@ -195,11 +195,13 @@ Wartość ujemna oznacza miejsce bez bandy, na przykład wjazd do alei albo wnę
 
 ## Pora dnia i pogoda
 
-Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc jest tylko obrazem: te same polecenia dają w dzień i w nocy ten sam wyścig co do bitu. Ulewa zmienia tor przy budowie (`WET` w `params.ts`): jedna wartość przyczepności dla całego toru, inne nagrzewanie opon i odzysk energii, do tego wspólne opony W i wyłączony DRS. Opona W po przegrzaniu traci przyczepność trzy razy szybciej niż sucha (`melt`), żeby stały Atakuj także w ulewie miał cenę, a `Asphalt.rain` mówi, jaka część zużycia zostaje na danym torze w deszczu. Mapy wody w symulacji nie ma, kałuże i smugi są tylko w obrazie.
+Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc jest tylko obrazem: te same polecenia dają w dzień i w nocy ten sam wyścig co do bitu. Ulewa zmienia tor przy budowie (`WET` w `params.ts`): jedna wartość przyczepności dla całego toru, inne nagrzewanie opon i odzysk energii, do tego wspólne opony W i wyłączony DRS. Opona W po przegrzaniu traci przyczepność trzy razy szybciej niż sucha (`melt`), żeby stały Atakuj także w ulewie miał cenę, a `Asphalt.rain` mówi, jaka część zużycia zostaje na danym torze w deszczu. Mapa kałuż jest jedna dla jazdy, obrazu i dźwięku (`src/sim/water.ts`), a obraz tylko łagodzi jej brzegi.
 
 - `src/render/scene/mood.ts` trzyma kolory i światła czterech nastrojów, a materiały toru czytają wspólne wartości.
 - `rain.ts` rysuje krople i mokry asfalt, a `spray.ts` mgłę wodną za autami. Mgła rzednie, gdy obok jest inny bolid, żeby z góry było widać walkę.
-- `rear-lights.ts` rysuje wszystkie czerwone światła jednym rysowaniem. W ulewie mrugają, a przy hamowaniu świecą stale. Gdy system prosi o mniej ruchu, nie mrugają.
+- `rear-lights.ts` rysuje wszystkie czerwone światła jednym rysowaniem. Kiedy mrugają, decyduje `RearSignal`: odzysk energii, opony na deszcz, aleja, neutralizacja, żółta flaga i bardzo wolna jazda. Światła hamowania nie ma, tak jak w F1. Gdy system prosi o mniej ruchu, zamiast błysków jasność płynnie faluje.
+- `prepare()` w `src/render/view.ts` rysuje raz, jeszcze przy wczytywaniu toru, wszystko, co pojawia się dopiero w trakcie wyścigu. Nowy rodzaj obiektu trzeba tam dopisać, inaczej obraz stanie przy jego pierwszym pokazaniu.
+- `src/render/fluency.ts` obniża ostrość i rozmycie, gdy klatki są za wolne, i przywraca je po stopniu, gdy obraz jest płynny.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
 
 ## Scenariusz z wypadkiem

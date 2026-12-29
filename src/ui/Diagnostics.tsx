@@ -136,6 +136,9 @@ export function Diagnostics({ game, s }: { game: Game; s: Snapshot }) {
       <button className="copy" onClick={() => void copy()}>
         {copied === 'ok' ? 'Skopiowano' : 'Kopiuj diagnostykę'}
       </button>
+      <button className="copy" onClick={() => game.reportBug()}>
+        Zgłoś błąd (F8)
+      </button>
       {copied === 'manual' && (
         <textarea readOnly rows={4} value={game.diagnosticsText()} onFocus={(e) => e.target.select()} />
       )}

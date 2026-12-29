@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Race } from '../src/sim/race.ts';
 import { takeProfile } from '../tools/dev/browser.ts';
-import { badPicture, difference, readPng, writePng, type Picture } from '../tools/dev/png.ts';
+import { judge } from '../tools/dev/compare.ts';
+import { badPicture, difference, readPng, shrink, sideBySide, writePng, type Picture } from '../tools/dev/png.ts';
 import { SCENARIOS } from '../tools/dev/env.ts';
 import { compare, runRace } from '../tools/dev/race.ts';
 import { EXIT, Report, type Case } from '../tools/dev/report.ts';
@@ -85,6 +86,27 @@ describe('zrzuty', () => {
     const changed = picture((x, y) => (x < 4 ? [255, 255, 255] : [x * 6, y * 8, (x * y) % 256]));
     expect(difference(lively, lively).percent).toBe(0);
     expect(difference(lively, changed).percent).toBeCloseTo(10, 0);
+  });
+  it('pomniejsza przez uśrednienie i składa obrazy obok siebie', () => {
+    const half = shrink(
+      picture((x) => (x % 2 ? [100, 0, 0] : [0, 0, 0])),
+      2,
+    );
+    expect([half.width, half.height, half.rgb[0]]).toEqual([20, 15, 50]);
+    const both = sideBySide([lively, half].map((p) => ({ ...p, height: 15 })));
+    expect([both.width, both.height]).toEqual([60, 15]);
+    expect(both.rgb[40 * 3]).toBe(50);
+  });
+  it('porównanie z wzorcem wskazuje miejsce zmiany i brakujący panel', () => {
+    const corner = picture((x, y) => (x > 30 && y > 22 ? [255, 255, 255] : [x * 6, y * 8, (x * y) % 256]));
+    const panels = { before: ['tower', 'topbar'], now: ['tower', 'topbar'] };
+    expect(judge(lively, lively, 0, panels).problems).toEqual([]);
+    const [found] = judge(lively, corner, 1, panels).problems;
+    expect(found!.actual).toContain('u dołu po prawej');
+    // zmiana mniejsza niż tolerancja ujęcia przechodzi, ale zniknięcie panelu nigdy
+    expect(judge(lively, corner, 20, panels).problems).toEqual([]);
+    const gone = judge(lively, lively, 100, { ...panels, now: ['topbar'] }).problems;
+    expect(gone).toEqual([{ rule: 'panele na ekranie', expected: 'tower', actual: 'zniknęły' }]);
   });
 });
 

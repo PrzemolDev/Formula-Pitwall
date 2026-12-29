@@ -239,6 +239,9 @@ function Shortcuts({ game, s }: { game: Game; s: Snapshot }) {
         <button type="button" className="lnk" onClick={() => game.toggleDiagnostics()}>
           Diagnostyka (F2)
         </button>
+        <button type="button" className="lnk" onClick={() => game.reportBug()}>
+          Zgłoś błąd (F8)
+        </button>
       </div>
     </section>
   );

@@ -48,7 +48,7 @@ export const DEFAULT_KEYS: Keys = {
 };
 const KEY = 'pitwall-klawisze';
 
-/** Klawisze, które można przypisać. Esc, F2 i strzałki mają stałe znaczenie. */
+/** Klawisze, które można przypisać. Esc, F2, F8 i strzałki mają stałe znaczenie. */
 const NAMES: Readonly<Record<string, string>> = {
   Space: 'Spacja',
   Enter: 'Enter',

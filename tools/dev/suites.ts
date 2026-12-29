@@ -312,6 +312,7 @@ const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> =
   [/^(docs|tests|scenariusze|tools\/dev|server|src\/net|paczka-windows)\//, []],
   [/^tools\/(?!test-przegladarki)/, []],
   [/^src\/audio\//, ['dzwiek', 'radio']],
+  [/^src\/(ui\/BugReport|app\/(bug-report|zip))/, ['zgloszenie']],
   [/^src\/look\/|Garage|Sponsors|showroom|studio/, ['menu', 'wyglad', 'model']],
   [/^src\/render\/safety-car\//, ['wypadek']],
   [/^src\/render\/pit\/|^src\/ui\/Pit|pit-(view|messages)/, ['boksy', 'postoj', 'kary', 'szkody']],

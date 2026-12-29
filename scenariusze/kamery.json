@@ -1,6 +1,7 @@
 [
   {
     "id": "start",
+    "tolerance": 0.1,
     "about": "Pola startowe tuż przed zgaśnięciem świateł",
     "step": 280,
     "follow": 1,
@@ -13,6 +14,7 @@
   },
   {
     "id": "za-grupa",
+    "tolerance": 0.1,
     "about": "Zza grupy bolidów, nisko nad torem",
     "follow": 4,
     "ahead": 20,
@@ -25,6 +27,7 @@
   },
   {
     "id": "opona",
+    "tolerance": 0.05,
     "about": "Zbliżenie opony",
     "follow": 1,
     "ahead": 0.6,
@@ -37,6 +40,7 @@
   },
   {
     "id": "asfalt",
+    "tolerance": 0.05,
     "about": "Fragment asfaltu przed autem",
     "follow": 1,
     "ahead": 22,
@@ -47,5 +51,12 @@
     "hud": false,
     "step": 1700
   },
-  { "id": "zakret", "about": "Zakręt z góry, jak w zwykłej grze, z panelami", "follow": 3, "hud": true, "step": 1310 }
+  {
+    "id": "zakret",
+    "tolerance": 0.1,
+    "about": "Zakręt z góry, jak w zwykłej grze, z panelami",
+    "follow": 3,
+    "hud": true,
+    "step": 1310
+  }
 ]

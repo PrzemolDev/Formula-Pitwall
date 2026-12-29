@@ -314,12 +314,12 @@ export class Car {
     }
   }
 
-  /** brake: jasność czerwonych tylnych świateł, 0..1. */
-  set({ open, brake }: { open: number; brake: number }): void {
+  /** rear: jasność czerwonych tylnych lamp, 0..1. */
+  set({ open, rear }: { open: number; rear: number }): void {
     if (this.dirty) this.refresh();
     this.open += (open - this.open) * 0.12;
     for (const d of DETAILS) this.bodies[d].flap.rotation.z = FLAP_OPEN * this.open;
-    this.lights.emissive.set('#ff2a1c').multiplyScalar(brake);
+    this.lights.emissive.set('#ff2a1c').multiplyScalar(rear);
   }
 
   dispose(): void {

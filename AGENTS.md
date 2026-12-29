@@ -45,6 +45,7 @@ Pełny opis jest w `docs/ARCHITEKTURA.md`. Najważniejsze reguły:
 - **Kierowca widzi tylko to, co widać z zewnątrz.** Nie podawaj mu ukrytego tempa ani planów rywala (`tests/ukryte-polecenie.test.ts`).
 - **Widok, dźwięk i interfejs tylko czytają stan.** Zmiana grafiki nie może zmienić wyniku wyścigu.
 - **W grze przez sieć rozstrzyga serwer.** Po zmianie wpływającej na wyścig podnieś `MODEL_VERSION` (`src/sim/params.ts`), a po zmianie wiadomości `PROTOCOL` (`src/net/protocol.ts`).
+- Nowy rodzaj obiektu 3D, który pojawia się w trakcie wyścigu, dopisz do `prepare()` w `src/render/view.ts`, bo inaczej obraz stanie przy jego pierwszym pokazaniu.
 - Liczby do strojenia są w `src/sim/params.ts`, a przepisy w `src/rules/fia2025.ts`. Zmiany równowagi mierz na co najmniej 160 wyścigach: 40 daje mylące wyniki.
 - `src/sim/walls.ts`, `src/sim/pit/data.ts` i `src/render/scene/city/*.data.js` tworzą narzędzia. Nie poprawiaj ich ręcznie.
 

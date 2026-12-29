@@ -2355,6 +2355,8 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     face,
     dispose() {
       disp.forEach((d) => d.dispose && d.dispose());
+      // światło ma własną mapę cienia, której three.js nie zwalnia razem ze sceną
+      sun.dispose();
     },
   };
 }

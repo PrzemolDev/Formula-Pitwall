@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RaceSetup } from '../../src/sim/setup.ts';
+import { DEFAULT_SETUP, type RaceSetup } from '../../src/sim/setup.ts';
 import type { Recording } from '../../src/sim/replay.ts';
 import type { Command, GridEntry } from '../../src/sim/types.ts';
 import { Browser } from './browser.ts';
@@ -25,6 +25,8 @@ export interface Camera {
   readonly tilt?: number;
   readonly dist?: number;
   readonly hud: boolean;
+  /** Ile procent punktów może się różnić od wzorca, zanim próba zgłosi zmianę obrazu. */
+  readonly tolerance?: number;
 }
 export const loadCameras = (): Camera[] => JSON.parse(readFileSync(join(SCENARIOS, 'kamery.json'), 'utf8')) as Camera[];
 
@@ -125,6 +127,25 @@ export class GameWindow {
     );
     await this.browser.until('budowa toru', () => !window.pitwall.getSnapshot().building && !!window.pitwall.view);
     await this.browser.run(() => document.fonts.ready.then(() => undefined));
+  }
+
+  /** Ustawia na starcie wyścig z zapisu, z tą samą stawką i tymi samymi poleceniami, i pokazuje jego tor. */
+  async replay({ config, commands }: Recording, me: string, follow: string): Promise<void> {
+    const { trackId: track, timeOfDay = 'day', weather = 'dry', laps } = config;
+    await this.start({ ...DEFAULT_SETUP, track, timeOfDay, weather, laps }, config.seed ?? 0);
+    await this.browser.run(
+      ({ config, commands, me, follow }) => {
+        const g = window.pitwall;
+        g.setPlayer(me, {});
+        g.session = new g.session.constructor(config, g.session.seats);
+        for (const c of commands) g.session.race.submit(c);
+        g.setup = { ...g.setup, ...config };
+        g.remember();
+        g.resetRaceView();
+        g.follow = follow;
+      },
+      { config, commands, me, follow },
+    );
   }
 
   /** Dokłada do bieżącego wyścigu próbne auta. Tylko do pomiaru: gra ma na razie cztery bolidy. */
@@ -246,6 +267,36 @@ export class GameWindow {
   async shot(camera: Camera): Promise<Buffer> {
     await this.aim(camera);
     return this.browser.shot();
+  }
+  /** Obraz taki, jaki widzi gracz: jego kamera i panele. */
+  async view(): Promise<Buffer> {
+    await this.browser.run(() => {
+      window.pitwall.update(0);
+      window.pitwall.publish();
+      return new Promise<void>((r) => setTimeout(r, 120));
+    });
+    return this.browser.shot();
+  }
+  /** Panele widoczne na stronie i materiały, których obraz się nie wczytał. */
+  async health(): Promise<{ panels: string[]; missing: string[] }> {
+    return this.browser.run(() => {
+      const panels = [...document.querySelectorAll<HTMLElement>('#root [id]')]
+        .filter((e) => {
+          const { width, height } = e.getBoundingClientRect();
+          const { visibility, opacity } = getComputedStyle(e);
+          return width > 1 && height > 1 && visibility === 'visible' && +opacity > 0.05 && !e.querySelector('canvas');
+        })
+        .map((e) => e.id)
+        .sort();
+      const missing = new Set<string>();
+      window.pitwall.view.scene.traverse((o: any) => {
+        for (const m of [o.material ?? []].flat())
+          for (const [key, t] of Object.entries<any>(m))
+            if (t?.isTexture && !(t.image?.width > 0) && !t.isRenderTargetTexture)
+              missing.add(`${o.name || o.type}: ${m.name || m.type}.${key}`);
+      });
+      return { panels, missing: [...missing] };
+    });
   }
   async aim(camera: Camera): Promise<void> {
     await this.browser.run((c: Camera) => {

@@ -398,6 +398,37 @@ const suites = {
       return g.getSnapshot().step - behind;
     });
     check('po powrocie do ukrytej karty wyścig jest w bieżącej chwili', frozen > 280, `${frozen} kroków`);
+    // zgłoszenie błędu od gościa, który odświeżył stronę i miał przerwę: wyścig jedzie dalej, a plik da się odtworzyć
+    await guest.page.keyboard.press('F8');
+    await guest.page.waitForSelector('#zgloszenie textarea');
+    const pressed = (await guest.snapshot()).step;
+    const zip = await guest.page.evaluate(async () => {
+      const { file } = await window.pitwall.bugReport('próba sieci');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let out = '';
+      for (let i = 0; i < bytes.length; i += 30000) out += String.fromCharCode(...bytes.subarray(i, i + 30000));
+      return btoa(out);
+    });
+    const report = join(w.dir, 'BugReport.zip');
+    writeFileSync(report, Buffer.from(zip, 'base64'));
+    if (process.env.ZGLOSZENIE) writeFileSync(process.env.ZGLOSZENIE, Buffer.from(zip, 'base64'));
+    const content = Buffer.from(zip, 'base64').toString('latin1');
+    check('zgłoszenie błędu nie zawiera kodu pokoju ani adresu', !content.includes(w.code) && !content.includes(own));
+    const { unzip } = await import('./dev/zip.ts');
+    const { rerun } = await import('./dev/bug.ts');
+    const files = unzip(readFileSync(report));
+    const { problems, race } = rerun(
+      JSON.parse(files.get('wyscig.json')).recording,
+      JSON.parse(files.get('historia.json')),
+    );
+    check(
+      'zgłoszenie z sieci odtwarza się co do kroku',
+      !problems.length && Math.abs(race.step - pressed) < 120,
+      JSON.stringify(problems[0] ?? race.step),
+    );
+    await wait(700);
+    check('w sieci wyścig jedzie dalej przy otwartym zgłoszeniu', (await guest.snapshot()).step > pressed + 20);
+    await guest.page.keyboard.press('Escape');
     // rewanż
     check(
       'gość nie widzi przycisku restartu',

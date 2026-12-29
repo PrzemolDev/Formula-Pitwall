@@ -1,5 +1,6 @@
 /** Widok 3D: scena, bolidy, kamera i podpisy. Dostaje gotowe położenia aut i niczego nie zmienia w wyścigu. */
 import * as THREE from 'three';
+import { GAME } from '../rules/fia2025.ts';
 import { mod, sample, type Track } from '../sim/track.ts';
 import { puddleAt, soaked, underRoof } from '../sim/water.ts';
 import type { Driver } from '../sim/setup.ts';
@@ -11,7 +12,7 @@ import { LiveryPainter } from './scene/livery.ts';
 import { DAY, MOOD, pickLights, sameMood, setWater, type Flood, type Mood, type RedLight } from './scene/mood.ts';
 import { Rain } from './scene/rain.ts';
 import { keepSharp, MotionBlur, OVER_BLUR, streak } from './scene/motion-blur.ts';
-import { RearLights, rearLight } from './scene/rear-lights.ts';
+import { RearLights, RearSignal } from './scene/rear-lights.ts';
 import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
 import { Sparks } from './scene/sparks.ts';
@@ -24,6 +25,7 @@ import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
+import { Fluency } from './fluency.ts';
 import { Skids } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
 import { WHEELS, WheelMotion } from './wheels.ts';
@@ -72,6 +74,8 @@ export interface CarPose {
   readonly lateral: number;
   readonly speed: number;
   readonly acceleration: number;
+  /** Zapas baterii 0..1. Korzysta z niego tylko tylne światło: baterii rywala gra nigdzie nie pokazuje. */
+  readonly energy: number;
   /** Zmiana położenia bocznego na metr drogi. */
   readonly slope: number;
   readonly tempo: Tempo;
@@ -118,6 +122,7 @@ export interface SafetyCarPose extends CarPose {
 interface CarObject {
   model: CarModel;
   wheels: WheelMotion;
+  readonly signal: RearSignal;
   pose: CarPose | null;
 }
 /** Podpis auta: tabliczka, a z daleka także kropka z linią. */
@@ -144,6 +149,10 @@ const SPARING = 0.4;
 const PARKED = { angle: [0, 0, 0, 0], steer: [0, 0], blur: [0, 0, 0, 0] };
 /** Tylne światło względem środka auta (m). */
 const REAR_LAMP = { x: -2.75, y: 0.42 };
+/** Lampy na bocznych płytach tylnego skrzydła. */
+const WING_LAMPS = { x: -2.75, y: 0.86, z: 0.56 };
+/** Średnica poświaty (m). */
+const GLOW = { middle: 2.3, side: 1.3 };
 /** Tyle metrów od środka obrazu auto jeszcze rozpryskuje wodę: dalej i tak jej nie widać. */
 const SPRAY_WITHIN = 150;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -155,8 +164,8 @@ export class RaceView {
   path!: ScenePath;
   /** Wolny od paneli fragment ekranu, w którym ma być widoczny cel kamery. */
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
-  /** Skala rozdzielczości obniżana automatycznie, gdy brakuje płynności. */
-  autoScale = 1;
+  /** Rozdzielczość i rozmycie dopasowane do tego, na ile komputer nadąża. */
+  readonly fluency = new Fluency();
   quality: Quality;
   /** Czy pokazywać filmowe ujęcia postoju zamiast widoku z góry. */
   film = true;
@@ -180,11 +189,12 @@ export class RaceView {
   private readonly spray = new Spray();
   private readonly rearLights = new RearLights();
   private readonly blur = new MotionBlur();
-  /** Długość smugi (m), wygładzona, i czy karta graficzna nadąża z rozmyciem. */
+  /** Długość smugi (m), wygładzona. */
   private streak = 0;
-  private blurAllowed = true;
   /** Wybór gracza w ustawieniach. */
   private blurOn = true;
+  /** Nowa scena: rzeczy, które w wyścigu pojawiają się później, trzeba raz narysować zawczasu. */
+  private cold = true;
   private mood: Mood = DAY;
   /** Światła garaży, stałe dla toru, i czerwone lampy aut z tej klatki. */
   private floods: readonly Flood[] = [];
@@ -219,7 +229,6 @@ export class RaceView {
   private world: World | null = null;
   private size = { w: 1, h: 1 };
   private carScale = 1.12;
-  private slowFrames = 0;
   private duel = { x: 0, z: 0 };
   private duelOf = '';
   private detail: Detail = 'race';
@@ -352,8 +361,7 @@ export class RaceView {
   setQuality(q: Quality): void {
     if (q === this.quality) return;
     this.quality = q;
-    this.autoScale = 1;
-    this.blurAllowed = true;
+    this.fluency.reset();
     if (!this.track) return;
     this.buildScene();
     this.resize(this.size.w, this.size.h);
@@ -370,23 +378,14 @@ export class RaceView {
   resize(w: number, h: number): void {
     this.size = { w, h };
     this.renderer.setPixelRatio(
-      Math.max(0.6, Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio) * this.autoScale),
+      Math.max(0.6, Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio) * this.fluency.scale),
     );
     this.renderer.setSize(w, h, false);
   }
 
-  /** Gdy przez dłuższą chwilę brakuje płynności, lekko obniża rozdzielczość obrazu 3D (nie paneli). */
+  /** Dopasowuje rozdzielczość obrazu 3D (nie paneli) do płynności: w dół, gdy jej brakuje, i z powrotem, gdy wraca. */
   adapt(frameMs: number): void {
-    this.slowFrames = frameMs > 22 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 2);
-    if (this.slowFrames < 120 || this.autoScale <= 0.6) return;
-    this.slowFrames = 0;
-    // rozmycie jest ozdobą, więc znika, zanim ucierpi ostrość
-    if (this.blurAllowed && this.streak > 0) {
-      this.blurAllowed = false;
-      return;
-    }
-    this.autoScale = Math.max(0.6, this.autoScale * 0.82);
-    this.resize(this.size.w, this.size.h);
+    if (this.fluency.frame(frameMs, this.streak > 0)) this.resize(this.size.w, this.size.h);
   }
 
   /** dt: czas obrazu, raceDt: czas, który w tej klatce minął w wyścigu (dym płynie z wyścigiem). */
@@ -418,8 +417,9 @@ export class RaceView {
     this.safetyOut = !safetyCar || safetyCar.parked ? null : (this.safetyOut ?? 0) + raceDt;
     const accident = this.accident(poses, safetyCar, followed);
     this.safetyFilmed = accident !== null && accident === safetyCar;
-    this.placeCars(poses, dt, raceDt, accident !== null);
+    this.placeCars(poses, dt, raceDt, accident !== null, snap);
     this.placeSafetyCar(safetyCar, dt, snap);
+    if (this.cold) this.prepare(world);
     const target = this.cameraTarget(poses, followed, dt, snap);
     let c = this.rig.update(target, this.free, this.size, dt, snap);
     this.ring.visible = true;
@@ -452,9 +452,38 @@ export class RaceView {
     if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
   }
 
+  /**
+   * Karta graficzna przygotowuje program i bryłę dopiero przy pierwszym rysowaniu, a obraz na to czeka. Dlatego pierwsza
+   * klatka nowego toru, jeszcze pod napisem o budowaniu, rysuje raz to, co zatrzymywało obraz w trakcie wyścigu: cały
+   * tor z góry, ekipy w alei, Safety Cara, wodę spod kół, dym i rozmycie. Dalsza część klatki ustawia wszystko od nowa.
+   */
+  private prepare(world: World): void {
+    this.cold = false;
+    const c = this.rig.whole(this.free, this.size);
+    this.applyCamera(c);
+    this.lightAndLine(c, world);
+    const later: THREE.Object3D[] = [this.smoke.points, this.sparks.points, this.debris.mesh, this.rearLights.points];
+    if (this.mood.rain) later.push(this.spray.mesh);
+    const before = later.map((o) => o.visible);
+    for (const o of later) o.visible = true;
+    for (const { model } of this.cars.values()) model.show('far');
+    if (this.safetyCar.g.visible) this.safetyCar.showAll();
+    if (this.lane) this.crews.showAll(c, this.mood.rain);
+    // wszystkie programy naraz: karta składa je równolegle, a nie po jednym na każdą nową rzecz
+    this.renderer.compile(this.scene, this.camera);
+    if (this.blurs) this.blur.render(this.renderer, this.scene, this.camera, { y: c.y, tx: 1, tz: 0, metres: 1 });
+    else this.renderer.render(this.scene, this.camera);
+    later.forEach((o, i) => (o.visible = before[i]!));
+  }
+
+  /** Czy obraz może się teraz rozmywać: jakość, wybór gracza, zapas mocy i prośba systemu o spokojny obraz. */
+  private get blurs(): boolean {
+    return QUALITY[this.quality].blur && this.blurOn && this.fluency.blur && !this.quiet?.matches;
+  }
+
   /** Rysuje klatkę. Otoczenie rozmywa się tylko wtedy, gdy kamera jedzie z autem i nikt nie prosił o spokojny obraz. */
   private draw(followed: CarPose, still: boolean, dt: number, snap: boolean): void {
-    const able = QUALITY[this.quality].blur && this.blurOn && this.blurAllowed && !this.quiet?.matches;
+    const able = this.blurs;
     const rides = able && !still && !followed.pit && this.rig.shot === 'own';
     const wanted = rides ? streak(followed.speed) : 0;
     this.streak += (wanted - this.streak) * (snap ? 1 : 1 - Math.exp(-6 * dt));
@@ -692,7 +721,7 @@ export class RaceView {
     model.setFlat(null);
     model.setTyres(WHEELS.map(() => 'M'));
     model.setWheels(PARKED);
-    model.set({ brake: 0, open: 0 });
+    model.set({ rear: 0, open: 0 });
     return model;
   }
 
@@ -909,6 +938,7 @@ export class RaceView {
     this.setDrops();
     this.floods = night ? [...world.floods, ...this.garageLights()] : [];
     this.light(this.scene.children);
+    this.cold = true;
   }
 
   private setDrops(): void {
@@ -922,7 +952,7 @@ export class RaceView {
   setEffects({ calm, light, blur }: Record<'calm' | 'light' | 'blur', boolean>): void {
     this.calm = calm;
     // ponowne włączenie to nowa próba, nawet gdy wcześniej komputer nie nadążał
-    if (blur && !this.blurOn) this.blurAllowed = true;
+    if (blur && !this.blurOn) this.fluency.allowBlur();
     this.blurOn = blur;
     if (light === this.sparing) return;
     this.sparing = light;
@@ -976,7 +1006,7 @@ export class RaceView {
     keepSharp(model.g);
     this.scene.add(model.g);
     this.addLabel(d.id, String(d.number), d.code, d.id === this.playerId ? 'me' : '');
-    this.cars.set(d.id, { model, wheels: new WheelMotion(), pose: null });
+    this.cars.set(d.id, { model, wheels: new WheelMotion(), signal: new RearSignal(), pose: null });
   }
 
   private addLabel(id: string, sign: string, text: string, style: string): void {
@@ -1024,7 +1054,36 @@ export class RaceView {
     return ring;
   }
 
-  private placeCars(poses: readonly CarPose[], dt: number, raceDt: number, close: boolean): void {
+  /** Czy w tym miejscu toru obowiązuje neutralizacja albo żółta flaga, tak jak w wyścigu: razem z dojazdem do odcinka. */
+  private warned(distance: number): boolean {
+    const { red, sc, vsc, yellow, time } = this.facts.flags;
+    if (red || sc || vsc) return true;
+    const { length } = this.track;
+    const each = length / yellow.length;
+    return yellow.some(
+      (until, k) => until > time && mod(distance - k * each + GAME.flagWarning, length) < each + GAME.flagWarning,
+    );
+  }
+
+  /** Poświaty trzech tylnych lamp i ich odbicie w mokrej albo nocnej jezdni. */
+  private shineBack(pose: CarPose, g: THREE.Group, shine: number): void {
+    const { rain, night } = this.mood;
+    const [bx, bz] = [-Math.cos(g.rotation.y), Math.sin(g.rotation.y)];
+    const level = shine * (night && !rain ? 0.6 : 1);
+    const add = (x: number, y: number, z: number, wide: number): THREE.Vector3 => {
+      const at = g.localToWorld(new THREE.Vector3(x, y, z));
+      this.rearLights.add(at.x, at.y, at.z, bx, bz, level, wide);
+      return at;
+    };
+    const { x, y, z } = add(REAR_LAMP.x, REAR_LAMP.y, 0, GLOW.middle);
+    // zniszczona strona skrzydła nie ma już swojej lampy
+    const { rear } = this.wreck(pose);
+    if (!rear[0]) add(WING_LAMPS.x, WING_LAMPS.y, -WING_LAMPS.z, GLOW.side);
+    if (!rear[1]) add(WING_LAMPS.x, WING_LAMPS.y, WING_LAMPS.z, GLOW.side);
+    if (rain || night) this.reds.push({ x: x + bx * 0.5, y: y + 0.1, z: z + bz * 0.5, power: shine, back: [bx, bz] });
+  }
+
+  private placeCars(poses: readonly CarPose[], dt: number, raceDt: number, close: boolean, snap: boolean): void {
     // z daleka bolidy są powiększone, ale nigdy tak, żeby wjechały na siebie
     const nearest = nearestAlong(
       poses.map((p) => p.distance),
@@ -1081,15 +1140,16 @@ export class RaceView {
       }
       g.scale.setScalar(scale);
       g.updateMatrixWorld();
-      const shine = rearLight(rain, pose.acceleration < -6, this.clock, index * 0.37, this.still);
-      car.model.set({ brake: shine, open: pose.drs ? 1 : 0 });
-      if (g.visible && (rain || this.mood.night)) {
-        const lamp = g.localToWorld(new THREE.Vector3(REAR_LAMP.x, REAR_LAMP.y, 0));
-        const [bx, bz] = [-Math.cos(g.rotation.y), Math.sin(g.rotation.y)];
-        this.rearLights.add(lamp.x, lamp.y, lamp.z, bx, bz, shine * (rain ? 1 : 0.6));
-        if (shine > 0.01)
-          this.reds.push({ x: lamp.x + bx * 0.5, y: lamp.y + 0.1, z: lamp.z + bz * 0.5, power: shine, back: [bx, bz] });
-      }
+      const facts = {
+        speed: pose.speed,
+        acceleration: pose.acceleration,
+        full: pose.energy >= 1,
+        warned: pose.tyres.compound === 'W' || pit !== null || this.warned(pose.distance),
+        waiting: this.facts.phase === 'countdown',
+      };
+      const shine = car.signal.update(facts, raceDt, this.clock, index * 0.37, this.still, snap);
+      car.model.set({ rear: shine, open: pose.drs ? 1 : 0 });
+      if (g.visible && shine > 0.01) this.shineBack(pose, g, shine);
       const water = this.waterAt(pose);
       car.wheels.update(this.track, pose);
       car.model.setWheels(car.wheels);

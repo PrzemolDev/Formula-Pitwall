@@ -1,4 +1,4 @@
-FORMULA PITWALL, WYŚCIG ZE ZNAJOMYMI (gra 0.4.7)
+FORMULA PITWALL, WYŚCIG ZE ZNAJOMYMI (gra 0.4.8)
 
 Grę uruchamia jedna osoba, gospodarz. Znajomi otwierają link w przeglądarce i niczego nie instalują.
 Potrzebny jest działający tunel WireGuard między Wami.

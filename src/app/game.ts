@@ -50,6 +50,7 @@ import {
   type Order,
   type RaceEvent,
 } from '../sim/types.ts';
+import { BlackBox, caughtErrors, hardware, picture, reportName, reportZip, type Caught } from './bug-report.ts';
 import { controlView, type ControlView } from './control-view.ts';
 import { mapView, SectorLog, type MapView } from './map-view.ts';
 import { pitLive, pitView, type PitView } from './pit-view.ts';
@@ -303,6 +304,8 @@ export interface Snapshot {
   /** Opony, na których auta ruszyły. */
   readonly startTyres: Readonly<Record<string, Compound>>;
   readonly diagnostics: boolean;
+  /** Otwarte okno zgłoszenia błędu. W grze solo zatrzymuje czas. */
+  readonly reporting: boolean;
   /** Ostatni wybór toru do walki i odrzucony drugi wariant, do okna diagnostyki. */
   readonly choice: Choice | null;
   /** Ostatnie porównanie torów w głowie mojego kierowcy, do okna diagnostyki. */
@@ -492,6 +495,9 @@ export class Game {
   private results = false;
   private watching = false;
   private diagnostics = false;
+  private readonly blackBox = new BlackBox();
+  private caught: Caught | null = null;
+  private canvas: HTMLCanvasElement | null = null;
   /** Dziennik decyzji mojego kierowcy, prowadzony tylko przy otwartej diagnostyce. O planach rywali nic tu nie trafia. */
   private readonly thoughts: Thought[] = [];
   private quality: Quality = readQuality();
@@ -530,6 +536,7 @@ export class Game {
   attach(canvas: HTMLCanvasElement, tags: HTMLElement, assets: CarAssets, safetyCar: SafetyCarAssets): void {
     const view = new RaceView(canvas, tags, DRIVERS, this.me, this.quality, assets, safetyCar);
     this.view = view;
+    this.canvas = canvas;
     this.seen = true;
     view.setEffects(this.prefs);
     // menu nie potrzebuje toru, więc powstaje on dopiero dla wyścigu albo pokoju
@@ -769,7 +776,7 @@ export class Game {
     this.publish();
   }
   private get paused(): boolean {
-    return this.panel !== null && !this.net;
+    return (this.panel !== null || this.caught !== null) && !this.net;
   }
 
   setPrefs(change: Partial<Prefs>): void {
@@ -1180,6 +1187,51 @@ export class Game {
         };
     this.publish();
   }
+  /** F8: najpierw zatrzymuje w pamięci obraz i stan gry z tej chwili, a dopiero potem pokazuje pole opisu. */
+  reportBug(): void {
+    if (this.caught) return;
+    const { race } = this.session;
+    const racing = this.screen === 'race';
+    const names = Object.fromEntries(
+      Object.entries(this.names).flatMap(([id, name]) => {
+        const { code } = this.people[id]!;
+        return name === driver(id).name ? [] : [[name, `gracz ${id}`], ...(code[0] === '#' ? [] : [[code, id]])];
+      }),
+    );
+    const { canvas } = this;
+    if (racing && this.view && !this.building) this.draw(0);
+    else if (this.inGarage) this.view?.renderStudio(this.me, 0);
+    const { zapis, siec, auta, walka, sedziowie, ...rest } = JSON.parse(this.diagnosticsText());
+    if (siec) delete siec.gracze;
+    this.caught = {
+      at: new Date(),
+      facts: {
+        ...rest,
+        ekran: { gdzie: racing ? 'wyścig' : this.route, okno: this.panel, wyniki: this.results, tor: this.building },
+        kamera: { na: this.follow, ujecie: this.shot, panele: this.hud, tempoCzasu: this.rate, proba: this.trial },
+        sprzet: hardware((canvas?.getContext('webgl2') as WebGL2RenderingContext | null) ?? null),
+        model: zapis.model,
+        mojBolid: this.me,
+        siec,
+        bledy: caughtErrors(names),
+        ...(racing ? { pogoda: this.mood, krok: race.step, auta, walka, sedziowie } : {}),
+      },
+      recording: racing ? record(race) : null,
+      history: racing ? this.blackBox.of(race) : [],
+      names,
+      picture: picture(this.building ? null : canvas, names),
+    };
+    this.publish();
+  }
+  /** Plik zgłoszenia z opisem gracza: nazwa i zawartość. */
+  async bugReport(text: string): Promise<{ readonly name: string; readonly file: Blob } | null> {
+    const { caught } = this;
+    return caught && { name: reportName(caught.at), file: new Blob([await reportZip(caught, text)]) };
+  }
+  closeReport(): void {
+    this.caught = null;
+    this.publish();
+  }
   /** Otwiera tabelę wyników od razu albo zamyka ją, żeby popatrzeć na auta, które jeszcze jadą. */
   showResults(on: boolean): void {
     this.results = on;
@@ -1214,7 +1266,7 @@ export class Game {
     const s = this.snapshot;
     return JSON.stringify(
       {
-        gra: 'Formula Pitwall 0.4.7, inteligentny kierowca',
+        gra: 'Formula Pitwall 0.4.8, płynniejsza grafika i zgłaszanie błędów',
         siec: s.net && {
           wyscig: s.net.race,
           krok: race.step,
@@ -1374,6 +1426,7 @@ export class Game {
     // solo czeka na tor i na gracza, a w sieci czas wyznacza serwer
     const waiting = !this.net && (this.paused || this.building !== null);
     if (!waiting) this.loop.advance(seconds);
+    this.blackBox.look(this.session.race);
     this.sectorLog.read(this.session.race.car(this.me), `${this.net?.session?.info.race ?? 'solo'}`);
     this.readEvents();
     if (!waiting) this.radio.update(this.radioNow(), Math.min(seconds, 0.25));
@@ -1479,6 +1532,7 @@ export class Game {
         lateral: p.lateral + (c.lateral - p.lateral) * t,
         speed: c.speed,
         acceleration: c.acceleration,
+        energy: c.energy,
         slope: moved > 0.01 ? (c.lateral - p.lateral) / moved : 0,
         tempo: c.tempo,
         yaw: p.yaw + turn(p.yaw, c.trouble?.yaw ?? slipYaw(c)) * t,
@@ -1531,6 +1585,7 @@ export class Game {
       lateral: mix(p.lateral, sc.lateral),
       speed: sc.speed,
       acceleration: sc.acceleration,
+      energy: 1,
       slope: moved > 0.01 ? (sc.lateral - p.lateral) / moved : 0,
       tempo: 'save',
       ...{ yaw: 0, drs: false, spinning: false, locked: -1, slipping: 0, flat: null, cleared: false, damage: INTACT },
@@ -1554,6 +1609,7 @@ export class Game {
     // długa przerwa oznacza ukrytą kartę, a nie wolną grafikę
     if (ms <= 0 || ms > 1000) return;
     this.frames.push(ms);
+    this.blackBox.frame(ms);
     if (this.frames.length > 120) this.frames.shift();
     this.frameMs = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.fps = 1000 / this.frameMs;
@@ -1842,6 +1898,7 @@ export class Game {
         [...race.config.grid].sort((a, b) => a.slot - b.slot).map((g, i) => [g.driverId, i + 1]),
       ),
       diagnostics: this.diagnostics,
+      reporting: this.caught !== null,
       choice: this.diagnostics ? this.session.race.choiceOf(this.me) : null,
       thought: (this.diagnostics && this.thoughts.at(-1)) || null,
       sound: { ...this.sound.settings, waiting: this.sound.waiting },
@@ -1861,6 +1918,15 @@ export class Game {
     if (e.code === 'F2') {
       e.preventDefault();
       this.toggleDiagnostics();
+      return;
+    }
+    if (e.code === 'F8') {
+      e.preventDefault();
+      this.reportBug();
+      return;
+    }
+    if (this.caught) {
+      if (e.code === 'Escape') this.closeReport();
       return;
     }
     const typing = (e.target as Element | null)?.closest?.(TYPING) != null;
@@ -1897,7 +1963,7 @@ export class Game {
 
   private readonly onWheel = (e: WheelEvent): void => {
     // te okna mają własne przewijanie
-    if (e.ctrlKey || (e.target as Element).closest?.('#start, #results, #menu, #pauza, #problem')) return;
+    if (e.ctrlKey || (e.target as Element).closest?.('#start, #results, #menu, #pauza, #problem, #zgloszenie')) return;
     e.preventDefault();
     const pixels = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
     this.zoom(Math.exp(Math.max(-200, Math.min(200, pixels)) * 0.0012));

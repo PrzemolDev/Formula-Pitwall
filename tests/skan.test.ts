@@ -40,7 +40,7 @@ describe('strażnik prywatności', () => {
     ['prywatny adres IP', glue('10.', '8.0.', '2')],
     ['prywatny adres IP', glue('192.', '168.1.', '20:5317')],
     ['adres e-mail', glue('ktos', '@', 'poczta.pl')],
-    ['ścieżka z nazwą użytkownika Windows', glue('C:\\', 'Users\\', 'Jan\\Gry')],
+    ['ścieżka z nazwą użytkownika Windows', glue('C:\\', 'Users\\', 'Zenon\\Gry')],
   ])('znajduje: %s', (name, text) => {
     expect(why('src/a.ts', `// ${text}`)).toContain(name);
   });

@@ -52,12 +52,12 @@ export const MOOD_GLSL = `
   uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud; uniform vec3 uSheen;
   ${RED_GLSL}
   float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-  /* kałuże leżą zawsze w tych samych miejscach toru, a szum tylko postrzępia im brzegi */
+  /* kałuże leżą zawsze w tych samych miejscach toru, a łagodny szum tylko lekko faluje im brzegi */
   float puddles(float s,float lat,vec2 p){
     float m=texture2D(uPud,vec2(s/uLen,lat/${WATER_WIDTH}.+.5)).r;
     if(m<.02)return 0.;
-    float n=texture2D(uN,p*.17,2.).g*.55+texture2D(uN,p*.043,1.).b*.45;
-    return smoothstep(.42,.62,m+(n-.5)*.5);
+    float n=texture2D(uN,p*.07,2.5).g*.5+texture2D(uN,p*.031,1.5).b*.5;
+    return smoothstep(.36,.68,m+(n-.5)*.4);
   }
   /* rozchodzące się kółka od kropel: tylko z bliska, gdzie są większe niż piksel */
   float drops(vec2 p){
@@ -85,7 +85,7 @@ export const MOOD_GLSL = `
       else sum+=RED*(a*facing(i,-l)/(1.+d2*.02));
     }
     /* mocne odbicie nie przepala się na białą plamę */
-    return sum/(1.+.6*max(sum.r,max(sum.g,sum.b)));
+    return sum/(1.+.9*max(sum.r,max(sum.g,sum.b)));
   }
 `;
 
@@ -207,6 +207,6 @@ export const soaked = (w: string): string => `
       c+=uSheen*skim*(film*.4+pud*.7);
       c+=uSheen*dr*(.05+.13*pud);
       gWet=max(gWet,max(w*.35,pud)); gRough=mix(gRough,mix(mix(.50,.30,film),.09,pud),w);
-      gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*(.30+.35*film+.55*pud);
+      gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*(.30+.35*film+.35*pud);
     }
   }`;

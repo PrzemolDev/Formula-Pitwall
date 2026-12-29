@@ -12,6 +12,8 @@ import { DEFAULT_SETUP, PLAYER_ID } from '../../src/sim/setup.ts';
 import { Race } from '../../src/sim/race.ts';
 import { stateHash, type Recording } from '../../src/sim/replay.ts';
 import { findBrowser, stopAll } from './browser.ts';
+import { bugReport } from './bug.ts';
+import { againstReferences, approve, type Photo } from './compare.ts';
 import { codeId, GAME_HTML, machine, PACKAGED, poolSize, prints, REPORTS, ROOT, SCENARIOS, sizeOf } from './env.ts';
 import { GameWindow, loadCameras } from './picture.ts';
 import { badPicture } from './png.ts';
@@ -24,7 +26,7 @@ import { zipFolders } from './zip.ts';
 import * as visual from './visual.ts';
 
 // ---- argumenty ----
-const FLAGS = new Set(['okno', 'zmienione', 'wszystko', 'zip', 'bez-pytan', 'pomoc']);
+const FLAGS = new Set(['obraz', 'okno', 'zmienione', 'wszystko', 'zip', 'bez-pytan', 'pomoc']);
 const VALUES = new Set([
   ...[
     'track',
@@ -41,7 +43,7 @@ const VALUES = new Set([
     'rozmiar',
     'minuty',
   ],
-  ...['expect', 'size', 'jakosc', 'krok'],
+  ...['expect', 'size', 'jakosc', 'krok', 'zapisz', 'wzorzec'],
   ...Object.keys(DEFAULT_SETUP),
   ...['timeOfDay', 'weather', 'scenario'],
 ]);
@@ -431,7 +433,7 @@ async function weather(report: Report, args: Args): Promise<void> {
       args,
       true,
     );
-  const taken: Array<Map<string, Buffer>> = [];
+  const taken: Array<Map<string, Photo>> = [];
   const cameras = args.values.get('camera')?.split(',');
   // dwa warianty naraz, bo bez karty graficznej każdy zajmuje kilka rdzeni
   for (let i = 0; i < 4; i += 2)
@@ -448,6 +450,9 @@ async function weather(report: Report, args: Args): Promise<void> {
       )),
     );
   if (!taken.some((t) => t.size)) return;
+  // wzorce mają jeden rozmiar i pełny zestaw ujęć, więc własny rozmiar, jakość albo wybrane ujęcia nie są porównywane
+  if (!['camera', 'size', 'jakosc'].some((k) => args.values.has(k)))
+    list.forEach((s, i) => againstReferences(report, s, taken[i]!));
   const titles = ['Dzień i sucho', 'Dzień i ulewa', 'Noc i sucho', 'Noc i ulewa'];
   await Promise.all(
     loadCameras()
@@ -456,7 +461,7 @@ async function weather(report: Report, args: Args): Promise<void> {
         visual.sheet(
           report,
           c.id,
-          titles.map((title, i) => ({ title, file: taken[i]!.get(c.id) ?? null })),
+          titles.map((title, i) => ({ title, file: taken[i]!.get(c.id)?.file ?? null })),
         ),
       ),
   );
@@ -613,6 +618,18 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
   ponow: { about: 'powtarza nieudane wyścigi z raportu: ponow raporty/<folder>', run: retry },
   odtworz: { about: 'odtwarza zapis wyścigu: odtworz <plik.zapis.json> --krok 5000', run: replay },
+  zgloszenie: {
+    about: 'odtwarza zgłoszenie błędu z gry (F8): zgloszenie BugReport-….zip; --obraz robi zdjęcia sprzed błędu',
+    run: async (r, a) => {
+      const path = a.words[1];
+      if (!path) throw new Wrong(`Podaj plik: ${self} zgloszenie BugReport-….zip`);
+      if (a.flags.has('obraz') && !PACKAGED) await suites.build(r);
+      await bugReport(r, readFileSync(underRoot(path)), {
+        again: `${self} zgloszenie ${path}`,
+        photos: a.flags.has('obraz'),
+      });
+    },
+  },
   zgodnosc: {
     about: 'ten sam wyścig z obrazem i bez obrazu',
     run: async (r, a) => {
@@ -634,6 +651,32 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       if (!PACKAGED) await suites.build(r);
       await weather(r, a);
       await visual.menu(r, { timeOfDay: 'night', weather: 'rain' });
+    },
+  },
+  obraz: {
+    about:
+      'zdjęcia porównane z zatwierdzonymi wzorcami: obraz dzien-sucho noc-ulewa --camera zakret; --zapisz "powód" zatwierdza nowe',
+    run: async (r, a) => {
+      if (!PACKAGED) await suites.build(r);
+      const why = a.values.get('zapisz')?.trim();
+      if (a.values.has('zapisz') && !why)
+        throw new Wrong('--zapisz potrzebuje powodu, na przykład "nowe odbicia lamp".');
+      if (a.values.has('size') || a.values.has('jakosc'))
+        throw new Wrong('Wzorce mają stały rozmiar 1280x720 i wysoką jakość, więc --size i --jakosc tu nie działają.');
+      const base = a.values.has('wzorzec') ? underRoot(a.values.get('wzorzec')!) : undefined;
+      const track = a.values.get('track');
+      const names = a.words[1] ? a.words.slice(1) : ['dzien-sucho', 'dzien-ulewa', 'noc-sucho', 'noc-ulewa'];
+      const chosen = byId(names).map((s) => (track ? { ...s, track } : s));
+      for (let i = 0; i < chosen.length; i += 2)
+        await Promise.all(
+          chosen.slice(i, i + 2).map(async (s) => {
+            const photos = await visual.photos(r, s, { cameras: a.values.get('camera')?.split(','), inOrder: true });
+            if (!why) return againstReferences(r, s, photos, { required: true, base });
+            // zepsute zdjęcie nie może zostać wzorcem
+            if (r.cases.some((c) => c.id === `zdjęcia ${s.id}` && c.status !== 'PASS')) return;
+            approve(r, s, photos, why, base);
+          }),
+        );
     },
   },
   menu: {

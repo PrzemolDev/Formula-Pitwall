@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -202,7 +202,7 @@ const small = async (page) => {
   await page.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 40000 });
   await page.evaluate(() => {
     const { view } = window.pitwall;
-    view.autoScale = 0.6;
+    Object.defineProperty(view.fluency, 'scale', { value: 0.6, configurable: true });
     view.resize(innerWidth, innerHeight);
   });
 };
@@ -1516,20 +1516,21 @@ const suites = {
     const saving = await g.page.evaluate(() => {
       const p = window.pitwall;
       const { view } = p;
-      const now = () => `${view.blurAllowed ? 'rozmycie' : 'bez rozmycia'}, skala ${view.autoScale.toFixed(2)}`;
+      const now = () => `${view.fluency.blur ? 'rozmycie' : 'bez rozmycia'}, skala ${view.fluency.scale.toFixed(2)}`;
       view.setQuality('medium');
-      Object.assign(view, { autoScale: 1, blurAllowed: true, slowFrames: 0, streak: 1 });
+      view.fluency.reset();
+      view.streak = 1;
       p.frames = [];
       const feed = (ms, n) => {
         for (let k = 0; k < n; k++) p.measure(ms);
         return now();
       };
-      return [feed(900, 4), feed(7, 400), feed(30, 130), feed(30, 130)];
+      return [feed(900, 4), feed(7, 400), feed(30, 130), feed(30, 130), feed(7, 900), feed(7, 900)];
     });
     check(
-      'długie klatki przy wczytywaniu nie pogarszają obrazu, a stały brak płynności najpierw wyłącza rozmycie',
+      'długie klatki przy wczytywaniu nie pogarszają obrazu, brak płynności najpierw wyłącza rozmycie, a potem wszystko wraca',
       saving.join(' / ') ===
-        'rozmycie, skala 1.00 / rozmycie, skala 1.00 / bez rozmycia, skala 1.00 / bez rozmycia, skala 0.82',
+        'rozmycie, skala 1.00 / rozmycie, skala 1.00 / bez rozmycia, skala 1.00 / bez rozmycia, skala 0.82 / bez rozmycia, skala 1.00 / rozmycie, skala 1.00',
       saving.join(' / '),
     );
     const gap = await g.page.evaluate(() => {
@@ -1978,7 +1979,7 @@ const suites = {
 
         // lekki model z daleka, pełny z bliska, bez mrugania na granicy
         const details = await view(
-          'const draw = v.renderer.render; v.renderer.render = () => {}; v.autoScale = 1; v.resize(innerWidth, innerHeight); const out = []; for (const z of [0.55, 1.2, 2, 3, 4.5, 6, 6, 4.5, 3, 2, 1.2, 0.55]) { v.rig.zoom.own = z; for (let i = 0; i < 6; i++) p.update(0.2); out.push(v.detail); } v.renderer.render = draw; return out',
+          'const draw = v.renderer.render; v.renderer.render = () => {}; delete v.fluency.scale; v.resize(innerWidth, innerHeight); const out = []; for (const z of [0.55, 1.2, 2, 3, 4.5, 6, 6, 4.5, 3, 2, 1.2, 0.55]) { v.rig.zoom.own = z; for (let i = 0; i < 6; i++) p.update(0.2); out.push(v.detail); } v.renderer.render = draw; return out',
         );
         const changes = details.filter((d, i) => i && d !== details[i - 1]).length;
         check(
@@ -3294,6 +3295,130 @@ const suites = {
         await g.browser.close();
       }),
     );
+  },
+
+  async zgloszenie() {
+    const { execFileSync } = await import('node:child_process');
+    const { readFileSync, writeFileSync } = await import('node:fs');
+    const folder = mkdtempSync(join(tmpdir(), 'pitwall-zgloszenie-'));
+    const g = await open({ width: 1366, height: 768 });
+    const { page } = g;
+    const saves = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    // nazwa gracza i ścieżka w komunikacie błędu nie mogą trafić do pliku
+    await page.evaluate(() => window.pitwall.setNick('Tajniak77'));
+    await race(page);
+    await page.evaluate(() => {
+      window.pitwall.setTempo('attack');
+      console.warn('próba C:\\Users\\Jan Tajny\\Desktop\\gra.html Tajniak77 http://192.0.2.7:8080/?pokoj=SEKRET');
+    });
+    await g.driveTo(1500);
+    await page.evaluate(() => window.pitwall.setTempo('save'));
+    await g.driveTo(2600);
+    const before = await saves();
+    await page.keyboard.press('F8');
+    await page.waitForSelector('#zgloszenie textarea');
+    const step = await page.evaluate(() => window.pitwall.session.race.step);
+    await page.keyboard.type('1 auto wjechało w bandę, kod q b e');
+    await g.frames(5);
+    check(
+      'w grze solo czas stoi, dopóki okno jest otwarte',
+      (await page.evaluate(() => window.pitwall.session.race.step)) === step,
+    );
+    check('pisanie opisu nie wydaje poleceń', (await g.state()).zapis.commands.at(-1).tempo === 'save');
+    await g.shot('zgloszenie-okno');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#zgloszenie .pri')]);
+    const path = join(folder, file.suggestedFilename());
+    await file.saveAs(path);
+    check(
+      'plik ma nazwę BugReport z datą',
+      /^BugReport-\d{4}-\d\d-\d\d-\d{6}\.zip$/.test(file.suggestedFilename()),
+      file.suggestedFilename(),
+    );
+    const list = execFileSync(
+      'python3',
+      [
+        '-I',
+        '-c',
+        'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); print("\\n".join(z.namelist())); z.extractall(sys.argv[2])',
+        path,
+        folder,
+      ],
+      { encoding: 'utf8' },
+    )
+      .trim()
+      .split('\n');
+    check(
+      'paczka jest poprawna i kompletna',
+      list.join() === 'None,opis.txt,obraz.png,raport.json,historia.json,wyscig.json,JAK-ODTWORZYC.txt',
+      list.join(', '),
+    );
+    const text = ['opis.txt', 'raport.json', 'historia.json', 'wyscig.json', 'JAK-ODTWORZYC.txt']
+      .map((n) => readFileSync(join(folder, n), 'utf8'))
+      .join('\n');
+    const found = ['Tajniak77', 'Jan Tajny', 'Users', '192.0.2', 'SEKRET', 'file://', '/home/'].filter((w) =>
+      text.includes(w),
+    );
+    check('w pliku nie ma nazwy gracza, folderów ani adresów', !found.length, found.join());
+    const facts = JSON.parse(readFileSync(join(folder, 'raport.json'), 'utf8'));
+    const past = JSON.parse(readFileSync(join(folder, 'historia.json'), 'utf8'));
+    check(
+      'raport ma stan aut, sprzęt, płynność i komunikaty',
+      facts.auta.length === 4 && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
+    );
+    check('obraz ma widok 3D i panele', facts.obrazZPanelami === true);
+    const span = (past.at(-1).krok - past[0].krok) / 60;
+    check(
+      'historia obejmuje ostatnie 20 sekund',
+      Math.abs(span - 19.9) < 1.5 && step - past.at(-1).krok < 12,
+      `${span.toFixed(1)} s`,
+    );
+    check('zapisy i ustawienia gracza są nietknięte', (await saves()) === before);
+    if (SHOTS) writeFileSync(join(SHOTS, 'zgloszenie-obraz.png'), readFileSync(join(folder, 'obraz.png')));
+    if (process.env.ZGLOSZENIE) writeFileSync(process.env.ZGLOSZENIE, readFileSync(path));
+    await g.shot('zgloszenie-zapisane');
+    await page.click('#zgloszenie button');
+    await g.frames(3);
+    check(
+      'po zamknięciu wyścig jedzie dalej',
+      !(await page.$('#zgloszenie')) && (await page.evaluate(() => window.pitwall.session.race.step)) > step,
+    );
+    await page.keyboard.press('F8');
+    await page.waitForSelector('#zgloszenie textarea');
+    await page.keyboard.press('Escape');
+    check(
+      'Esc zamyka okno i nie otwiera pauzy',
+      await page
+        .waitForFunction(() => !document.querySelector('#zgloszenie, #pauza'), null, { polling: 50, timeout: 3000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+    );
+    // z menu nie ma czego odtwarzać, ale obraz i raport zostają
+    await page.evaluate(() => window.pitwall.toStartScreen());
+    await page.keyboard.press('F8');
+    await page.waitForSelector('#zgloszenie textarea');
+    const [other] = await Promise.all([page.waitForEvent('download'), page.click('#zgloszenie .pri')]);
+    const second = join(folder, 'menu.zip');
+    await other.saveAs(second);
+    const names = execFileSync('python3', ['-I', '-m', 'zipfile', '-l', second], { encoding: 'utf8' });
+    check('zgłoszenie z menu ma obraz, a nie ma wyścigu', /obraz\.png/.test(names) && !/wyscig\.json/.test(names));
+    check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
+    await g.browser.close();
+    // telefon poziomo: okno mieści się na ekranie
+    const small = await open({ width: 844, height: 390, touch: true });
+    await race(small.page);
+    await small.page.evaluate(() => window.pitwall.reportBug());
+    await small.page.waitForSelector('#zgloszenie textarea');
+    const box = await small.page.locator('#zgloszenie').boundingBox();
+    check(
+      'okno mieści się na telefonie',
+      box.y >= 0 && box.y + box.height <= 390 && box.x >= 0 && box.x + box.width <= 844,
+      JSON.stringify(box),
+    );
+    await small.shot('zgloszenie-telefon');
+    await small.browser.close();
+    rmSync(folder, { recursive: true, force: true });
   },
 
   async 'brak-grafiki'() {
