@@ -1,16 +1,21 @@
 /**
- * Bolid: gotowy model w dwóch wersjach (dokładna i lekka dla dalekiej kamery), ruchome koła, klapa DRS, światła
- * i malowanie gracza. Model wczytuje się raz, a wszystkie auta dzielą jego bryły.
+ * Bolid: gotowy model w trzech wersjach (na zbliżenia, do wyścigu i lekka dla dalekiej kamery), ruchome koła, klapa DRS,
+ * światła i malowanie gracza. Model wczytuje się raz, a wszystkie auta dzielą jego bryły.
  *
  * Model: przód to +X, góra +Y, metry. Pochodzenie i licencja są w docs/LICENCJE.md. Pliki przygotowuje
  * tools/bolid-tekstury.py.
  */
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { deinterleaveGeometry } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../../look/look.ts';
+import type { HeldWheels } from '../pit/crew.ts';
 import type { Suspension } from '../suspension.ts';
 import { WHEELS, type WheelMotion } from '../wheels.ts';
 import contactMap from './bolid/cien.png?url';
+import closeModel from './bolid/close.glb?url';
+import closeZones from './bolid/close-strefy.jpg?url';
 import farModel from './bolid/far.glb?url';
 import farZones from './bolid/far-strefy.jpg?url';
 import raceModel from './bolid/race.glb?url';
@@ -21,11 +26,14 @@ import { helmetTexture, numberTexture, readPictures, type LiveryPainter, type Pa
 import type { Compound } from '../../sim/pit/state.ts';
 import { scratched, shape, shellOf, WHOLE_CAR, type Scratches, type Shell, type Wreck } from './wreck.ts';
 import { litByLamps } from './mood.ts';
+import { closeWheel } from './rim.ts';
 import { TYRES, tyreMaterial, tyreTexture, type TyreMaterial } from './tyre.ts';
 
-export type Detail = 'race' | 'far';
-const DETAILS: readonly Detail[] = ['race', 'far'];
+export type Detail = 'close' | 'race' | 'far';
+/** Wersje, które ma każde auto. Trzecia, na zbliżenia, powstaje dopiero dla auta, któremu kamera się przygląda. */
+const ALWAYS = ['race', 'far'] as const;
 const FILES: Readonly<Record<Detail, { model: string; zones: string; size: number }>> = {
+  close: { model: closeModel, zones: closeZones, size: 2048 },
   race: { model: raceModel, zones: raceZones, size: 1024 },
   far: { model: farModel, zones: farZones, size: 512 },
 };
@@ -68,9 +76,13 @@ interface Level extends Paintable {
   readonly solid: Shell;
   readonly lights: Shell;
 }
-export type CarAssets = Readonly<Record<Detail, Level>> & {
+export type CarAssets = Readonly<Record<(typeof ALWAYS)[number], Level>> & {
+  /** Wersja na zbliżenia: doczytuje się w tle, więc przez pierwszą chwilę jej nie ma. */
+  close: Level | null;
   /** Bryły samych kół z lekkiej wersji, z lewej strony auta: na koła w rękach mechaników. */
-  readonly wheels: { readonly front: THREE.BufferGeometry; readonly rear: THREE.BufferGeometry };
+  readonly wheels: HeldWheels;
+  /** To samo z wersji na zbliżenia. */
+  closeWheels: HeldWheels | null;
   /** Wszystkie cztery koła z dokładnej wersji: na koło urwane w wypadku. */
   readonly loose: readonly THREE.BufferGeometry[];
   /** Mapa cienia kontaktowego. */
@@ -80,42 +92,72 @@ export type CarAssets = Readonly<Record<Detail, Level>> & {
 const materialOf = (o: THREE.Object3D): Material => (o as THREE.Mesh<THREE.BufferGeometry, Material>).material;
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh;
 
-/** Wczytuje model. Działa też w pliku otwartym z dysku, bo wszystko jest zapisane w stronie. */
+/** Wczytuje jedną wersję modelu. Działa też w pliku otwartym z dysku, bo wszystko jest zapisane w stronie. */
+async function loadLevel(detail: Detail): Promise<Level> {
+  const { model, zones: url, size } = FILES[detail];
+  const loader = new GLTFLoader();
+  if (detail === 'close') loader.setMeshoptDecoder(MeshoptDecoder);
+  const [gltf, zones] = await Promise.all([loader.loadAsync(model), new THREE.TextureLoader().loadAsync(url)]);
+  zones.flipY = false;
+  const root = gltf.scene.getObjectByName('RB22')!;
+  root.removeFromParent();
+  root.position.set(0, 0, 0);
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!isMesh(o)) return;
+    // spakowana wersja trzyma kilka danych w jednym buforze, a tak nie da się złożyć części w jedną bryłę
+    deinterleaveGeometry(o.geometry);
+    const m = materialOf(o);
+    m.envMapIntensity = ENV;
+    m.userData['bolid'] = true;
+  });
+  // w lekkiej wersji część węzłów jest pusta
+  const placed = (names: readonly string[]) =>
+    names
+      .map((n) => root.getObjectByName(n)!)
+      .filter(isMesh)
+      .map((m) => [m.name, m.geometry.clone().applyMatrix4(m.matrixWorld)] as const);
+  const solid = shellOf(placed(SOLID));
+  const others = ['RearWingFlap', ...UPRIGHT].map((n) => root.getObjectByName(n)!).filter(isMesh);
+  const parts = [new THREE.Mesh(solid.whole), ...others.map((m) => new THREE.Mesh(m.geometry))];
+  others.forEach((m, i) => parts[i + 1]!.matrix.copy(m.matrixWorld));
+  const ground = materialOf(root.getObjectByName('Body')!).map!;
+  return { root, solid, lights: shellOf(placed(LIGHTS)), parts, ground, zones, size };
+}
+
 export async function loadCar(): Promise<CarAssets> {
-  const one = async (detail: Detail): Promise<Level> => {
-    const { model, zones: url, size } = FILES[detail];
-    const [gltf, zones] = await Promise.all([
-      new GLTFLoader().loadAsync(model),
-      new THREE.TextureLoader().loadAsync(url),
-    ]);
-    zones.flipY = false;
-    const root = gltf.scene.getObjectByName('RB22')!;
-    root.removeFromParent();
-    root.position.set(0, 0, 0);
-    root.updateMatrixWorld(true);
-    root.traverse((o) => {
-      if (!isMesh(o)) return;
-      const m = materialOf(o);
-      m.envMapIntensity = ENV;
-      m.userData['bolid'] = true;
-    });
-    // w lekkiej wersji część węzłów jest pusta
-    const placed = (names: readonly string[]) =>
-      names
-        .map((n) => root.getObjectByName(n)!)
-        .filter(isMesh)
-        .map((m) => [m.name, m.geometry.clone().applyMatrix4(m.matrixWorld)] as const);
-    const solid = shellOf(placed(SOLID));
-    const others = ['RearWingFlap', ...UPRIGHT].map((n) => root.getObjectByName(n)!).filter(isMesh);
-    const parts = [new THREE.Mesh(solid.whole), ...others.map((m) => new THREE.Mesh(m.geometry))];
-    others.forEach((m, i) => parts[i + 1]!.matrix.copy(m.matrixWorld));
-    const ground = materialOf(root.getObjectByName('Body')!).map!;
-    return { root, solid, lights: shellOf(placed(LIGHTS)), parts, ground, zones, size };
-  };
-  const [race, far, contact] = await Promise.all([one('race'), one('far'), loadContact(contactMap)]);
+  const [race, far, contact] = await Promise.all([loadLevel('race'), loadLevel('far'), loadContact(contactMap)]);
   const wheel = (name: string): THREE.BufferGeometry => (far.root.getObjectByName(name) as THREE.Mesh).geometry;
   const loose = WHEEL.map((n) => (race.root.getObjectByName(n) as THREE.Mesh).geometry);
-  return { race, far, wheels: { front: wheel('Wheel_FL'), rear: wheel('Wheel_RL') }, loose, contact };
+  return {
+    close: null,
+    closeWheels: null,
+    race,
+    far,
+    wheels: { front: wheel('Wheel_FL'), rear: wheel('Wheel_RL') },
+    loose,
+    contact,
+  };
+}
+
+/** Doczytuje wersję na zbliżenia. Nic na nią nie czeka, a gdy się nie uda, gra pokazuje dalej wersję wyścigową. */
+export async function loadCloseUp(assets: CarAssets): Promise<void> {
+  const level = await loadLevel('close');
+  for (const n of WHEEL) {
+    const wheel = level.root.getObjectByName(n) as THREE.Mesh;
+    const { geometry, plain } = closeWheel((assets.race.root.getObjectByName(n) as THREE.Mesh).geometry);
+    wheel.geometry = geometry;
+    wheel.userData['plain'] = plain;
+  }
+  // te same bufory, ale osobna bryła: szprychy znikają tylko na kręcącym się kole auta, a nie na trzymanym w rękach
+  const held = (name: string): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry();
+    for (const [key, a] of Object.entries((level.root.getObjectByName(name) as THREE.Mesh).geometry.attributes))
+      g.setAttribute(key, a);
+    return g;
+  };
+  assets.closeWheels = { front: held('Wheel_FL'), rear: held('Wheel_RL') };
+  assets.close = level;
 }
 
 /** Dawny cień: jeden rozmyty prostokąt. Zostaje do porównań w trybie deweloperskim. */
@@ -137,6 +179,7 @@ const shadowMaterial = (): THREE.MeshBasicMaterial =>
   });
 
 interface Body {
+  readonly level: Level;
   readonly group: THREE.Group;
   readonly chassis: THREE.Group;
   readonly paint: Material;
@@ -146,6 +189,8 @@ interface Body {
   readonly flap: THREE.Object3D;
   readonly hubs: readonly THREE.Object3D[];
   readonly wheels: readonly THREE.Object3D[];
+  /** Malowanie gracza na karcie graficznej; null, zanim powstanie. */
+  livery: THREE.WebGLRenderTarget | null;
 }
 
 export class Car {
@@ -159,7 +204,7 @@ export class Car {
   private number: number;
   private readonly assets: CarAssets;
   private readonly painter: LiveryPainter;
-  private readonly bodies: Readonly<Record<Detail, Body>>;
+  private readonly bodies = new Map<Detail, Body>();
   private flat: number | null = null;
   private wreck: Wreck = WHOLE_CAR;
   private readonly tyres: TyreMaterial[];
@@ -195,7 +240,7 @@ export class Car {
     this.digits = own('Number');
     this.camera = own('TCam');
     this.camera.color.set('#15161a');
-    this.bodies = { race: this.build(assets.race), far: this.build(assets.far) };
+    for (const d of ALWAYS) this.build(d, assets[d]);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.9).rotateX(-Math.PI / 2), shadowMaterial());
     this.shadow.position.y = 0.05;
     this.shadow.renderOrder = 8;
@@ -209,7 +254,8 @@ export class Car {
     this.show('race');
   }
 
-  private build({ root, solid, lights }: Level): Body {
+  private build(detail: Detail, level: Level): Body {
+    const { root, solid, lights } = level;
     const group = new THREE.Group();
     group.position.x = -CENTRE;
     // nadwozie rusza się osobno, a koła zostają na asfalcie
@@ -242,12 +288,61 @@ export class Car {
     }
     for (const w of [flap, ...wheels]) w.castShadow = true;
     this.g.add(group);
-    return { group, chassis, paint, solid: shell, lamps, scratches, flap, hubs, wheels };
+    const body: Body = {
+      level,
+      group,
+      chassis,
+      paint,
+      solid: shell,
+      lamps,
+      scratches,
+      flap,
+      hubs,
+      wheels,
+      livery: null,
+    };
+    this.bodies.set(detail, body);
+    return body;
   }
 
-  /** Dokładna albo lekka wersja. Wszystkie części leżą w obu tak samo. */
+  /**
+   * Wersja na ekranie. Wszystkie części leżą w każdej tak samo, więc zmiana nie przesuwa kół ani numerów. Wersja na
+   * zbliżenia powstaje przy pierwszym wezwaniu, a do chwili, gdy ma malowanie, zastępuje ją wyścigowa.
+   */
   show(detail: Detail): void {
-    for (const d of DETAILS) this.bodies[d].group.visible = d === detail;
+    if (detail === 'close' && !this.bodies.has('close') && this.assets.close) this.addCloseUp(this.assets.close);
+    const shown = detail === 'close' && !this.bodies.get('close')?.livery ? 'race' : detail;
+    for (const [d, { group }] of this.bodies) group.visible = d === shown;
+  }
+
+  private addCloseUp(level: Level): void {
+    const from = this.bodies.get('race')!;
+    const to = this.build('close', level);
+    // te same warstwy rysowania, żeby rozmycie ruchu omijało auto także z bliska
+    to.group.traverse((o) => (o.layers.mask = from.solid.layers.mask));
+    const same = (a: THREE.Object3D, b: THREE.Object3D): void => {
+      b.position.copy(a.position);
+      b.quaternion.copy(a.quaternion);
+      b.scale.copy(a.scale);
+      b.visible = a.visible;
+    };
+    same(from.chassis, to.chassis);
+    same(from.flap, to.flap);
+    from.hubs.forEach((h, i) => same(h, to.hubs[i]!));
+    from.wheels.forEach((w, i) => same(w, to.wheels[i]!));
+    this.damage(to);
+    if (!this.blank) this.refresh();
+  }
+
+  /** Zwalnia wersję na zbliżenia, gdy kamera zajęła się innym autem: jej malowanie zajmuje na karcie ponad 20 MB. */
+  leaveCloseUp(): void {
+    const body = this.bodies.get('close');
+    if (!body) return;
+    this.g.remove(body.group);
+    body.livery?.dispose();
+    body.paint.dispose();
+    this.bodies.delete('close');
+    this.show('race');
   }
 
   setLook(look: Look, name: string, number: number): void {
@@ -273,9 +368,16 @@ export class Car {
     const paint = (pictures: Awaited<ReturnType<typeof readPictures>>): void => {
       this.blank = false;
       const old = this.painted;
-      const levels = DETAILS.map((d) => this.assets[d]);
-      const targets = this.painter.paint(levels, look, pictures);
-      DETAILS.forEach((d, i) => (this.bodies[d].paint.map = targets[i]!.texture));
+      const bodies = [...this.bodies.values()];
+      const targets = this.painter.paint(
+        bodies.map(({ level }) => level),
+        look,
+        pictures,
+      );
+      bodies.forEach((body, i) => {
+        body.livery = targets[i]!;
+        body.paint.map = body.livery.texture;
+      });
       this.digits.map = numberTexture(look, this.number, name);
       this.helmet.map = helmetTexture(look.helmet);
       this.painted = [...targets, this.digits.map, this.helmet.map];
@@ -292,21 +394,24 @@ export class Car {
   }
 
   setWheels({ angle, steer, blur }: Pick<WheelMotion, 'angle' | 'steer' | 'blur'>): void {
-    for (const d of DETAILS) {
-      const { hubs, wheels } = this.bodies[d];
+    for (const { hubs, wheels } of this.bodies.values()) {
       wheels.forEach((w, i) => (w.rotation.z = -angle[i]!));
       hubs[0]!.rotation.y = -steer[0]!;
       hubs[1]!.rotation.y = -steer[1]!;
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
+    // obraz kręcącej się felgi jest już rozmyty, a wypukłe szprychy migałyby na nim jak w lampie stroboskopowej
+    this.bodies.get('close')?.wheels.forEach((w, i) => {
+      const { geometry } = w as THREE.Mesh;
+      geometry.setDrawRange(0, blur[i]! < 1 ? Infinity : (w.userData['plain'] as number));
+    });
     this.contact.setSteer(steer);
   }
 
   /** Praca zawieszenia: uniesienie kół i ruch nadwozia względem asfaltu, siła 0..1. */
   setRide(wheels: readonly number[], { y, pitch, roll }: Suspension['body'], level: number): void {
     this.contact.setLift(wheels, level);
-    for (const d of DETAILS) {
-      const { chassis, hubs } = this.bodies[d];
+    for (const { chassis, hubs } of this.bodies.values()) {
       chassis.position.y = y * level;
       chassis.rotation.set(-roll * level, 0, pitch * level);
       hubs.forEach((h, i) => (h.position.y = HUB_HEIGHT + wheels[i]! * level));
@@ -317,7 +422,7 @@ export class Car {
   setTyres(fitted: ReadonlyArray<Compound | null>): void {
     fitted.forEach((c, i) => {
       if (c === this.fitted[i]) return;
-      for (const d of DETAILS) this.bodies[d].wheels[i]!.visible = c !== null;
+      for (const { wheels } of this.bodies.values()) wheels[i]!.visible = c !== null;
       if (c) this.tyres[i]!.map = tyreTexture(TYRES[c]);
     });
     this.contact.setWheels(fitted.map((c) => c !== null));
@@ -328,23 +433,24 @@ export class Car {
   setFlat(wheel: number | null): void {
     if (wheel === this.flat) return;
     this.flat = wheel;
-    for (const d of DETAILS) this.bodies[d].wheels.forEach((w, i) => w.scale.copy(i === wheel ? FLAT : WHOLE));
+    for (const { wheels } of this.bodies.values()) wheels.forEach((w, i) => w.scale.copy(i === wheel ? FLAT : WHOLE));
   }
 
-  /** Widoczne uszkodzenia. Obie wersje modelu wyglądają tak samo, więc zmiana kamery niczego nie naprawia. */
+  /** Widoczne uszkodzenia. Każda wersja modelu wygląda tak samo, więc zmiana kamery niczego nie naprawia. */
   setWreck(wreck: Wreck): void {
     if (wreck === this.wreck) return;
     this.wreck = wreck;
-    for (const d of DETAILS) {
-      const { solid, lamps, scratches, hubs, flap } = this.bodies[d];
-      solid.geometry = shape(this.assets[d].solid, wreck);
-      lamps.geometry = shape(this.assets[d].lights, wreck);
-      scratches.value.set(...wreck.scratches);
-      // koło odchyla się górą na zewnątrz, a lewa strona auta ma ujemne z
-      hubs[0]!.rotation.x = -wreck.tilt[0];
-      hubs[1]!.rotation.x = wreck.tilt[1];
-      flap.visible = wreck.rear[0] < 2 || wreck.rear[1] < 2;
-    }
+    for (const body of this.bodies.values()) this.damage(body);
+  }
+  private damage({ level, solid, lamps, scratches, hubs, flap }: Body): void {
+    const { wreck } = this;
+    solid.geometry = shape(level.solid, wreck);
+    lamps.geometry = shape(level.lights, wreck);
+    scratches.value.set(...wreck.scratches);
+    // koło odchyla się górą na zewnątrz, a lewa strona auta ma ujemne z
+    hubs[0]!.rotation.x = -wreck.tilt[0];
+    hubs[1]!.rotation.x = wreck.tilt[1];
+    flap.visible = wreck.rear[0] < 2 || wreck.rear[1] < 2;
   }
 
   /** rear: jasność czerwonych tylnych lamp, 0..1. */
@@ -352,7 +458,7 @@ export class Car {
     if (this.dirty) this.refresh();
     mixShadows(this.shadow, OLD_SHADOW, this.contact);
     this.open += (open - this.open) * 0.12;
-    for (const d of DETAILS) this.bodies[d].flap.rotation.z = FLAP_OPEN * this.open;
+    for (const { flap } of this.bodies.values()) flap.rotation.z = FLAP_OPEN * this.open;
     this.lights.emissive.set('#ff2a1c').multiplyScalar(rear);
   }
 
@@ -360,6 +466,7 @@ export class Car {
     this.painting++;
     this.contact.dispose();
     const own = [this.lights, this.helmet, this.digits, this.camera, this.shadow.material, this.shadow.geometry];
-    for (const x of [...own, ...this.tyres, ...this.painted, ...DETAILS.map((d) => this.bodies[d].paint)]) x.dispose();
+    for (const x of [...own, ...this.tyres, ...this.painted, ...[...this.bodies.values()].map((b) => b.paint)])
+      x.dispose();
   }
 }

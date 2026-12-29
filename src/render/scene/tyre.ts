@@ -22,6 +22,9 @@ export const TYRES = {
 const SIZE = 512;
 /** Tarcza na obrazie obejmuje bok opony (0..1 promienia) i rozłożony na zewnątrz bieżnik. */
 const REACH = 1.75;
+export { REACH as TYRE_REACH };
+/** Szprychy narysowane na feldze. */
+export const TYRE_SPOKES = 9;
 
 const paintDisc = (x: CanvasRenderingContext2D, c: Compound): void => {
   const k = SIZE / 2 / REACH;
@@ -85,8 +88,8 @@ const paintDisc = (x: CanvasRenderingContext2D, c: Compound): void => {
   circle(0.575, '#0c0d0f');
   x.strokeStyle = '#c9ccd1';
   x.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 2 * Math.PI;
+  for (let i = 0; i < TYRE_SPOKES; i++) {
+    const a = (i / TYRE_SPOKES) * 2 * Math.PI;
     x.lineWidth = 0.065 * k;
     x.beginPath();
     x.moveTo(Math.cos(a) * 0.12 * k, Math.sin(a) * 0.12 * k);

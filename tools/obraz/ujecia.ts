@@ -30,6 +30,8 @@ interface Shot {
   readonly stopped?: number;
   /** Zamiast kroku: chwila, w której auto gracza mija to miejsce toru (m od mety) na tym okrążeniu; kamera pilnuje gracza. */
   readonly at?: { readonly lap: number; readonly s: number };
+  /** Zamiast toru: bolid gracza w hali garażu, z kamerą na tym kącie, wysokości i odległości. */
+  readonly garage?: { readonly turn: number; readonly lift: number; readonly dist: number };
   /** Bez rozmycia ruchu, żeby było widać samą jezdnię. */
   readonly sharp?: boolean;
   /**
@@ -145,19 +147,31 @@ const one = async (race: Race): Promise<void> => {
           { zoom: shot.zoom ?? 0, shot: shot.shot ?? 'own' },
         );
       await drawing(true);
+      // malowania, które powstały w drodze bez rysowania, są puste
+      await browser.run(() => {
+        for (const { model } of window.pitwall.view.cars.values()) model.restore();
+      });
       await browser.run((on: boolean) => (window.pitwall.view.blurOn = on), !shot.sharp);
       for (const [name, levels] of Object.entries(plan.variants)) {
         if (shot.only && !shot.only.includes(name)) continue;
         const result = await browser.run(
-          ({ levels, posed }: { levels: Record<string, number> | null; posed: boolean }) => {
+          ({ levels, posed, garage }: { levels: Record<string, number> | null; posed: boolean; garage: unknown }) => {
             const g = window.pitwall;
             if (levels) window.pitwallObraz?.setLevels(levels);
             // próbne ułożenie zaczyna się od razu w spoczynku
             g.snapCamera ||= posed;
             // przy zatrzymanym czasie rozmycie z poprzedniej chwili nie zdążyłoby zniknąć w alei
             if (g.session.race.car(g.follow)?.pit) g.view.streak = 0;
-            g.update(0);
             const { view } = g;
+            if (garage) {
+              Object.assign(view.showroom.now, garage);
+              Object.assign(view.showroom.want, garage);
+              // malowanie może powstać dopiero przy pierwszym rysowaniu
+              for (let i = 0; i < 2; i++) {
+                view.renderer.info.reset();
+                view.renderStudio(g.me, 0);
+              }
+            } else g.update(0);
             const canvas = view.renderer.domElement as HTMLCanvasElement;
             const { x, y, z, dist, tilt, head } = view.rig.state;
             return {
@@ -168,7 +182,7 @@ const one = async (race: Race): Promise<void> => {
               },
             };
           },
-          { levels, posed: !!shot.poses },
+          { levels, posed: !!shot.poses, garage: shot.garage ?? null },
         );
         writeFileSync(join(out, `${shot.id}-${name}.png`), Buffer.from(result.picture.split(',')[1]!, 'base64'));
         all.push({

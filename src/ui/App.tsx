@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { Game } from '../app/game.ts';
 import { loadSafetyCar } from '../render/safety-car/safety-car.ts';
-import { loadCar } from '../render/scene/car.ts';
+import { loadCar, loadCloseUp } from '../render/scene/car.ts';
 import { GraphicsUnavailable } from '../render/view.ts';
 import { BugReport } from './BugReport.tsx';
 import { Diagnostics } from './Diagnostics.tsx';
@@ -87,6 +87,8 @@ export function App({ game }: { game: Game }) {
         const [car, safetyCar] = await model;
         if (!alive) return;
         game.attach(canvas.current!, tags.current!, car, safetyCar);
+        // gra już działa, a wersja na zbliżenia doczytuje się w tle; bez niej zostaje wyścigowa
+        void loadCloseUp(car).catch((e: unknown) => console.warn('Brak dokładnego bolidu', e));
       } catch (e) {
         console.error(e);
         setStatus(e instanceof GraphicsUnavailable ? 'no-graphics' : 'error');
