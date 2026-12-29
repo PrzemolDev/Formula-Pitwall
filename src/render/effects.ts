@@ -12,6 +12,7 @@ export const EFFECTS = {
   tone: 'Światło na ekranie: jasne i ciemne szczegóły, barwy',
   ride: 'Praca zawieszenia i kół',
   wear: 'Guma, brud i ślady opon na jezdni',
+  bits: 'Dym, iskry i krople',
 } as const;
 
 export type Effect = keyof typeof EFFECTS;
