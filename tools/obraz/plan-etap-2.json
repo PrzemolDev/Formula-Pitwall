@@ -1,0 +1,207 @@
+{
+  "variants": {
+    "przed": {
+      "tone": 0
+    },
+    "po": {
+      "tone": 1
+    }
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "day",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "monza-day-dry-start",
+          "step": 280,
+          "camera": {
+            "follow": 2,
+            "ahead": 3,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monza-day-dry-obok",
+          "step": 1908,
+          "camera": {
+            "follow": 2,
+            "turn": 150,
+            "tilt": 50,
+            "dist": 18
+          }
+        },
+        {
+          "id": "monza-day-dry-gra",
+          "step": 1928
+        },
+        {
+          "id": "monza-day-dry-caly",
+          "step": 1938,
+          "shot": "track"
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "night",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "monza-night-dry-start",
+          "step": 280,
+          "camera": {
+            "follow": 2,
+            "ahead": 3,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monza-night-dry-obok",
+          "step": 1908,
+          "camera": {
+            "follow": 2,
+            "turn": 150,
+            "tilt": 50,
+            "dist": 18
+          }
+        },
+        {
+          "id": "monza-night-dry-gra",
+          "step": 1928
+        },
+        {
+          "id": "monza-night-dry-caly",
+          "step": 1938,
+          "shot": "track"
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "night",
+        "weather": "rain"
+      },
+      "shots": [
+        {
+          "id": "monza-night-rain-start",
+          "step": 280,
+          "camera": {
+            "follow": 2,
+            "ahead": 3,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monza-night-rain-obok",
+          "step": 1908,
+          "camera": {
+            "follow": 2,
+            "turn": 150,
+            "tilt": 50,
+            "dist": 18
+          }
+        },
+        {
+          "id": "monza-night-rain-gra",
+          "step": 1928
+        },
+        {
+          "id": "monza-night-rain-caly",
+          "step": 1938,
+          "shot": "track"
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monaco",
+        "timeOfDay": "day",
+        "weather": "rain"
+      },
+      "shots": [
+        {
+          "id": "monaco-day-rain-start",
+          "step": 280,
+          "camera": {
+            "follow": 2,
+            "ahead": 3,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monaco-day-rain-obok",
+          "step": 1595,
+          "camera": {
+            "follow": 2,
+            "turn": 150,
+            "tilt": 50,
+            "dist": 18
+          }
+        },
+        {
+          "id": "monaco-day-rain-gra",
+          "step": 1615
+        },
+        {
+          "id": "monaco-day-rain-caly",
+          "step": 1625,
+          "shot": "track"
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "monaco",
+        "timeOfDay": "night",
+        "weather": "dry"
+      },
+      "shots": [
+        {
+          "id": "monaco-night-dry-start",
+          "step": 280,
+          "camera": {
+            "follow": 2,
+            "ahead": 3,
+            "turn": 215,
+            "tilt": 66,
+            "dist": 24
+          }
+        },
+        {
+          "id": "monaco-night-dry-obok",
+          "step": 1595,
+          "camera": {
+            "follow": 2,
+            "turn": 150,
+            "tilt": 50,
+            "dist": 18
+          }
+        },
+        {
+          "id": "monaco-night-dry-gra",
+          "step": 1615
+        },
+        {
+          "id": "monaco-night-dry-caly",
+          "step": 1625,
+          "shot": "track"
+        }
+      ]
+    }
+  ]
+}

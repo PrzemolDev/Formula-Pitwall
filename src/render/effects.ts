@@ -9,6 +9,7 @@ export const EFFECTS = {
   contact: 'Cień kontaktowy pod autem',
   walls: 'Przyciemnienie pod bandami i garażami',
   soft: 'Miękkość cieni zależna od światła',
+  tone: 'Światło na ekranie: jasne i ciemne szczegóły, barwy',
 } as const;
 
 export type Effect = keyof typeof EFFECTS;
