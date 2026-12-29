@@ -83,7 +83,7 @@ Plik JSON w `scenariusze/`. Nazwy ustawień są takie jak w `RaceSetup`, więc n
 - Zmieniasz sens scenariusza: podnieś `version`.
 - Dopóki gra nie zna ustawienia, scenariusz jest pomijany z nazwą brakującej funkcji.
 
-Ujęcia są w `scenariusze/kamery.json`: krok symulacji, auto według miejsca, kierunek (`turn`), pochylenie od pionu (`tilt`), odległość i panele. Bez `dist` zostaje zwykła kamera gry. Krótkie sekwencje ruchu są w `scenariusze/sekwencje.json`: praca kół na tarce, przełączanie dokładności bolidu, cały tor i powrót. Próbę menu dla pory dnia i pogody umożliwiają przyciski z atrybutami `data-timeofday="night"` i `data-weather="rain"`, tak jak tory mają `data-track`.
+Ujęcia są w `scenariusze/kamery.json`: krok symulacji, auto według miejsca, kierunek (`turn`), pochylenie od pionu (`tilt`), odległość i panele. Bez `dist` zostaje zwykła kamera gry. Krótkie sekwencje ruchu są w `scenariusze/sekwencje.json`: praca kół na tarce, przełączanie dokładności bolidu, iskry spod podłogi, cały tor i powrót. Próbę menu dla pory dnia i pogody umożliwiają przyciski z atrybutami `data-timeofday="night"` i `data-weather="rain"`, tak jak tory mają `data-track`.
 
 ## Porównywanie obrazu z wzorcem
 
@@ -112,7 +112,7 @@ Co się dzieje po kolei:
 1. Badany commit i wersja odniesienia trafiają do osobnych kopii w `.testy/audyt/kopie`. Narzędzie sprawdza SHA i czystość źródeł, a pliki w folderze projektu zostawia w spokoju. Nowszy `develop` nic w trakcie nie zmienia.
 2. Każda potrzebna wersja gry buduje się raz. Obie sprawdza ten sam kod narzędzi i te same scenariusze. Jeśli w badanym commicie są inne niż w tym folderze, raport o tym mówi.
 3. Na ekranie jest liczba wzorców obrazu: gotowych, brakujących i niezgodnych (inna przeglądarka albo nazwy z folderu `prywatne/`).
-4. Zadania idą naraz jako osobne procesy z własnymi folderami. Awaria jednego nie zatrzymuje innych. Pomiar karty graficznej idzie sam na końcu.
+4. Zadania idą naraz jako osobne procesy z własnymi folderami. Awaria jednego nie zatrzymuje innych. Pomiar karty graficznej idzie sam na końcu. Liczbę zadań naraz ograniczają rdzenie (`--rownolegle`) i wolna pamięć bez jednego gigabajta (`--pamiec-gb`).
 5. Raport `raporty/audyt-<sha>-…/audyt.md`, ten sam wynik w `audyt.json` i arkusz miniatur `arkusz.html` z obrazami `arkusz-*.png`.
 
 Przerwany audyt dokończysz tym samym poleceniem. Gotowe zadanie jest użyte ponownie tylko wtedy, gdy zgadza się commit, narzędzia, scenariusze, Node, przeglądarka i renderer, a jego obrazy mają te same skróty. `--od-zera` liczy wszystko od nowa. `--zadania monza/noc-ulewa` powtarza jedno.
@@ -123,9 +123,15 @@ Przerwany audyt dokończysz tym samym poleceniem. Gotowe zadanie jest użyte pon
 - Bez wzorca to samo ujęcie powstaje także w wersji odniesienia: ta sama przeglądarka, renderer, rozmiar, kamera, pogoda, ziarno i krok, z nazwami demonstracyjnymi. To porównanie dwóch wersji (A/B). Daje `bez zmian względem odniesienia` albo `zmiana do oceny`, nigdy `zgodne ze wzorcem`.
 - Bez wzorca i bez odniesienia zdjęcie ma stan `niepełne`, a cały wynik to NIEPEŁNY.
 - Pusta klatka, brak tekstury i zniknięty panel są błędem zawsze, także po ocenie.
-- Drobny element: gdy w którymś polu 24 × 24 punkty zmieniła się co najmniej czwarta część, jest alarm, nawet jeśli cały obraz mieści się w tolerancji. SSIM służy tylko do ustawienia kolejności oglądania.
+- Drobny element: gdy w którymś polu 24 × 24 punkty zmieniła się co najmniej czwarta część, jest alarm, nawet jeśli cały obraz mieści się w tolerancji.
+- Łagodna zmiana barwy: gdy żaden punkt nie przekracza tolerancji, ale ponad 1% powierzchni przesunęło średni kolor o więcej niż 5 z 255, też jest alarm. Tak wychodzi na przykład inny odcień tarki.
+- SSIM służy tylko do ustawienia kolejności oglądania. Niskie SSIM oznacza zmianę kształtu, a duży procent przy SSIM bliskim 1 zwykle zmianę światła albo barwy.
 
 Ocenę wpisuje się po obejrzeniu arkusza. Skopiuj `ocena-do-wypelnienia.json` jako `ocena.json`, wpisz `"wynik": "dobrze"` albo `"usterka"` i opis, a potem powtórz polecenie. Klucz może być krótszy, na przykład `monza/noc-ulewa` albo `*`. Ocena nie tworzy wzorców: te nadal zatwierdza tylko `obraz --zapisz "powód"`.
+
+`wzorce-obrazu/` i `prywatne/` nie są w repozytorium. Kto je ma, kładzie oba foldery w swoim klonie przed audytem. Bez nich audyt działa na nazwach demonstracyjnych i potrzebuje `--baza`.
+
+Na drodze do ujęcia gra liczy ruch, ale nie rysuje klatek, których nikt nie ogląda. Obraz 3D na zdjęciu jest przez to taki sam co do punktu, a zdjęcia powstają ponad dwa razy szybciej. `npm run auto -- zdjecia … --kazda-klatka` rysuje wszystko i pozwala to sprawdzić po zmianie w `src/render`.
 
 ### Co robi GitHub Actions, a co audyt
 
@@ -166,7 +172,7 @@ Z pliku usuwane są nazwy graczy, foldery, adresy i kod pokoju (`src/app/bug-rep
 | `auto.ts`                                         | polecenia i zestawy                                                                                         |
 | `scenario.ts`, `race.ts`, `pool.ts`               | scenariusze, wyścig bez obrazu z kontrolą, wyścigi w wątkach z limitem czasu                                |
 | `browser.ts`, `picture.ts`, `visual.ts`, `png.ts` | Edge albo Chrome bez dodatkowych bibliotek, prowadzenie gry przez `window.pitwall`, zdjęcia, menu, zgodność |
-| `audit.ts`, `ci.ts`, `arkusz.ts`                  | audyt: kopie commitów, zadania naraz, wznawianie, wyniki GitHub Actions, arkusz miniatur                    |
+| `audit.ts`, `ci.ts`, `obrazy.ts`, `arkusz.ts`     | audyt: kopie commitów, zadania naraz, wznawianie, wyniki GitHub Actions, porównanie zdjęć, arkusz miniatur  |
 | `suites.ts`                                       | typy, Vitest, próby w przeglądarce i sieci, wybór po zmianach                                               |
 | `report.ts`, `env.ts`, `zip.ts`                   | raport, wersja kodu, komputer                                                                               |
 | `paczka.ts`, `paczka-testy/`                      | folder na laptop z `Testuj-Gre.cmd`                                                                         |
