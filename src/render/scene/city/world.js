@@ -7,6 +7,7 @@ import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { FX } from '../../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
+import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { Kerbs } from '../kerbs.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
@@ -133,12 +134,13 @@ const U = {
   ...MOOD,
   uCar: { value: new T.Vector4(0, 0, 0, 0) },
   uFoot: FX.walls,
+  ...WEAR,
 };
 const GLSL = `
     uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
-    ${MOOD_GLSL}
+    ${MOOD_GLSL} ${WEAR_GLSL}
     /* pod dachem tunelu nie pada, ale koła wnoszą trochę wody na pierwsze metry */
     float soakAt(float s){
       if(uTun.y<=uTun.x)return uSoak;
@@ -219,9 +221,8 @@ const ROAD = `
     float seam=1.-smoothstep(.03,.03+aw*1.5,abs(lat-1.1)); c*=1.-.22*seam;
     float d=lat-line,ru=exp(-d*d/3.4)*(.30+.34*brk)*(.6+.8*g.r);
     float tw=exp(-pow((abs(d)-.8)/.2,2.))*(.12+.42*brk)*smoothstep(.3,.62,g.r+.12);
-    c*=1.-clamp(ru+tw,0.,.7);
-    float mb=smoothstep(1.8,3.6,abs(d))*(.25+.75*brk)*smoothstep(.52,.72,texture2D(uN,vW.xz*4.1).r); c*=1.-.32*mb;
-    gRough=.93; ${soaked('soakAt(s)')}
+    float mb=smoothstep(1.8,3.6,abs(d))*(.25+.75*brk)*smoothstep(.52,.72,texture2D(uN,vW.xz*4.1).r);
+    gRough=.93; ${worn('soakAt(s)', 0.7, 0.32)} ${soaked('soakAt(s)')}
     float ew=smoothstep(aw,-aw,abs(abs(lat)-(H-.22))-.11); c=mix(c,vec3(.86,.85,.81)*(.75+.35*f.r),ew*.92);
     if(vQ.x>.5){
       float q=s>uLen*.5?s-uLen:s,inn=step(abs(lat),H-.35);

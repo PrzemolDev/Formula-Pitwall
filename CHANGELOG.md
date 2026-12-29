@@ -10,6 +10,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.
 - Bolid pracuje na zawieszeniu: koło wspina się na tarkę, nadwozie nadąża za nim chwilę później, przy hamowaniu nos siada, a w zakręcie auto lekko się przechyla. To tylko obraz, jazda się nie zmienia.
+- Na jezdni widać przebieg wyścigu: guma na linii jazdy ciemnieje z każdym okrążeniem, obok zbierają się kulki gumy, a auto wracające z pobocza wnosi ziemię. Ślady poślizgu zostawiają tylko koła, które naprawdę się ślizgają. Przyczepność się nie zmienia.
 - Czystsze barwy drużyn: żółty nie blednie w słońcu, a czerwony nie wpada w róż w nocy. W czarnych bolidach widać kształt także po zmroku.
 
 ## 0.4.8, 29 grudnia 2026
