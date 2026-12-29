@@ -9,6 +9,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.
+- Czystsze barwy drużyn: żółty nie blednie w słońcu, a czerwony nie wpada w róż w nocy. W czarnych bolidach widać kształt także po zmroku.
 
 ## 0.4.8, 29 grudnia 2026
 

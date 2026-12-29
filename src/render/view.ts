@@ -8,6 +8,7 @@ import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type R
 import { nearestAlong, placeLabels, type LabelBox } from './labels.ts';
 import type { Look } from '../look/look.ts';
 import { FX } from './effects.ts';
+import { toneOf } from './scene/tone.ts';
 import { setContactLight, setSun } from './scene/contact.ts';
 import { Car as CarModel, type CarAssets, type Detail } from './scene/car.ts';
 import { LiveryPainter } from './scene/livery.ts';
@@ -259,7 +260,7 @@ export class RaceView {
     } catch (e) {
       throw new GraphicsUnavailable(String(e));
     }
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.painter = new LiveryPainter(this.renderer);
     this.links = document.createElementNS(SVG, 'svg');
@@ -935,7 +936,6 @@ export class RaceView {
     });
     this.scene.environment = world.env;
     this.scene.background = new THREE.Color(world.th.fog);
-    this.renderer.toneMappingExposure = world.th.exposure;
     const { night, rain } = this.mood;
     setContactLight(this.mood);
     setWater(this.track, rain, night ? '#4c566b' : '#c4d2dc');
@@ -1292,6 +1292,7 @@ export class RaceView {
     const size = clamp(c.dist * 0.42, 26, 1500);
     const [dx, dy, dz] = world.th.sunDir;
     const { sun } = world;
+    this.renderer.toneMappingExposure = toneOf(world.th.exposure, this.mood, FX.tone.value);
     sun.target.position.set(c.x, c.y, c.z);
     sun.position.set(c.x + dx * size * 2, c.y + dy * size * 2, c.z + dz * size * 2);
     const box = sun.shadow.camera;

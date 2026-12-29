@@ -5,13 +5,17 @@
 import * as THREE from 'three';
 import { FOV, type Rect } from './camera.ts';
 import { canvasTex } from './scene/geo.ts';
-import { MOOD, shadowOf } from './scene/mood.ts';
+import { MOOD, shadowOf, type Mood } from './scene/mood.ts';
+import { FX } from './effects.ts';
+import { toneOf } from './scene/tone.ts';
 import { makeEnv } from './scene/world.ts';
 import type { Showroom } from './showroom.ts';
 
 type Paint = CanvasRenderingContext2D;
 const SIDE = 2048;
 const MIDDLE = SIDE / 2;
+/** Hala jest ciemna, więc czernie lakieru liczą się tak jak nocą. */
+const HALL: Mood = { night: true, rain: false };
 
 /** Posadzka: jasno pod bolidem, ciemno przy ścianach, z liniami stanowiska. */
 function floorTexture(): THREE.Texture {
@@ -142,7 +146,7 @@ export class Studio {
     );
     cam.updateProjectionMatrix();
     const exposure = renderer.toneMappingExposure;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = toneOf(1.05, HALL, FX.tone.value);
     renderer.render(this.scene, cam);
     renderer.toneMappingExposure = exposure;
   }
@@ -177,7 +181,7 @@ export class Studio {
     const exposure = renderer.toneMappingExposure;
     const alpha = renderer.getClearAlpha();
     this.scene.background = null;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = toneOf(1.15, HALL, FX.tone.value);
     renderer.setClearAlpha(0);
     renderer.setRenderTarget(this.target);
     renderer.clear();

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EFFECT_NAMES, FX, levels, setLevels } from '../src/render/effects.ts';
 import { DAY, shadowOf, shadowWidth } from '../src/render/scene/mood.ts';
+import { toneOf } from '../src/render/scene/tone.ts';
 
 const all = (v: number) => Object.fromEntries(EFFECT_NAMES.map((e) => [e, v]));
 
@@ -34,5 +35,26 @@ describe('cienie', () => {
     expect(shadowWidth(rain, texel, 1)).toBeGreaterThan(2);
     expect(shadowWidth({ night: true, rain: false }, texel, 1)).toBeGreaterThan(1);
     expect(shadowWidth(rain, texel, 0)).toBe(1);
+  });
+});
+
+describe('barwy ekranu', () => {
+  it('ekspozycja, nastrój i siła wracają z jednej liczby także po zaokrągleniu przez kartę graficzną', () => {
+    for (const exposure of [0.98, 1, 1.12, 1.15])
+      for (const night of [false, true])
+        for (const rain of [false, true])
+          for (const level of [0.05, 0.5, 1]) {
+            const all = Math.fround(toneOf(exposure, { night, rain }, level));
+            const strength = Math.floor(all / 16);
+            const rest = all - strength * 16;
+            const mood = Math.floor(rest / 4);
+            expect(strength).toBe(Math.round(level * 100));
+            expect([mood % 2 > 0.5, mood > 1.5]).toEqual([night, rain]);
+            expect(rest - mood * 4).toBeCloseTo(exposure, 3);
+          }
+  });
+
+  it('wyłączony suwak podaje samą ekspozycję, czyli dawny obraz', () => {
+    expect(toneOf(1.12, { night: true, rain: true }, 0)).toBe(1.12);
   });
 });
