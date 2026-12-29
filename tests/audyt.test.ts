@@ -242,12 +242,16 @@ describe('zadania', () => {
     expect(overall([], [])).toBe('ERROR');
   });
   it('pomiar z laptopa musi dotyczyć tego samego commita', () => {
-    const data = (commit: string, status = 'PASS'): ReportData =>
+    // nazwy prób i lista zmian jak w prawdziwym raporcie: audyt wkłada do kopii swoje narzędzia
+    const data = (commit: string, status = 'PASS', changed = ['M tools/dev/auto.ts', '?? scenariusze/x.json']) =>
       ({
-        code: { git: { commit, changed: [] } },
-        cases: [{ id: 'karta: suchy dzień', status }],
+        code: { git: { commit, changed } },
+        cases: ['suchy dzień, 4 auta', 'nocna ulewa, próbnie 22 auta'].map((id) => ({ id: `płynność: ${id}`, status })),
       }) as unknown as ReportData;
-    expect(laptopResult(data(SHA), SHA).cases).toHaveLength(1);
+    expect(laptopResult(data(SHA), SHA).cases).toHaveLength(2);
+    expect(laptopResult(data(SHA, 'PASS', [' M src/sim/race.ts']), SHA).why).toContain('zmienione pliki');
+    const four = data(SHA);
+    expect(laptopResult({ ...four, cases: four.cases.slice(0, 1) }, SHA).why).toContain('22');
     expect(laptopResult(data(OTHER), SHA).why).toContain('innego commita');
     expect(laptopResult(data(SHA, 'SKIP'), SHA).cases).toHaveLength(0);
     expect(laptopResult(null, SHA).cases).toHaveLength(0);
@@ -292,7 +296,13 @@ describe('arkusz i raport', () => {
           srodowisko: {},
           actions: { url: '', notes: [] },
         },
-        ...{ wzorce: { gotowe: 0, brakujace: 60, niezgodne: [] }, etapy: { zadania: 3 }, obrazy: [], ruch: [] },
+        ...{
+          wzorce: { gotowe: 0, brakujace: 60, niezgodne: [] },
+          etapy: { zadania: 3 },
+          przebiegi: [],
+          obrazy: [],
+          ruch: [],
+        },
         zadania: [
           {
             ...{ id: 'seria', opis: '', wynik: 'FAIL', zrodlo: 'wykonane', sekundy: 3, uwagi: 'krotki #3' },

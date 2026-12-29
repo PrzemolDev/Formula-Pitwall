@@ -821,10 +821,12 @@ async function main(): Promise<number> {
     throw new Wrong(`Nie ma polecenia „${name}”.\n\n${help()}`);
   const out = args.values.has('out') ? underRoot(args.values.get('out')!) : REPORTS;
   mkdirSync(out, { recursive: true });
+  // folder raportów nic nie mówi o próbie, a bywa ścieżką z nazwą użytkownika
+  const said = process.argv.slice(2).filter((w, i, all) => !/^--out(=|$)/.test(w) && all[i - 1] !== '--out');
   const report = new Report(
     name === 'scenariusz' || name === 'seria' ? [name, ...args.words.slice(1, 2)].join('-') : name,
     out,
-    `${self} ${process.argv.slice(2).join(' ')}`,
+    `${self} ${said.join(' ')}`,
   );
   // zapis sprzed przebiegu: plik zmieniony w trakcie testów nie może uchodzić za sprawdzony
   const files = PACKAGED ? {} : prints();

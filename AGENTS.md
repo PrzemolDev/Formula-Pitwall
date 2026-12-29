@@ -63,13 +63,14 @@ Pełny opis jest w `docs/ARCHITEKTURA.md`. Najważniejsze reguły:
 
 Najpierw `npm ci` (Node.js 22.12 lub nowszy). Szczegóły są w `docs/TESTY-AUTOMATYCZNE.md`.
 
-| Kiedy                    | Polecenie                             |
-| ------------------------ | ------------------------------------- |
-| w trakcie pracy          | `npx vitest run tests/<plik>.test.ts` |
-| po małej poprawce        | `npm run test-quick`                  |
-| po skończonej funkcji    | `npm run test-standard`               |
-| przed zamknięciem wersji | `npm run test-full`                   |
-| przed wysłaniem          | `npm run format` i `npm run skan`     |
+| Kiedy                                       | Polecenie                             |
+| ------------------------------------------- | ------------------------------------- |
+| w trakcie pracy                             | `npx vitest run tests/<plik>.test.ts` |
+| po małej poprawce                           | `npm run test-quick`                  |
+| po skończonej funkcji                       | `npm run test-standard`               |
+| przed zamknięciem wersji                    | `npm run test-full`                   |
+| końcowa weryfikacja commita w osobnym wątku | `npm run audit -- --sha … --baza …`   |
+| przed wysłaniem                             | `npm run format` i `npm run skan`     |
 
 - Po małej zmianie uruchamiaj tylko testy zmienionych części, a komplet raz, na końcu etapu.
 - Nową mechanikę dodawaj razem z testem albo scenariuszem. Test wyścigu musi mieć stałe ziarno.

@@ -115,7 +115,7 @@ Co się dzieje po kolei:
 4. Zadania idą naraz jako osobne procesy z własnymi folderami. Awaria jednego nie zatrzymuje innych. Pomiar karty graficznej idzie sam na końcu. Liczbę zadań naraz ograniczają rdzenie (`--rownolegle`) i wolna pamięć bez jednego gigabajta (`--pamiec-gb`).
 5. Raport `raporty/audyt-<sha>-…/audyt.md`, ten sam wynik w `audyt.json` i arkusz miniatur `arkusz.html` z obrazami `arkusz-*.png`.
 
-Przerwany audyt dokończysz tym samym poleceniem. Gotowe zadanie jest użyte ponownie tylko wtedy, gdy zgadza się commit, narzędzia, scenariusze, Node, przeglądarka i renderer, a jego obrazy mają te same skróty. `--od-zera` liczy wszystko od nowa. `--zadania monza/noc-ulewa` powtarza jedno.
+Przerwany audyt dokończysz tym samym poleceniem. Czasy wszystkich przebiegów zostają w `przebiegi.json` i w raporcie. Gotowe zadanie jest użyte ponownie tylko wtedy, gdy zgadza się commit, narzędzia, scenariusze, Node, przeglądarka i renderer, a jego obrazy mają te same skróty. `--od-zera` liczy wszystko od nowa. `--zadania monza/noc-ulewa` powtarza jedno.
 
 ### Wzorce i porównanie z odniesieniem
 
@@ -150,7 +150,7 @@ Wynik Actions zastępuje zadanie tylko dla przebiegu `push` albo ręcznego z dok
 
 ### Karta graficzna
 
-`npm run auto -- karta` na laptopie dla tego samego commita, a potem `npm run audit -- … --laptop <raport.json>`. Raport z innego commita jest odrzucany. Podczas pomiaru nic innego nie może rysować na tym laptopie.
+Na laptopie `npm run audit -- --sha <ten sam SHA> --zadania karta`, około 80 sekund. Potem w chmurze to samo polecenie co wcześniej z dopiskiem `--laptop <raport.json>`, gdzie plik pochodzi z folderu `zadania/karta`. Raport z innego commita albo ze zmienionymi źródłami gry jest odrzucany. Podczas pomiaru nic innego nie może rysować na tym laptopie.
 
 ## Zgłoszenie błędu z gry (F8)
 

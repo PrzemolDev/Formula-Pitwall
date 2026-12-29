@@ -216,7 +216,7 @@ export function allTasks(): Task[] {
     part('typy', 'kontrola typów', 1, 8, { bench: 'badana' }),
     ...Array.from({ length: SHARDS }, (_, i) =>
       part(`testy-${i + 1}`, `testy kodu, część ${i + 1} z ${SHARDS}`, 2, 90, {
-        ...{ bench: 'badana', memory: 1, args: ['test-full', '--czesc', 'testy', '--shard', `${i + 1}/${SHARDS}`] },
+        ...{ bench: 'badana', memory: 0.7, args: ['test-full', '--czesc', 'testy', '--shard', `${i + 1}/${SHARDS}`] },
       }),
     ),
     part('scenariusze', 'wszystkie scenariusze i ich powtórka', 3, 45, { memory: 1 }),
@@ -387,10 +387,13 @@ export function laptopResult(data: ReportData | null, sha: string): { cases: rea
   if (!data) return { cases: [], why: 'nie da się odczytać raportu' };
   const measured = data.code.git?.commit;
   if (measured !== sha) return { cases: [], why: `raport dotyczy innego commita: ${measured ?? 'nieznany'}` };
-  if (data.code.git?.changed.length) return { cases: [], why: 'źródła na laptopie miały zmienione pliki' };
-  const cases = data.cases.filter((c) => /^karta/.test(c.id));
-  if (!cases.length || cases.some((c) => c.status === 'SKIP'))
-    return { cases: [], why: 'w raporcie nie ma pomiaru karty' };
+  // audyt sam kładzie do kopii swoje narzędzia i scenariusze, a gra na karcie ma pochodzić z czystego commita
+  const own = /^\s*\S+\s+"?(tools\/dev|scenariusze)\//;
+  if (data.code.git?.changed.some((f) => !own.test(f)))
+    return { cases: [], why: 'źródła gry na laptopie miały zmienione pliki' };
+  const cases = data.cases.filter((c) => /^(karta|płynność)/.test(c.id));
+  if (cases.some((c) => c.status === 'SKIP') || ![/, 4 auta/, /22 auta/].every((r) => cases.some((c) => r.test(c.id))))
+    return { cases: [], why: 'w raporcie nie ma pomiaru karty z 4 i 22 autami' };
   return { cases, why: '' };
 }
 
@@ -650,12 +653,8 @@ async function main(): Promise<number> {
   const outcomes = all.map((t) => results.get(t.id)!);
   // wybrane zadania to nigdy nie jest cały audyt, więc nawet same dobre wyniki dają NIEPEŁNY
   const whole = (v: Overall): Overall => (v === 'PASS' && values.has('zadania') ? 'NIEPEŁNY' : v);
-  const cloud = whole(
-    overall(
-      outcomes.filter((o) => o.task.id !== 'karta'),
-      states,
-    ),
-  );
+  const online = outcomes.filter((o) => o.task.id !== 'karta');
+  const cloud = online.length ? whole(overall(online, states)) : 'NIEPEŁNY';
   const full = whole(overall(outcomes, states));
   const pending = tiles.filter((t) => t.state === 'zmiana do oceny');
   if (pending.length && !existsSync(join(out, 'ocena.json')))
@@ -665,6 +664,16 @@ async function main(): Promise<number> {
     );
   const pull = values.has('pr') ? askPull(values.get('pr')!) : null;
   const total = +((performance.now() - began) / 1000).toFixed(1);
+  // wznowienie pisze nowy raport, więc czasy poprzednich przebiegów zostają tu
+  const count = (from: Source): number => outcomes.filter((o) => o.source === from).length;
+  const runs = [
+    ...(fresh ? [] : (readJson<Run[]>(join(out, 'przebiegi.json')) ?? [])),
+    ...[{ kiedy: new Date().toISOString(), sekundy: total, wynik: full, etapy: { ...stages } }].map((r) => ({
+      ...{ ...r, wykonane: count('wykonane'), actions: count('Actions'), wznowione: count('wznowione') },
+      pominiete: count('brak'),
+    })),
+  ];
+  writeFileSync(join(out, 'przebiegi.json'), JSON.stringify(runs, null, 1));
   const command = (extra: string): string =>
     `npm run audit -- --sha ${sha}${baseSha ? ` --baza ${baseSha}` : ''}${extra}`;
   const data = {
@@ -688,6 +697,7 @@ async function main(): Promise<number> {
     wzorce: { gotowe: found.ready.length, brakujace: found.missing.length, niezgodne: found.unfit },
     actions: ci,
     etapy: stages,
+    przebiegi: runs,
     rozklad: usage,
     zadania: outcomes.map((o) => ({
       ...{ id: o.task.id, opis: o.task.about, wynik: o.status, zrodlo: o.source, sekundy: +o.seconds.toFixed(1) },
@@ -711,6 +721,16 @@ async function main(): Promise<number> {
   return { PASS: 0, FAIL: 1, ERROR: 2, NIEPEŁNY: 3 }[full];
 }
 
+type Run = {
+  readonly kiedy: string;
+  readonly sekundy: number;
+  readonly wynik: string;
+  readonly etapy: Readonly<Record<string, number>>;
+  readonly wykonane: number;
+  readonly actions: number;
+  readonly wznowione: number;
+  readonly pominiete: number;
+};
 type Data = {
   readonly wynik: string;
   readonly czescChmurowa: string;
@@ -725,6 +745,7 @@ type Data = {
   readonly wzorce: { gotowe: number; brakujace: number; niezgodne: Stock['unfit'] };
   readonly actions: { url: string; notes: readonly string[] };
   readonly etapy: Readonly<Record<string, number>>;
+  readonly przebiegi: readonly Run[];
   readonly zadania: ReadonlyArray<{
     id: string;
     opis: string;
@@ -807,6 +828,16 @@ export function markdown(d: Data, images: readonly string[], command: (extra: st
     '',
     `Najdłuższy etap: ${longest ? `${longest[0]}, ${secs(longest[1])}` : 'brak'}.${slow ? ` Najdłuższe zadanie: ${slow.id}, ${secs(slow.sekundy)}.` : ''} Obejrzenie arkusza i ocena to osobny czas, którego narzędzie nie mierzy.`,
     '',
+    ...(d.przebiegi.length > 1
+      ? [
+          '| Przebieg | Wynik | Czas | Wykonane | Actions | Wznowione |',
+          '| --- | --- | --- | --- | --- | --- |',
+          ...d.przebiegi.map(
+            (r) => `| ${r.kiedy} | ${r.wynik} | ${secs(r.sekundy)} | ${r.wykonane} | ${r.actions} | ${r.wznowione} |`,
+          ),
+          '',
+        ]
+      : []),
     '## Zadania',
     '',
     '| Zadanie | Zakres | Wynik | Skąd wynik | Czas | Uwagi |',
