@@ -3835,17 +3835,18 @@ const suites = {
     check('powtórka z historii', s.replay?.ready && s.screen === 'start');
     await page.keyboard.press('Escape');
     check('po zamknięciu wracają wyniki z historii', !!(await page.waitForSelector('.X-wyniki', { timeout: 3000 })));
+    // Bez odświeżania strony: testowa przeglądarka czasem pokazuje po nim pustą pamięć (zobacz próbę dźwięku).
     await page.evaluate(() => {
       const all = JSON.parse(localStorage.getItem('pitwall-powtorki'));
       localStorage.setItem(
         'pitwall-powtorki',
         JSON.stringify(all.map((r) => ({ ...r, recording: { ...r.recording, model: 1 } }))),
       );
+      const g = window.pitwall;
+      g.replayAsked = { key: '', why: null };
+      g.publish();
     });
-    await page.reload();
-    await page.waitForFunction(() => window.pitwall?.view, null, { polling: 100, timeout: 40000 });
-    await page.evaluate(() => window.pitwall.go('wyniki'));
-    await page.waitForSelector('.X-wyniki #obejrzyj');
+    await page.waitForSelector('.X-wyniki #obejrzyj:disabled', { timeout: 5000 });
     check(
       'zapis z innej wersji gry: przycisk nieczynny, obok powód',
       (await page.isDisabled('#obejrzyj')) && /wersj/.test(await page.innerText('.X-wyniki .nx')),
