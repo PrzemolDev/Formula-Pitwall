@@ -76,9 +76,9 @@ export const TRIALS: readonly Trial[] = [
     config: race([
       entry('fer', 0, 4),
       entry('prz', 3, 0),
-      entry('lem', 48, 5, { rival: stop(TRIAL_LAP, 'H') }),
-      entry('var', 54, 7),
-      entry('sor', 64, 3),
+      entry('lem', 49, 5, { rival: stop(TRIAL_LAP, 'H') }),
+      entry('var', 55, 7),
+      entry('sor', 65, 3),
     ]),
   },
   {

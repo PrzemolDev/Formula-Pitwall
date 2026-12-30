@@ -823,5 +823,305 @@
     "who": "driver",
     "text": "Zostawiam mu środek. Skontruję na wyjściu.",
     "seconds": 2.79
+  },
+  "sc-dojazd-1": {
+    "who": "engineer",
+    "text": "Dojeżdżasz do grupy. Uważaj na hamowanie.",
+    "seconds": 2.5
+  },
+  "sc-dojazd-2": {
+    "who": "engineer",
+    "text": "Kolejka jest tuż przed tobą. Hamuj wcześniej.",
+    "seconds": 2.34
+  },
+  "sc-kolejka": {
+    "who": "engineer",
+    "text": "Jesteś w kolejce. Trzymaj odstęp.",
+    "seconds": 2.0
+  },
+  "sc-zebrana": {
+    "who": "engineer",
+    "text": "Cała stawka jest już razem. Nikogo nie wyprzedzaj.",
+    "seconds": 2.95
+  },
+  "sc-prowadzisz": {
+    "who": "engineer",
+    "text": "Prowadzisz za Safety Carem. Trzymaj jego tempo.",
+    "seconds": 2.93
+  },
+  "sc-zostaje": {
+    "who": "engineer",
+    "text": "Kolejny wypadek. Safety Car zostaje na torze.",
+    "seconds": 2.29
+  },
+  "k-sc-widze": {
+    "who": "driver",
+    "text": "Widzę kolejkę. Zwalniam.",
+    "seconds": 1.49
+  },
+  "k-sc-odstep": {
+    "who": "driver",
+    "text": "Trzymam odstęp.",
+    "seconds": 0.94
+  },
+  "k-sc-przyjal": {
+    "who": "driver",
+    "text": "Zrozumiałem, zwalniam.",
+    "seconds": 1.25
+  },
+  "k-sc-mam": {
+    "who": "driver",
+    "text": "Mam Safety Car przed sobą. Jadę za nim.",
+    "seconds": 2.5
+  },
+  "zimne-1": {
+    "who": "engineer",
+    "text": "Opony stygną. Dogrzej je na prostej.",
+    "seconds": 1.97
+  },
+  "zimne-2": {
+    "who": "engineer",
+    "text": "Opony są już za chłodne. Popracuj nad nimi.",
+    "seconds": 2.44
+  },
+  "zimne-miejsce": {
+    "who": "engineer",
+    "text": "Zrób sobie trochę miejsca i dogrzej opony.",
+    "seconds": 2.07
+  },
+  "zimne-restart": {
+    "who": "engineer",
+    "text": "Opony są jeszcze chłodne. Pierwsze hamowanie zacznij wcześniej.",
+    "seconds": 3.54
+  },
+  "cieple": {
+    "who": "engineer",
+    "text": "Opony wracają do temperatury. Tak trzymaj.",
+    "seconds": 2.51
+  },
+  "k-grzeje-1": {
+    "who": "driver",
+    "text": "Mam miejsce. Grzeję opony.",
+    "seconds": 1.45
+  },
+  "k-grzeje-2": {
+    "who": "driver",
+    "text": "Opony są chłodne. Popracuję nad nimi.",
+    "seconds": 2.41
+  },
+  "k-miejsce": {
+    "who": "driver",
+    "text": "Odpuszczam trochę. Robię sobie miejsce.",
+    "seconds": 2.46
+  },
+  "k-ciasno": {
+    "who": "driver",
+    "text": "Za ciasno na grzanie. Jadę prosto.",
+    "seconds": 2.16
+  },
+  "k-chlodne": {
+    "who": "driver",
+    "text": "Słabo trzymają. Będę uważał.",
+    "seconds": 1.96
+  },
+  "sc-zjezdza-2": {
+    "who": "engineer",
+    "text": "Na końcu okrążenia zjeżdża Safety Car. Bądź gotowy.",
+    "seconds": 3.29
+  },
+  "sc-czeka": {
+    "who": "engineer",
+    "text": "Lider jeszcze czeka. Pilnuj odstępu.",
+    "seconds": 2.26
+  },
+  "sc-rusza": {
+    "who": "engineer",
+    "text": "Lider ruszył! Trzymaj się go!",
+    "seconds": 1.64
+  },
+  "sc-lider-2": {
+    "who": "engineer",
+    "text": "Safety Car zaraz zjedzie. Teraz ty dyktujesz tempo.",
+    "seconds": 2.84
+  },
+  "sc-twoj-ruch": {
+    "who": "engineer",
+    "text": "Safety Car jest w alei. Wybierz swój moment.",
+    "seconds": 2.49
+  },
+  "linia": {
+    "who": "engineer",
+    "text": "Linia za tobą. Możesz wyprzedzać.",
+    "seconds": 1.89
+  },
+  "zielona-2": {
+    "who": "engineer",
+    "text": "Jest zielona! Walczymy dalej!",
+    "seconds": 1.51
+  },
+  "k-gotowy": {
+    "who": "driver",
+    "text": "Jestem gotowy.",
+    "seconds": 0.8
+  },
+  "k-prostuje": {
+    "who": "driver",
+    "text": "Kończę grzanie. Szykuję się do startu.",
+    "seconds": 2.45
+  },
+  "k-czekam": {
+    "who": "driver",
+    "text": "Czekam na jego ruch.",
+    "seconds": 1.01
+  },
+  "k-ruszam": {
+    "who": "driver",
+    "text": "Ruszam!",
+    "seconds": 0.53
+  },
+  "k-jedziemy": {
+    "who": "driver",
+    "text": "Dobra, jedziemy!",
+    "seconds": 0.93
+  },
+  "vsc-2": {
+    "who": "engineer",
+    "text": "Wirtualna neutralizacja. Trzymaj narzucone tempo.",
+    "seconds": 2.71
+  },
+  "vsc-odstepy": {
+    "who": "engineer",
+    "text": "Wszyscy jadą tak samo wolno. Odstępy zostają.",
+    "seconds": 2.91
+  },
+  "vsc-koniec-2": {
+    "who": "engineer",
+    "text": "Wirtualna neutralizacja się kończy. Szykuj się.",
+    "seconds": 2.79
+  },
+  "vsc-zielona": {
+    "who": "engineer",
+    "text": "Koniec wirtualnej neutralizacji. Wracamy do tempa.",
+    "seconds": 2.75
+  },
+  "k-vsc-zwalniam": {
+    "who": "driver",
+    "text": "Zwalniam do limitu.",
+    "seconds": 1.06
+  },
+  "k-vsc-gaz": {
+    "who": "driver",
+    "text": "Widzę zielone. Cisnę.",
+    "seconds": 1.35
+  },
+  "sc-postoj-1": {
+    "who": "engineer",
+    "text": "Teraz stracimy mniej czasu w boksach. Proponuję zjazd.",
+    "seconds": 2.92
+  },
+  "sc-postoj-2": {
+    "who": "engineer",
+    "text": "Stawka jedzie wolno. To dobry moment na nowe opony.",
+    "seconds": 2.66
+  },
+  "sc-rywal-zjechal": {
+    "who": "engineer",
+    "text": "Rywal wykorzystał neutralizację i zjechał po opony.",
+    "seconds": 2.75
+  },
+  "plan-wczesniej": {
+    "who": "engineer",
+    "text": "Zmieniamy plan. Zjeżdżamy wcześniej.",
+    "seconds": 2.15
+  },
+  "drugi-postoj": {
+    "who": "engineer",
+    "text": "Czeka nas jeszcze jeden postój. Pilnuj opon.",
+    "seconds": 2.23
+  },
+  "ostatni-postoj": {
+    "who": "engineer",
+    "text": "To był ostatni postój. Te opony jadą do mety.",
+    "seconds": 2.73
+  },
+  "k-dobry-moment": {
+    "who": "driver",
+    "text": "Dobry moment. Zjeżdżam.",
+    "seconds": 1.33
+  },
+  "k-jeszcze-jada": {
+    "who": "driver",
+    "text": "Zostaję. Te opony jeszcze jadą.",
+    "seconds": 2.17
+  },
+  "k-nowy-plan": {
+    "who": "driver",
+    "text": "Jasne, zmieniamy plan.",
+    "seconds": 1.22
+  },
+  "k-jeszcze-jeden": {
+    "who": "driver",
+    "text": "Rozumiem. Jeszcze jeden postój.",
+    "seconds": 2.04
+  },
+  "restart-za": {
+    "who": "engineer",
+    "text": "Po wznowieniu masz go za plecami. Uważaj.",
+    "seconds": 2.32
+  },
+  "restart-przed": {
+    "who": "engineer",
+    "text": "Jesteś blisko niego. Pierwsze hamowanie to twoja szansa.",
+    "seconds": 2.84
+  },
+  "brak-miejsca": {
+    "who": "engineer",
+    "text": "Nie było miejsca. Dobrze, że odpuściłeś.",
+    "seconds": 2.31
+  },
+  "obronione-2": {
+    "who": "engineer",
+    "text": "Utrzymałeś pozycję. Skup się na następnej prostej.",
+    "seconds": 3.11
+  },
+  "k-na-wyjsciu": {
+    "who": "driver",
+    "text": "Zamknął wewnętrzną. Spróbuję na wyjściu.",
+    "seconds": 2.86
+  },
+  "k-stale-tak": {
+    "who": "driver",
+    "text": "Broni tak za każdym razem. Pojadę inaczej.",
+    "seconds": 2.62
+  },
+  "k-nie-zmieszcze": {
+    "who": "driver",
+    "text": "Nie zmieszczę się. Odpuszczam.",
+    "seconds": 1.96
+  },
+  "ulewa-widok": {
+    "who": "engineer",
+    "text": "Słaba widoczność. Zachowaj większy odstęp.",
+    "seconds": 2.71
+  },
+  "ulewa-hamuj": {
+    "who": "engineer",
+    "text": "Dużo wody na torze. Hamuj trochę wcześniej.",
+    "seconds": 2.23
+  },
+  "ulewa-rywal": {
+    "who": "engineer",
+    "text": "Rywal stracił przyczepność w wodzie. Omiń go ostrożnie.",
+    "seconds": 3.28
+  },
+  "k-ledwo-widze": {
+    "who": "driver",
+    "text": "W tej wodzie ledwo widzę auto przede mną.",
+    "seconds": 2.13
+  },
+  "k-slisko": {
+    "who": "driver",
+    "text": "Bardzo ślisko. Muszę uważać z gazem.",
+    "seconds": 2.41
   }
 }

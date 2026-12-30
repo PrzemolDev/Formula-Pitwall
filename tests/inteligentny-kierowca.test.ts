@@ -86,7 +86,8 @@ describe('2. zwód', () => {
 
   it('w wyścigu na jedną strefę przypada najwyżej jeden zwód, a zapis w jego trakcie niczego nie zmienia', () => {
     let feints = 0;
-    for (const seed of [1, 2, 3, 4]) {
+    // zwód jest rzadki, mniej więcej jeden na dwa takie wyścigi: w tych ziarnach występuje na pewno
+    for (const seed of [8, 10, 11, 12]) {
       const c = config({ seed, laps: 5, each: (i) => ({ tempo: i ? 'attack' : 'normal' }) });
       const race = new Race(c);
       const copies: Race[] = [];
@@ -114,8 +115,13 @@ describe('3. presja', () => {
     (race as unknown as { runtime: { driver: { pressure: number } | null }[] }).runtime[i]!.driver!.pressure;
 
   it('rośnie, gdy ktoś długo jedzie blisko, i sama z siebie nie zmienia jazdy', () => {
+    // goniący jest szybszy, ale oszczędza opony, więc siedzi na ogonie i nie próbuje wyprzedzać
     const run = (follower: boolean): { race: Race; most: number } => {
-      const c = config({ laps: 2, drs: 'off', each: () => ({ rival: undefined, tempo: 'normal' }) });
+      const c = config({
+        laps: 2,
+        drs: 'off',
+        each: (i) => ({ rival: undefined, tempo: i ? 'save' : 'normal', pace: i ? 1.012 : 1 }),
+      });
       const race = new Race({ ...c, grid: c.grid.slice(0, follower ? 2 : 1) });
       let most = 0;
       while (race.phase !== 'finished') {
@@ -133,7 +139,7 @@ describe('3. presja', () => {
 
 describe('8. sytuacja w wyścigu', () => {
   const L = 5793;
-  const now = (x: Partial<Situation>): Situation => ({ toFinish: 5 * L, toBox: null, wear: 0.8, ...x });
+  const now = (x: Partial<Situation>): Situation => ({ toFinish: 5 * L, toBox: null, wear: 0.8, heat: 10, ...x });
 
   it('ta sama okazja jest cenniejsza na końcu, a tuż przed zjazdem i na zużytych oponach musi być pewniejsza', () => {
     const at = (x: Partial<Situation>, tempo: Mode = 'normal', chased = false): number =>
