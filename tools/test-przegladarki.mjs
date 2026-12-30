@@ -973,7 +973,7 @@ const suites = {
     const points = async () =>
       JSON.stringify((await season()).rounds.map((r) => r.result?.map((x) => x.points) ?? null));
     const first = await points();
-    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){3}\d+\],null\]$/.test(first) && first.includes('25'), first);
+    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){4}\d+\],null\]$/.test(first) && first.includes('25'), first);
     await g.page.reload();
     await g.page.waitForSelector('#start', { timeout: 90000 });
     check(
@@ -1275,7 +1275,7 @@ const suites = {
     const { page } = g;
     await race(page);
     const slots = async () => (await g.state()).zapis.config.grid.map((c) => c.slot).join();
-    check('domyślny jest ciasny start', (await slots()) === '0,1,2,3', await slots());
+    check('domyślny jest ciasny start', (await slots()) === '0,1,2,3,4', await slots());
     await g.driveTo(900);
     const waiting = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     let pressed = false;
@@ -1378,7 +1378,7 @@ const suites = {
     await page.evaluate(() => window.pitwall.toStartScreen());
     await g.frames(1);
     await race(page, '[data-layout=spread]');
-    check('luźny start daje dawne odstępy', (await slots()) === '0,6,14,21', await slots());
+    check('luźny start daje dawne odstępy', (await slots()) === '0,6,14,21,28', await slots());
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
   },
@@ -1994,7 +1994,7 @@ const suites = {
         const saved = JSON.parse(localStorage.getItem('pitwall-dzwiek'));
         return [saved.profile, saved.talk, radio.mode, sound.mixer.profile.turbo, sound.mixer.voices.size].join();
       });
-      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,4', chosen);
+      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,5', chosen);
       check(`${name}: menu ma siedem suwaków`, (await page.locator('#menu input[type=range]').count()) === 7);
       await g.shot(`radio-menu-${name}`);
       await page.evaluate(() => window.pitwall.toStartScreen());
@@ -2985,7 +2985,7 @@ const suites = {
         await look('start');
         check(
           `${name}: na starcie jest własny grot, a rywale ${phone ? 'dopiero po dotknięciu' : 'od razu'}`,
-          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 3),
+          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 4),
         );
         await g.driveTo(5793 + 1700);
         await look('jazda');
@@ -3002,7 +3002,7 @@ const suites = {
         check(
           `${name}: po dotknięciu widać rywali, strefy, numery i czasy sektorów, a wyścig trwa`,
           (await run('return r.step')) > step + 40 &&
-            (await seen('.rival')) === 3 &&
+            (await seen('.rival')) === 4 &&
             (await seen('.zone')) === 2 &&
             (await seen('.number')) > 0 &&
             /S1 \d+,\d{3}/.test(await text('#mini dl')),
