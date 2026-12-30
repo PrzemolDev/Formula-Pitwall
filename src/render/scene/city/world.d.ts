@@ -19,7 +19,6 @@ export interface City {
     readonly rails: readonly Rail[];
     readonly stands?: readonly CrowdStand[];
     readonly crowd?: THREE.Mesh | null;
-    readonly flags?: THREE.Mesh;
     readonly BG: readonly [Float32Array, Float32Array];
     ground(x: number, z: number): number;
     laneY(x: number, z: number): number;

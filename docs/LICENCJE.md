@@ -1,20 +1,22 @@
 # Źródła i licencje
 
-| Element                                                                      | Źródło                                                                                        | Licencja                                                             |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Nitka Monzy                                                                  | github.com/bacinger/f1-circuits, plik it-1922.geojson                                         | MIT                                                                  |
-| Nitka Monako                                                                 | github.com/bacinger/f1-circuits, sprawdzona z mapą FIA                                        | MIT                                                                  |
-| Nitka Spielbergu                                                             | github.com/bacinger/f1-circuits, plik at-1969.geojson, sprawdzona z mapą FIA                  | MIT                                                                  |
-| Budynki, ulice, woda i zieleń Monako i Spielbergu                            | Overture Maps, © autorzy OpenStreetMap (OpenStreetMap contributors), Overture Maps Foundation | ODbL 1.0                                                             |
-| Wysokości terenu w Monako i Spielbergu                                       | AWS Terrain Tiles, registry.opendata.aws/terrain-tiles                                        | warunki dostawców opisane na tej stronie                             |
-| Kolory podłoża w Monako i Spielbergu                                         | Copernicus Sentinel-2. Contains modified Copernicus Sentinel data 2025/2026                   | wolne użycie z podaniem źródła                                       |
-| Model bolidu                                                                 | „2026 Redbull RB22 3D Model”, autor Tyler_Dave, Sketchfab, wersja przerobiona i bez logo      | CC BY 4.0, opis niżej                                                |
-| Krój Archivo                                                                 | github.com/Omnibus-Type/Archivo, przez pakiet Fontsource                                      | SIL OFL 1.1                                                          |
-| Grafika 3D                                                                   | three.js 0.160                                                                                | MIT                                                                  |
-| Odczyt spakowanego modelu bolidu                                             | meshoptimizer (dekoder dołączony do three.js), Arseny Kapoulkine                              | MIT                                                                  |
-| Interfejs                                                                    | React 19                                                                                      | MIT                                                                  |
-| Połączenie sieciowe serwera                                                  | ws 8.23                                                                                       | MIT                                                                  |
-| Program uruchamiający serwer w paczce dla Windows (nie ma go w repozytorium) | Node.js 22.24.0, oficjalny plik z nodejs.org                                                  | MIT i licencje składników, pełna treść w `program\LICENCJA-NODE.txt` |
+| Element                                                                      | Źródło                                                                                                                                                                 | Licencja                                                               |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Nitka Monzy                                                                  | github.com/bacinger/f1-circuits, plik it-1922.geojson                                                                                                                  | MIT                                                                    |
+| Nitka Monako                                                                 | github.com/bacinger/f1-circuits, sprawdzona z mapą FIA                                                                                                                 | MIT                                                                    |
+| Nitka Spielbergu                                                             | github.com/bacinger/f1-circuits, plik at-1969.geojson, sprawdzona z mapą FIA                                                                                           | MIT                                                                    |
+| Budynki, ulice, woda i zieleń Monzy, Monako i Spielbergu                     | Overture Maps, © autorzy OpenStreetMap (OpenStreetMap contributors), Overture Maps Foundation                                                                          | ODbL 1.0                                                               |
+| Wysokości terenu Monzy (budowanie)                                           | EU-DEM przez AWS Terrain Tiles, registry.opendata.aws/terrain-tiles. Produced using Copernicus data and information funded by the European Union, EU-DEM layers        | wolne użycie z podaniem źródła                                         |
+| Wysokości Monzy (tylko kontrola, plik w `tory/monza/zrodla`)                 | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | licencja Copernicus DEM: wolno przerabiać i przekazywać z tym podpisem |
+| Wysokości terenu w Monako i Spielbergu                                       | AWS Terrain Tiles, registry.opendata.aws/terrain-tiles                                                                                                                 | warunki dostawców opisane na tej stronie                               |
+| Kolory podłoża Monzy, Monako i Spielbergu                                    | Copernicus Sentinel-2. Contains modified Copernicus Sentinel data 2025/2026                                                                                            | wolne użycie z podaniem źródła                                         |
+| Model bolidu                                                                 | „2026 Redbull RB22 3D Model”, autor Tyler_Dave, Sketchfab, wersja przerobiona i bez logo                                                                               | CC BY 4.0, opis niżej                                                  |
+| Krój Archivo                                                                 | github.com/Omnibus-Type/Archivo, przez pakiet Fontsource                                                                                                               | SIL OFL 1.1                                                            |
+| Grafika 3D                                                                   | three.js 0.160                                                                                                                                                         | MIT                                                                    |
+| Odczyt spakowanego modelu bolidu                                             | meshoptimizer (dekoder dołączony do three.js), Arseny Kapoulkine                                                                                                       | MIT                                                                    |
+| Interfejs                                                                    | React 19                                                                                                                                                               | MIT                                                                    |
+| Połączenie sieciowe serwera                                                  | ws 8.23                                                                                                                                                                | MIT                                                                    |
+| Program uruchamiający serwer w paczce dla Windows (nie ma go w repozytorium) | Node.js 22.24.0, oficjalny plik z nodejs.org                                                                                                                           | MIT i licencje składników, pełna treść w `program\LICENCJA-NODE.txt`   |
 
 ## Nagrania dźwięku
 
@@ -56,7 +58,18 @@ Obrazki, które gracz sam wgra na bolid, trafiają do pozostałych osób w pokoj
 
 Budynki i ulice pochodzą z bazy na licencji ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Przerobione dane leżą w `src/render/scene/city/monaco.data.js` i udostępniam je na tej samej licencji. Kto przekazuje grę dalej, musi zachować podpis i umożliwić dostęp do tego pliku. Podpis jest też w menu pod wyborem Monako.
 
-Tak samo jest z danymi Spielbergu w `src/render/scene/city/spielberg.data.js`.
+Tak samo jest z danymi Spielbergu w `src/render/scene/city/spielberg.data.js`, Monzy w `src/render/scene/city/monza.data.js` i ścianami domów w `src/render/scene/city/houses.data.js`.
+
+## Dane Monzy
+
+Wycinki danych, z których powstaje otoczenie Monzy, leżą w `tory/monza/zrodla`. Plik `spis.json` podaje dla każdego z nich źródło, datę pobrania, licencję i sumę kontrolną. Każde źródło wolno przerabiać i przekazywać dalej:
+
+- budynki, drogi, woda, zieleń i zagospodarowanie: Overture Maps 2026-12-16.0, © OpenStreetMap contributors, ODbL 1.0. Wycinki i przerobione dane udostępniam na tej samej licencji,
+- wysokości do budowania: EU-DEM z AWS Terrain Tiles,
+- wysokości do kontroli: Copernicus DEM GLO-30. Podmioty odpowiedzialne za program Copernicus nie ponoszą odpowiedzialności za żadne użycie tych danych,
+- kolory: Sentinel-2, scena z 31 lipca 2026. Contains modified Copernicus Sentinel data 2026.
+
+Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry.
 
 Map FIA użyłem tylko do sprawdzenia kształtu oraz odczytania metrów stref DRS, sektorów, paneli i posterunków. Są chronione prawem autorskim i nie ma ich w grze.
 
@@ -67,9 +80,9 @@ Kształt porównałem z niezależnym pomiarem z bazy TUMFTM racetrack-database (
 ## Świadome uproszczenia
 
 - Jezdnia ma w grze 13,2 m szerokości, prawdziwa średnio około 9,4 m. Dzięki temu bolidy są czytelne z góry.
-- Monza jest płaska, a położenie granic sektorów jest przybliżone (1960 m i 3900 m).
+- Położenie granic sektorów Monzy jest przybliżone (1960 m i 3900 m). Wysokości pochodzą z siatki satelitarnej co około 30 m: widać ogólny spadek terenu, a garbów na jezdni w niej nie ma. Nie wpływają na jazdę.
 - Zakręty między punktami źródła są wygładzone, więc promienie szykan są zbliżone, a nie zmierzone.
-- Trybuny, żwir, bariery, drzewa i boksy są dekoracją, nie odwzorowaniem obiektu.
+- Trybuny i budynki Monzy stoją według mapy, ale trybuny są odsunięte za bandę, bo jezdnia w grze jest szersza. Listę przesunięć ma `tory/monza/raport.json`. Żwir i asfalt poboczy odczytano ze zdjęcia o dokładności 10 m, a drzewa stoją w prawdziwych lasach, lecz w przypadkowych miejscach. Bandy, budynek boksów, przekrój starego owalu, kładki i zjazdy pod tor są uproszczone.
 - Osiągi aut dobrałem pod rozgrywkę. Dla porównania: Brembo podaje dla pierwszej szykany hamowanie z około 337 km/h do 89 km/h, w grze jest to 333 km/h i 76 km/h.
 
 - W Monako jezdnia ma w całym okrążeniu 10 m szerokości, a prawdziwa zmienia się i bywa węższa. Bariery, tarki i trybuny są przybliżone, a wygląd znanych budynków uproszczony.

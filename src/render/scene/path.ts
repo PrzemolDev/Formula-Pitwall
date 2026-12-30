@@ -91,6 +91,8 @@ interface SceneConfig {
   /** Wjazd i wyjazd z alei serwisowej. */
   readonly pitIn: number;
   readonly pitOut: number;
+  /** Strona alei na torze stałym: 1 po prawej, -1 po lewej. */
+  readonly pitSide?: 1 | -1;
   readonly corners: ReadonlyArray<readonly [string, number]>;
   /** Obiekty, których nie mogą zasłonić drzewa ani budynki: metry od linii startu, strona i promień wolnego miejsca. */
   readonly clear: ReadonlyArray<readonly [number, 1 | -1, number]>;
@@ -133,7 +135,7 @@ const SPIELBERG_STANDS: SceneConfig['stands'] = [
 ];
 
 const SETTINGS: Readonly<
-  Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'stands'>>
+  Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'stands'>>
 > = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: false, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
