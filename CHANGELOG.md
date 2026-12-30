@@ -9,12 +9,16 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
 - Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
 - Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.
+- W suchy dzień po torze suną łagodne cienie chmur, a w niskich ujęciach widać niebo, przymglenie w oddali i lekkie drganie gorącego powietrza nad jezdnią. Zwykły widok wyścigu zostaje czysty.
+- W tunelu w Monako obraz lekko się rozjaśnia, a po wyjeździe światło dzienne przez chwilę razi.
+- Nocą pod reflektorami widać delikatne smugi światła, w ulewie mocniejsze.
 - Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
 - Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 
 ### Zmienione
 
+- Blask reflektora nie zasłania już bolidów, gdy lampa wypada na jezdni przy oglądanym aucie. Odbicia lamp na mokrej nawrotce w Monako są słabsze i nie zlewają się w białą plamę.
 - Stary owal na Monzy leży na ziemi i ma pochylone łuki, a nad tor przechodzi tylko raz, jako wiadukt z podporami. Wcześniej jego koniec wisiał w powietrzu.
 - Na Monzy trzy budki sędziów stały na skraju alei serwisowej, a jedna w schodach kładki. Mają nowe miejsca.
 - Dane toru wczytują się dopiero po jego wybraniu.
