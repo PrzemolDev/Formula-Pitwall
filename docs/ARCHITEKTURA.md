@@ -243,7 +243,9 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - Niskie ujęcia (`lowShot` w `mirror.ts`) mają dwa dodatki, których zwykła kamera nie włącza: drganie gorącego powietrza w `motion-blur.ts` (sucho i w dzień, omija auta, tablice i ekrany) oraz próbę odbić w kałużach w `mirror.ts`. Odbicia są domyślnie wyłączone: druga kamera kosztuje 28–39 poleceń rysowania, a widać z niej głównie ciemne spody aut. Zostają tańsze smugi lamp i czerwonych świateł w mokrym asfalcie.
 - Wschód i zachód słońca są tylko pokazem do prób: adres gry z dopiskiem `?obraz&swiatlo=wschod` albo `zachod`. W wyścigu ich nie ma, bo pora dnia należy do symulacji, a ta zna dzień i noc.
 - `src/render/effects.ts` trzyma siłę dodatków graficznych od 0 do 1. Zero daje obraz sprzed dodatku i pomija jego koszt. Suwaki pokazują się tylko z dopiskiem `?obraz` w adresie gry.
-- `src/render/fluency.ts` obniża ostrość i rozmycie, gdy klatki są za wolne, i przywraca je po stopniu, gdy obraz jest płynny.
+- `src/render/graphics.ts` to profile grafiki: czyste dane, bez three.js. Profil Wysoka rysuje dokładnie to, co wzorce obrazu, więc jego zmiana wymaga ich obejrzenia. Zmiana cieni albo otoczenia buduje tor od nowa, reszta działa od następnej klatki. Nowa ozdoba dostaje tu swój stopień, a rzecz potrzebna w wyścigu (flaga, tablica, światło, pogoda) nigdy.
+- `src/render/fluency.ts` obniża jakość, gdy klatki są za wolne: najpierw ozdoby, potem rozmycie, na końcu ostrość. Gdy obraz jest płynny, przywraca wszystko po stopniu.
+- `src/app/checkup.ts` to test komputera: przebieg i ocena bez rysowania. Klatki rysuje `Game.measureScene` z osobnego wyścigu o stałym ziarnie, schowanego za menu, i czeka na kartę po każdej klatce. Po teście tor znika, a wybór gracza wraca.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
 
 ## HUD wyścigu
@@ -268,7 +270,7 @@ Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside
 | `race`  | 27 159   | zwykła jazda i zdjęcia bolidu w menu                                                    |
 | `close` | 66 531   | bolid oglądanego gracza dłuższy niż 520 pikseli, wraca do wyścigowej poniżej 450, garaż |
 
-Wersja `close` doczytuje się w tle i ma ją naraz tylko jedno auto, bo jej malowanie zajmuje na karcie ponad 20 MB. Na niskiej jakości nie powstaje. Felgę ze szprychami składa `rim.ts` z opony wersji wyścigowej; te same koła trzymają mechanicy, gdy kamera pokazuje postój. Przy szybkim obrocie szprych się nie rysuje, bo obraz felgi jest już rozmyty.
+Wersja `close` doczytuje się w tle i ma ją naraz tylko jedno auto, bo jej malowanie zajmuje na karcie ponad 20 MB. W profilu bez dokładnego bolidu nie powstaje. Felgę ze szprychami składa `rim.ts` z opony wersji wyścigowej; te same koła trzymają mechanicy, gdy kamera pokazuje postój. Przy szybkim obrocie szprych się nie rysuje, bo obraz felgi jest już rozmyty.
 
 Wygląd to zwykłe dane (`src/look/look.ts`), zapisywane w przeglądarce i wysyłane innym graczom. Te same reguły sprawdza serwer: obrazek musi być plikiem PNG do 512 pikseli i około 36 kB, zapisanym w danych. Adresy z internetu są odrzucane. Wygląd nie wchodzi do symulacji ani do sumy stanu.
 

@@ -37,6 +37,8 @@ export interface CrowdFrame {
   readonly calm: boolean;
   /** Piksele na radian: z nich wynika, ile miejsca na ekranie zajmuje człowiek. */
   readonly pixels: number;
+  /** Część zwykłej odległości, z której widać ruchomych kibiców; 0 zostawia samą malowaną widownię. */
+  readonly part: number;
   readonly eye: THREE.Vector3;
 }
 
@@ -277,7 +279,7 @@ export class Crowd {
   }
 
   update(frame: CrowdFrame): void {
-    const on = FX.crowd.value;
+    const on = FX.crowd.value * frame.part;
     const u = this.uniforms;
     // z tak daleka człowiek ma już tylko kilka pikseli i wystarcza malowana widownia
     const reach = (frame.pixels / SHOWN) * on;
@@ -361,6 +363,18 @@ function cover(path: ScenePath, raise: number): THREE.Mesh<THREE.BufferGeometry,
   return new THREE.Mesh(g, m);
 }
 
+/** Barwy strojów powtarzają się u tysięcy osób, więc każda liczy się raz. */
+const bytes = new Map<string, readonly number[]>();
+function bytesOf(colour: string): readonly number[] {
+  let found = bytes.get(colour);
+  if (!found) {
+    // kolory liczą się w świetle liniowym, a zapisane jako pierwiastek nie tracą odcieni w cieniach
+    const { r, g, b } = new THREE.Color(colour);
+    bytes.set(colour, (found = [r, g, b].map((v) => Math.round(Math.sqrt(v) * 255))));
+  }
+  return found;
+}
+
 /** Dane osób dla karty: miejsce i kierunek, cechy oraz cztery barwy po cztery bajty. */
 function instances(fans: readonly Fan[], flags = false): Record<string, THREE.InstancedBufferAttribute> {
   const n = fans.length;
@@ -371,14 +385,8 @@ function instances(fans: readonly Fan[], flags = false): Record<string, THREE.In
     iHat: new Uint8Array(n * 4),
     iSkin: new Uint8Array(n * 4),
   };
-  const c = new THREE.Color();
   const put = (to: Uint8Array, i: number, colour: string, extra: number): void => {
-    // kolory liczą się w świetle liniowym, a zapisane jako pierwiastek nie tracą odcieni w cieniach
-    c.set(colour);
-    to.set(
-      [c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(v) * 255)),
-      i * 4,
-    );
+    to.set(bytesOf(colour), i * 4);
     to[i * 4 + 3] = extra * 255;
   };
   fans.forEach((f, i) => {

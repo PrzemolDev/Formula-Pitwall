@@ -665,7 +665,20 @@ const suites = {
 
         // ---- ustawienia: zapis, działanie i zmiana klawisza
         await tab(page, 'ustawienia');
+        // jeden szczegół grafiki tworzy profil własny, a gotowy profil wraca bez śladu po nim
+        await page.click('.grafika summary');
+        await page.selectOption('#g-crowd', '1');
+        const own = await page.evaluate(() => {
+          const { quality, graphics } = window.pitwall.getSnapshot();
+          return { quality, crowd: graphics.crowd, shadows: graphics.shadows };
+        });
         await page.selectOption('#gq', 'medium');
+        const ready = await page.evaluate(() => window.pitwall.getSnapshot().graphics);
+        check(
+          `${name}: szczegół grafiki tworzy własny profil, a gotowy zostaje bez zmian`,
+          own.quality === 'own' && own.crowd === 1 && ready.shadows === 1 && ready.scale === 100,
+          JSON.stringify({ own, ready }),
+        );
         await page.focus('#sk');
         for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
         await press('#rm');
@@ -1764,8 +1777,9 @@ const suites = {
     const saving = await g.page.evaluate(() => {
       const p = window.pitwall;
       const { view } = p;
-      const now = () => `${view.fluency.blur ? 'rozmycie' : 'bez rozmycia'}, skala ${view.fluency.scale.toFixed(2)}`;
-      view.setQuality('medium');
+      const now = () =>
+        `${view.fluency.decor ? 'ozdoby' : 'bez ozdób'}, ${view.fluency.blur ? 'rozmycie' : 'bez rozmycia'}, skala ${view.fluency.scale.toFixed(2)}`;
+      p.setQuality('medium');
       view.fluency.reset();
       view.streak = 1;
       p.frames = [];
@@ -1773,12 +1787,24 @@ const suites = {
         for (let k = 0; k < n; k++) p.measure(ms);
         return now();
       };
-      return [feed(900, 4), feed(7, 400), feed(30, 130), feed(30, 130), feed(7, 900), feed(7, 900)];
+      return [
+        ...[feed(900, 4), feed(7, 400), feed(30, 130), feed(30, 130), feed(30, 130)],
+        ...[feed(7, 900), feed(7, 900), feed(7, 900)],
+      ];
     });
     check(
-      'długie klatki przy wczytywaniu nie pogarszają obrazu, brak płynności najpierw wyłącza rozmycie, a potem wszystko wraca',
+      'długie klatki przy wczytywaniu nie pogarszają obrazu, brak płynności najpierw zabiera ozdoby, potem rozmycie, a na końcu ostrość, i wszystko wraca',
       saving.join(' / ') ===
-        'rozmycie, skala 1.00 / rozmycie, skala 1.00 / bez rozmycia, skala 1.00 / bez rozmycia, skala 0.82 / bez rozmycia, skala 1.00 / rozmycie, skala 1.00',
+        [
+          'ozdoby, rozmycie, skala 1.00',
+          'ozdoby, rozmycie, skala 1.00',
+          'bez ozdób, rozmycie, skala 1.00',
+          'bez ozdób, bez rozmycia, skala 1.00',
+          'bez ozdób, bez rozmycia, skala 0.82',
+          'bez ozdób, bez rozmycia, skala 1.00',
+          'bez ozdób, rozmycie, skala 1.00',
+          'ozdoby, rozmycie, skala 1.00',
+        ].join(' / '),
       saving.join(' / '),
     );
     const gap = await g.page.evaluate(() => {

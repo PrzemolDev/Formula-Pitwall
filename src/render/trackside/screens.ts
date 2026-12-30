@@ -26,6 +26,8 @@ const ZINC = '#8e949c';
 /** Jasność ekranu w dzień i w nocy: biel nigdy nie wychodzi na całkiem przepaloną. */
 const GAIN = { day: 1, night: 0.8 };
 const PAINT_EVERY = 0.25;
+/** Dalej (m) ekran ma kilka pikseli, więc nie widać, że stoi na nim starszy obraz. */
+const READABLE = 900;
 /** Pasek pod obrazem z toru (px). */
 const STRIP = 84;
 /** Co tyle sekund zmienia się strona: walka, mapa, walka, klasyfikacja. */
@@ -301,6 +303,14 @@ class Painter {
   }
 }
 
+const sight = new THREE.Frustum();
+const lens = new THREE.Matrix4();
+/** Czy któryś z ekranów jest w kadrze i na tyle blisko, żeby było widać, co pokazuje. */
+export function inSight(places: readonly THREE.Sphere[], eye: THREE.Camera): boolean {
+  sight.setFromProjectionMatrix(lens.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+  return places.some((p) => p.center.distanceTo(eye.position) < READABLE && sight.intersectsSphere(p));
+}
+
 export class Screens {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly painter: Painter;
@@ -309,6 +319,8 @@ export class Screens {
   readonly faces: Array<readonly V3[]> = [];
   private painted = '';
   private wait = 0;
+  /** Miejsca ekranów i wież: gdy żadnego nie ma w kadrze, nie ma po co malować nowego obrazu. */
+  private readonly places: THREE.Sphere[] = [];
   private readonly on = { value: 0 };
   private readonly gain = { value: GAIN.day };
 
@@ -346,6 +358,7 @@ export class Screens {
       const corners = face.corners([-a, a], [0, h], -0.03);
       show(corners, tower ? side : main);
       if (!tower) this.faces.push(corners);
+      this.places.push(new THREE.Sphere().setFromPoints(corners.map((c) => new THREE.Vector3(...c))));
       kit.spots.push({ id: at.id, s: at.s, side: at.side, face: corners, glyph: tower ? 0.05 : 0.16 });
       solids.box(face, [-a - 0.22, a + 0.22], [-0.22, h + 0.22], [0, 0.45], '#15171b');
       // jaśniejsza rama odcina ciemny obraz od drzew, a daszek i boki osłaniają go od słońca
@@ -404,12 +417,14 @@ export class Screens {
   }
 
   /** dt: czas obrazu. Zdarzenia (światła, flaga, nowa strona) odświeżają ekran od razu. */
-  update(f: TracksideFacts, dt: number, every = PAINT_EVERY, live = false): void {
+  update(f: TracksideFacts, dt: number, every = PAINT_EVERY, live = false, eye: THREE.Camera | null = null): void {
     if (!this.mesh.geometry.index!.count) return;
     this.wait -= dt;
     this.on.value = live ? 1 : 0;
     const event = `${live}|${pageOf(f)}|${f.lights}|${f.trackName}|${f.incident?.note}|${f.result?.provisional}`;
     if (this.wait > 0 && event === this.painted) return;
+    // poza kadrem zostaje stary obraz, a nowy powstaje w tej samej klatce, w której ekran się pojawia
+    if (this.painted && eye && !inSight(this.places, eye)) return;
     this.wait = every;
     this.painted = event;
     this.painter.paint(f, live);

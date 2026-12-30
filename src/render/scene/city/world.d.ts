@@ -45,7 +45,10 @@ export function buildCity(
   id: string,
   renderer: THREE.WebGLRenderer,
   options: {
-    readonly hi: boolean;
+    /** Drzewa i budynki: 0 mało, 1 większość, 2 wszystkie. */
+    readonly detail: number;
+    /** Bok mapy cieni w pikselach, 0 bez cieni. */
+    readonly shadow: number;
     readonly ground: Ground;
     readonly guide: Guide;
     readonly mood: Mood;

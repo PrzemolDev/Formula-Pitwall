@@ -5,11 +5,11 @@ import { Fluency } from '../src/render/fluency.ts';
 function play(f: Fluency, seconds: number, full: number, refresh = 1000 / 60): { changes: number; slow: number } {
   let [changes, slow] = [0, 0];
   for (let t = 0; t < seconds * 1000;) {
-    // połowa pracy karty zależy od liczby pikseli, a rozmycie kosztuje 1 ms; ekran zaokrągla w górę do odświeżenia
-    const work = full * (0.5 + 0.5 * f.scale ** 2) + (f.blur ? 1 : 0);
+    // połowa pracy karty zależy od liczby pikseli, a rozmycie i ozdoby kosztują po 1 ms; ekran zaokrągla w górę do odświeżenia
+    const work = full * (0.5 + 0.5 * f.scale ** 2) + (f.blur ? 1 : 0) + (f.decor ? 1 : 0);
     const ms = Math.ceil(work / refresh - 1e-9) * refresh;
-    const before = f.blur;
-    if (f.frame(ms, true) || f.blur !== before) changes++;
+    const before = `${f.blur} ${f.decor}`;
+    if (f.frame(ms, true) || `${f.blur} ${f.decor}` !== before) changes++;
     if (ms > 22) slow += ms;
     t += ms;
   }
@@ -29,6 +29,27 @@ describe('ostrość dopasowana do płynności', () => {
     }
     expect(seen.map((v) => +v.toFixed(2))).toEqual([0.6, 0.67, 0.82, 1]);
     expect(f.blur).toBe(true);
+  });
+
+  it('najpierw ubywa ozdób, potem rozmycia, a ostrość na końcu', () => {
+    const f = new Fluency();
+    const seen = new Set<string>();
+    for (let i = 0; i < 700; i++) {
+      f.frame(40, true);
+      seen.add(`${f.decor ? 'ozdoby' : '-'} ${f.blur ? 'rozmycie' : '-'} ${f.scale.toFixed(2)}`);
+    }
+    expect([...seen]).toEqual([
+      'ozdoby rozmycie 1.00',
+      '- rozmycie 1.00',
+      '- - 1.00',
+      '- - 0.82',
+      '- - 0.67',
+      '- - 0.60',
+    ]);
+    // profil bez ozdób nie traci na nie czasu
+    const bare = new Fluency();
+    for (let i = 0; i < 130; i++) bare.frame(40, true, false);
+    expect([bare.decor, bare.blur]).toEqual([true, false]);
   });
 
   it('na za słabym komputerze próby powrotu są coraz rzadsze i prawie nie psują płynności', () => {

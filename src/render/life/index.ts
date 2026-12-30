@@ -20,6 +20,7 @@ export interface LifeFrame {
   readonly calm: boolean;
   readonly eye: THREE.Vector3;
   readonly pixels: number;
+  readonly part: number;
 }
 
 export class Life {
@@ -50,7 +51,7 @@ export class Life {
     });
   }
 
-  update({ time, cars, facts, calm, eye, pixels }: LifeFrame): void {
+  update({ time, cars, facts, calm, eye, pixels, part }: LifeFrame): void {
     setWind(time, this.rain, FX.wind.value, calm);
     this.flags.update();
     this.helicopter.update(time, cars);
@@ -65,6 +66,7 @@ export class Life {
       calm,
       eye,
       pixels,
+      part,
     });
   }
 

@@ -5,14 +5,15 @@
 import type { Rect, Shot } from '../render/camera.ts';
 import { cleanText, readLook, type Look, type Place } from '../look/look.ts';
 import { TEAM_LOOKS, TEAMS } from '../render/teams.ts';
-import { RaceView, type CarPose, type Quality, type SafetyCarPose } from '../render/view.ts';
+import { RaceView, type CarPose, type SafetyCarPose } from '../render/view.ts';
+import { changed, PRESETS, type Graphics, type Preset, type Quality } from '../render/graphics.ts';
 import type { SafetyCarAssets } from '../render/safety-car/safety-car.ts';
 import type { CarAssets } from '../render/scene/car.ts';
 import type { NetClient, NetStatus } from '../net/client.ts';
 import type { RemoteSession, OrderKey } from '../net/session.ts';
 import type { RoomState } from '../net/protocol.ts';
 import { FixedLoop } from '../sim/loop.ts';
-import { CAR, type Tempo } from '../sim/params.ts';
+import { CAR, STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
 import type { Retired } from '../sim/burst.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../sim/race.ts';
 import { record as recordRace, refusal } from '../sim/replay.ts';
@@ -57,6 +58,7 @@ import { findReplay, keepReplay } from './replay/store.ts';
 import { replayView, type ReplayView } from './replay/view.ts';
 import type { Highlight } from './replay/moments.ts';
 import { BlackBox, caughtErrors, hardware, picture, reportName, reportZip, type Caught } from './bug-report.ts';
+import { CHECK_SEED, checkup, type CheckScene, type CheckState } from './checkup.ts';
 import { controlView, type ControlView } from './control-view.ts';
 import { Motion } from './poses.ts';
 import { mapView, SectorLog, type MapView } from './map-view.ts';
@@ -90,6 +92,7 @@ import {
   type Career,
   type SeasonPlan,
 } from './season.ts';
+import { graphicsNow, hasOwn, readBefore, readChoice, saveBefore, saveChoice, type GraphicsChoice } from './quality.ts';
 import { newId, save } from './storage.ts';
 
 /** Skąd bierze się wyścig: z lokalnej sesji albo z serwera. */
@@ -371,6 +374,13 @@ export interface Snapshot {
   /** waiting: przeglądarka czeka z dźwiękiem na pierwsze kliknięcie. */
   readonly sound: SoundSettings & { readonly waiting: boolean };
   readonly quality: Quality;
+  /** Ustawienia grafiki, które teraz obowiązują. */
+  readonly graphics: Graphics;
+  /** Test komputera: trwający albo z gotową propozycją. */
+  readonly check: CheckState | null;
+  readonly testable: boolean;
+  /** Czy jest do czego wrócić po przyjęciu propozycji. */
+  readonly restorable: boolean;
   readonly rate: number;
   readonly step: number;
   readonly fps: number;
@@ -466,19 +476,13 @@ const readOwnLook = (): Look | null => {
     return null;
   }
 };
+/** Rozgrzewka i pomiar jednej sceny w teście komputera (ms). */
+const CHECK_WARM = 900;
+const CHECK_TIME = 1800;
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
 /** Po tylu ms bez zmian wygląd idzie do pozostałych graczy, żeby suwak koloru nie zasypał sieci. */
 const LOOK_DELAY = 500;
-const QUALITY_KEY = 'pitwall-jakosc';
-const readQuality = (): Quality => {
-  try {
-    const q = localStorage.getItem(QUALITY_KEY);
-    if (q === 'high' || q === 'medium' || q === 'low') return q;
-  } catch {
-    // pamięć przeglądarki bywa zablokowana: zostaje wartość domyślna
-  }
-  return 'high';
-};
-
 /** Tyle ostatnich decyzji trafia do skopiowanej diagnostyki. */
 const THOUGHTS_KEPT = 200;
 /** To, od czego zależy wygląd toru za menu. */
@@ -576,7 +580,12 @@ export class Game {
   private canvas: HTMLCanvasElement | null = null;
   /** Dziennik decyzji mojego kierowcy, prowadzony tylko przy otwartej diagnostyce. O planach rywali nic tu nie trafia. */
   private readonly thoughts: Thought[] = [];
-  private quality: Quality = readQuality();
+  private choice = readChoice();
+  /** Czy gracz ma już własny profil. */
+  private hasOwn = this.choice.quality === 'own' || hasOwn();
+  private before = readBefore();
+  private testing = false;
+  private checked: CheckState | null = null;
   private rate = 1;
   private snapCamera = true;
   private frameId = 0;
@@ -610,7 +619,7 @@ export class Game {
   }
   /** Podłącza płótno i uruchamia jedyną pętlę rysowania. Rzuca GraphicsUnavailable, gdy brak WebGL. */
   attach(canvas: HTMLCanvasElement, tags: HTMLElement, assets: CarAssets, safetyCar: SafetyCarAssets): void {
-    const view = new RaceView(canvas, tags, DRIVERS, this.me, this.quality, assets, safetyCar);
+    const view = new RaceView(canvas, tags, DRIVERS, this.me, graphicsNow(this.choice), assets, safetyCar);
     this.view = view;
     this.canvas = canvas;
     this.seen = true;
@@ -632,6 +641,8 @@ export class Game {
     this.enablePinch(canvas, signal);
     this.last = performance.now();
     this.frameId = requestAnimationFrame(this.frame);
+    // ustawienia mogą już być otwarte i czekać na obraz, żeby pokazać test komputera
+    this.publish();
   }
 
   detach(): void {
@@ -672,6 +683,11 @@ export class Game {
   }
   /** Stawia na ekranie tor bieżącego wyścigu. Budowanie zajmuje chwilę, więc najpierw pojawia się napis. */
   private showTrack(): void {
+    // nowy tor przerywa test komputera, a gracz dostaje swoje ustawienia, zanim zacznie się budowanie
+    if (this.testing) {
+      this.endTest();
+      this.checked = null;
+    }
     const { view, mood } = this;
     const config = this.replay?.source.recording.config;
     const track = config ? getTrack(config.trackId, config.weather === 'rain', config.laps) : this.track;
@@ -1583,15 +1599,139 @@ export class Game {
     this.radio.mode = this.sound.settings.talk;
     this.publish();
   }
-  setQuality(q: Quality): void {
-    this.quality = q;
-    this.view?.setQuality(q);
-    try {
-      localStorage.setItem(QUALITY_KEY, q);
-    } catch {
-      // brak zapisu nie przeszkadza w grze
-    }
+  setQuality(quality: Quality): void {
+    // pierwszy wybór własnego profilu zaczyna się od tego, co widać teraz
+    const own = quality === 'own' && this.choice.quality !== 'own' && !this.hasOwn ? graphicsNow(this.choice) : null;
+    this.setChoice({ quality, own: own ?? this.choice.own });
+  }
+  /** Jedna zmiana w szczegółach grafiki: zawsze trafia do profilu własnego, a gotowe profile zostają takie same. */
+  setGraphics(part: Partial<Graphics>): void {
+    this.setChoice({ quality: 'own', own: changed(graphicsNow(this.choice), part) });
+  }
+  private setChoice(choice: GraphicsChoice): void {
+    this.choice = choice;
+    if (choice.quality === 'own') this.hasOwn = true;
+    saveChoice(choice);
+    // test komputera sam ustawia grafikę i na końcu oddaje wybór gracza
+    if (!this.testing) this.view?.setGraphics(graphicsNow(choice));
     this.publish();
+  }
+
+  // ---- test komputera ----
+  /** Czy można teraz zmierzyć komputer: tylko w menu, bez pokoju i gdy obraz jest gotowy. */
+  private get testable(): boolean {
+    return (
+      this.view !== null &&
+      this.screen === 'start' &&
+      !this.net &&
+      !this.settling.size &&
+      !this.inGarage &&
+      !this.replay &&
+      !this.podium
+    );
+  }
+  /** Krótki test: rysuje cztery bolidy w dwóch scenach, schowane za menu, i proponuje profil. Niczego sam nie zmienia. */
+  async testComputer(): Promise<void> {
+    const { view } = this;
+    if (!view || this.testing || !this.testable) return;
+    const order = ++this.buildOrder;
+    const current = (): boolean => order === this.buildOrder && this.view === view;
+    this.testing = true;
+    const tell = (state: CheckState | null): void => {
+      this.checked = state;
+      this.publish();
+    };
+    try {
+      const done = await checkup((scene, preset) => this.measureScene(view, scene, preset, current), tell);
+      if (current()) tell(done);
+    } catch (e) {
+      console.error(e);
+      if (current()) tell(null);
+    } finally {
+      if (this.testing && current()) this.endTest();
+    }
+  }
+  /** Przerywa test albo zamyka jego wynik. */
+  closeTest(): void {
+    if (this.testing) this.buildOrder++;
+    this.endTest();
+    this.checked = null;
+    this.publish();
+  }
+  /** Oddaje ustawienia gracza. Tor z testu znika, więc następny wyścig zbuduje swój już w wybranej grafice. */
+  private endTest(): void {
+    if (!this.testing) return;
+    this.testing = false;
+    this.view?.forget();
+    this.view?.setGraphics(graphicsNow(this.choice));
+    this.frames = [];
+  }
+  acceptAdvice(): void {
+    const advice = this.checked?.advice;
+    if (!advice) return;
+    if (advice !== this.choice.quality) {
+      this.before = this.choice;
+      saveBefore(this.before);
+    }
+    this.checked = null;
+    this.setChoice({ ...this.choice, quality: advice });
+  }
+  /** Wraca do ustawień sprzed przyjęcia propozycji. */
+  restoreGraphics(): void {
+    const { before } = this;
+    if (!before) return;
+    this.before = null;
+    saveBefore(null);
+    this.setChoice(before);
+  }
+  /** Czasy klatek jednej sceny (ms), razem z oczekiwaniem na kartę graficzną; null, gdy test przerwano. */
+  private async measureScene(
+    view: RaceView,
+    scene: CheckScene,
+    preset: Preset,
+    current: () => boolean,
+  ): Promise<number[] | null> {
+    const race = new RaceSession(setupConfig(scene.setup, CHECK_SEED), new Map());
+    while (race.race.step < scene.step) race.race.advance();
+    const own = { session: race, loop: new FixedLoop(() => {}), motion: new Motion() };
+    const stage = { ...own, screen: 'race' as const, follow: this.me };
+    const { timeOfDay, weather } = scene.setup;
+    // chwila oddechu, żeby menu zdążyło pokazać, co się teraz mierzy
+    await pause(60);
+    if (!current()) return null;
+    view.setGraphics(PRESETS[preset]);
+    const mood = { night: timeOfDay === 'night', rain: weather === 'rain' };
+    if (!(await view.setTrack(race.race.track, mood, current))) return null;
+    this.snapCamera = true;
+    const times: number[] = [];
+    const [warmed, end] = [performance.now() + CHECK_WARM, performance.now() + CHECK_WARM + CHECK_TIME];
+    for (let frame = 0; performance.now() < end || times.length < 3; frame++) {
+      const from = performance.now();
+      this.drawOther(stage, race.race);
+      view.finish();
+      const to = performance.now();
+      // pierwsze klatki składają programy karty i rozgrzewają ją, więc się nie liczą
+      if (frame > 1 && from > warmed) times.push(to - from);
+      if (frame % 4 === 0) await pause(0);
+      // wejście do garażu też przerywa test, bo tam rysuje się bolid gracza
+      if (!current() || !this.testable) return null;
+    }
+    return times;
+  }
+  /** Rysuje klatkę innego wyścigu i od razu oddaje wszystko, co należy do gry. Między tymi krokami nic innego nie działa. */
+  private drawOther(
+    stage: { session: Session; loop: Loop; screen: Screen; follow: string; motion: Motion },
+    race: { advance: () => void },
+  ): void {
+    const { session, loop, screen, follow, motion, angle } = this;
+    Object.assign(this, stage, { angle: 'heli' });
+    try {
+      this.motion.remember(this.session.race);
+      race.advance();
+      this.draw(1 / STEPS_PER_SECOND);
+    } finally {
+      Object.assign(this, { session, loop, screen, follow, motion, angle });
+    }
   }
   /** Przyspieszenie czasu jest wyłącznie narzędziem testowym w panelu F2. */
   setRate(rate: number): void {
@@ -1895,7 +2035,7 @@ export class Game {
 
   private measure(ms: number): void {
     // długa przerwa oznacza ukrytą kartę, a nie wolną grafikę
-    if (ms <= 0 || ms > 1000) return;
+    if (ms <= 0 || ms > 1000 || this.testing) return;
     this.frames.push(ms);
     this.blackBox.frame(ms);
     if (this.frames.length > 120) this.frames.shift();
@@ -2243,7 +2383,11 @@ export class Game {
       choice: this.diagnostics ? this.session.race.choiceOf(this.me) : null,
       thought: (this.diagnostics && this.thoughts.at(-1)) || null,
       sound: { ...this.sound.settings, waiting: this.sound.waiting },
-      quality: this.quality,
+      quality: this.choice.quality,
+      graphics: graphicsNow(this.choice),
+      check: this.checked,
+      testable: this.testable,
+      restorable: this.before !== null,
       rate: this.rate,
       step: race.step,
       fps: this.fps,

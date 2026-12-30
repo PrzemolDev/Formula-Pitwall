@@ -61,6 +61,8 @@ export const MOOD = {
   uMirror: { value: null as THREE.Texture | null },
   uMirrorM: { value: new THREE.Matrix4() },
   uMirrorK: { value: new THREE.Vector2() },
+  /** 1: lampy odbijają się w mokrym asfalcie, 0: gracz albo brak płynności je wyłącza. */
+  uShine: { value: 1 },
 };
 
 /** Czerwona lampa świeci tylko do tyłu: w jej wpisie zamiast koloru jest kierunek. */
@@ -68,7 +70,7 @@ export const RED_GLSL = `
   const vec3 RED=vec3(1.,.07,.03);
   float facing(int i,vec2 way){ return smoothstep(-.25,.5,dot(way,uGlowC[i].xy)); }`;
 export const MOOD_GLSL = `
-  uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK;
+  uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK; uniform float uShine;
   ${RED_GLSL}
   float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
   /* kałuże leżą zawsze w tych samych miejscach toru, a łagodny szum tylko lekko faluje im brzegi */
@@ -226,7 +228,7 @@ export const soaked = (w: string): string => `
       c+=uSheen*skim*(film*.4+pud*.7);
       c+=uSheen*dr*(.05+.13*pud);
       gWet=max(gWet,max(w*.35,pud)); gRough=mix(gRough,mix(mix(.50,.30,film),.09,pud),w);
-      gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*(.20+.28*film+.42*pud);
+      if(uShine>0.)gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*(.20+.28*film+.42*pud);
       if(uMirrorK.x>0.){
         vec4 q=uMirrorM*vec4(vW,1.); vec2 at=q.xy/q.w+wave*vec2(.10,.22)+dr*.004,down=vec2(0.,.012+.02*(1.-pud)); vec4 seen=vec4(0.);
         /* cienka warstwa wody rozciąga odbicie w pionie, a gładka kałuża prawie nie */
