@@ -8,7 +8,7 @@
 
 Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzisz na murku serwisowym i decydujesz o tempie, obronie, energii, oponach i zjeździe do boksu. Kierowca sam jedzie, wyprzedza, broni się i mówi przez radio, co próbuje zrobić.
 
-> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.5.1. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
+> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.5.2. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
 
 ## Co już działa
 
