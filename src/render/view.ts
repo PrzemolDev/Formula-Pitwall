@@ -8,7 +8,7 @@ import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type R
 import { nearestAlong, placeLabels, type LabelBox } from './labels.ts';
 import type { Look } from '../look/look.ts';
 import { FX } from './effects.ts';
-import { toneOf } from './scene/tone.ts';
+import { Eye, toneOf } from './scene/tone.ts';
 import { setContactLight, setSun } from './scene/contact.ts';
 import { Car as CarModel, type CarAssets, type Detail } from './scene/car.ts';
 import { LiveryPainter } from './scene/livery.ts';
@@ -32,6 +32,9 @@ import { SafetyCarWheels } from './safety-car/wheels.ts';
 import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
 import type { Audience } from './life/fans.ts';
+import { Air } from './scene/air.ts';
+import { lowShot, Mirror } from './scene/mirror.ts';
+import { Shafts } from './scene/shafts.ts';
 import { Life } from './life/index.ts';
 import { Pace } from './life/pace.ts';
 import type { SeenCar } from './life/pulse.ts';
@@ -240,6 +243,12 @@ export class RaceView {
   /** Kibice, wiatr i ludzie przy torze. Powstaje razem z otoczeniem, bo siada na jego trybunach. */
   private life: Life | null = null;
   private readonly pace = new Pace();
+  private readonly air = new Air();
+  private readonly shafts = new Shafts();
+  private readonly mirror = new Mirror();
+  private readonly eye = new Eye();
+  /** O ile oko w tunelu rozjaśnia obraz. */
+  private open = 1;
   private facts: TracksideFacts = NO_FACTS;
   /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
   private readonly quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -490,6 +499,10 @@ export class RaceView {
       screenEvery: QUALITY[this.quality].screens,
     });
     this.enliven(time, cars);
+    this.air.update(time, this.camera);
+    this.shafts.update(this.mood);
+    const under = followed.pit ? 0 : underRoof(this.track, followed.distance);
+    this.open = this.eye.update(under, this.mood, dt, snap, FX.eye.value);
     this.lightAndLine(c, world);
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
@@ -499,7 +512,7 @@ export class RaceView {
     this.wear.update(raceDt);
     this.weather(c, world, raceDt, pixels, followed);
     this.renderer.info.reset();
-    this.draw(followed, accident !== null, dt, snap);
+    this.draw(followed, accident !== null, dt, snap, time);
     this.tags.classList.toggle('off', !!filmed || !!accident);
     if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
   }
@@ -560,16 +573,19 @@ export class RaceView {
   }
 
   /** Rysuje klatkę. Otoczenie rozmywa się tylko wtedy, gdy kamera jedzie z autem i nikt nie prosił o spokojny obraz. */
-  private draw(followed: CarPose, still: boolean, dt: number, snap: boolean): void {
+  private draw(followed: CarPose, still: boolean, dt: number, snap: boolean, time: number): void {
     this.trackside?.broadcast(this.renderer, this.scene, this.camera, dt, [this.ring]);
     const able = this.blurs;
     const rides = able && !still && !followed.pit && this.rig.shot === 'own';
     const wanted = rides ? streak(followed.speed) : 0;
     this.streak += (wanted - this.streak) * (snap ? 1 : 1 - Math.exp(-6 * dt));
-    if (!able || this.streak < 0.03) this.renderer.render(this.scene, this.camera);
+    const { y, tx, tz } = this.where(followed);
+    this.mirror.update(this.renderer, this.scene, this.camera, y);
+    const { night, rain } = this.mood;
+    const heat = able && !night && !rain ? FX.heat.value * lowShot(this.camera) : 0;
+    if (!able || (this.streak < 0.03 && heat < 0.01)) this.renderer.render(this.scene, this.camera);
     else {
-      const { y, tx, tz } = this.where(followed);
-      const motion = { y, tx, tz, metres: this.streak };
+      const motion = { y, tx, tz, metres: this.streak, heat: [heat, time % 600] as const };
       this.blur.render(this.renderer, this.scene, this.camera, motion, this.life?.crowd.veil);
     }
   }
@@ -1037,6 +1053,9 @@ export class RaceView {
     this.garages.dispose();
     this.loose.dispose();
     this.painter.dispose();
+    this.air.dispose();
+    this.shafts.dispose();
+    this.mirror.dispose();
     for (const car of this.cars.values()) car.model.dispose();
     this.safetyCar.dispose();
     this.tags.replaceChildren();
@@ -1062,6 +1081,9 @@ export class RaceView {
     });
     this.scene.environment = world.env;
     this.scene.background = new THREE.Color(world.th.fog);
+    const { sky, sunDir, fog, sunColor: sun } = world.th;
+    this.air.dress(this.mood, { sky, sunDir, fog, sun });
+    this.scene.add(this.air.sky, this.shafts.mesh);
     const { night, rain } = this.mood;
     setContactLight(this.mood);
     setWater(this.track, rain, night ? '#4c566b' : '#c4d2dc');
@@ -1520,7 +1542,7 @@ export class RaceView {
     const size = clamp(c.dist * 0.42, 26, 1500);
     const [dx, dy, dz] = world.th.sunDir;
     const { sun } = world;
-    this.renderer.toneMappingExposure = toneOf(world.th.exposure, this.mood, FX.tone.value);
+    this.renderer.toneMappingExposure = toneOf(world.th.exposure * this.open, this.mood, FX.tone.value);
     sun.target.position.set(c.x, c.y, c.z);
     sun.position.set(c.x + dx * size * 2, c.y + dy * size * 2, c.z + dz * size * 2);
     const box = sun.shadow.camera;

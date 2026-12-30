@@ -20,7 +20,13 @@ export interface World {
   kerbs: Kerbs;
   /** Początek i koniec tunelu (m od linii mety) albo null. */
   tunnel: readonly [number, number] | null;
-  th: { exposure: number; fog: string; sunDir: [number, number, number] };
+  th: {
+    exposure: number;
+    fog: string;
+    sunDir: [number, number, number];
+    sky: [string, string, string];
+    sunColor: string;
+  };
   line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Budynki nie zasłaniają jezdni w tym promieniu (m) od punktu; ujemny odsłania sam punkt, a 0 wyłącza. */
   uncover?(x: number, y: number, z: number, radius: number): void;
@@ -110,7 +116,7 @@ export function buildVenue(
     floods: city.floods,
     kerbs: city.kerbs.along(matched, path.ds),
     tunnel: city.tunnel,
-    th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir },
+    th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir, sky: city.th.sky, sunColor: city.th.sun },
     line: city.line,
     uncover: (x, y, z, radius) => reveal.set(x, y, z, radius),
     animate: (seconds) => {
