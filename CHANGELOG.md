@@ -4,6 +4,15 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Kierowcy czasem się mylą, tak samo Twój i rywale. Mała pomyłka blokuje koło i kosztuje ułamek sekundy, większa kończy się szerokim wyjazdem, a największa obrotem. Ryzyko rośnie przy długiej presji z tyłu, długiej jeździe na „Atakuj”, walce koło w koło, w wodzie za innym autem, na mokrym torze i na zużytych oponach. „Oszczędzaj” je zmniejsza. Komunikat podaje powód.
+
+### Zmienione
+
+- Auto, które obróciło się i mocno uderzyło w barierę, odpada z wyścigu. Dyrekcja ocenia je tak jak każde inne rozbite auto.
+- Model jazdy ma numer 22. Powtórki i zapisy z wersji 0.5.1 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
+
 ## 0.5.1, Playtest 1, 30 grudnia 2026
 
 ### Dodane

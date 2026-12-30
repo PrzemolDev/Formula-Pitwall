@@ -21,6 +21,7 @@ import {
   CORNER,
   DT,
   ENERGY,
+  ERROR,
   HAZARD,
   LOCK,
   SLIP,
@@ -42,7 +43,9 @@ import { KERBED, turnsBack } from '../routes.ts';
 import type { EventKind, GridEntry, Mode } from '../types.ts';
 import type { Neutral } from '../control.ts';
 import { neutralSpeed } from '../safety-car.ts';
+import { nextLuck } from '../locks.ts';
 import { arcsOf } from './arcs.ts';
+import { CALM, errorChance, errorMetres, errorSize, settle, spinShare, type Nerves, type Trial } from './error.ts';
 import { foresee, outsideGrip, timeThrough, type Runner } from './foresee.ts';
 import { once, weigh, zoneAfter, type Behaviour, type Body, type Forecast } from './plan.ts';
 import { rollout, type Actor } from './rollout.ts';
@@ -146,8 +149,12 @@ export const NO_ORDERS: Orders = { yellow: false, giveTo: null, drs: false, pit:
 
 /** Przeliczony atak: o jaką część za szybko auto wjechało w zakręt i kogo atakowało. */
 export interface Mistake {
+  /** O jaką część za szybko; 0, gdy auto zmieściło się w zakręcie i skończyło się na zablokowanym kole. */
   readonly excess: number;
-  readonly rivalId: string;
+  readonly rivalId: string | null;
+  /** Jak duża była pomyłka (0..1) i dlaczego do niej doszło. */
+  readonly size: number;
+  readonly why: string;
 }
 
 export interface DriverMemory {
@@ -188,9 +195,20 @@ export interface DriverMemory {
   readonly dodge: Dodge;
   readonly mist: number;
   readonly gentle: boolean;
+  readonly nerves: Nerves;
+  readonly luck: number;
+  readonly braked: boolean;
+  readonly error: ErrorNow | null;
   readonly column: Column;
   readonly escape: Escape | null;
   readonly tried: Tried | null;
+}
+
+/** Pomyłka w tym hamowaniu: jak duża (0..1), o ile metrów za późno i dlaczego. */
+export interface ErrorNow {
+  readonly size: number;
+  readonly metres: number;
+  readonly why: string;
 }
 
 /** Tor wybrany na ten zakręt za rywalem i spodziewany odstęp przed następnym hamowaniem (s): z tego kierowca się uczy. */
@@ -365,6 +383,11 @@ export class BattleDriver {
   private sway = 0;
   private mist = 0;
   private gentle = false;
+  /** Napięcie po długiej presji i długim ataku, ciąg losowy pomyłek, i czy to hamowanie jest już rozstrzygnięte. */
+  private nerves: Nerves = CALM;
+  luck = 0;
+  private braked = false;
+  private error: ErrorNow | null = null;
   /** Zjazd na wolną stronę przed autami, które nagle hamują na prostej. */
   private escape: Escape | null = null;
   private tried: Tried | null = null;
@@ -462,6 +485,9 @@ export class BattleDriver {
     yield this.tried ? this.tried.zone * 32 + this.tried.route + this.tried.expected + this.tried.at : 0;
     yield* digest(this.habits);
     yield this.late;
+    yield this.nerves.strain + this.nerves.push * 2;
+    yield this.luck;
+    yield (this.braked ? 1 : 0) + (this.error ? 2 + this.error.metres : 0);
     yield this.mistakes;
     yield this.movedAt;
     yield this.claim ? (this.claim.allowed ? 1 : 2) + this.claim.ratio : 0;
@@ -497,7 +523,7 @@ export class BattleDriver {
       feint,
       pressure,
     } = this;
-    const { dodge, mist, gentle, column, escape, tried } = this;
+    const { dodge, mist, gentle, column, escape, tried, nerves, luck, braked, error } = this;
     return {
       lane,
       mode,
@@ -535,6 +561,10 @@ export class BattleDriver {
       dodge,
       mist,
       gentle,
+      nerves,
+      luck,
+      braked,
+      error,
       column,
       escape,
       tried,
@@ -702,11 +732,13 @@ export class BattleDriver {
       this.study(me, others, z);
       this.learn(others, z);
       this.feelPressure(me, others);
+      this.nerves = settle(this.nerves, this.pressure > ERROR.pressed, pace === 'attack', this.every * DT);
     }
     if (this.track.wet && clock.step % this.every === 0) this.readWater(me, others, z);
     this.watchBrakes(me, others, z, pace);
     this.keepColumn(me, all);
     this.updateMode(me, others, z, pace, clock);
+    if (pace !== 'coolDown') this.err(me, others, z, pace);
     if (this.late > 0 && z.toTurnIn <= 0) this.checkEntry(me, others, pace);
     this.chooseLane(me, others, z, clock, pace);
     if (this.asked) {
@@ -725,6 +757,8 @@ export class BattleDriver {
     this.countered = false;
     this.settled = null;
     this.late = 0;
+    this.braked = false;
+    this.error = null;
     this.claim = null;
     this.feint = null;
     if (this.mode === 'beside' || this.mode === 'yield') this.setMode('free');
@@ -2035,13 +2069,67 @@ export class BattleDriver {
     } else this.giveUp(rival, z, inside, verdict.reason, verdict.rule);
   }
 
+  /** Co utrudnia kierowcy najbliższe hamowanie i wyjście z zakrętu. */
+  private trial(others: readonly Neighbour[]): Trial {
+    const close = others.filter((o) => o.beside || Math.abs(o.gap) < CAR.length * 2.5).length;
+    const beside = others.some((o) => o.beside);
+    return {
+      ...this.nerves,
+      fight: beside ? (close > 1 ? 1 : 0.6) : close > 1 ? 0.4 : 0,
+      spray: this.mist,
+      wet: this.track.wet ? 1 : 0,
+      worn: clamp((1 - this.grip / this.track.hold) * BATTLE.lateWorn, 0, 1),
+    };
+  }
+
+  /** Jedno losowanie na początku mocnego hamowania: czy kierowca się pomyli i o ile metrów. */
+  private err(me: Seen, others: readonly Neighbour[], z: ZoneAhead, tempo: Tempo): void {
+    const { error } = this;
+    if (error?.metres === 0 && z.toTurnIn <= ERROR.lockAt) {
+      this.error = null;
+      this.mistake = { excess: 0, rivalId: null, size: error.size, why: error.why };
+    }
+    if (this.braked || z.toBrake > 0) return;
+    this.braked = true;
+    const { orders } = this;
+    if (z.toTurnIn < ERROR.braking || this.late > 0 || me.distance < this.track.length / 4) return;
+    if (orders.neutral || orders.yellow || orders.pit !== 0 || me.finished || this.mode === 'yield') return;
+    this.luck = nextLuck(this.luck);
+    const { chance, why } = errorChance(this.trial(others), this.traits, tempo);
+    const size = errorSize(this.luck / 4294967296, chance);
+    if (size === null) return;
+    this.error = { size, metres: errorMetres(size), why };
+    // z własnej pomyłki nie uczy się niczego o torze ani o rywalu
+    this.tried = null;
+    if (this.error.metres === 0) return;
+    this.late = this.error.metres;
+    this.lateRival = nearest(others, true)?.car.driverId ?? null;
+  }
+
+  /** Jaka część mocnych uślizgów tyłu skończy się teraz obrotem. */
+  slideRisk(): number {
+    if (this.orders.neutral || this.orders.yellow) return 0;
+    const worn = clamp((1 - this.grip / this.track.hold) * BATTLE.lateWorn, 0, 1);
+    return spinShare({ ...this.nerves, wet: this.track.wet ? 1 : 0, worn }, this.traits);
+  }
+
   /** Koniec późnego hamowania: albo prędkość mieści się w granicach panowania nad autem, albo kierowca się przeliczył. */
   private checkEntry(me: Seen, others: readonly Neighbour[], pace: Pace): void {
     const ratio = me.speed / profileSpeed(this.track, this.profile(pace, this.lane), me.distance);
     this.late = 0;
-    if (ratio <= BATTLE.lateEntry) return;
+    const { error } = this;
+    this.error = null;
+    if (ratio <= BATTLE.lateEntry) {
+      if (error) this.mistake = { excess: 0, rivalId: this.lateRival, size: error.size, why: error.why };
+      return;
+    }
     this.mistakes++;
-    this.mistake = { excess: ratio - BATTLE.lateEntry, rivalId: this.lateRival! };
+    this.mistake = {
+      excess: ratio - BATTLE.lateEntry,
+      rivalId: this.lateRival,
+      size: error?.size ?? 1,
+      why: error?.why ?? '',
+    };
     const rival = nearest(others, false);
     // auto, które wyszło przed rywala samym późnym hamowaniem, nie ma prawa do miejsca, którego nie utrzyma
     if (!this.claim && rival)

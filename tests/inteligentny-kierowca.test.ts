@@ -289,9 +289,12 @@ describe('10. równe szanse', () => {
   it('nazwa kierowcy nie wpływa na decyzje', () => {
     const plain = new Race(config({ grid: grid(IDS) }));
     const other = new Race(config({ grid: grid(['zz', 'qq', 'aa', 'mm']) }));
-    // losy blokad i uślizgów wyznacza ziarno wyścigu razem z nazwą, więc do porównania muszą być te same
+    // losy blokad, uślizgów i pomyłek wyznacza ziarno wyścigu razem z nazwą, więc do porównania muszą być te same
     plain.cars.forEach(({ lockLuck, slipLuck }, i) => Object.assign(other.cars[i]!, { lockLuck, slipLuck }));
-    expect(times(drive(other))).toEqual(times(drive(plain)));
+    const [mine, theirs] = [plain.save(), other.save()];
+    const drivers = theirs.drivers.map((d, i) => d && { ...d, luck: mine.drivers[i]!.luck });
+    const same = Race.load(other.config, { ...theirs, drivers });
+    expect(times(drive(same))).toEqual(times(drive(plain)));
   });
 
   it('charaktery trafiają do wyścigu tylko wtedy, gdy gospodarz je włączy, i należą do kierowcy, a nie do pola', () => {

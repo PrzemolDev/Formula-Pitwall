@@ -64,6 +64,12 @@ const accident = ({ kind, corner, time, reason }: RaceEvent): ((who: string) => 
         ? (who) => loud(`${who} traci panowanie nad bolidem: ${corner}`, time)
         : null;
 
+/** Krótki powód pomyłki, jeśli jest znany: „: mokry tor”. */
+const cause = ({ reason }: RaceEvent): string => {
+  const at = reason.indexOf(': ');
+  return at < 0 ? '' : reason.slice(at);
+};
+
 /** Co się zepsuło i po której stronie. Skutek w sekundach i radę pokazuje tablica auta. */
 function damageMessage({ reason, time }: RaceEvent): Message | null {
   const [part, side, grade] = reason.split('|') as [keyof typeof PART_NAME, string, Grade];
@@ -181,9 +187,11 @@ export function messageFor(
     case 'contact':
       return { ...say(`Kontakt z ${other}: ${HIT[e.lead] ?? HIT[1]}`, 'bad'), holds: e.time + 1.5 };
     case 'wide':
-      return mine ? say(e.reason === 'kontakt' ? 'Uderzenie wypycha Cię z linii' : 'Za późne hamowanie', 'bad') : null;
+      return mine
+        ? say(e.reason === 'kontakt' ? 'Uderzenie wypycha Cię z linii' : `Za późne hamowanie${cause(e)}`, 'bad')
+        : null;
     case 'spin':
-      return mine ? say('Obrót! Kierowca wraca, gdy tor jest wolny', 'bad') : null;
+      return mine ? say(`Obrót${cause(e) ? `${cause(e)}.` : '!'} Kierowca wraca, gdy tor jest wolny`, 'bad') : null;
     case 'wall':
       return mine ? say(e.lead > 1 ? 'Uderzenie w barierę' : 'Otarcie o barierę', 'bad') : null;
     case 'limits':
@@ -234,8 +242,10 @@ export function messageFor(
     case 'served':
     case 'unserved':
       return mine ? pitMessage(e, other, position) : null;
-    // o zapasie opon i powtarzanych blokadach mówi inżynier, a stan widać na tablicy auta
+    // zwykłe blokady widać na torze, a o powtarzanych mówi inżynier; tu zostaje tylko pomyłka, która ma swój powód
     case 'lockup':
+      return mine && e.reason ? say(`Zablokowane koło: ${e.reason}`, 'bad') : null;
+    // o zapasie opon mówi inżynier, a stan widać na tablicy auta
     case 'tyres-low':
     // decyzje dyrekcji są wyżej, decyzje sędziów mają kartę, a flagi własny pasek
     case 'hazard':
