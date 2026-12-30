@@ -10,6 +10,7 @@ import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { KERB_GLSL, Kerbs } from '../kerbs.ts';
+import { sway } from '../../life/wind.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
@@ -137,6 +138,22 @@ const U = {
   uFoot: FX.walls,
   ...WEAR,
 };
+/** Znikanie tego, co zasłania jezdnię; korzystają z niego też kibice na trybunach (src/render/life). Potrzebuje vW. */
+export const REVEAL_GLSL = `
+    /* Odsłanianie jezdni: znika tylko to, co zasłaniałoby kamerze pas toru w pobliżu bolidu, a reszta budynku zostaje.
+       uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
+    float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
+    void reveal(){
+      if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
+      if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
+      else{
+        vec2 o=vW.xz-uCar.xz; if(v.y>-.02*length(v.xz)||vW.y-uCar.y<1.7+.1*length(o))return;
+        vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
+        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
+      }
+      if(bayer()<k*1.01)discard;
+    }
+  `;
 const GLSL = `
     uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
@@ -169,19 +186,7 @@ const GLSL = `
       return mix(vec3(1.),mix(vec3(.40,.41,.44)+vec3(.62,.52,.36)*exp(-a*a-b*b),vec3(.92,.88,.80)+vec3(.55,.44,.28)*exp(-a*a-b*b),uNight),k);
     }
     float pool(float s,float lat){float p=abs(fract(s/52.)-.5)*2.;float q=max(abs(lat)-6.,0.);return mix(1.,(.80+.95*smoothstep(1.,.05,p))*exp(-q*q/300.)+.14,uPool);}
-    /* Odsłanianie jezdni: znika tylko to, co zasłaniałoby kamerze pas toru w pobliżu bolidu, a reszta budynku zostaje.
-       uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
-    float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
-    void reveal(){
-      if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
-      if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
-      else{
-        vec2 o=vW.xz-uCar.xz; if(v.y>-.02*length(v.xz)||vW.y-uCar.y<1.7+.1*length(o))return;
-        vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
-        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
-      }
-      if(bayer()<k*1.01)discard;
-    }
+    ${REVEAL_GLSL}
   `;
 const VS = [
   '#include <common>\nattribute vec4 aR;attribute vec4 aQ;attribute vec2 aV;varying vec3 vW;varying vec4 vR;varying vec4 vQ;varying vec2 vV;',
@@ -2369,6 +2374,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       'vec3 lf=texture2D(uN,(vW.xz+vW.y*.6)*.13).rgb;diffuseColor.rgb*=(.45+1.1*lf.g*(.6+.8*lf.r))*mix(1.,.5,uNight);gRough=1.;',
       { reveal: true },
     );
+    sway(tm, 'tree');
     track(tm);
     const cr = (
         M.crown ||
@@ -2444,4 +2450,5 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
 }
 
 export const reveal = U.uCar.value;
+export const REVEAL = { uCar: U.uCar, uWay: U.uWay, uOB: U.uOB };
 export const clock = U.uTime;

@@ -11,9 +11,10 @@ import { crewScene } from '../pit/moves.ts';
 import { inLane } from '../pit/where.ts';
 import { Ground } from '../trackside/ground.ts';
 import { objectsOf } from '../trackside/objects.ts';
+import { crewSpots } from '../trackside/props.ts';
 import type { ScenePath } from './path.ts';
 
-export type PeopleKind = 'trybuna' | 'posterunek' | 'flaga' | 'fotograf' | 'kamera' | 'obsluga';
+export type PeopleKind = 'trybuna' | 'posterunek' | 'flaga' | 'fotograf' | 'kamera' | 'ekipa' | 'obsluga';
 
 export interface PeoplePlace {
   readonly id: string;
@@ -50,7 +51,8 @@ export function peoplePlaces(track: Track, path: ScenePath): PeoplePlace[] {
     out.push({ id, kind: 'trybuna', side, s: at, x, y, z, yaw: Math.atan2(face[1], face[0]) });
   }
   const { city } = path.cfg;
-  for (const { id, kind, s, side, away, up = 0, text } of objectsOf(track, { lane }).objects) {
+  for (const place of objectsOf(track, { lane }).objects) {
+    const { id, kind, s, side, away, up = 0, text } = place;
     const wall = ground.barrier(s, side);
     // sędzia, fotograf i operator patrzą na nadjeżdżające auta, tak jak ich postacie i sprzęt przy torze
     const put = (id: string, kind: PeopleKind, lateral: number, lift: number, back = 0): void => {
@@ -62,6 +64,10 @@ export function peoplePlaces(track: Track, path: ScenePath): PeoplePlace[] {
       put(id, 'posterunek', base, 0.35);
       put(`flaga-${text}`, 'flaga', base - side * 1.05, 0.35, 1.5);
     } else if (kind === 'fotograf') put(id, 'fotograf', side * (wall + 1.1), 0.4);
+    else if (kind === 'woz')
+      crewSpots(ground, place).forEach(({ origin: [x, y, z], f }, i) => {
+        out.push({ id: `ekipa-${id}-${i + 1}`, kind: 'ekipa', s, side, x, y, z, yaw: Math.atan2(-f[2], -f[0]) });
+      });
     else if (kind === 'kamera') put(id, 'kamera', side * (away ?? wall + (city ? 1.8 : 2.6)), city ? 2.2 : 4.6);
   }
   if (lane) {

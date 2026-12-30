@@ -7,15 +7,14 @@ import { mod } from '../../sim/track.ts';
 import { FX } from '../effects.ts';
 import type { ScenePath } from '../scene/path.ts';
 import { Crowd } from './crowd.ts';
+import { Flags } from './flags.ts';
+import { Helicopter } from './helicopter.ts';
 import { fights, heardCheers, hushAt, type CrowdFacts, type SeenCar } from './pulse.ts';
-import { setWind } from './wind.ts';
+import { setWind, sway } from './wind.ts';
 
 export interface LifeFrame {
-  /** Krok wyścigu razem z ułamkiem, w sekundach. */
+  /** Zegar sceny (s), patrz pace.ts. */
   readonly time: number;
-  /** Czas obrazu (s), potrzebny dopiero wtedy, gdy wyścig się skończył i kroki stoją. */
-  readonly dt: number;
-  readonly finished: boolean;
   readonly cars: readonly SeenCar[];
   readonly facts: CrowdFacts;
   readonly calm: boolean;
@@ -26,32 +25,43 @@ export interface LifeFrame {
 export class Life {
   readonly group = new THREE.Group();
   readonly crowd: Crowd;
+  private readonly flags: Flags;
+  private readonly helicopter: Helicopter;
   private readonly length: number;
   private readonly rain: boolean;
-  /** Po mecie wszystkich aut symulacja stoi, a flagi i ludzie nie powinni zastygnąć. */
-  private after = 0;
-  private last = -1;
 
-  constructor(path: ScenePath, mood: { readonly night: boolean; readonly rain: boolean }) {
+  /** world: narysowane otoczenie; trawa na jego ziemi też dostaje wiatr. fill: widownia z planu toru. */
+  constructor(
+    path: ScenePath,
+    mood: { readonly night: boolean; readonly rain: boolean },
+    world: THREE.Object3D | null = null,
+    fill: Readonly<Record<string, number>> = {},
+  ) {
     this.length = path.len;
     this.rain = mood.rain;
-    this.crowd = new Crowd(path, mood.night);
-    this.group.add(this.crowd.group);
+    this.crowd = new Crowd(path, mood.night, fill);
+    this.flags = new Flags(path, mood.night);
+    this.helicopter = new Helicopter(path, mood.rain);
+    this.group.add(this.crowd.group, this.flags.group, this.helicopter.group);
+    world?.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      // ziemię i pobocza poznaje się po wspólnej funkcji, która liczy ich kolor
+      if (m instanceof THREE.MeshStandardMaterial && m.customProgramCacheKey().includes('groundCol(')) sway(m, 'grass');
+    });
   }
 
-  update({ time, dt, finished, cars, facts, calm, eye, pixels }: LifeFrame): void {
-    this.after = finished && time === this.last ? this.after + dt : 0;
-    this.last = time;
-    const now = time + this.after;
-    setWind(now, this.rain, FX.wind.value, calm);
+  update({ time, cars, facts, calm, eye, pixels }: LifeFrame): void {
+    setWind(time, this.rain, FX.wind.value, calm);
+    this.flags.update();
+    this.helicopter.update(time, cars);
     const { length } = this;
     this.crowd.update({
-      time: now,
+      time,
       length,
       cars: cars.map(({ x, z, distance, racing }) => ({ x, z, s: mod(distance, length), weight: racing ? 1 : 0.35 })),
       fights: fights(cars, length),
-      cheers: heardCheers(facts.cheers, now, 4),
-      hush: hushAt(facts.hush, now),
+      cheers: heardCheers(facts.cheers, time, 4),
+      hush: hushAt(facts.hush, time),
       calm,
       eye,
       pixels,
@@ -60,5 +70,7 @@ export class Life {
 
   dispose(): void {
     this.crowd.dispose();
+    this.flags.dispose();
+    this.helicopter.dispose();
   }
 }

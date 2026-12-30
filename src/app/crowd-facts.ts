@@ -41,8 +41,7 @@ function read(race: Race): CrowdFacts {
   let last = -Infinity;
   for (const e of race.events) {
     if (e.kind === 'spin' || e.kind === 'burst' || e.kind === 'hazard') trouble.set(e.driverId, e.time);
-    if (e.kind === 'contact' && e.lead >= 2)
-      for (const id of [e.driverId, e.rivalId]) if (id) trouble.set(id, e.time);
+    if (e.kind === 'contact' && e.lead >= 2) for (const id of [e.driverId, e.rivalId]) if (id) trouble.set(id, e.time);
     if (e.kind !== 'pass' || !e.rivalId || e.time - last < PAUSE || silent(e.time)) continue;
     if (e.time - (trouble.get(e.rivalId) ?? -Infinity) < TROUBLE) continue;
     last = e.time;

@@ -2,7 +2,8 @@
  * Spis miejsc dla ludzi przy torze: trybuny z rzędami, sędziowie, flagi, fotografowie, kamery i obsługa boksów.
  * Bierze go z narysowanego toru, więc zgadza się z tym, co widać. Wypisuje liczby i sprawdza nazwy oraz położenia.
  *
- *   npm run build:plik && npm run miejsca [-- monza]      z --plik <ścieżka> zapisuje cały spis jako JSON
+ *   npm run build:plik && npm run miejsca [-- monza]      z --plik <ścieżka> zapisuje cały spis jako JSON,
+ *                                                         a z --wszystko wypisuje widownię każdej trybuny
  */
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,7 +14,8 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const { TRACKS } = await import('../../src/sim/track.ts');
 const args = process.argv.slice(2);
 const file = args.includes('--plik') ? args.splice(args.indexOf('--plik'), 2)[1] : null;
-const ids = TRACKS.map((t) => t.id).filter((id) => !args.length || args.includes(id));
+const wanted = args.filter((a) => !a.startsWith('--'));
+const ids = TRACKS.map((t) => t.id).filter((id) => !wanted.length || wanted.includes(id));
 
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -30,8 +32,8 @@ for (const id of ids) {
     id,
     { polling: 100 },
   );
-  const { places, stands } = await page.evaluate(() => window.pitwall.view.people());
-  all[id] = { places, stands };
+  const { places, stands, audience } = await page.evaluate(() => window.pitwall.view.people());
+  all[id] = { places, stands, audience };
   const count = new Map();
   for (const { kind } of places) count.set(kind, (count.get(kind) ?? 0) + 1);
   const rows = stands.reduce((a, s) => a + s.rows.length, 0);
@@ -40,6 +42,12 @@ for (const id of ids) {
   console.log(
     `  rzędy ${rows}, razem ${Math.round(metres)} m siedzisk, z dachem ${stands.filter((s) => s.roof).length}`,
   );
+  const empty = audience.filter((a) => a.reason);
+  if (!stands.length) console.log('  publiczność: tor nie ma trybun w danych, więc kibiców nie ma');
+  else console.log(`  publiczność: ${audience.reduce((n, a) => n + a.fans, 0)} osób na ${stands.length} trybunach`);
+  if (args.includes('--wszystko'))
+    for (const a of audience) console.log(`    ${a.id}: ${a.reason ?? `${a.fans} osób`}`);
+  else for (const a of empty) console.log(`    ${a.id}: ${a.reason}`);
   const twice = places.map((p) => p.id).filter((x, i, list) => list.indexOf(x) !== i);
   const broken = places.filter((p) => ![p.s, p.x, p.y, p.z, p.yaw].every(Number.isFinite)).map((p) => p.id);
   for (const [text, list] of [

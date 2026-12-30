@@ -31,8 +31,12 @@ import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safet
 import { SafetyCarWheels } from './safety-car/wheels.ts';
 import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
+import type { Audience } from './life/fans.ts';
 import { Life } from './life/index.ts';
+import { Pace } from './life/pace.ts';
+import type { SeenCar } from './life/pulse.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
+import { planFor } from './trackside/places.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { FloorContact } from './floor.ts';
 import { Fluency } from './fluency.ts';
@@ -230,6 +234,7 @@ export class RaceView {
   private trackside: Trackside | null = null;
   /** Kibice, wiatr i ludzie przy torze. Powstaje razem z otoczeniem, bo siada na jego trybunach. */
   private life: Life | null = null;
+  private readonly pace = new Pace();
   private facts: TracksideFacts = NO_FACTS;
   /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
   private readonly quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -378,8 +383,9 @@ export class RaceView {
   }
 
   /** Ludzie przy torze po zbudowaniu otoczenia, razem z rzędami trybun: do narzędzi i żywego otoczenia. */
-  people(): { places: PeoplePlace[]; stands: readonly CrowdStand[] } {
-    return { places: peoplePlaces(this.track, this.path), stands: this.path.stands ?? [] };
+  people(): { places: PeoplePlace[]; stands: readonly CrowdStand[]; audience: readonly Audience[] } {
+    const { track, path, life } = this;
+    return { places: peoplePlaces(track, path), stands: path.stands ?? [], audience: life?.crowd.audience ?? [] };
   }
 
   get stats(): { calls: number; triangles: number; pixelRatio: number } {
@@ -465,11 +471,16 @@ export class RaceView {
     if (filmed || accident) this.ring.visible = false;
     this.placeCrews(poses, c);
     this.chooseDetail(c, followed);
+    // ludzie, flagi i wiatr żyją czasem symulacji, więc pauza zatrzymuje wszystko naraz
+    const time = this.pace.now(followed.step / STEPS_PER_SECOND, dt, this.facts.phase === 'finished');
+    const cars = this.seenCars(poses);
     this.trackside?.update(this.facts, c, dt, {
+      time,
+      cars,
       calm: this.still,
       screenEvery: QUALITY[this.quality].screens,
     });
-    this.enliven(poses, dt);
+    this.enliven(time, cars);
     this.lightAndLine(c, world);
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
@@ -490,22 +501,24 @@ export class RaceView {
    * tor z góry, ekipy w alei, Safety Cara, bolid gracza w wersji na zbliżenia, wodę spod kół, dym i rozmycie. Dalsza
    * część klatki ustawia wszystko od nowa.
    */
+  /** Auta widziane z trybun i zza band, bez zabranych z toru. */
+  private seenCars(poses: readonly CarPose[]): SeenCar[] {
+    const over = new Set(this.facts.order.filter((e) => e.finished).map((e) => e.id));
+    return poses
+      .filter((p) => !p.cleared && p.id !== SAFETY_CAR_ID)
+      .map((p) => {
+        const { x, z } = this.where(p);
+        const racing = !p.pit && !p.spinning && p.crash === null && !over.has(p.id);
+        return { id: p.id, x, z, distance: p.distance, racing, onTrack: !p.pit };
+      });
+  }
+
   /** Publiczność, wiatr i ludzie przy torze: z położeń aut na obrazie, faktów o wyścigu i czasu symulacji. */
-  private enliven(poses: readonly CarPose[], dt: number): void {
-    const { life, facts } = this;
-    if (!life || !poses.length) return;
-    const over = new Set(facts.order.filter((e) => e.finished).map((e) => e.id));
-    life.update({
-      time: poses[0]!.step / STEPS_PER_SECOND,
-      dt,
-      finished: facts.phase === 'finished',
-      cars: poses
-        .filter((p) => !p.cleared)
-        .map((p) => {
-          const { x, z } = this.where(p);
-          return { x, z, distance: p.distance, racing: !p.pit && !p.spinning && !p.crash && !over.has(p.id) };
-        }),
-      facts: facts.crowd,
+  private enliven(time: number, cars: readonly SeenCar[]): void {
+    this.life?.update({
+      time,
+      cars,
+      facts: this.facts.crowd,
       calm: this.still,
       eye: this.camera.position,
       pixels: (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360),
@@ -1030,7 +1043,7 @@ export class RaceView {
     this.world = world;
     this.scene.add(world.G);
     this.endLife();
-    this.life = new Life(this.path, this.mood);
+    this.life = new Life(this.path, this.mood, world.G, planFor(this.track).crowd);
     this.scene.add(this.life.group);
     // światła jednakowe w każdym przebiegu, inaczej karta składałaby materiały od nowa co klatkę
     world.G.traverse((o) => {

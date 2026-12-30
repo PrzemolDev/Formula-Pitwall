@@ -51,5 +51,8 @@ export function buildCity(
 
 /** Punkt, który ma być widoczny mimo budynków (x, y, z) i promień odsłonięcia; 0 wyłącza. */
 export const reveal: THREE.Vector4;
+/** To samo znikanie dla innych materiałów stojących w mieście: kod shadera i jego liczby. */
+export const REVEAL_GLSL: string;
+export const REVEAL: Readonly<Record<'uCar' | 'uWay' | 'uOB', { value: unknown }>>;
 /** Zegar wody (s). */
 export const clock: { value: number };

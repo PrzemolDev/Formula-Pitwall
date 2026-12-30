@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { FX } from '../effects.ts';
 import { MOOD } from '../scene/mood.ts';
+import { REVEAL, REVEAL_GLSL } from '../scene/city/world.js';
 import type { ScenePath } from '../scene/path.ts';
-import { BLOCK, fansOf, type Fan, type FanBlock } from './fans.ts';
+import { BLOCK, fansOf, type Fan, type FanBlock, audience, type Audience } from './fans.ts';
 import { figure, handFlag, HEAD, PART, RISE, SEAT, SHOULDER, TONE } from './figure.ts';
 import type { Cheer, Fight } from './pulse.ts';
 import { emptySeats } from './empty.ts';
@@ -134,6 +135,7 @@ export class Crowd {
   readonly group = new THREE.Group();
   /** Ile osób jest na trybunach i ile kawałków widać w ostatniej klatce. */
   readonly people: number;
+  readonly audience: readonly Audience[];
   private readonly blocks: Array<{
     readonly close: THREE.Mesh;
     readonly middle: THREE.Mesh;
@@ -157,13 +159,14 @@ export class Crowd {
     ...WIND,
   };
 
-  constructor(path: ScenePath, night: boolean) {
+  constructor(path: ScenePath, night: boolean, fill: Readonly<Record<string, number>> = {}) {
     const stands = path.stands ?? [];
     // na stopniach biodra są o wysokość siedziska wyżej, a na pochyłej widowni stopy stoją już niżej niż siedzisko
     const raise = path.cfg.city ? SEAT - 0.17 : SEAT;
-    const list = fansOf(path, stands, raise);
+    const list = fansOf(path, stands, raise, fill);
+    this.audience = audience(stands, list, fill);
     this.people = list.reduce((n, b) => n + b.fans.length, 0);
-    this.material = this.dress(night);
+    this.material = this.dress(night, path.cfg.city);
     for (const block of list) this.seat(block);
     this.bench = this.benches(path, raise);
     if (this.bench) this.group.add(this.bench);
@@ -179,7 +182,7 @@ export class Crowd {
     return this.bench?.visible && this.group.visible ? this.cover : null;
   }
 
-  private dress(night: boolean): THREE.MeshStandardMaterial {
+  private dress(night: boolean, city: boolean): THREE.MeshStandardMaterial {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
@@ -187,6 +190,7 @@ export class Crowd {
         .replace('#include <common>', `#include <common>\n${MOVES}`)
         .replace('#include <beginnormal_vertex>', 'person(); vec3 objectNormal=gN;')
         .replace('#include <begin_vertex>', 'vec3 transformed=gP;');
+      if (city) clearing(sh);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vLit;')
         .replace('#include <color_fragment>', `diffuseColor.rgb=vTint*vLit*${night ? '.8' : '1.'};`)
@@ -196,7 +200,7 @@ export class Crowd {
           `totalEmissiveRadiance+=vTint*vLit*${night ? 'vec3(.17,.16,.15)' : 'vec3(0.)'};`,
         );
     };
-    m.customProgramCacheKey = () => `kibice${night ? 1 : 0}`;
+    m.customProgramCacheKey = () => `kibice${night ? 1 : 0}${city ? 1 : 0}`;
     return m;
   }
 
@@ -246,7 +250,8 @@ export class Crowd {
             at.push(p[0] + fx * d, p[1] + raise + y, p[2] + fz * d);
             drop.push(raise + 0.35, y > 0 ? 1 : d > 0 && y < -0.1 ? 0.45 : 0.8);
           }
-        for (let r = 0; r < 3; r++) index.push(k + r * 2, k + r * 2 + 1, k + r * 2 + 3, k + r * 2, k + r * 2 + 3, k + r * 2 + 2);
+        for (let r = 0; r < 3; r++)
+          index.push(k + r * 2, k + r * 2 + 1, k + r * 2 + 3, k + r * 2, k + r * 2 + 3, k + r * 2 + 2);
       }
     if (!index.length) return null;
     const g = new THREE.BufferGeometry();
@@ -260,10 +265,12 @@ export class Crowd {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${BENCH}`)
         .replace('#include <begin_vertex>', 'vec3 transformed=benchAt(position); vBench=bench.y;');
+      if (path.cfg.city) clearing(sh);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vBench;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb*=vBench;');
     };
+    m.customProgramCacheKey = () => `lawki${path.cfg.city ? 1 : 0}`;
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
     return mesh;
@@ -320,6 +327,21 @@ export class Crowd {
   }
 }
 
+type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
+/** W mieście trybuna zasłaniająca jezdnię przed kamerą znika, więc razem z nią muszą zniknąć ludzie i ławki. */
+function clearing(sh: Shader): void {
+  Object.assign(sh.uniforms, REVEAL);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvW=transformed;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>\nvarying vec3 vW; uniform vec4 uCar,uOB; uniform sampler2D uWay;\n${REVEAL_GLSL}`,
+    )
+    .replace('#include <color_fragment>', 'reveal();\n#include <color_fragment>');
+}
+
 /** Pionowe pasy na wysokości ludzi w każdym rzędzie; z kamery wyścigu zakrywają całą widownię bez przerw. */
 function cover(path: ScenePath, raise: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null {
   const at: number[] = [];
@@ -343,12 +365,20 @@ function cover(path: ScenePath, raise: number): THREE.Mesh<THREE.BufferGeometry,
 function instances(fans: readonly Fan[], flags = false): Record<string, THREE.InstancedBufferAttribute> {
   const n = fans.length;
   const [seat, who] = [new Float32Array(n * 4), new Float32Array(n * 4)];
-  const paint = { iShirt: new Uint8Array(n * 4), iLegs: new Uint8Array(n * 4), iHat: new Uint8Array(n * 4), iSkin: new Uint8Array(n * 4) };
+  const paint = {
+    iShirt: new Uint8Array(n * 4),
+    iLegs: new Uint8Array(n * 4),
+    iHat: new Uint8Array(n * 4),
+    iSkin: new Uint8Array(n * 4),
+  };
   const c = new THREE.Color();
   const put = (to: Uint8Array, i: number, colour: string, extra: number): void => {
     // kolory liczą się w świetle liniowym, a zapisane jako pierwiastek nie tracą odcieni w cieniach
     c.set(colour);
-    to.set([c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(v) * 255)), i * 4);
+    to.set(
+      [c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(v) * 255)),
+      i * 4,
+    );
     to[i * 4 + 3] = extra * 255;
   };
   fans.forEach((f, i) => {

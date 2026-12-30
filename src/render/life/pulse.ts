@@ -26,14 +26,17 @@ export interface CrowdFacts {
 }
 export const NO_CROWD: CrowdFacts = { cheers: [], hush: [] };
 
-/** Auto widziane z trybun. */
+/** Auto widziane z trybun i zza band. */
 export interface SeenCar {
+  readonly id: string;
   readonly x: number;
   readonly z: number;
   /** Droga od startu wyścigu, bez zawijania na mecie (m). */
   readonly distance: number;
   /** Bierze udział w walce: nie jest w boksach, na mecie ani rozbite. */
   readonly racing: boolean;
+  /** Stoi albo jedzie na torze, a nie w alei serwisowej. */
+  readonly onTrack: boolean;
 }
 
 export interface Fight {
@@ -65,11 +68,18 @@ export function fights(cars: readonly SeenCar[], length: number): Fight[] {
 
 /** 0: zwykły wyścig, 1: cisza po wypadku albo neutralizacja. Zmienia się łagodnie. */
 export const hushAt = (hush: readonly Hush[], time: number): number =>
-  hush.reduce((most, { from, to }) => Math.max(most, smooth(from, from + 1.2, time) * (Number.isFinite(to) ? 1 - smooth(to, to + 2.5, time) : 1)), 0);
+  hush.reduce(
+    (most, { from, to }) =>
+      Math.max(most, smooth(from, from + 1.2, time) * (Number.isFinite(to) ? 1 - smooth(to, to + 2.5, time) : 1)),
+    0,
+  );
 
 /** Najdłużej po zdarzeniu ktoś jeszcze wiwatuje, razem z drogą fali wzdłuż trybun (s). */
 export const CHEER_LASTS = 22;
 
 /** Ostatnie owacje, które jeszcze widać; najświeższa jest pierwsza. */
 export const heardCheers = (cheers: readonly Cheer[], time: number, most: number): Cheer[] =>
-  cheers.filter((c) => c.at <= time && time - c.at < CHEER_LASTS).slice(-most).reverse();
+  cheers
+    .filter((c) => c.at <= time && time - c.at < CHEER_LASTS)
+    .slice(-most)
+    .reverse();

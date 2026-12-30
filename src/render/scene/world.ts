@@ -18,6 +18,7 @@ import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
 import { getTrack } from '../../sim/track.ts';
 import { standId } from './seats.ts';
+import { sway } from '../life/wind.ts';
 
 const THEMES = {
   day: {
@@ -979,20 +980,6 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
         const p = P.at(a, side * (D + 0.4), 0);
         solid.tube([p.x, p.y, p.z], [p.x, p.y + rh, p.z], 0.22, '#7c8087', 5);
       }
-      /* flagi */
-      if (k % 2 === 0) {
-        const p = P.at((a + b) / 2, side * (D + 0.6), 0),
-          f = P.at((a + b) / 2 + 2.6, side * (D + 0.6), 0),
-          hh = HH + (rows > 8 ? 8.5 : 4);
-        solid.tube([p.x, p.y, p.z], [p.x, p.y + hh + 1.6, p.z], 0.07, '#e6e6e6', 4);
-        solid.quad(
-          [p.x, p.y + hh, p.z],
-          [f.x, f.y + hh - 0.2, f.z],
-          [f.x + 0.4, f.y + hh + 1.4, f.z + 0.3],
-          [p.x, p.y + hh + 1.6, p.z],
-          ['#e5402a', '#f2cf2e', '#1f6fb5', '#f4f1ea', '#0f7f7a'][((k / 2 + si) % 5) | 0],
-        );
-      }
     }
   });
   P.stands = seats;
@@ -1327,6 +1314,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
         '#include <color_fragment>\nvec3 lf=texture2D(uN,(vW.xz+vW.y*.6)*.13).rgb;diffuseColor.rgb*=.45+1.1*lf.g*(.6+.8*lf.r);',
       );
   };
+  sway(treeM, 'tree');
   const cr = th.crown.map((c) => new T.Color(c));
   for (const k in chunks) {
     const { kind, a } = chunks[k],

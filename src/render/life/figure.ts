@@ -132,11 +132,11 @@ export function figure(close: boolean): THREE.BufferGeometry {
       shin,
     );
     if (close)
-      s.tube(
-        [[[x * 0.12, -0.38, 0.34], 0.05, 0.04] as const, [[x * 0.13, -0.38, 0.54], 0.045, 0.03] as const],
-        4,
-        { part: legs, tone: TONE.shoes, up: [0, 0] },
-      );
+      s.tube([[[x * 0.12, -0.38, 0.34], 0.05, 0.04] as const, [[x * 0.13, -0.38, 0.54], 0.045, 0.03] as const], 4, {
+        part: legs,
+        tone: TONE.shoes,
+        up: [0, 0],
+      });
     const part = x < 0 ? left : right;
     const at = (dx: number, y: number, z: number): P3 => [x * (SHOULDER.x + dx), y, z];
     s.tube([[at(0, 0.47, 0), 0.06, 0.06] as const, [at(0.06, 0.22, 0.08), 0.048, 0.048] as const], sides, {

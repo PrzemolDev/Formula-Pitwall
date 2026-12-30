@@ -12,6 +12,8 @@ const AISLE = 0.62;
 const EDGE = 0.4;
 /** Długość kawałka trybuny, który karta rysuje albo pomija w całości (m). */
 export const BLOCK = 22;
+/** Zwykła część zajętych miejsc. */
+const USUAL = 0.9;
 
 export interface Fan {
   readonly x: number;
@@ -40,14 +42,27 @@ export interface FanBlock {
 
 /** Barwy klubów kibica. Żadna flaga nie jest jednolicie żółta, czerwona, zielona ani niebieska jak sygnał dla kierowców. */
 const CLUBS: ReadonlyArray<{ readonly shirt: string; readonly flag: readonly [string, string] }> = [
-  { shirt: '#c25240', flag: ['#7a1f2b', '#f3ead8'] },
+  { shirt: '#c25240', flag: ['#5b2347', '#f3ead8'] },
   { shirt: '#7560ab', flag: ['#6d49c9', '#efeaf9'] },
   { shirt: '#35827b', flag: ['#0d5f5c', '#f3ead8'] },
   { shirt: '#cf8f5e', flag: ['#1d1e22', '#d98b4c'] },
   { shirt: '#8fb6ca', flag: ['#153a63', '#bfe3f2'] },
   { shirt: '#cf90a8', flag: ['#e58aad', '#24476f'] },
 ];
-const SHIRTS = ['#e9e4d8', '#f4f1ea', '#c9ccd2', '#2b2e36', '#3f4654', '#8a93a0', '#9c4a3c', '#3e6a9a', '#4d7a5a', '#c9a15a', '#b7c4b0', '#6b5a78'];
+const SHIRTS = [
+  '#e9e4d8',
+  '#f4f1ea',
+  '#c9ccd2',
+  '#2b2e36',
+  '#3f4654',
+  '#8a93a0',
+  '#9c4a3c',
+  '#3e6a9a',
+  '#4d7a5a',
+  '#c9a15a',
+  '#b7c4b0',
+  '#6b5a78',
+];
 const LEGS = ['#2a2d35', '#3a4252', '#4b5a72', '#6a6458', '#23252b', '#8c8373'];
 const HAIR = ['#2a2320', '#1c1a1a', '#5c3c22', '#7a5a38', '#b08a55', '#8b8782'];
 const CAPS = ['#e9e4d8', '#22252c', '#c8402f', '#31507c', '#d9d2c0'];
@@ -70,12 +85,43 @@ const seedOf = (name: string): number => {
   return h >>> 0;
 };
 
-/** raise: ile metrów nad rzędem z danych są biodra siedzącej osoby. */
-export function fansOf(path: ScenePath, stands: readonly CrowdStand[], raise: number): FanBlock[] {
-  return stands.flatMap((stand) => fansOn(path, stand, raise));
+/** raise: ile metrów nad rzędem z danych są biodra siedzącej osoby. fill: widownia z planu toru, 0..1 po nazwie. */
+export function fansOf(
+  path: ScenePath,
+  stands: readonly CrowdStand[],
+  raise: number,
+  fill: Readonly<Record<string, number>> = {},
+): FanBlock[] {
+  return stands.flatMap((stand) => (fill[stand.id] === 0 ? [] : fansOn(path, stand, raise, fill[stand.id] ?? USUAL)));
 }
 
-function fansOn(path: ScenePath, { id, s, rows, face }: CrowdStand, raise: number): FanBlock[] {
+/** Ilu widzów ma każda trybuna, a gdy nie ma ich wcale, to dlaczego. Do kontroli toru. */
+export interface Audience {
+  readonly id: string;
+  readonly fans: number;
+  readonly reason: string | null;
+}
+export function audience(
+  stands: readonly CrowdStand[],
+  blocks: readonly FanBlock[],
+  fill: Readonly<Record<string, number>> = {},
+): Audience[] {
+  const known = new Set(stands.map((s) => s.id));
+  const out = stands.map(({ id, rows }) => {
+    const fans = blocks.reduce((n, b) => n + (b.stand === id ? b.fans.length : 0), 0);
+    const why = !rows.length
+      ? 'trybuna nie ma rzędów'
+      : fill[id] === 0
+        ? 'pusta według planu toru'
+        : 'rzędy są za krótkie';
+    return { id, fans, reason: fans ? null : why };
+  });
+  for (const id of Object.keys(fill))
+    if (!known.has(id)) out.push({ id, fans: 0, reason: 'plan toru podaje trybunę, której nie ma' });
+  return out;
+}
+
+function fansOn(path: ScenePath, { id, s, rows, face }: CrowdStand, raise: number, fill: number): FanBlock[] {
   const random = visualRandom(seedOf(id));
   const pick = <V>(list: readonly V[]): V => list[Math.floor(random() * list.length)]!;
   const yaw = Math.atan2(face[1], face[0]);
@@ -90,7 +136,7 @@ function fansOn(path: ScenePath, { id, s, rows, face }: CrowdStand, raise: numbe
   };
   const side = [-face[1], face[0]] as const;
   // część trybuny bywa pełniejsza, a część luźniejsza
-  const fullness = 0.84 + random() * 0.12;
+  const fullness = fill - 0.06 + random() * 0.12;
   const waves = [random() * 6.3, random() * 6.3] as const;
   const blocks = new Map<number, Fan[]>();
   const origin = rows[0]?.a ?? [0, 0, 0];
