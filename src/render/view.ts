@@ -495,12 +495,6 @@ export class RaceView {
     if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
   }
 
-  /**
-   * Karta graficzna przygotowuje program i bryłę dopiero przy pierwszym rysowaniu, a obraz na to czeka. Dlatego pierwsza
-   * klatka nowego toru, jeszcze pod napisem o budowaniu, rysuje raz to, co zatrzymywało obraz w trakcie wyścigu: cały
-   * tor z góry, ekipy w alei, Safety Cara, bolid gracza w wersji na zbliżenia, wodę spod kół, dym i rozmycie. Dalsza
-   * część klatki ustawia wszystko od nowa.
-   */
   /** Auta widziane z trybun i zza band, bez zabranych z toru. */
   private seenCars(poses: readonly CarPose[]): SeenCar[] {
     const over = new Set(this.facts.order.filter((e) => e.finished).map((e) => e.id));
@@ -525,6 +519,12 @@ export class RaceView {
     });
   }
 
+  /**
+   * Karta graficzna przygotowuje program i bryłę dopiero przy pierwszym rysowaniu, a obraz na to czeka. Dlatego pierwsza
+   * klatka nowego toru, jeszcze pod napisem o budowaniu, rysuje raz to, co zatrzymywało obraz w trakcie wyścigu: cały
+   * tor z góry, ekipy w alei, Safety Cara, bolid gracza w wersji na zbliżenia, wodę spod kół, dym i rozmycie. Dalsza
+   * część klatki ustawia wszystko od nowa.
+   */
   private prepare(world: World, followed: CarPose): void {
     this.cold = false;
     const c = this.rig.whole(this.free, this.size);
