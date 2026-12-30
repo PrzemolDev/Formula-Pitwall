@@ -3,6 +3,7 @@ import type { Game, Snapshot } from '../app/game.ts';
 import { Hud as Full } from './hud/Hud.tsx';
 import { fitsFull } from './hud/layout.ts';
 import { SmallHud } from './HudMaly.tsx';
+import './broadcast/broadcast.css';
 
 const listen = (fn: () => void): (() => void) => {
   window.addEventListener('resize', fn);

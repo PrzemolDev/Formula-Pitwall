@@ -47,6 +47,7 @@ Powody blokady poleceń skraca `SHORT` w `model.ts` do najwyżej 11 znaków. Now
 | prędkość, opony, uszkodzenia                         | panel bolidu; telemetria i czasy po rozwinięciu albo w trybie zaawansowanym        |
 | minimapa, powiększenie, warstwy, czasy sektorów      | to samo w prawym górnym rogu; w widoku całego toru znika jak dotąd                 |
 | kamera, przybliżenie, chowanie paneli, dźwięk        | rząd ikon pod mapą, dalej szybkie ustawienia i pauza                               |
+| kamery i reżyser (etap 12)                           | rząd pod ikonami widoku, ten sam w powtórce                                        |
 | tempo, Obrona, Boost, DRS                            | pasek poleceń; DRS w automacie jest stanem, a w trybie ręcznym przyciskiem         |
 | BOX, lista opon, nowe skrzydło, prognoza postoju     | kafelek „Boksy” i panel „Strategia”, w którym wybiera się też późniejsze okrążenie |
 | tablica postoju i podsumowanie                       | nad paskiem poleceń                                                                |

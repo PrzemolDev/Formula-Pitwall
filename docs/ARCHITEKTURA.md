@@ -38,6 +38,29 @@ Pliki: `src/net/protocol.ts` (wiadomości i ich sprawdzanie), `src/net/clock.ts`
 
 Symulacja używa tylko działań + - * / i pierwiastka, bo ich wynik jest identyczny w każdej przeglądarce. Pilnuje tego test w `tests/determinism.test.ts`.
 
+## Transmisja: kamery, reżyser i powtórka
+
+Wszystko w tej części tylko czyta stan wyścigu. Nie wysyła poleceń, nie używa losowości symulacji i niczego nie zmienia w grze przez sieć.
+
+**Kamery** (`src/render/broadcast`). Zwykły śmigłowiec jest zawsze ujęciem zapasowym. Miejsca kamer z pobocza i dozwolona wysokość ujęcia z góry są w `cameras.data.ts`. Ten plik tworzy `npm run kamery`: program ustawia kamery w narysowanej scenie i promieniami sprawdza, z których metrów toru widać auto ponad bandą, obok ścian i pod dachem. Na metrach bez dobrego widoku wraca śmigłowiec. Kamera pokładowa nie potrzebuje danych, bo jedzie z autem, więc działa też w tunelu. Tor bez danych ma śmigłowiec i kamerę pokładową.
+
+**Reżyser** (`src/app/broadcast/director.ts`) ocenia odstępy, wyprzedzenia potwierdzone przez symulację, postoje, wypadki i finisz. Nie zna poleceń, baterii ani planów rywali. Zamiana pozycji przez zjazd do boksu nie jest zdarzeniem `pass`, więc nie przyciąga kamery. Ujęcie trwa co najmniej 5 s, a tylko ważne zdarzenie może je skrócić, najwyżej do 2 s.
+
+**Powtórka** (`src/app/replay`) ma własny wyścig i własny zegar.
+
+| Plik         | Zadanie                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `tape.ts`    | po otwarciu liczy wyścig z konfiguracji i poleceń, a co jakiś czas odkłada jego pełny stan, najwyżej stałą liczbę razy   |
+| `trail.ts`   | droga aut i poślizgi: z nich powstają ślady na jezdni                                                                    |
+| `moments.ts` | lista ważnych chwil, każda z kilkoma sekundami przed i po                                                                |
+| `player.ts`  | pauza, prędkość i przewijanie: najbliższy wcześniejszy stan i dogonienie właściwego kroku                                |
+| `view.ts`    | dane paneli, tylko to, co widać z trybun                                                                                 |
+| `store.ts`   | sześć ostatnich wyścigów w pamięci przeglądarki, bez obrazków sponsorów; pełna pamięć usuwa najstarsze, a wyniki zostają |
+
+Przewinięcie daje ten sam stan co oglądanie od startu (`tests/powtorka.test.ts`, `tests/transmisja.test.ts`). Zdarzenia sprzed miejsca, do którego przewinięto, nie są odgrywane drugi raz, a gumę i ślady na jezdni układa `src/render/recorded-marks.ts` z zapisanej drogi. `refusal()` w `src/sim/replay.ts` mówi, dlaczego zapisu nie da się obejrzeć, na przykład przez inny `MODEL_VERSION`. W trwającym wyścigu powtórki nie ma, także przez sieć: przycisk jest dopiero w wynikach.
+
+**Prezentacja i podium.** Przed startem z menu wyścig czeka na pierwszym kroku, najwyżej kilka sekund. W grze przez sieć prezentacja mieści się w odliczaniu i niczego nie wstrzymuje, więc pominięcie dotyczy tylko jednego gracza. Podium (`src/render/podium.ts`) otwiera się dopiero, gdy sędziowie zamknęli wszystkie sprawy, i jest osobną małą sceną zwalnianą po zamknięciu.
+
 ## Jeden krok wyścigu
 
 1. Sesja przyjmuje polecenia na ten krok.

@@ -25,6 +25,7 @@ import {
 } from '../map/geometry.ts';
 import { hintOf } from '../map/hint.ts';
 import { LAYERS, readLayers, withLayer, type Layers } from '../map/layers.ts';
+import { CameraBar } from '../broadcast/CameraBar.tsx';
 import { DrsPicker, FilmPicker } from '../RaceOptions.tsx';
 import { QualityPicker } from '../Settings.tsx';
 import { Volume } from '../Sound.tsx';
@@ -423,7 +424,7 @@ function Cars({ s, map, lane, layers, big, me, back }: CarsProps) {
   );
 }
 
-/** Widok, przybliżenie, ukrywanie paneli, dźwięk, szybkie ustawienia i pauza, a pod nimi przełącznik trybu HUD-u. */
+/** Widok, przybliżenie, ukrywanie paneli, dźwięk, szybkie ustawienia i pauza, a pod nimi kamery i przełącznik trybu HUD-u. */
 export function Tools({ game, s }: { game: Game; s: Snapshot }) {
   const [menu, setMenu] = useState(false);
   const { on } = s.sound;
@@ -470,6 +471,7 @@ export function Tools({ game, s }: { game: Game; s: Snapshot }) {
           <Icon n="pause" s={18} />
         </button>
       </div>
+      <CameraBar game={game} s={s} />
       <div
         id="detail"
         role="radiogroup"

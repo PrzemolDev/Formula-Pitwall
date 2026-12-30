@@ -13,8 +13,10 @@ export const ACTIONS = [
   'shot',
   'film',
   'hud',
-  'detail',
   'sound',
+  'camera',
+  'director',
+  'detail',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Keys = Readonly<Record<Action, string>>;
@@ -31,8 +33,10 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = {
   shot: 'Cały tor',
   film: 'Ujęcia filmowe',
   hud: 'Ukryj panele',
-  detail: 'Prosty albo pełny HUD',
   sound: 'Wycisz dźwięk',
+  camera: 'Zmień kamerę',
+  director: 'Reżyser',
+  detail: 'Prosty albo pełny HUD',
 };
 export const DEFAULT_KEYS: Keys = {
   save: 'Digit1',
@@ -46,8 +50,10 @@ export const DEFAULT_KEYS: Keys = {
   shot: 'KeyM',
   film: 'KeyF',
   hud: 'KeyH',
-  detail: 'KeyZ',
   sound: 'KeyG',
+  camera: 'KeyC',
+  director: 'KeyV',
+  detail: 'KeyZ',
 };
 const KEY = 'pitwall-klawisze';
 

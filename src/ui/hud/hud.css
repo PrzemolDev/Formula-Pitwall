@@ -1042,6 +1042,41 @@
       flex: 2.6;
     }
   }
+  /* kamery w jednym rzędzie: mapa ma już swoją szerokość, więc napisy są odrobinę węższe */
+  #right .kamery {
+    flex-wrap: nowrap;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    button {
+      flex: 1 1 auto;
+      height: 32px;
+      padding: 0 3px;
+      border-top: 0;
+      color: var(--mut);
+      font-size: 13px;
+      font-weight: 650;
+      font-stretch: 88%;
+      &:hover {
+        color: #fff;
+      }
+      &[aria-pressed='true'] {
+        color: var(--ink);
+      }
+      &:focus-visible {
+        outline-offset: -4px;
+      }
+    }
+    button + button {
+      border-left: 1px solid var(--line);
+    }
+    .teraz {
+      color: #fff;
+    }
+    .ic {
+      display: none;
+    }
+  }
   #detail {
     position: relative;
     isolation: isolate;
