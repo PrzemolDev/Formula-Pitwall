@@ -446,6 +446,8 @@ const suites = {
     await guest.page.click('#tower li:nth-child(1) button');
     await guest.page.keyboard.press('2');
     await until('polecenie po zmianie kamery', async () => (await host.car('lem')).tempo === 'normal');
+    // gospodarz mógł dostać zmianę pierwszy, więc gość ma na nią osobny czas
+    await until('ta sama zmiana u gościa', async () => (await guest.car('lem')).tempo === 'normal');
     check('po zmianie kamery polecenia nadal dotyczą #24', (await guest.car('lem')).tempo === 'normal');
     await guest.page.keyboard.press('3');
     await wait(500);

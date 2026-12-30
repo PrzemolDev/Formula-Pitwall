@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.5.1, Playtest 1, 30 grudnia 2026
+
 ### Dodane
 
 - Dwa nowe wybory przed wyścigiem, solo i w pokoju. „Osiągi bolidów”: równe, zbliżone albo zróżnicowane. „Wyrównywanie rywalizacji”: wyłączone albo towarzyskie, czyli dłuższy, słabszy cień za najbliższym rywalem na prostej, taki sam dla ludzi i komputera. W pokoju wybiera gospodarz, wszyscy widzą oba ustawienia przed startem i w wynikach.
