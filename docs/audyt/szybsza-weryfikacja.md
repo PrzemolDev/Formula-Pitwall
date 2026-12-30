@@ -59,7 +59,11 @@ Zatwierdzone wzorce nie były przy tym zmieniane. Usterki istniały tylko w kopi
 - **SSIM** pomaga w kolejności oglądania: najniższe wartości (0,82–0,92) miały zbliżenia opony, gdzie naprawdę zmienił się kształt felgi i cień. Duży procent zmienionych punktów przy SSIM powyżej 0,99 oznaczał inne światło na trawie. Nie służy do zaliczania prób.
 
 - **Inne nazwy na zdjęciach.** Końcowy przebieg pokazał 14 różnic w tej samej wersji gry. Na wzorcach były nazwy demonstracyjne, a narzędzie opisało je jako prywatne, bo użyło gry zbudowanej wcześniej z innymi nazwami. Poprawiony jest opis wzorców, bez zmiany zdjęć, a narzędzie buduje teraz grę ponownie, gdy zmieniają się nazwy.
-- **Mgła zależna od czasu wczytywania.** W jednym z trzech końcowych przebiegów trzy zdjęcia nocnej ulewy w Monako miały inny układ kłębów. Gra doczytuje w tle dokładny model bolidu, a to zużywa te same liczby losowe co mgła. Próba czeka teraz na ten model przed budową toru. Sześć jednoczesnych przebiegów dało potem obrazy identyczne z wzorcami. W samej grze to nie jest usterka.
+- **Mgła zależna od czasu wczytywania.** W jednym z trzech końcowych przebiegów trzy zdjęcia nocnej ulewy w Monako miały inny układ kłębów. Gra doczytuje w tle dokładny model bolidu, a to zużywa te same liczby losowe co mgła. Próba czeka teraz na ten model przed budową toru. Powtórzone przebiegi dały potem identyczne zdjęcia. Sześć wzorców Monzy z ulewy zapisałem ponownie po obejrzeniu, bo miały dawny układ mgły. W samej grze to nie jest usterka.
+
+## Ostatni przebieg
+
+Commit `3bc47d97f0cf9fcad83e719178662b61310ac5c5` (gra po sześciu etapach grafiki): część chmurowa **PASS**, 60 z 60 zdjęć zgodnych z wzorcami, 18 zadań policzonych tutaj i 7 z Actions. Pierwsze przejście trwało 311 s, a po zapisaniu sześciu wzorców to samo polecenie dokończyło porównanie w 18 s.
 
 ## Ograniczenia
 

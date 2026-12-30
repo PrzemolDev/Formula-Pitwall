@@ -87,5 +87,15 @@
     "zabity proces": "wykryty",
     "przerwany audyt": "wznowiony",
     "Actions dla innego commita": "odrzucone"
+  },
+  "ostatniPrzebieg": {
+    "commit": "3bc47d97f0cf9fcad83e719178662b61310ac5c5",
+    "czescChmurowa": "PASS",
+    "zdjecia": 60,
+    "zgodne": 60,
+    "wykonane": 18,
+    "actions": 7,
+    "sekundy": 310.7,
+    "dokonczenie": 17.7
   }
 }
