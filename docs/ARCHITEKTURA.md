@@ -134,6 +134,7 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 | `weakness.ts`     | chwilowa słabość rywala (blokada, uślizg, szeroki wyjazd, walka z kimś innym) i jak długo jest okazją            |
 | `situation.ts`    | koniec wyścigu, zjazd, zużyte opony i ktoś z tyłu: o ile metrów pewniejsza ma być decyzja                        |
 | `rain.ts`         | omijanie kałuż i mgły na prostej oraz ostrożność w ulewie                                                        |
+| `error.ts`        | pomyłki przy hamowaniu i dodawaniu gazu: skąd bierze się szansa i jak duży jest błąd                             |
 | `traits.ts`       | cztery charaktery i ich cechy, jedyne miejsce do strojenia                                                       |
 | `skills.ts`       | wyłączniki umiejętności do pomiarów i dziennik decyzji                                                           |
 
@@ -146,6 +147,8 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 **Tarki.** `src/sim/kerbs.ts` zna jedną regułę ich położenia i korzystają z niej obraz oraz trasy do walki. Trasa może wejść kołami najwyżej 0,45 m na niską część tarki, nigdy przy bandzie, przy alei ani w ulewie.
 
 **Pamięć i zapis.** Wszystko, co kierowca pamięta między krokami, jest w `DriverMemory`, a więc w zapisie wyścigu, w stanie wysyłanym po powrocie do gry i w sumie kontrolnej.
+
+**Pomyłki** (`battle/error.ts`, liczby w `ERROR`). Na początku każdego mocnego hamowania kierowca raz losuje z własnego ciągu (`luck` w `DriverMemory`), czy się pomyli. Szansa to suma obciążeń, każde liczone raz: długa presja z tyłu, długi atak, walka koło w koło, mgła wodna, mokry tor i zużyte opony, przemnożona przez charakter i tempo. Napięcie po presji i ataku (`nerves`) narasta przez kilkadziesiąt sekund i tak samo schodzi, więc krótki atak prawie nic nie kosztuje, a przełączanie tempa niczego nie kasuje. Mała pomyłka blokuje koło, większa to szeroki wyjazd, a największa obrót. Najmocniejszy uślizg na wyjściu też może skończyć się obrotem (`slideRisk`). Obrót z uderzeniem w barierę od `BURST.crash` kończy wyścig auta, tak samo jak po pękniętej oponie. Pod żółtą flagą, za Safety Carem, przy VSC i w drodze do boksu kierowca się nie myli. Dyrekcja nie wie, skąd wziął się wypadek: niczego nie losuje i nie nadrabia. Powód jest w polu `reason` zdarzeń `lockup`, `wide` i `spin`.
 
 **Granice.** Hamowanie przed kontaktem działa zawsze i przed każdym planem. Spóźnione hamowanie jest ograniczone (`BATTLE.lateSure`), bo przy większym auto wyjeżdża szeroko w rywala obok. Inny tor na wyjście kosztuje opony, więc musi dać prawdziwy zysk (`BATTLE.planGain`, `BATTLE.planReach`).
 

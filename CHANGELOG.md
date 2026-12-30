@@ -6,6 +6,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Kierowcy czasem się mylą, tak samo Twój i rywale. Mała pomyłka blokuje koło i kosztuje ułamek sekundy, większa kończy się szerokim wyjazdem, a największa obrotem. Ryzyko rośnie przy długiej presji z tyłu, długiej jeździe na „Atakuj”, walce koło w koło, w wodzie za innym autem, na mokrym torze i na zużytych oponach. „Oszczędzaj” je zmniejsza. Komunikat podaje powód.
 - W każdym wyścigu jedzie pięć bolidów. Piąty to Sorel z numerem 52 w turkusowych barwach zespołu Halcyon, z własnym stanowiskiem w boksach. Przez sieć może nim pojechać piąta osoba, a bez niej prowadzi go komputer.
 - W grze solo i w sezonie wybierasz pole startowe, od P1 do P5, na ekranie „Pola startowe”. Rywale zachowują swoją kolejność. Bez wyboru ruszasz jak dotąd z P3.
 - Jeden plik `START.cmd` do gry solo i ze znajomymi. Solo otwiera grę w przeglądarce bez WireGuarda, a „Ze znajomymi” podpowiada adres tunelu i pokazuje gotowy link. Gdy port jest zajęty, okno mówi, czy to gra uruchomiona drugi raz, czy inny program, i pozwala wpisać inny.
@@ -43,6 +44,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Auto, które obróciło się i mocno uderzyło w barierę, odpada z wyścigu. Dyrekcja ocenia je tak jak każde inne rozbite auto.
 - Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.
 - Gdy zjazd się nie uda, gra podaje prawdziwy powód: rywal zajął drogę, auto nie zmieściło się we wjeździe albo wypadło z toru. Jeśli opony mogą nie dotrwać do następnej próby, dopisuje krótkie ostrzeżenie. O tempie nadal decydujesz Ty.
 - W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
@@ -58,7 +60,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Obrona (Q) nie każe już hamować na środku prostej ani w szybkim łuku. Kierowca czeka na miejsce, w którym zjedzie bez straty prędkości.
 - Zjazd Safety Cara jest zapowiadany na ostatniej ćwiartce okrążenia przed aleją, a nie prawie całe okrążenie wcześniej. Sam zjazd wypada w tej samej chwili co dotąd.
-- Model jazdy ma numer 19. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Model jazdy ma numer 20. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Odświeżenie strony u znajomego nie pobiera całej gry drugi raz, a pierwsze pobranie jest mniejsze o około 40%.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.

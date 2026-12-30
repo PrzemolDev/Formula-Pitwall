@@ -5,7 +5,14 @@
 import { puddleGrip, underWheels } from './water.ts';
 import { textMark } from './mark.ts';
 import { compareMoments, forbid, type Moment, type RuleId, type Verdict } from '../rules/types.ts';
-import { type Choice, BattleDriver, type Clock, type DriverMemory, type Intent } from './battle/driver.ts';
+import {
+  type Choice,
+  BattleDriver,
+  type Clock,
+  type DriverMemory,
+  type Intent,
+  type Mistake,
+} from './battle/driver.ts';
 import { fromOutside } from './battle/observe.ts';
 import type { Situation } from './battle/situation.ts';
 import { canWait, cheapStop, plannedTempo, rivalStop, rivalTempo, wantsBoost, wantsToDefend } from './battle/rivals.ts';
@@ -44,6 +51,7 @@ import {
   DAMAGE,
   DT,
   ENERGY,
+  ERROR,
   LOCK,
   FOLLOW,
   GRID,
@@ -64,7 +72,7 @@ import { getTrack, openAt, wallAt, type Track } from './track.ts';
 import { neutralSpeed } from './safety-car.ts';
 import { escapeSide, halfAcross, recover, restOf, type Trouble } from './trouble.ts';
 import { lockEffect, lockSeed, nextLock, nextLuck, nextSlip } from './locks.ts';
-import { limp, slideOf } from './burst.ts';
+import { limp, slideOf, straightOn } from './burst.ts';
 import { crashFrom, crashSlide, crashVictim } from './scenario.ts';
 import { backOut } from './stuck.ts';
 import { lapsAt } from './forecast.ts';
@@ -108,6 +116,7 @@ interface CarRuntime {
 /** Powód utraty panowania zapisany w zdarzeniu. */
 const CAUSE: Readonly<Record<Trouble['cause'], string>> = {
   late: 'za późne hamowanie',
+  slide: 'uślizg tyłu',
   contact: 'kontakt',
   burst: 'pęknięta opona',
   crash: 'utrata panowania',
@@ -207,6 +216,7 @@ export class Race {
       };
     });
     const seed = config.seed ?? 0;
+    for (const { driver, entry } of this.runtime) if (driver) driver.luck = lockSeed(seed, `${entry.driverId}/pomyłki`);
     this.cars = this.runtime.map(({ entry, startDistance, startLateral, driver }) => ({
       driverId: entry.driverId,
       distance: startDistance,
@@ -890,11 +900,28 @@ export class Race {
       const mistake = driver?.takeMistake() ?? null;
       const car = this.cars[i]!;
       if (mistake === null || car.finishTime !== null || car.trouble || car.burst) return;
+      if (mistake.excess === 0) return this.lockUp(car, mistake, time);
       const { zone } = zoneAhead(this.track, car.distance);
       const side = -zone.inside as -1 | 1;
       const push = Math.min(TROUBLE.widePushMost, TROUBLE.widePush + mistake.excess * TROUBLE.wideExcess);
-      this.lose(i, 'wide', 'late', side, push, time, mistake.rivalId);
+      // największej pomyłki nie da się już uratować: tył wyprzedza przód jeszcze przy dużej prędkości
+      if (mistake.why && mistake.size > ERROR.snap)
+        return this.lose(i, 'spin', 'slide', side, this.spinAway(car), time, null, mistake.why);
+      this.lose(i, 'wide', 'late', side, push, time, mistake.rivalId, mistake.why);
+      if (mistake.why) car.trouble = { ...car.trouble!, rough: mistake.size };
     });
+  }
+
+  /** Mała pomyłka: auto zostaje na torze, ale koło się blokuje, a wyjście z zakrętu jest gorsze. */
+  private lockUp(car: CarState, { size, why }: Mistake, time: number): void {
+    const lockForce = ERROR.lock + ((1 - ERROR.lock) * Math.min(size, ERROR.wide)) / ERROR.wide;
+    if (car.locked >= 0 && car.lockForce >= lockForce) return;
+    const { zone } = zoneAhead(this.track, car.distance);
+    Object.assign(car, {
+      ...{ locked: zone.inside > 0 ? 1 : 0, lockForce, lockFade: lockEffect(lockForce) },
+      lockFor: LOCK.shortest + (LOCK.longest - LOCK.shortest) * lockForce,
+    });
+    this.lockedUp(car, time, why);
   }
 
   private lose(
@@ -905,6 +932,7 @@ export class Race {
     push: number,
     time: number,
     attacked: string | null = null,
+    why = '',
   ): void {
     const car = this.cars[i]!;
     const ahead = this.cars
@@ -935,7 +963,7 @@ export class Race {
       lap: car.lap,
       inside: false,
       lead: 0,
-      reason: CAUSE[cause],
+      reason: why ? `${CAUSE[cause]}: ${why}` : CAUSE[cause],
       rule: null,
     });
   }
@@ -1325,7 +1353,9 @@ export class Race {
     const free = car.locked < 0;
     const felt = handling(car.damage);
     const wet = puddleGrip(underWheels(this.track, car.distance, car.lateral), car.speed);
+    const slipping = car.slipFor > 0;
     Object.assign(car, nextLock(this.track, car, move, wet), nextSlip(this.track, car, move, felt, wet));
+    if (!slipping && car.slipFor > 0) this.spinOut(car, time);
     if (free && car.locked >= 0 && car.lockForce >= LOCK.mistake && car.finishTime === null) this.lockedUp(car, time);
     if (car.finishTime !== null || car.burst) return;
     car.tyres = useTyres(tyres, move, this.track, felt.tyres);
@@ -1333,11 +1363,40 @@ export class Race {
     for (const mark of TYRES.marks) if (car.tyres.wear <= mark && tyres.wear > mark) this.worn(car, mark, time);
   }
 
-  private lockedUp(car: CarState, time: number): void {
+  /** Jaką część prędkości obrócone auto oddaje w bok. Hamujące przed zakrętem wylatuje prosto, więc liczy się łuk przed nim. */
+  private spinAway(car: CarState): number {
+    const ahead = Math.max(
+      straightOn(this.track, car.distance),
+      straightOn(this.track, car.distance + car.speed * 0.5),
+    );
+    return ERROR.spinAway + ahead;
+  }
+
+  /** Najmocniejszy uślizg tyłu, którego kierowca nie zdążył opanować. Prawie zawsze zdąży. */
+  private spinOut(car: CarState, time: number): void {
+    const i = this.cars.indexOf(car);
+    const { driver } = this.runtime[i]!;
+    if (!driver || car.finishTime !== null || car.pit || car.trouble || car.burst || car.lap < 1) return;
+    if (1 - car.slipForce >= driver.slideRisk()) return;
+    const side = car.slipSide < 0 ? -1 : 1;
+    car.slipFor = 0;
+    this.lose(
+      i,
+      'spin',
+      'slide',
+      side,
+      this.spinAway(car),
+      time,
+      null,
+      this.track.wet ? 'mokry tor' : 'za wcześnie gaz',
+    );
+  }
+
+  private lockedUp(car: CarState, time: number, why = ''): void {
     this.found.push({
       ...{ step: this.step, time, kind: 'lockup', driverId: car.driverId, rivalId: null },
       ...{ corner: zoneAhead(this.track, car.distance).zone.name, lap: car.lap, inside: false },
-      ...{ lead: Math.round(car.lockForce * 100), reason: '', rule: null },
+      ...{ lead: Math.round(car.lockForce * 100), reason: why, rule: null },
     });
   }
 
@@ -1405,15 +1464,16 @@ export class Race {
     }
   }
 
-  /** Auto z pękniętą oponą uderzyło w barierę: mocno i odpada albo lekko i kierowca wraca na tor. */
+  /** Auto z pękniętą oponą albo w obrocie uderzyło w barierę: mocno i odpada albo lekko i kierowca wraca na tor. */
   private slam(car: CarState, hit: number, time: number): void {
     const { trouble } = car;
-    if ((trouble?.cause !== 'burst' && trouble?.cause !== 'crash') || trouble.push === 0) return;
+    const { cause = 'late', push = 0 } = trouble ?? {};
+    if (!trouble || (cause !== 'burst' && cause !== 'crash' && cause !== 'slide') || push === 0) return;
     // dalej auto sunie wzdłuż bariery
     car.trouble = { ...trouble, push: 0 };
-    if (trouble.cause === 'crash') return this.smash(car, trouble, hit, time);
+    if (cause === 'crash') return this.smash(car, trouble, hit, time);
     if (hit < BURST.crash || car.out || car.finishTime !== null) return;
-    this.retire(car, hit, 'pęknięta opona', time, true);
+    this.retire(car, hit, cause === 'burst' ? 'pęknięta opona' : 'utrata panowania', time, true);
   }
 
   /** Koniec scenariusza: uderzenie łamie skrzydło i zawieszenie, a koło od strony bariery odpada. */

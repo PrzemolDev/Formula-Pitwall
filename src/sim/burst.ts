@@ -46,6 +46,10 @@ function outward(track: Track, s: number, luck: number): -1 | 1 {
   return luck < 0.5 ? -1 : 1;
 }
 
+/** W zakręcie auto bez przyczepności jedzie prosto, więc ucieka na zewnątrz mocniej: o taką część prędkości. */
+export const straightOn = (track: Track, distance: number): number =>
+  Math.min(Math.abs(sample(track, track.curvature, distance)) * BURST.bend, BURST.angle[1]);
+
 /**
  * Początek poślizgu: strona i część prędkości, z którą auto ucieka w bok. Null, gdy jechało tak wolno, że kierowca nad nim
  * panuje. luck: dwie liczby od 0 do 1 z ciągu losowego tego auta.
@@ -56,10 +60,7 @@ export function slideOf(
   luck: readonly [number, number],
 ): { readonly side: -1 | 1; readonly angle: number } | null {
   if (car.speed < BURST.control) return null;
-  const bend = Math.abs(sample(track, track.curvature, car.distance));
-  // w zakręcie auto bez przyczepności jedzie prosto, więc ucieka na zewnątrz mocniej
-  const angle =
-    BURST.angle[0] + (BURST.angle[1] - BURST.angle[0]) * luck[1] + Math.min(bend * BURST.bend, BURST.angle[1]);
+  const angle = BURST.angle[0] + (BURST.angle[1] - BURST.angle[0]) * luck[1] + straightOn(track, car.distance);
   return { side: outward(track, car.distance, luck[0]), angle };
 }
 

@@ -12,8 +12,11 @@ import { sample, wallAt, type Track } from './track.ts';
 
 export interface Trouble {
   readonly kind: 'wide' | 'spin';
-  /** late: kierowca sam zahamował za późno, contact: skutek uderzenia, burst: pękła opona, crash: wypadek ze scenariusza. */
-  readonly cause: 'late' | 'contact' | 'burst' | 'crash';
+  /**
+   * late: kierowca sam zahamował za późno, slide: nie opanował uślizgu, contact: skutek uderzenia, burst: pękła opona,
+   * crash: wypadek ze scenariusza.
+   */
+  readonly cause: 'late' | 'slide' | 'contact' | 'burst' | 'crash';
   readonly since: number;
   /** Strona, na którą wyjeżdża. */
   readonly side: -1 | 1;
@@ -21,7 +24,7 @@ export interface Trouble {
   readonly from: number;
   /** Prędkość na początku. */
   readonly entry: number;
-  /** Przyspieszenie, z którym wynosi auto na zewnątrz (m/s²), a po pęknięciu opony część prędkości uciekająca w bok. */
+  /** Przyspieszenie, z którym wynosi auto na zewnątrz (m/s²), a po pęknięciu opony i w obrocie z uślizgu część prędkości uciekająca w bok. */
   readonly push: number;
   /** Strefa, w której się zaczęło: przez ściętą szykanę auto przejeżdża całe pobocze. */
   readonly zone: number;
@@ -31,6 +34,8 @@ export interface Trouble {
   readonly yaw: number;
   /** Chwila, od której obrócone auto ustawia się przodem do jazdy, albo null. */
   readonly turning: number | null;
+  /** Jak duża była pomyłka kierowcy (0..1): po większej dłużej zbiera się na poboczu. */
+  readonly rough?: number;
   /** Tylko rozbite auto: obraca się do końca, aż stanie prawie wzdłuż bariery, a nie nosem w niej. */
   readonly rest?: Rest;
 }
@@ -120,7 +125,8 @@ export function recover(
   const wantedRate = clamp(far * 2, -fastest, fastest);
   const outward = far * t.side > 0;
   const crash = t.cause === 'crash';
-  const loose = (t.cause === 'burst' || crash) && turning === null && v > TROUBLE.spinSpeed;
+  const loose =
+    (t.cause === 'burst' || (t.cause === 'slide' && t.push > 0) || crash) && turning === null && v > TROUBLE.spinSpeed;
   let rate =
     lateralSpeed +
     clamp((wantedRate - lateralSpeed) * 6, outward ? -14 : -9, outward ? 14 : 9) * DT * share(t, outward);
@@ -167,7 +173,7 @@ export function recover(
       yaw = t.side * (t.rest.from + (t.rest.to - t.rest.from) * lost * (2 - lost));
     }
   } else {
-    const top = profileSpeed(track, profile, s + v * 0.15) * TROUBLE.widePace;
+    const top = profileSpeed(track, profile, s + v * 0.15) * TROUBLE.widePace * (1 - TROUBLE.rough * (t.rough ?? 0));
     wanted = clamp((top - v) * 5, -(TROUBLE.wideBrake * brakeLimit(v) * me.grip + resistance(v)), 4);
     const chicane = track.corners.find((c) => c.name === zoneAhead(track, s).zone.name)!.turns.length > 1;
     const through = t.cause === 'contact' || !chicane || zoneAhead(track, s).index !== t.zone;

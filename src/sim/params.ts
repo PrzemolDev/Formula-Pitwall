@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 19;
+export const MODEL_VERSION = 20;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -888,6 +888,40 @@ export const DAMAGE = {
 } as const;
 
 /** Wyjazd poza linię jazdy i obrót. */
+/** Pomyłki kierowców (`battle/error.ts`). */
+export const ERROR = {
+  /** Po tylu sekundach ciągłej presji albo tempa „Atakuj” napięcie jest pełne i przez tyle sekund schodzi do zera. */
+  strainRise: 60,
+  strainFall: 40,
+  pushRise: 120,
+  pushFall: 60,
+  /** Od takiej chwilowej presji (0..1) liczy się, że rywal naprawdę siedzi na ogonie. */
+  pressed: 0.5,
+  /** Szansa na jedno mocne hamowanie: zawsze i dodatkowo przy pełnym obciążeniu z każdego powodu. */
+  base: 0.0008,
+  by: { strain: 0.006, push: 0.005, fight: 0.012, spray: 0.014, wet: 0.003, worn: 0.006 },
+  composure: 0.35,
+  precision: 0.2,
+  /** Tempo z tej chwili: kto oszczędza, hamuje z zapasem i myli się rzadziej. */
+  pace: { save: 0.5, normal: 1, attack: 1.2 },
+  /** Od takiej siły (0..1) pomyłka to spóźnione hamowanie i szeroki wyjazd, o tyle metrów: najmniej i najwięcej. */
+  wide: 0.2,
+  least: 2.5,
+  most: 7,
+  /** Mniejsza blokuje koło co najmniej z taką siłą (0..1), tyle metrów przed skrętem. */
+  lock: 0.75,
+  lockAt: 35,
+  /** Tylko hamowania z takiej odległości do skrętu (m) są na tyle długie, żeby się pomylić. */
+  braking: 25,
+  /** Udział najmocniejszych uślizgów tyłu, który kończy się obrotem, i jaka jego część zostaje na suchym torze. */
+  spin: 0.003,
+  spinDry: 0.2,
+  /** Od takiej siły pomyłki (0..1) wyjazd kończy się obrotem. */
+  snap: 0.8,
+  /** Jaką część prędkości obrócone auto oddaje w bok; w zakręcie dochodzi tyle, co po pęknięciu opony (`BURST.bend`). */
+  spinAway: 0.12,
+} as const;
+
 export const TROUBLE = {
   /** Ile metrów za krawędzią toru jest środek auta, gdy wyjechało szeroko i gdy się obróciło. */
   wideOut: 2.3,
@@ -902,6 +936,8 @@ export const TROUBLE = {
   widePushMost: 11,
   /** Udział zwykłej prędkości i hamulców na poboczu. */
   widePace: 0.84,
+  /** ...i o ile wolniej, gdy pomyłka była największa. */
+  rough: 0.35,
   wideBrake: 0.8,
   wideTime: 0.9,
   /** Opóźnienie podczas obrotu: stałe i rosnące z prędkością. */
