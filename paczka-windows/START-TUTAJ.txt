@@ -1,0 +1,45 @@
+FORMULA PITWALL, {WERSJA}
+
+Niczego nie instalujesz. Rozpakuj cały ZIP i kliknij dwukrotnie START.cmd.
+Czarne okno musi być otwarte przez całą grę. Na koniec zamknij je albo naciśnij w nim Ctrl+C.
+
+
+SOLO
+1. Kliknij START.cmd, wpisz 1 i naciśnij Enter.
+2. Gra otworzy się w przeglądarce. Wybierz "Szybki wyścig", tor i kliknij start.
+WireGuard i internet nie są potrzebne.
+
+
+ZE ZNAJOMYMI (robi to jedna osoba, gospodarz)
+1. Włącz swój tunel w aplikacji WireGuard.
+2. Kliknij START.cmd, wpisz 2 i naciśnij Enter.
+3. Przy adresie swojego tunelu naciśnij Enter albo wpisz jego numer.
+4. Gdy Windows zapyta o dostęp do sieci dla Node.js, zezwól dla sieci swojego tunelu.
+5. W pokoju kliknij "Kopiuj link" i wyślij go znajomym. Gotowa treść jest w pliku Wiadomosc-dla-znajomych.txt.
+Znajomi włączają WireGuard i otwierają link w Chrome, Edge albo Firefoxie. Nic nie pobierają.
+
+
+REWANŻ
+Po wyścigu gospodarz klika "Rewanż w tym samym pokoju". Link zostaje ten sam.
+Po ponownym uruchomieniu START.cmd link jest nowy, więc trzeba go wysłać jeszcze raz.
+
+
+CZY WSZYSCY MAJĄ TĘ SAMĄ WERSJĘ
+Numer wersji widać w menu głównym i w pokoju: {WERSJA}.
+Znajomi zawsze dostają grę od gospodarza. Kto ma otwartą starą kartę, zobaczy odmowę: niech zamknie kartę
+i otworzy nowy link.
+
+
+TWOJE USTAWIENIA I POPRZEDNIA WERSJA
+Ta paczka działa z własnego folderu i nie zmienia poprzedniej gry ani jej zapisów.
+Przeglądarka pamięta profil osobno dla każdego adresu gry. Profil z poprzedniej gry przeniesiesz tak:
+w starej grze "Profil i garaż", na dole "Profil w pliku", "Zapisz do pliku", a w nowej "Wczytaj z pliku".
+
+
+GDY COŚ PÓJDZIE NIE TAK
+Naciśnij F8 od razu, gdy to widzisz, i opisz problem. Plik BugReport-....zip trafi do folderu Pobrane.
+Niczego nie wysyła sam. W wyścigu przez sieć zróbcie to na obu komputerach.
+Port zajęty, brak połączenia, zapora i antywirus: patrz POMOC.txt.
+
+
+Budowa {BUDOWA}, model jazdy {MODEL}, protokół sieci {PROTOKOL}.

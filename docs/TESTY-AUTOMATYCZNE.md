@@ -203,3 +203,19 @@ Komplet Vitest zajmuje w chmurze 219 s, z czego dwa pliki wyznaczają koniec: `s
 ## Pakiet na laptop
 
 `npm run paczka-testy -- <folder z node.exe i LICENSE> <folder wynikowy>` składa folder z grą, narzędziem i Node.js. Na laptopie klika się `Testuj-Gre.cmd`, a wynikiem jest jeden plik `raporty\OSTATNI-RAPORT.zip`. Paczka zawiera ostatni przebieg i ostatni pełny test ze zdjęciami. W pakiecie są stany końcowe policzone w chmurze, więc laptop sprawdza, czy ten sam wyścig daje tam to samo co do bitu.
+
+## Paczka dla graczy
+
+`npm run paczka -- <folder z node.exe i LICENSE>` buduje grę z bieżącego commita i składa `dist-paczka/Formula-Pitwall-….zip`. Zatrzymuje się, gdy są niezapisane zmiany, `node.exe` nie jest oficjalny albo w archiwum znalazłby się plik spoza listy, klucz, adres lub prywatne nagranie. Dopisek `--proba` pozwala złożyć próbną paczkę w trakcie pracy.
+
+`npm run test:paczka -- <plik zip>` rozpakowuje ją do nowego folderu ze spacjami i polskimi znakami i sprawdza dokładnie te pliki:
+
+| Próba       | Co sprawdza                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| `zawartosc` | sumy plików, brak zapisów i sekretów, wersja w instrukcjach                                          |
+| `okno`      | pytania w czarnym oknie, zajęty port, link dla znajomych                                             |
+| `adres`     | co podaje serwer i czy po aktualizacji przeglądarka od razu ma nową grę                              |
+| `solo`      | wyścigi na trzech torach bez restartu, nocna ulewa, rewanż, F8, ponowne uruchomienie, zero internetu |
+| `strategia` | potwierdzenie i odwołanie zjazdu, dwa postoje, wyniki                                                |
+
+Każdą próbę można uruchomić osobno, także kilka naraz. Pozostałe testy działają na tej samej paczce po podaniu `PACZKA=<folder program>` dla `tools/test-sieci.mjs` i `GRA=<folder program>/gra.html` dla `tools/test-przegladarki.mjs`. Dwuklik `START.cmd` sprawdza się na Windows.
