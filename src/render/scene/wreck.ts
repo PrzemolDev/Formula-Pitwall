@@ -108,6 +108,34 @@ export function shape(shell: Shell, { front, rear, floor, noNose }: Wreck): THRE
   return g;
 }
 
+/** Sam nos ze skrzydłem, bez utraconych kawałków: do rąk mechaników. */
+export function noseShape({ whole, parts, variants }: Shell, front: Lost): THREE.BufferGeometry {
+  const key = `nos ${front}`;
+  let g = variants.get(key);
+  if (g) return g;
+  const { index, attributes } = whole;
+  const position = attributes['position']!;
+  const kept: number[] = [];
+  const keep = (name: string, wanted: (z: number) => boolean = () => true): void => {
+    const range = parts.get(name);
+    if (!range) return;
+    for (let k = range[0]; k < range[1]; k += 3) {
+      const three = [k, k + 1, k + 2].map((n) => (index ? index.getX(n) : n));
+      if (wanted(three.reduce((sum, v) => sum + position.getZ(v), 0) / 3)) kept.push(...three);
+    }
+  };
+  keep('Nose');
+  keep('FrontWing', (z) => front[z < 0 ? 0 : 1] < 2 || Math.abs(z) < 0.24);
+  if (!front[0]) keep('FrontWing_TipL');
+  if (!front[1]) keep('FrontWing_TipR');
+  g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+  g.setIndex(kept);
+  g.boundingSphere = whole.boundingSphere;
+  variants.set(key, g);
+  return g;
+}
+
 export type Scratches = { value: THREE.Vector2 };
 /** Rysy na lakierze liczone w cieniowaniu: podłużne ślady na boku, który ucierpiał. */
 export function scratched(paint: THREE.MeshStandardMaterial): Scratches {

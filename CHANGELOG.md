@@ -12,9 +12,15 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
 - Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
+- Przy wymianie przedniego skrzydła widać całą pracę: jeden mechanik zdejmuje uszkodzony przód i zanosi go do garażu, drugi przynosi nowy, zakłada go i mocuje. Oba przody mają malowanie bolidu.
+- Garaże przy stanowiskach mają wnętrza w barwach zespołów, a pod ścianą stoją stojaki z oponami, wózki i butle. Klucze mechaników mają węże z wysięgnika nad autem.
+- Tablica nad stanowiskiem oglądanego auta pokazuje miejsce, okrążenie, opony i czas postoju, a przy dłuższym postoju jego powód: poprawkę koła, nowe skrzydło albo ruch w alei.
+- Filmowe ujęcia postoju działają na wszystkich torach. Gdy postój się wydłuża, kamera pokazuje dlaczego: poprawiane koło, zakładane skrzydło albo nadjeżdżające auto. Klawisz i przycisk widoku z góry działają jak dotąd.
 
 ### Zmienione
 
+- Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
+- W Monako plac przed garażami jest równy. Wcześniej auto i mechanicy stali jednym bokiem w ziemi.
 - Stary owal na Monzy leży na ziemi i ma pochylone łuki, a nad tor przechodzi tylko raz, jako wiadukt z podporami. Wcześniej jego koniec wisiał w powietrzu.
 - Na Monzy trzy budki sędziów stały na skraju alei serwisowej, a jedna w schodach kładki. Mają nowe miejsca.
 - Dane toru wczytują się dopiero po jego wybraniu.
