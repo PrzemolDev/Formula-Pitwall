@@ -6,6 +6,7 @@
 import type { Intent } from '../sim/battle/driver.ts';
 import type { Escort } from '../sim/control.ts';
 import type { RaceEvent } from '../sim/types.ts';
+import { PIT_MISS } from '../sim/pit/names.ts';
 import { LOCAL, type LocalLine } from '../local.ts';
 import LINES from './glosy/kwestie.json' with { type: 'json' };
 
@@ -743,9 +744,11 @@ export class Radio {
       case 'pit-refused':
         if (e.reason.startsWith('za późno na to okrążenie') && !f.box)
           this.add('box-odmowa', { rank: ORDER, topic: 'zjazd', valid: (g) => !g.box && racing(g) });
-        else if (e.reason.startsWith('zjazd był zajęty') && f.box) {
+        else if (f.box && Object.values(PIT_MISS).some((why) => e.reason.startsWith(why))) {
           this.pit = { ...this.pit, call: callOf(f.box), early: true };
-          this.add('wjazd-zajety', { rank: ORDER, topic: 'zjazd', valid: (g) => !!g.box });
+          // nagranie mówi o zajętym wjeździe, więc przy innym powodzie zostaje sam napis
+          if (e.reason.startsWith(PIT_MISS.blocked))
+            this.add('wjazd-zajety', { rank: ORDER, topic: 'zjazd', valid: (g) => !!g.box });
         }
         return;
       case 'pit-entry':

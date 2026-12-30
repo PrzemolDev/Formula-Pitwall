@@ -161,6 +161,10 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 
 **Pęknięta opona** (`burst.ts`): gdy kondycja spadnie do zera, a tor ma aleję, auto dostaje stan `burst`. Powyżej `BURST.control` zaczyna się poślizg, którego kąt i strona wynikają z prędkości, zakrętu i ziarna wyścigu. Uderzenie w barierę mocniejsze niż `BURST.crash` ustawia `out`: auto odpada, a po `BURST.clear` sekundach znika z toru. W pozostałych przypadkach auto jedzie wolno krawędzią, a wyścig sam wzywa je do boksu. Na torze bez alei opona nie pęka, tylko auto jest bardzo wolne do mety. Kto dojedzie do mety z pękniętą oponą, ma zwykły wynik.
 
+Opona, która pęknie już w alei, nie zaczyna poślizgu, a nowy komplet kasuje `burst` i `trouble` (`fitTyres`). Uszkodzenia i kary zostają. Pęknięcie po wyjeździe to nowe zdarzenie.
+
+**Dojazd do wjazdu** (`pit/approach.ts`). Na Spielbergu wjazd leży 49 m za szczytem ostatniego zakrętu, więc auto musi przejechać ten zakręt już po stronie alei. `lane.settle` mówi, od którego miejsca kierowca kończy zmiany linii i trzyma tę stronę. `approachSpeed` zwalnia go tyle, ile brakuje do ustawienia (najwyżej do `PIT.approachLeast` zwykłej prędkości), a `inTheWay` każe wpuścić przed siebie auto jadące od strony alei. Gdy auto nie zmieści się we wjeździe, `pit-refused` niesie prawdziwy powód (`PIT_MISS`), polecenie przechodzi na następne okrążenie, a `lead` mówi, czy opony do niego dotrwają. Pilnuje tego `tests/zjazd.test.ts`.
+
 **Progi 20, 10 i 5%** (`TYRES.marks`) wysyłają zdarzenie `tyres-low` z powodem: `stop` (czas na zjazd), `last` (zjazdu już nie ma), `enough` (wystarczą do mety), `boxed` (zjazd jest już ustalony). Z tego samego zdarzenia korzystają radio i tablica auta. Od 5% krzywa przyczepności (`wearGrip`) schodzi o 7%, żeby gracz to poczuł.
 
 ## Energia i Boost

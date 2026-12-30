@@ -43,6 +43,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.
+- Gdy zjazd się nie uda, gra podaje prawdziwy powód: rywal zajął drogę, auto nie zmieściło się we wjeździe albo wypadło z toru. Jeśli opony mogą nie dotrwać do następnej próby, dopisuje krótkie ostrzeżenie. O tempie nadal decydujesz Ty.
 - W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
 - Woda za autami ma postać rwących się kłębów spod kół zamiast gładkiej białej smugi, więc auto jadące w niej lepiej widać.
 - Bolidy mają połysk lakieru, a karbon z bliska skośny splot.
@@ -56,7 +58,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Obrona (Q) nie każe już hamować na środku prostej ani w szybkim łuku. Kierowca czeka na miejsce, w którym zjedzie bez straty prędkości.
 - Zjazd Safety Cara jest zapowiadany na ostatniej ćwiartce okrążenia przed aleją, a nie prawie całe okrążenie wcześniej. Sam zjazd wypada w tej samej chwili co dotąd.
-- Model jazdy ma numer 18. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Model jazdy ma numer 19. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Odświeżenie strony u znajomego nie pobiera całej gry drugi raz, a pierwsze pobranie jest mniejsze o około 40%.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.
@@ -92,6 +94,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Naprawione
 
+- Opona, która pękła już w alei serwisowej, nie obraca auta po wyjeździe na nowych oponach.
 - Kierowca rzadziej najeżdża na auto, które przed szykaną hamuje wcześniej niż zwykle, bo zostawia większy zapas na reakcję.
 - Za ominięcie auta, które samo wywołało żółtą flagę, nie trzeba już oddawać pozycji.
 - Nocą na linii startu Monzy światło reflektorów nie urywa się już równą krawędzią w poprzek toru i trawy. Maszty stoją teraz co równą część okrążenia na każdym torze.

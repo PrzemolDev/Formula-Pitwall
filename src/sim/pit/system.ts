@@ -17,8 +17,10 @@ import { sample, type Track } from '../track.ts';
 import type { CarState, EventKind, GridEntry } from '../types.ts';
 import { lapClock, secondsBetween, speedAt } from './clock.ts';
 import { INTACT, wingBroken } from '../damage.ts';
+import { lapsAt } from '../forecast.ts';
 import { planPenalty, planStop, type CrewStyle, type Stop } from './crew.ts';
 import { along, relative, uOf, type PitLane } from './lane.ts';
+import { PIT_MISS } from './names.ts';
 import { PIT } from './params.ts';
 import { wingGain } from './repair.ts';
 import type { BoxOrder, Compound, PitRecord, PitState, Shift } from './state.ts';
@@ -200,10 +202,10 @@ export class PitSystem {
     return next;
   }
 
-  /** Czy kierowca ma już trzymać się strony alei. */
+  /** Czy kierowca jedzie już tylko po to, żeby zjechać. */
   heading(car: CarState): boolean {
     if (!car.box || car.pit || car.finishTime !== null) return false;
-    return this.entryOn(car.box.lap) - car.distance < this.lane.hug;
+    return this.entryOn(car.box.lap) - car.distance < this.lane.settle;
   }
 
   // ---- wjazd ----
@@ -242,12 +244,36 @@ export class PitSystem {
         return;
       }
       // jeszcze chwila na wyrównanie, a potem wjazd przepada i wezwanie przechodzi na następne okrążenie
-      if (past < 30 && !car.trouble) return;
-      const next: BoxOrder | null = box.lap + 1 < laps ? { ...box, lap: box.lap + 1 } : null;
+      const blocked = box.blocked || this.blocked(car, cars);
+      if (past < 30 && !car.trouble) {
+        if (blocked && !box.blocked) car.box = { ...box, blocked };
+        return;
+      }
+      const { blocked: _, ...order } = box;
+      const next: BoxOrder | null = box.lap + 1 < laps ? { ...order, lap: box.lap + 1 } : null;
       car.box = next;
-      const reason = next ? 'zjazd był zajęty, następna próba za okrążenie' : 'zjazd był zajęty';
-      this.announce('pit-refused', car, { reason, rule: 'BOX-02' });
+      // prawdziwy powód: gracz ma wiedzieć, czy przeszkodził rywal, czy zawiodło ustawienie auta
+      const why = car.trouble ? PIT_MISS.lost : blocked ? PIT_MISS.blocked : PIT_MISS.wide;
+      const reason = next ? `${why}, następna próba za okrążenie` : why;
+      this.announce('pit-refused', car, { reason, lead: next ? this.risk(car, next.lap) : 0, rule: 'BOX-02' });
     });
+  }
+
+  /** Czy ktoś jedzie obok, dokładnie tam, gdzie jest wjazd. */
+  private blocked(car: CarState, cars: readonly CarState[]): boolean {
+    const { lane, track } = this;
+    return cars.some((o) => {
+      if (o === car || o.out || (o.pit && o.pit.u > lane.hiddenFrom)) return false;
+      const side = (o.lateral - car.lateral) * lane.side;
+      return side > 1 && Math.abs(around(car.distance, o.distance, track.length)) < CAR.length + 3;
+    });
+  }
+
+  /** Czy opony dotrwają do następnego wjazdu: 0 tak, 1 tylko w tempie Oszczędzaj, 2 raczej nie. */
+  private risk(car: CarState, lap: number): 0 | 1 | 2 {
+    const need = (this.entryOn(lap) - car.distance) / this.track.length + PIT.tyreReserve;
+    if (lapsAt(this.track, car, car.tempo) >= need) return 0;
+    return lapsAt(this.track, car, 'save') >= need ? 1 : 2;
   }
 
   // ---- ruch w alei ----

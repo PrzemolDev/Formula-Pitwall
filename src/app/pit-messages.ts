@@ -4,6 +4,12 @@ import type { Compound } from '../sim/pit/state.ts';
 import type { RaceEvent } from '../sim/types.ts';
 import type { Message } from './messages.ts';
 
+/** Co z oponami po straconym zjeździe: o tempie nadal decyduje gracz. */
+const TYRE_RISK: Readonly<Record<number, string>> = {
+  1: '. Oszczędzaj opony, żeby dotrwały',
+  2: '. Opony mogą nie dotrwać',
+};
+
 const seconds = (v: number): string => `${v.toFixed(1).replace('.', ',')} s`;
 
 /** other: skrót auta, którego dotyczy zdarzenie, position: miejsce gracza po tym zdarzeniu. */
@@ -26,7 +32,7 @@ export function pitMessage(e: RaceEvent, other: string, position: number): Messa
     case 'pit-cancel':
       return say('Zjazd odwołany, jedziesz dalej');
     case 'pit-refused':
-      return say(`Bez zjazdu: ${e.reason}`, 'bad', 2);
+      return say(`Bez zjazdu: ${e.reason}${TYRE_RISK[e.lead] ?? ''}`, 'bad', 2);
     case 'pit-entry':
       return say(
         e.reason === 'drive' ? 'Przejazd karny' : e.reason === 'stop' ? 'Zjazd na Stop & Go' : 'Zjeżdżasz do boksu',
