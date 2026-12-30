@@ -42,7 +42,7 @@ export function openVerge(path: ScenePath): OpenVerge {
   /* banda stoi wszędzie poza aleją, miejscami bez pobocza i wnętrzem ciasnych łuków, gdzie zwinęłaby się w ostry klin
      tuż przy tarce */
   const standing = (i: number, side: number): boolean => {
-    if (side > 0 && isPit(i)) return false;
+    if (side === (cfg.pitSide ?? 1) && isPit(i)) return false;
     if (reach(side)[i]! < 13) return false;
     let tight = 0;
     for (let k = -9; k <= 9; k++) tight = Math.max(tight, K[mod(i + k, N)]! * side * BD[side > 0 ? 1 : 0][i]!);

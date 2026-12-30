@@ -47,9 +47,8 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
               </li>
             </ul>
             <p className="hint">
-              {DRIVERS.length - (room?.players.length ?? 1)} bolidy komputera, około {minutes(setup)}.
-              {setup.track !== 'monza' &&
-                ' Otoczenie toru: © autorzy OpenStreetMap, Overture Maps, Copernicus, licencja ODbL. Nitka: f1-circuits, MIT.'}
+              {DRIVERS.length - (room?.players.length ?? 1)} bolidy komputera, około {minutes(setup)}. Otoczenie toru: ©
+              autorzy OpenStreetMap, Overture Maps, Copernicus, licencja ODbL. Nitka: f1-circuits, MIT.
             </p>
           </section>
           <section className="card gpo">

@@ -6,10 +6,15 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
+- Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 
 ### Zmienione
 
+- Stary owal na Monzy leży na ziemi i ma pochylone łuki, a nad tor przechodzi tylko raz, jako wiadukt z podporami. Wcześniej jego koniec wisiał w powietrzu.
+- Na Monzy trzy budki sędziów stały na skraju alei serwisowej, a jedna w schodach kładki. Mają nowe miejsca.
+- Dane toru wczytują się dopiero po jego wybraniu.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.

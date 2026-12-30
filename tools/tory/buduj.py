@@ -371,6 +371,9 @@ class Budowa:
                 c = np.where(ziel > 0.27, 0, np.where((jasno > 0.145) & (r / (bl + 1e-4) > 1.2), 1, 2))
                 # asfalt od środka łuku to zwykle parking albo droga za bandą, a nie pobocze
                 c = np.where((c == 2) & (luk * strona > 0.003), 0, c)
+                # droga techniczna tuż za bandą nie może wyglądać jak asfalt przed nią
+                if strona != aleja:
+                    c = np.where((c == 2) & (w > l.banda[q] - 0.5), 0, c)
                 # koło boksów kamyki widać tylko na placach, więc żwiru tam nie ma
                 if aleja and strona == aleja:
                     c = np.where((c == 1) & w_alei, 2, c)
@@ -495,7 +498,7 @@ class Budowa:
             c = q.centroid
             v = self.barwa(np.array([[self.zdjecie(k, [c.x], [c.y])[0]] for k in self.kolory]))[:, 0]
             # jeden piksel zdjęcia obejmuje dach, cień i plac, więc jego odcień jest niepewny: zostaje jasność i ślad barwy
-            jasny = v.mean() > 0.75
+            jasny = v.mean() > 0.6
             v = np.clip(v.mean() + (v - v.mean()) * (0 if jasny else 0.15) + np.array([0.02, 0.005, -0.02]) * (not jasny), 0, 1)
             return "".join(f"{int(e * 15.9):x}" for e in v)
 
@@ -601,7 +604,7 @@ def main():
     cel = KATALOG / tor.opis.get("wynik", f"src/render/scene/city/{tor.id}.data.js")
     pliki = {
         cel: f"/* {tor.opis['nazwa']}: otoczenie toru. Plik robi `npm run tor -- buduj {tor.id}` z danych w tory/{tor.id}, nie zmieniaj go ręcznie.\n"
-        "   Źródła i licencje: docs/LICENCJE.md. Budynki, drogi i zieleń: © OpenStreetMap contributors, Overture Maps Foundation, ODbL. */\n"
+        f"   {'Źródła i licencje: docs/LICENCJE.md. Budynki, drogi i zieleń: © OpenStreetMap contributors, Overture Maps Foundation, ODbL.' if 'mapa' in tor.opis['zrodla'] else 'Miejsce jest zmyślone.'} */\n"
         f"export const {nazwa} = " + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n"
     }
     if b.wgry:

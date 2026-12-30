@@ -165,8 +165,9 @@ const MONZA: TrackPlan = {
   fix: {
     // po prawej tuż za murem biegnie jeszcze aleja, więc sędziowie stoją po drugiej stronie toru
     'posterunek-M0.3': { s: 300, side: -1 },
-    // budka stała dokładnie przed tabliczką mety
-    'posterunek-M0': { s: 8 },
+    'posterunek-M0': { s: 36, side: -1 },
+    'posterunek-M12': { side: -1 },
+    'posterunek-M12.1': { side: -1 },
     // na 4418. metrze stoi noga kładki ze schodami
     'posterunek-M10.4': { s: 4386 },
   },
