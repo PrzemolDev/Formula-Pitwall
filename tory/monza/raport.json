@@ -1,0 +1,414 @@
+{
+  "tor": "Autodromo Nazionale Monza",
+  "nitka": {
+    "dlugosc_m": 5793,
+    "probki": 2317,
+    "krok_m": 2.5002,
+    "punkty_zrodla": 124,
+    "odchylka_srednia_m": 0.17,
+    "odchylka_najwieksza_m": 1.2,
+    "gdzie_s": 652.6
+  },
+  "wysokosci": {
+    "roznica_wysokosci_m": 14.55,
+    "najwieksze_nachylenie_proc": 2.29,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.000234,
+    "na_mecie": {
+      "skok_wysokosci_m": 0.0002,
+      "skok_nachylenia": 8.8e-05
+    },
+    "niepewne_odcinki": [
+      {
+        "od": 940,
+        "do": 1115,
+        "o_m": 4.9
+      },
+      {
+        "od": 2030,
+        "do": 2338,
+        "o_m": 9.5
+      },
+      {
+        "od": 2545,
+        "do": 2895,
+        "o_m": 7.9
+      },
+      {
+        "od": 3333,
+        "do": 3568,
+        "o_m": 5.4
+      },
+      {
+        "od": 3665,
+        "do": 3958,
+        "o_m": 6.1
+      }
+    ]
+  },
+  "obiekty": {
+    "budynki": 1600,
+    "trybuny": 29,
+    "drzewa": 10000,
+    "zjazdy_pod_tor": 4,
+    "kladki": 2,
+    "woda": 8
+  },
+  "trybuny": [
+    {
+      "id": "trybuna-centrale",
+      "s": 0.0,
+      "wysokosc_m": 9.0,
+      "dach": true
+    },
+    {
+      "id": "trybuna-laterale-sinistra",
+      "s": 85.0,
+      "wysokosc_m": 14.6,
+      "dach": true
+    },
+    {
+      "id": "trybuna-92m",
+      "s": 92.5,
+      "wysokosc_m": 9.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-piscina",
+      "s": 200.0,
+      "wysokosc_m": 8.5,
+      "dach": false
+    },
+    {
+      "id": "trybuna-alta-velocita-1",
+      "s": 392.5,
+      "wysokosc_m": 9.9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-bez-nazwy",
+      "s": 392.5,
+      "wysokosc_m": 8.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-alta-velocita-2",
+      "s": 487.5,
+      "wysokosc_m": 16.6,
+      "dach": false
+    },
+    {
+      "id": "trybuna-alta-velocita-3",
+      "s": 560.0,
+      "wysokosc_m": 9.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-prima-variante-esterna",
+      "s": 755.1,
+      "wysokosc_m": 16.5,
+      "dach": false
+    },
+    {
+      "id": "trybuna-seconda-variante",
+      "s": 1947.7,
+      "wysokosc_m": 16.9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-roggia",
+      "s": 1972.7,
+      "wysokosc_m": 10.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-ascari-tre",
+      "s": 3630.3,
+      "wysokosc_m": 9.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-ascari-due",
+      "s": 3742.8,
+      "wysokosc_m": 8.5,
+      "dach": false
+    },
+    {
+      "id": "trybuna-amici-autodromo",
+      "s": 3815.3,
+      "wysokosc_m": 13.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-ascari-uno",
+      "s": 3825.3,
+      "wysokosc_m": 12.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-ascari",
+      "s": 3847.8,
+      "wysokosc_m": 12.8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-uscita-ascari-a",
+      "s": 3992.8,
+      "wysokosc_m": 9.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-uscita-ascari-b",
+      "s": 4040.3,
+      "wysokosc_m": 17.6,
+      "dach": false
+    },
+    {
+      "id": "trybuna-museo",
+      "s": 4072.9,
+      "wysokosc_m": 16.3,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-parabolica-1",
+      "s": 4592.9,
+      "wysokosc_m": 9.5,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-parabolica-2",
+      "s": 4660.4,
+      "wysokosc_m": 9.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-parabolica-3",
+      "s": 4707.9,
+      "wysokosc_m": 9.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-parabolica-4",
+      "s": 4747.9,
+      "wysokosc_m": 9.1,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-parabolica-5",
+      "s": 4790.4,
+      "wysokosc_m": 9.7,
+      "dach": false
+    },
+    {
+      "id": "trybuna-5203m",
+      "s": 5202.9,
+      "wysokosc_m": 5.6,
+      "dach": false
+    },
+    {
+      "id": "trybuna-parabolica-interna-1",
+      "s": 5265.5,
+      "wysokosc_m": 10.7,
+      "dach": false
+    },
+    {
+      "id": "trybuna-parabolica-interna-2",
+      "s": 5318.0,
+      "wysokosc_m": 9.2,
+      "dach": false
+    },
+    {
+      "id": "trybuna-vedano",
+      "s": 5355.5,
+      "wysokosc_m": 7.8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-laterale-destra",
+      "s": 5630.5,
+      "wysokosc_m": 17.8,
+      "dach": true
+    }
+  ],
+  "zmiany_wobec_mapy": [
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "tribune",
+      "s": 92.5,
+      "m": 13.2
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Alta Velocità",
+      "s": 392.5,
+      "m": 1.5
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Alta Velocità",
+      "s": 487.5,
+      "m": 8.3
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Alta Velocità",
+      "s": 560.0,
+      "m": 5.5
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Prima Variante Esterna",
+      "s": 755.1,
+      "m": 11.8
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Ascari Tre",
+      "s": 3630.3,
+      "m": 29.1
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Ascari Uno",
+      "s": 3825.3,
+      "m": 8.3
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Ascari",
+      "s": 3847.8,
+      "m": 23.3
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Laterale Parabolica",
+      "s": 4592.9,
+      "m": 0.9
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Laterale Parabolica",
+      "s": 4707.9,
+      "m": 1.0
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Laterale Parabolica",
+      "s": 4747.9,
+      "m": 20.4
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Laterale Parabolica",
+      "s": 4790.4,
+      "m": 30.1
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribune",
+      "s": 5202.9,
+      "m": 3.4
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Parabolica interna",
+      "s": 5265.5,
+      "m": 4.5
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribuna Parabolica interna",
+      "s": 5318.0,
+      "m": 2.4
+    },
+    {
+      "co": "pominięta trybuna",
+      "obiekt": "Tribuna Parabolica",
+      "s": 4845.4,
+      "m": 37.1,
+      "powod": "nie ma na nią miejsca za bandą"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4110.4,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4110.4,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4400.4,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4400.4,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 5500.5,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "7b551bf3-b6fd-4a8a-ae46-d6ba9f7c57a4",
+      "s": 2590.2,
+      "m2": 40
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "196675c7-d38f-456b-a987-b981841f927a",
+      "s": 3652.8,
+      "m2": 167
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "d7bb7508-2fb8-4adf-a653-ece2f07ece27",
+      "s": 4752.9,
+      "m2": 17
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "af5b55e9-3105-4911-8448-746873ad4977",
+      "s": 5448.0,
+      "m2": 5
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Podio",
+      "s": 5515.5,
+      "m2": 93
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Palazzina Box",
+      "s": 5605.5,
+      "m2": 3444
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Hospitality Building",
+      "s": 5780.5,
+      "m2": 844
+    },
+    {
+      "co": "usunięty przez autora",
+      "obiekt": "4287de40-36e1-4e4a-a403-63e596f9e1d8",
+      "s": 0,
+      "powod": "mała trybuna przy Prima Variante: po odsunięciu za bandę stałaby na starym owalu"
+    }
+  ],
+  "plik": {
+    "nazwa": "src/render/scene/city/monza.data.js",
+    "bajty": 898795,
+    "sha256": "2e3e72d6520df328510e75c5327bf9e32af1d713661433a3784d65a770d80a05"
+  }
+}

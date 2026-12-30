@@ -174,7 +174,7 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 
 `pit/repair.ts` odpowiada, ile sekund na okrążeniu zabiera szkoda i czy nowe skrzydło zdąży się zwrócić. Tę samą liczbę widzi gracz (`app/damage-view.ts`), mówi inżynier i stosują rywale. Mechanicy wymieniają przednie skrzydło i koła. Podłoga, tylne skrzydło i zawieszenie zostają do mety. Auta, którego nie da się prowadzić, nie ratuje nikt: `Race.wreck` wycofuje je, a flagę, VSC albo Safety Car wybiera dyrekcja.
 
-Obraz (`render/scene/wreck.ts`) tylko pokazuje stan: z modelu znikają końcówki po właściwej stronie, koło się przechyla, a na bokach są rysy. Iskry i odłamki są ozdobą, mają limit i nie są przeszkodą. Nowe skrzydło pojawia się w tym samym kroku, w którym zakładają je mechanicy.
+Obraz (`render/scene/wreck.ts`) tylko pokazuje stan: lekko uszkodzona część się wygina, przy większej szkodzie z modelu znikają kawałki po właściwej stronie i widać laminat, koło się przechyla i skręca, a na bokach są rysy. Iskry i odłamki są ozdobą, mają limit i nie są przeszkodą. Tabela stanów: `docs/USZKODZENIA.md`. Nowe skrzydło pojawia się w tym samym kroku, w którym zakładają je mechanicy.
 
 `npm run szkody` liczy szkody w zwykłych wyścigach, a `npm run okrazenie` czas okrążenia przed szkodą, po niej i po naprawie.
 
@@ -196,13 +196,15 @@ Tor niesie wszystko, czego potrzebuje reszta gry: zakręty, sektory, strefę DRS
 
 Id toru jest częścią ustawień wyścigu, więc trafia do zapisu i do pokoju. Serwer przyjmuje tylko tory z listy `TRACKS`. `PROTOCOL` ma teraz numer 14, dlatego przeglądarka ze starszą stroną dostanie prośbę o odświeżenie.
 
-`src/render/scene/venue.ts` buduje otoczenie, a `view.ts` zwalnia pamięć karty graficznej po poprzednim torze. W Monako budynki, które zasłoniłyby jezdnię przy śledzonym aucie, stają się przezroczyste tylko nad pasem drogi.
+`src/render/scene/venue.ts` buduje otoczenie, a `view.ts` zwalnia pamięć karty graficznej po poprzednim torze. Wszystkie tory rysuje `src/render/scene/city/world.js` z danych o prawdziwym miejscu. Plik z danymi toru (`city/<tor>.data.js`) wczytuje się dopiero po jego wybraniu. Od startu gry jest w pamięci tylko mały `houses.data.js` ze ścianami domów przy torach ulicznych, bo potrzebują go znaki. W Monako budynki, które zasłoniłyby jezdnię przy śledzonym aucie, stają się przezroczyste tylko nad pasem drogi.
 
 Spielberg też ma gotową nitkę z wysokością (`spielbergLine.ts`), ale leży na zboczu, więc `path.ts` ma dla niego ustawienie `slopes`: znaki, ekrany i siatki stoją na ziemi (`path.GY`), a nie na poziomie jezdni. W danych otoczenia włącza je razem z `snug`: banda omija trybuny, aleja wygładza uskok zbocza, a budynek boksów cofa się za bramy garaży. Na każdym torze z `city` auta w alei jadą po narysowanej nawierzchni (`path.LY`), bo obok toru aleja bywa niżej lub wyżej niż jezdnia.
 
-Aby dodać tor:
+Monza to **tor stały** (`open` w `path.ts` i `city/monza.js`). Jej dane mają samo otoczenie (`own`), a nitkę bierze wprost z symulacji, więc auta jadą dokładnie po narysowanej jezdni. Bandy wynikają tylko z kształtu toru (`verge.ts`), a nie z domów, dlatego zmiana otoczenia nie przesuwa ich w symulacji. Boksy, mur i stanowiska ustawia `city/open.js` z alei, którą jadą auta. Ten sam plik rysuje stary owal, kładki i zjazdy dróg pod tor. Wysokości jezdni są w `heights/monza.ts`, w centymetrach na próbkę.
 
-1. podaj dane w `track.ts`, dane otoczenia w `city` i ustawienia w `path.ts`,
+Pełna droga od danych źródłowych do toru w grze jest w `docs/NOWY-TOR.md`. W skrócie, aby dodać tor:
+
+1. podaj dane w `track.ts`, zbuduj otoczenie (`npm run tor -- buduj <id>`, `npm run tor -- sprawdz <id>`) i dopisz ustawienia w `path.ts`,
 2. zrób aleję serwisową: `node --experimental-strip-types tools/aleje.ts <folder z danymi>`,
 3. znaki, panele i ekrany powstają same; prawdziwe miejsca z mapy dopisz w `trackside/places.ts` według `docs/OTOCZENIE-TORU.md`,
 4. uruchom `npm run otoczenie -- <id>`: spis obiektów, pominięte z powodem i miejsca do ręcznej poprawki,
@@ -238,6 +240,10 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - `src/render/effects.ts` trzyma siłę dodatków graficznych od 0 do 1. Zero daje obraz sprzed dodatku i pomija jego koszt. Suwaki pokazują się tylko z dopiskiem `?obraz` w adresie gry.
 - `src/render/fluency.ts` obniża ostrość i rozmycie, gdy klatki są za wolne, i przywraca je po stopniu, gdy obraz jest płynny.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
+
+## Żywe otoczenie
+
+Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside/staff.ts`, `watchers.ts`) tylko czytają wyścig. Zegar sceny to krok symulacji w sekundach (`life/pace.ts`), a losowość ma własne ziarno z nazwy trybuny, więc nic z obrazu nie wraca do symulacji. `src/app/crowd-facts.ts` zamienia zapis zdarzeń na owacje i ciszę. Zasady dla nowego toru są w `docs/OTOCZENIE-TORU.md`.
 
 ## Scenariusz z wypadkiem
 
@@ -282,7 +288,7 @@ Nie używam AudioWorklet, bo przeglądarka blokuje go na stronach `http://`, a t
 
 ## Dług techniczny
 
-Pliki `src/render/scene/geo.ts` i `world.ts` (otoczenie Monzy) pochodzą z prototypu, a `src/render/scene/city` (Monako) z osobnej prezentacji torów. Nie mają sprawdzania typów. To sama dekoracja, a reszta gry używa jej przez otypowany `venue.ts`. Dekoracje Monzy są przywiązane do jej kształtu, więc następne tory powinny korzystać z `city`.
+Folder `src/render/scene/city` pochodzi z osobnej prezentacji torów i nie ma sprawdzania typów. To sama dekoracja, a reszta gry używa jej przez otypowany `venue.ts`. Dane Monako i Spielbergu powstały poza repozytorium, więc z czystej kopii da się je tylko czytać. Monza i każdy następny tor budują się z plików w `tory/`.
 
 Najmniejszy odstęp dwóch torów jazdy obok siebie w Monako to 2,94 m, a na Monzy i Spielbergu ponad 3 m (tam pilnuje tego ustawienie `apart`). Tory jazdy i warianty, które kierowca wybiera, opisuje część „Drogi przejazdu”.
 

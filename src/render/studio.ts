@@ -8,7 +8,7 @@ import { canvasTex } from './scene/geo.ts';
 import { MOOD, shadowOf, type Mood } from './scene/mood.ts';
 import { FX } from './effects.ts';
 import { toneOf } from './scene/tone.ts';
-import { makeEnv } from './scene/world.ts';
+import { makeEnv, STUDIO } from './scene/env.ts';
 import type { Showroom } from './showroom.ts';
 
 type Paint = CanvasRenderingContext2D;
@@ -100,7 +100,7 @@ export class Studio {
     this.sun.shadow.normalBias = 0.02;
     // w tej grze promień cienia to jego siła, patrz mood.ts
     this.sun.shadow.radius = shadowOf(0.85);
-    this.env = makeEnv(renderer, 'studio') as THREE.WebGLRenderTarget;
+    this.env = makeEnv(renderer, STUDIO);
     this.scene.environment = this.env.texture;
     this.scene.background = new THREE.Color('#131416');
     this.scene.add(this.hall, this.sun, new THREE.HemisphereLight('#dfe6ee', '#26282d', 0.9));

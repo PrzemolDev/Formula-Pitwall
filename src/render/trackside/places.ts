@@ -65,6 +65,11 @@ export interface TrackPlan {
    * nie wolno przesuwać wzdłuż toru, bo zostałaby przy niej nieprawdziwa liczba: takie `s` jest pomijane i zgłaszane.
    */
   readonly fix: Readonly<Record<string, Partial<Place>>>;
+  /**
+   * Widownia pojedynczych trybun po nazwie: 0 to pusta, 1 to pełna. Nazwy wypisuje `npm run miejsca -- <tor>`.
+   * Bez wpisu trybuna jest prawie pełna.
+   */
+  readonly crowd?: Readonly<Record<string, number>>;
   /** Plan ułożony z samych danych toru: strony i odstępy dobiera program, a nie człowiek. */
   readonly automatic?: boolean;
 }
@@ -165,8 +170,11 @@ const MONZA: TrackPlan = {
   fix: {
     // po prawej tuż za murem biegnie jeszcze aleja, więc sędziowie stoją po drugiej stronie toru
     'posterunek-M0.3': { s: 300, side: -1 },
-    // budka stała dokładnie przed tabliczką mety
-    'posterunek-M0': { s: 8 },
+    'posterunek-M0': { s: 36, side: -1 },
+    'posterunek-M12': { side: -1 },
+    'posterunek-M12.1': { side: -1 },
+    // na 4418. metrze stoi noga kładki ze schodami
+    'posterunek-M10.4': { s: 4386 },
   },
 };
 

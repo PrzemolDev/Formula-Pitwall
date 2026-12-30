@@ -94,6 +94,9 @@ function survey(known) {
   };
   scan(world.G);
   scan(trackside.group);
+  // garaże, maszty i transparenty; kibice siedzą na trybunach, które już tu są
+  scan(view.garages.group);
+  scan(view.life.flags.group);
 
   const seen = new Uint32Array(n);
   let stamp = 0;

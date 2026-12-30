@@ -3,18 +3,22 @@ import * as THREE from 'three';
 import { driver } from '../../sim/setup.ts';
 import { TEAMS } from '../teams.ts';
 import { TYRES, tyreMaterial, type TyreMaterial } from '../scene/tyre.ts';
-import type { Compound } from '../../sim/pit/state.ts';
 import { along, type PitLane } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
 import { Geo } from '../scene/geo.ts';
 import type { ScenePath } from '../scene/path.ts';
-import { LAMP, type CrewScene, type Figure, type V3 } from './moves.ts';
+import { LAMP, type CrewScene, type Figure, type LooseWheel, type V3 } from './moves.ts';
 import { inLane } from './where.ts';
 
 /** Najwięcej ekip pracujących naraz i brył na jednego człowieka. */
 const CREWS = 11;
-const PEOPLE = 17;
+const PEOPLE = 19;
 const LIMBS = 13;
+/** Węże powietrzne: od wysięgnika nad stanowiskiem do każdego klucza. */
+const HOSES = 4;
+const HOSE_PARTS = 5;
+/** Wysięgnik z wężami: metry przed środkiem stanowiska, wysokość i odległość punktów zaczepienia od osi auta. */
+const GANTRY = { ahead: -0.25, up: 3.62, side: 1.15 } as const;
 
 export interface CrewSpot {
   readonly driverId: string;
@@ -23,6 +27,10 @@ export interface CrewSpot {
   readonly scene: CrewScene;
   /** Zielone światło: auto wypuszczone. */
   readonly go: boolean;
+  /** Wysokość nawierzchni w punkcie stanowiska względem jego środka: aleja bywa pochyła. */
+  readonly ground: (ahead: number, right: number) => number;
+  /** Obrót kół stojącego auta (rad), żeby zdejmowane i zakładane koło nie przeskakiwało przy piaście. */
+  readonly spin: readonly number[];
 }
 
 const DARK = new THREE.Color('#1b1c1f');
@@ -30,6 +38,7 @@ const BOOT = new THREE.Color('#0f1012');
 const METAL = new THREE.Color('#c9ccd0');
 const RED = new THREE.Color('#ff2a1c');
 const GREEN = new THREE.Color('#2dff7a');
+const HOSE = new THREE.Color('#d9b21f');
 const JACK = new THREE.Color('#e4b32c');
 
 /** Wałek o zaokrąglonych końcach i długości 1, żeby jedna bryła wystarczyła na wszystkie części ciała. */
@@ -46,6 +55,51 @@ function limbShape(): THREE.BufferGeometry {
     outline.map(([r, y]) => new THREE.Vector2(r, y)),
     8,
   );
+  g.computeVertexNormals();
+  return g;
+}
+/**
+ * Tułów długości 1 w górę osi Y, przodem do +x: biodra, talia, klatka i ramiona, a u góry szyja. Ciemny pas i szelki są
+ * w barwach wierzchołków, które mnożą się przez barwę kombinezonu.
+ */
+function torsoShape(): THREE.BufferGeometry {
+  const rings = [
+    // wysokość, pół głębokości, pół szerokości, przesunięcie do przodu, jasność
+    [-0.12, 0.05, 0.08, 0, 1],
+    [-0.08, 0.125, 0.165, -0.005, 1],
+    [0.06, 0.135, 0.18, -0.01, 1],
+    [0.07, 0.137, 0.182, -0.01, 0.12],
+    [0.17, 0.132, 0.176, -0.005, 0.12],
+    [0.18, 0.128, 0.172, 0, 1],
+    [0.42, 0.128, 0.178, 0.005, 1],
+    [0.72, 0.142, 0.212, 0.01, 1],
+    [0.9, 0.128, 0.222, 0, 1],
+    [1.02, 0.09, 0.17, -0.005, 1],
+    [1.08, 0.06, 0.068, 0, 0.25],
+    [1.2, 0.055, 0.056, 0.01, 0.25],
+  ] as const;
+  const sides = 14;
+  const position: number[] = [];
+  const color: number[] = [];
+  const index: number[] = [];
+  rings.forEach(([y, deep, wide, ahead, tone], r) => {
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * 2 * Math.PI;
+      // przekrój bardziej kwadratowy niż elipsa
+      const soft = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.8;
+      position.push(ahead + soft(Math.cos(a)) * deep, y, soft(Math.sin(a)) * wide);
+      const strap = tone === 1 && y > 0.3 && y < 0.95 && Math.abs(Math.abs(soft(Math.sin(a)) * wide) - 0.12) < 0.03;
+      color.push(...Array.from({ length: 3 }, () => (strap ? 0.55 : tone)));
+      if (r) {
+        const [i, j] = [(r - 1) * sides + k, (r - 1) * sides + ((k + 1) % sides)];
+        index.push(i, i + sides, j, j, i + sides, j + sides);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }
@@ -70,18 +124,19 @@ export interface HeldWheels {
 export class CrewModels {
   readonly group = new THREE.Group();
   private readonly limbs: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly bodies: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly heads: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly boxes: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly lamps: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private frames: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null;
-  /** Od środka stanowiska do ściany garaży. */
-  readonly garage = PIT.garages - PIT.stall;
   private readonly tyres = new Map<string, THREE.InstancedMesh<THREE.BufferGeometry, TyreMaterial>>();
   private readonly m = new THREE.Matrix4();
   private readonly local = new THREE.Matrix4();
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
+  private readonly size = new THREE.Vector3();
+  private ground: CrewSpot['ground'] = () => 0;
 
   constructor(wheels: HeldWheels) {
     const cloth = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ roughness: 0.82 });
@@ -98,7 +153,12 @@ export class CrewModels {
       this.group.add(mesh);
       return mesh;
     };
-    this.limbs = many(limbShape(), cloth(), CREWS * PEOPLE * LIMBS);
+    this.limbs = many(limbShape(), cloth(), CREWS * (PEOPLE * LIMBS + HOSES * HOSE_PARTS));
+    this.bodies = many(
+      torsoShape(),
+      new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true }),
+      CREWS * PEOPLE,
+    );
     this.heads = many(
       helmetShape(),
       new THREE.MeshStandardMaterial({ roughness: 0.3, vertexColors: true }),
@@ -116,7 +176,7 @@ export class CrewModels {
     );
     this.lamps.castShadow = false;
     // barwy od razu: program dla brył bez nich byłby inny niż ten, którego użyje pierwszy postój
-    for (const mesh of [this.limbs, this.heads, this.boxes, this.lamps]) mesh.setColorAt(0, METAL);
+    for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps]) mesh.setColorAt(0, METAL);
     for (const c of ['S', 'M', 'H', 'W'] as const)
       for (const front of [true, false])
         this.tyres.set(c + front, many(front ? wheels.front : wheels.rear, tyreMaterial(TYRES[c]), CREWS * 4));
@@ -143,6 +203,11 @@ export class CrewModels {
         return [p.x, p.y + up, p.z];
       };
       const angle = Math.atan2(-along(lane, lane.tz, u), along(lane, lane.tx, u));
+      const over = (w: number): V3 => {
+        const p = inLane(path, lane, u + GANTRY.ahead, w);
+        return [p.x, p.y + GANTRY.up, p.z];
+      };
+      g.tube(over(PIT.garages + 0.2), over(PIT.stall - GANTRY.side - 0.15), 0.045, '#8f9499', 6);
       g.tube(at(PIT.garages + 0.2, LAMP.up + 0.45), at(PIT.stall - 0.3, LAMP.up + 0.45), 0.07, '#2a2c31', 6);
       for (const k of [-0.24, 0.24]) {
         const [x, y, z] = at(PIT.stall + k, LAMP.up - 0.22);
@@ -158,7 +223,7 @@ export class CrewModels {
   showAll({ x, y, z }: Readonly<Record<'x' | 'y' | 'z', number>>, rain: boolean): void {
     // w ulewie w alei leżą tylko opony W, a na sucho wszystkie poza nimi
     const tyres = [...this.tyres].flatMap(([key, mesh]) => (key.startsWith('W') === rain ? [mesh] : []));
-    for (const mesh of [this.limbs, this.heads, this.boxes, this.lamps, ...tyres]) {
+    for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps, ...tyres]) {
       mesh.setMatrixAt(0, this.local.makeTranslation(x, y, z));
       mesh.instanceMatrix.needsUpdate = true;
       mesh.count = 1;
@@ -167,10 +232,11 @@ export class CrewModels {
   }
 
   draw(spots: readonly CrewSpot[]): void {
-    this.limbs.count = this.heads.count = this.boxes.count = this.lamps.count = 0;
+    this.limbs.count = this.bodies.count = this.heads.count = this.boxes.count = this.lamps.count = 0;
     for (const t of this.tyres.values()) t.count = 0;
-    for (const { driverId, matrix, scene, go } of spots.slice(0, CREWS)) {
+    for (const { driverId, matrix, scene, go, ground, spin } of spots.slice(0, CREWS)) {
       this.m.copy(matrix);
+      this.ground = ground;
       const { c1, c2 } = TEAMS[driver(driverId).team]!;
       const suit = new THREE.Color(c1);
       const second = new THREE.Color(c2);
@@ -183,31 +249,57 @@ export class CrewModels {
         if (kind === 'gun') {
           this.bar(from, to, 0.075, METAL);
           this.bar([to[0], to[1] - 0.17, to[2]], [to[0], to[1] + 0.02, to[2]], 0.06, DARK);
+          // nasadka na końcu klucza
+          const nose = (k: number): V3 => [from[0], from[1], from[2] + (to[2] - from[2]) * k];
+          this.bar(nose(-0.12), nose(0.12), 0.1, DARK);
+          this.hose([to[0], to[1] - 0.17, to[2]]);
           continue;
         }
         // podnośnik: niska rama z rolkami i długi uchwyt
         const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
-        const knee: V3 = [from[0] + dx * 0.45, 0.13, from[2] + dz * 0.45];
-        this.bar(from, knee, 0.2, JACK);
+        const low = kind === 'lowJack';
+        const part = low ? 0.62 : 0.45;
+        const knee: V3 = [from[0] + dx * part, low ? 0.09 : 0.13, from[2] + dz * part];
+        if (low) {
+          // płaska szyna pod skrzydłem, a pod kadłubem stopka
+          this.bar([from[0], 0.07, from[2]], knee, 0.09, JACK);
+          this.bar([from[0], 0.05, from[2]], [from[0], from[1] + 0.03, from[2]], 0.16, JACK);
+        } else this.bar(from, knee, 0.2, JACK);
         this.bar(knee, to, 0.055, METAL);
         this.bar([to[0], to[1], to[2] - 0.26], [to[0], to[1], to[2] + 0.26], 0.055, DARK);
         this.bar([knee[0], 0.08, knee[2] - 0.24], [knee[0], 0.08, knee[2] + 0.24], 0.14, DARK);
       }
-      for (const w of scene.wheels) this.wheel(w.compound, w.front, w.side, w.at);
+      for (const w of scene.wheels) this.wheel(w, spin[w.wheel] ?? 0);
     }
-    for (const mesh of [this.limbs, this.heads, this.boxes, this.lamps, ...this.tyres.values()]) {
+    for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps, ...this.tyres.values()]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.visible = mesh.count > 0;
     }
   }
 
-  private wheel(compound: Compound, front: boolean, side: -1 | 1, at: V3): void {
+  private wheel({ compound, front, side, at, aligned }: LooseWheel, spin: number): void {
     const mesh = this.tyres.get(compound + front)!;
     if (mesh.count >= mesh.instanceMatrix.count) return;
     // bryła jest z lewej strony auta, prawa to ta sama obrócona o pół obrotu
-    this.local.makeRotationY(side > 0 ? Math.PI : 0).setPosition(at[0], at[1], at[2]);
+    const near = spin - 2 * Math.PI * Math.round(spin / (2 * Math.PI));
+    this.local.makeRotationZ(-near * aligned * -side);
+    if (side > 0) this.local.premultiply(this.turned);
+    this.local.setPosition(at[0], at[1] + this.ground(at[0], at[2]), at[2]);
     mesh.setMatrixAt(mesh.count++, this.local.premultiply(this.m));
+  }
+  private readonly turned = new THREE.Matrix4().makeRotationY(Math.PI);
+
+  /** Wąż od wysięgnika do klucza: zwisa luźno, a przy uchwycie wygina się w górę. */
+  private hose(grip: V3): void {
+    const side = Math.sign(grip[2]) * GANTRY.side;
+    const top: V3 = [GANTRY.ahead, GANTRY.up, side];
+    const middle: V3 = [GANTRY.ahead * 0.4 + grip[0] * 0.6, 1.15, side * 0.35 + grip[2] * 0.75];
+    const at = (t: number): V3 => {
+      const [p, q, r] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+      return [0, 1, 2].map((i) => p * top[i]! + q * middle[i]! + r * grip[i]!) as unknown as V3;
+    };
+    for (let k = 0; k < HOSE_PARTS; k++) this.limb(at(k / HOSE_PARTS), at((k + 1) / HOSE_PARTS), 0.017, HOSE);
   }
 
   /** Część ciała od a do b. */
@@ -219,13 +311,14 @@ export class CrewModels {
   }
   private put(mesh: THREE.InstancedMesh, a: V3, b: V3, r: number, color: THREE.Color): void {
     if (mesh.count >= mesh.instanceMatrix.count) return;
-    this.a.set(...a);
-    this.b.set(...b).sub(this.a);
+    const [ga, gb] = [this.ground(a[0], a[2]), this.ground(b[0], b[2])];
+    this.a.set(a[0], a[1] + ga, a[2]);
+    this.b.set(b[0], b[1] + gb, b[2]).sub(this.a);
     const length = this.b.length() || 0.001;
     this.q.setFromUnitVectors(UP, this.b.divideScalar(length));
     this.local.makeRotationFromQuaternion(this.q);
-    this.local.scale(new THREE.Vector3(r, length, r));
-    this.local.setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    this.local.scale(this.size.set(r, length, r));
+    this.local.setPosition((a[0] + b[0]) / 2, (a[1] + b[1] + ga + gb) / 2, (a[2] + b[2]) / 2);
     mesh.setColorAt(mesh.count, color);
     mesh.setMatrixAt(mesh.count++, this.local.premultiply(this.m));
   }
@@ -244,9 +337,8 @@ export class CrewModels {
     const back = -f.crouch * 0.12;
     const [ls, lc] = [Math.sin(f.lean), Math.cos(f.lean)];
     const chest = at(back + ls * 0.48, hipY + lc * 0.48, 0);
-    // tułów: szeroki w ramionach, więc składa się z dwóch wałków obok siebie
+    this.torso(f, at(back, hipY, 0), suit);
     for (const k of [-1, 1] as const) {
-      this.limb(at(back, hipY - 0.04, k * 0.08), at(back + ls * 0.5, hipY + lc * 0.5, k * 0.105), 0.125, suit);
       const hip = at(back, hipY, k * 0.1);
       const phase = running ? f.stride! + (k > 0 ? Math.PI : 0) : 0;
       // klęczący ma jedno kolano na ziemi: stopa z tyłu
@@ -263,7 +355,7 @@ export class CrewModels {
         0.052,
         BOOT,
       );
-      const shoulder: V3 = [chest[0] - sin * k * 0.2, chest[1] - 0.02, chest[2] + cos * k * 0.2];
+      const shoulder: V3 = [chest[0] - sin * k * 0.205, chest[1] - 0.05, chest[2] + cos * k * 0.205];
       // dłonie: bliższa ręka bierze bliższy uchwyt
       const wanted = this.nearHand(f, k, sin, cos);
       const hand = reach(shoulder, wanted, 0.6);
@@ -277,10 +369,20 @@ export class CrewModels {
     this.local
       .makeRotationY(-f.face)
       .scale(new THREE.Vector3(0.15, 0.155, 0.135))
-      .setPosition(h[0], h[1], h[2]);
+      .setPosition(h[0], h[1] + this.ground(h[0], h[2]), h[2]);
     this.heads.setColorAt(this.heads.count, second);
     this.heads.setMatrixAt(this.heads.count++, this.local.premultiply(this.m));
   }
+
+  /** Jedna bryła od bioder po szyję, pochylona razem z człowiekiem. */
+  private torso(f: Figure, hip: V3, suit: THREE.Color): void {
+    if (this.bodies.count >= this.bodies.instanceMatrix.count) return;
+    this.local.makeRotationY(-f.face).multiply(this.bent.makeRotationZ(-f.lean));
+    this.local.scale(this.size.set(1, 0.5, 1)).setPosition(hip[0], hip[1] + this.ground(hip[0], hip[2]), hip[2]);
+    this.bodies.setColorAt(this.bodies.count, suit);
+    this.bodies.setMatrixAt(this.bodies.count++, this.local.premultiply(this.m));
+  }
+  private readonly bent = new THREE.Matrix4();
 
   private nearHand(f: Figure, k: -1 | 1, sin: number, cos: number): V3 {
     const right = (v: V3): number => -(v[0] - f.x) * sin + (v[2] - f.z) * cos;
@@ -290,10 +392,10 @@ export class CrewModels {
 
   dispose(): void {
     // bryły kół należą do modelu bolidu, dlatego zostają
-    for (const mesh of [this.limbs, this.heads, this.boxes, this.lamps]) mesh.geometry.dispose();
+    for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps]) mesh.geometry.dispose();
     this.frames?.geometry.dispose();
     this.frames?.material.dispose();
-    for (const mesh of [this.limbs, this.heads, this.boxes, this.lamps, ...this.tyres.values()]) {
+    for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps, ...this.tyres.values()]) {
       mesh.material.dispose();
       mesh.dispose();
     }

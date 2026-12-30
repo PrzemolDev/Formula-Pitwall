@@ -29,8 +29,8 @@ Wymagane, w `src/sim/track.ts`: nitka, długość, szerokość jezdni, końce se
 
 Opcjonalne:
 
-- ustawienia w `SETTINGS` (`src/render/scene/path.ts`): trybuny, miasto, zbocza. Bez nich tor ma zwykłe pobocza i nie ma trybun.
-- wysokości w `HILLS` w tym samym pliku,
+- ustawienia w `SETTINGS` (`src/render/scene/path.ts`): trybuny, miasto, tor stały (`open`), zbocza. Bez nich tor ma zwykłe pobocza i nie ma trybun.
+- wysokości w `MEASURED` w tym samym pliku; robi je `npm run tor -- buduj` (`docs/NOWY-TOR.md`),
 - własny plan w `PLANS` (`src/render/trackside/places.ts`), gdy znamy prawdziwe miejsca z mapy toru.
 
 Najkrótszy własny plan bierze automatyczny i zmienia tylko to, co znamy:
@@ -52,7 +52,7 @@ Pole `automatic: true` zostaje, dopóki strony i odstępy ma dobierać program. 
 
 ## Domy tuż przy torze
 
-Tor uliczny z danymi o budynkach wpisz w `src/render/scene/city/houses.js`. Program ustawia wtedy znaki sam:
+Tor uliczny z danymi o budynkach dopisz w `tools/tory/sciany.mjs` i uruchom `npm run tor -- sciany`. Program ustawia wtedy znaki sam:
 
 - tablica i panel wiszące na bandzie stają przed ścianą, a gdy między ścianą a jezdnią jest za ciasno, są mniejsze,
 - panel w tunelu wisi wyżej, nad samym skrajem jezdni, tak że auto mieści się pod nim,
@@ -98,6 +98,28 @@ Spis obiektów (`objects.ts`) jest jedynym źródłem położeń. Korzystają z 
 - Napisów nie brudzimy. Zużycie widać na ramach, nogach, bandach i tarkach.
 - Są dwa poziomy szczegółów. Pręty, siatki i słupy znikają przy oddaleniu, a wracają trochę bliżej, żeby na granicy nic nie migało.
 - Komunikat o bezpieczeństwie zajmuje cały telebim i ma pierwszeństwo przed wynikami.
+
+## Ludzie, flagi i wiatr
+
+Żywe otoczenie (`src/render/life`, `src/render/trackside/staff.ts`) bierze miejsca z tego samego spisu co reszta wyposażenia, więc nowy tor dostaje je bez pracy:
+
+| Kto albo co                     | Skąd bierze miejsce                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| kibice                          | rzędy narysowanych trybun (`path.stands`), z przejściami i dachem                  |
+| maszty z flagami, transparenty  | tył i przód tych samych trybun                                                     |
+| sędzia z flagą i pomocnik       | posterunki; kolor flagi z `signalsAt`, tak jak panel LED                           |
+| fotografowie, operatorzy, ekipy | obiekty `fotograf`, `kamera` i `woz`; znikają razem z nimi po wpisie w `off`       |
+| drzewa i trawa na wietrze       | materiał koron (`sway(material, 'tree')`) i ziemia, której kolor liczy `groundCol` |
+
+- Tor bez trybun nie ma publiczności. `npm run miejsca -- <tor>` podaje, ilu jest widzów, i powód przy każdej pustej trybunie. Dopisek `--wszystko` wypisuje wszystkie trybuny.
+- Pojedynczą trybunę opróżnia albo przerzedza pole `crowd` w planie toru, na przykład `crowd: { 'trybuna-0004P': 0.4 }`. Zero to pusta trybuna. Literówkę w nazwie zgłasza `npm run miejsca`.
+- Wszystko porusza się w czasie symulacji i z własnym ziarnem obrazu. Pauza zatrzymuje cały obraz naraz, a po powrocie do gry i przewinięciu nie ma dawnych owacji. Procesor nie dotyka pojedynczych kibiców: ruch liczy karta graficzna.
+- Owację wywołuje tylko zapisane wyprzedzenie na torze albo meta (`src/app/crowd-facts.ts`). Zmiana pozycji w boksach, dublowanie, kara i neutralizacja jej nie wywołują. Przy samej walce koło w koło część widzów wstaje.
+- Ludzie zza band śledzą auta wzdłuż toru do 150 m, a między domami do 85 m, więc nikt nie patrzy przez mur na drugą nitkę.
+- Flagi ozdobne nie mogą być jednolicie żółte, czerwone, zielone ani niebieskie, bo to barwy sygnałów.
+- Suwaki `?obraz`: „Ruchomi kibice na trybunach”, „Wiatr”, „Ruch ludzi zza band” i „Śmigłowiec transmisji”. Śmigłowiec jest wyłączony: ze zwykłej kamery go nie widać, a gdy raz wszedł w kadr, zasłonił auta.
+
+Sprawdza to `npx vitest run tests/zywe-otoczenie.test.ts tests/miejsca.test.ts`.
 
 ## Obraz z toru na telebimach
 

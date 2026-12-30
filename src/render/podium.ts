@@ -7,7 +7,7 @@ import type { Look } from '../look/look.ts';
 import { FOV } from './camera.ts';
 import { canvasTex } from './scene/geo.ts';
 import { shadowOf } from './scene/mood.ts';
-import { makeEnv } from './scene/world.ts';
+import { makeEnv, STUDIO } from './scene/env.ts';
 
 export interface Winner {
   readonly look: Look;
@@ -94,7 +94,7 @@ export class Podium {
 
   constructor(renderer: THREE.WebGLRenderer, winners: readonly Winner[], title: string) {
     this.renderer = renderer;
-    this.env = makeEnv(renderer, 'studio') as THREE.WebGLRenderTarget;
+    this.env = makeEnv(renderer, STUDIO);
     this.trash.push(this.env);
     const { scene } = this;
     scene.environment = this.env.texture;
