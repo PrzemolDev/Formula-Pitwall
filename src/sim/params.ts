@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 18;
+export const MODEL_VERSION = 19;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -308,6 +308,61 @@ export const NEUTRAL = {
 } as const;
 
 /** Safety Car: osiągi mocnego auta drogowego i zasady prowadzenia stawki. */
+/** Kolejka za Safety Carem: dogrzewanie opon łagodnymi skrętami. */
+export const COLUMN = {
+  /** Tyle °C ponad dolną granicę okna opony kierowca uznaje jeszcze za chłodno i na takim zakresie rośnie potrzeba. */
+  wantBelow: 6,
+  wantRange: 20,
+  /** Przerwa między seriami (s), zakres ruchu od toru jazdy (m) i czas jednego skrętu (s). */
+  /** Najdłużej tyle sekund prostej mija, zanim kierowca zacznie skręcać. */
+  delay: 2.2,
+  waitLeast: 1.5,
+  waitMost: 8,
+  reachLeast: 0.8,
+  reachMost: 1.9,
+  swingLeast: 1.8,
+  swingMost: 2.6,
+  swingsMost: 4,
+  /** Tor jazdy bliżej środka drogi niż tyle metrów: kierowca sam wybiera stronę. */
+  middle: 1,
+  /** Powrót na tor jazdy po serii i po jej przerwaniu (s). */
+  back: 1.6,
+  backLeast: 0.9,
+  /** Jak często i jak długo kierowca najpierw odbudowuje odstęp, o ile metrów i o ile wolniej wtedy jedzie (m/s i m/s²). */
+  gapOften: 0.35,
+  gapTime: 5,
+  /** Tyle sekund po odbudowaniu odstępu czeka jeszcze na prostą. */
+  patience: 14,
+  gapMore: 6,
+  gapSlower: 1.2,
+  gapBrake: 1.2,
+  /** Odrabia odstęp najwyżej o tyle m/s szybciej od poprzednika i o tyle więcej na każdy metr luki. */
+  catches: 0.8,
+  catchesFar: 0.22,
+  /** Do auta z przodu: najdalej tyle metrów, żeby to była kolejka, i najmniej metrów plus sekund, żeby zacząć i nie przerwać. */
+  joined: 75,
+  startGap: 7,
+  startTime: 0.16,
+  keepGap: 5.5,
+  keepTime: 0.11,
+  /** Auto z tyłu: najmniej metrów. Poprzednik zwalnia mocniej niż tyle (m/s²) albo zbliżanie przekracza tyle (m/s): stop. */
+  behind: 6.5,
+  ease: 3,
+  closing: 3,
+  /** Najwolniej tyle m/s, największa krzywizna drogi (1/m) i tyle sekund zapasu przed hamowaniem do zakrętu. */
+  slowest: 24,
+  bend: 0.0028,
+  beforeZone: 1.4,
+  /** Tyle sekund drogi przed sobą sprawdza. */
+  looks: 13,
+  /** Tyle razy dłuższej prostej potrzebuje na start serii, bo auto jeszcze przyspiesza. */
+  faster: 1.25,
+  /** Tyle metrów przed wjazdem do alei i za wyjazdem z niej jedzie się prosto. */
+  pitMouth: 130,
+  /** Stojące albo rozbite auto bliżej niż tyle metrów: żadnych skrętów. */
+  wreck: 260,
+} as const;
+
 export const SAFETY_CAR = {
   params: { lateral: 0.42, brake: 0.35, traction: 0.5, power: 0.5 },
   /** Największa prędkość (m/s). */
@@ -324,10 +379,14 @@ export const SAFETY_CAR = {
   overtaken: 900,
   /** Lider jest już za Safety Carem, gdy dzieli ich najwyżej tyle metrów; tyle samo między autami to zwarta kolejka. */
   caught: 70,
+  /** Do końca kolejki zostało najwyżej tyle metrów: inżynier uprzedza o hamowaniu. */
+  near: 260,
   /** Służby muszą skończyć co najmniej tyle sekund, zanim Safety Car dojedzie do wjazdu, żeby mógł zapowiedzieć zjazd. */
   spare: 6,
   /** Zapowiedź zjazdu najpóźniej tyle metrów przed wjazdem do alei. */
   notice: 350,
+  /** Najwcześniej na tylu okrążeniach przed wjazdem. */
+  early: 0.28,
   /** Tempo lidera po zjeździe Safety Cara i w jakiej części drogi do linii rusza: Oszczędzaj, Normalnie, Atakuj. */
   hold: 0.62,
   go: { save: 0.9, normal: 0.55, attack: 0.12 },
@@ -415,6 +474,57 @@ export const FOLLOW = {
   heldRelease: 0.16,
 } as const;
 
+/** Nagłe hamowanie aut na prostej (battle/hazard.ts). */
+export const HAZARD = {
+  /** Z jakiej odległości kierowca na to patrzy (m) i jak długo hamowanie musi być widoczne (kroki). */
+  range: 130,
+  notice: 9,
+  /** Wolniej niż tyle (m/s) wystarcza zwykła jazda za autem. */
+  slowest: 12,
+  /** Bliżej zwykłego hamowania niż tyle sekund to już dojazd do zakrętu. */
+  beforeZone: 0.3,
+  /** Zwykłe hamowanie: prędkość auta jest nie mniejsza niż taka część tej, która w tym miejscu wystarcza. */
+  usual: 0.93,
+  /** Auta bliżej siebie w bok niż tyle metrów jadą tym samym śladem. */
+  inWay: 2.35,
+  /** O tyle wolniejsze auto (m/s) jest przeszkodą także wtedy, gdy już nie hamuje. */
+  muchSlower: 9,
+  /** Przez tyle sekund prognoza zakłada, że hamujące auto hamuje dalej tak samo. */
+  goesOn: 1.2,
+  /** Na początku krócej: tyle sekund i tyle na każdą sekundę hamowania, którą już było widać. */
+  goesOnLeast: 0.4,
+  goesOnGrows: 2.8,
+  /** Odstęp między zderzakami, który ma zostać (m). */
+  reserve: 1.2,
+  /** Od takiej części hamulców kierowca zaczyna zwalniać i o ile mocniej, niż wynika z rachunku. */
+  from: 0.06,
+  extra: 1.15,
+  /** Dalej niż tyle sekund od hamowania obrona może chwilę poczekać na wyprostowanie auta; od takiej krzywizny to łuk. */
+  unhurried: 2.5,
+  straight: 0.0012,
+  /** Tor, który rozchodzi się z linią wyścigową szybciej niż tyle (m/s w bok), nie nadaje się jeszcze do zmiany. */
+  partsAt: 2,
+  /** Od takiej części hamulców szuka wolnej strony. */
+  escapeFrom: 0.16,
+  /** Zjazd na bok musi oszczędzać co najmniej taką część potrzebnego hamowania. */
+  worth: 0.7,
+  /** Prognoza: krok (s), liczba kroków, sprawdzane siły hamowania, prędkość (m/s) i przyspieszenie w bok (m/s²). */
+  step: 0.1,
+  steps: 24,
+  efforts: [0, 0.12, 0.25, 0.4, 0.6],
+  sideways: 4,
+  across: 7,
+  /** Gdy potrzeba większej części hamulców niż ta, zjazd jest ostatnią deską ratunku: mocniejszy i z mniejszym zapasem. */
+  urgent: 0.9,
+  urgentEfforts: [0.25, 0.5, 0.8, 1],
+  acrossMost: 12,
+  reserveLeast: 0.4,
+  /** Miejsce z boku (m), miejsce przed autem z tyłu (m) i o ile sekund jego zbliżania więcej. */
+  side: 0.5,
+  behind: 2,
+  behindTime: 0.8,
+} as const;
+
 /** Jazda obok siebie, wyprzedzanie i obrona. To wybory gry, dobrane pomiarami, a nie przepisy. */
 export const BATTLE = {
   /** Zjechanie w bok przed stojącym autem: tyle metrów na sekundę i tyle sekund na sam początek ruchu. */
@@ -435,6 +545,9 @@ export const BATTLE = {
   /** Odległość między zderzakami, przy której kierowca uznaje, że ktoś jest obok: stała i zależna od zbliżania (s). */
   besideMargin: 1,
   besideTime: 0.8,
+  /** Rywal na innym śladzie, dalej niż tyle metrów i sekund zbliżania, w zakręcie jest z przodu, a nie obok. */
+  trailGap: 1.5,
+  trailTime: 0.25,
   /** Najszybszy ruch w bok i największe przyspieszenie boczne użyte do zmiany toru jazdy. */
   lateralSpeed: 4.2,
   lateralMove: 7,
@@ -454,12 +567,19 @@ export const BATTLE = {
   straightHeadway: { save: 0.25, normal: 0.07, attack: 0.03 },
   /**
    * Kiedy za rywalem wystarcza własny plan na zakręt: krok i długość prognozy (s, kroki), czas reakcji na nagłe
-   * hamowanie (s) i odstęp między zderzakami, który ma wtedy zostać (m).
+   * hamowanie (s), część zwykłej prędkości, poniżej której rywal zaraz przyspieszy, krótszy czas za takim rywalem (s), czas
+   * w samym zakręcie i na wyjściu (s) oraz odstęp między zderzakami, który ma wtedy zostać (m).
    */
   roomStep: 0.1,
   roomSteps: 12,
-  roomDelay: 0.1,
+  roomDelay: 0.25,
+  roomSlowed: 0.9,
+  roomFree: 0.1,
+  roomExit: 0.2,
   roomLeast: 1,
+  /** Auto wolniejsze niż taka część jego spokojnego tempa w tym miejscu wlecze się, a przed atakiem widać je z tylu metrów. */
+  crawls: 0.6,
+  crawlsFrom: 160,
   /** Tak daleko z przodu liczy się auta w kolejce (m). */
   queueReach: 60,
   /** Bliżej niż tyle metrów z tyłu auto jedzie „tuż za”. */
@@ -520,7 +640,24 @@ export const BATTLE = {
    * Inny tor na wyjście kosztuje opony, więc musi dać co najmniej tyle sekund, a przed następnym hamowaniem nie wolno być
    * dalej za rywalem niż tyle metrów: z większej odległości i tak nie byłoby z czego skorzystać.
    */
-  planGain: { normal: 0.1, attack: 0.05 },
+  planGain: { normal: 0, attack: 0 },
+  /** To samo bez cierpliwości (tylko w pomiarach porównawczych). */
+  planGainPlain: { normal: 0.1, attack: 0.05 },
+  planLastPlain: 0.8,
+  /** Najpóźniej tyle sekund przed skrętem można jeszcze zmienić tor na ten zakręt i od kiedy (m za nim) szuka się ataku. */
+  planLast: 0.5,
+  planPass: 40,
+  /** O ile sekund charakter przesuwa próg odejścia od linii wyścigowej. */
+  planNerve: 0.03,
+  /** „Oszczędzaj”: od takiej przewagi tempa rywal jest wyraźnie wolniejszy i tyle metrów zapasu wtedy wystarcza. */
+  slowerBy: 1.02,
+  slowerCourage: 1.5,
+  /** Zwyczaj rywala: tyle zgodnych obserwacji go potwierdza, tak rzadki wyjątek go łamie i tyle z dawnych wtedy zostaje. */
+  habitSure: 2,
+  habitRare: 0.25,
+  habitBroken: 0.35,
+  /** Wybranego toru kierowca trzyma się najwyżej tyle sekund. */
+  settledMost: 20,
   planReach: 35,
   /** Kontra szerokim wejściem tylko wtedy, gdy nikt trzeci nie jedzie bliżej niż tyle metrów. */
   counterClear: 15,
@@ -568,6 +705,15 @@ export const BATTLE = {
   memoryPrior: 2,
   memoryTime: 400,
   memoryTyres: 0.04,
+  /**
+   * Nauka na własnych przejazdach: największa poprawka (s), różnica, po której rywal jedzie już inaczej (s), najwięcej
+   * pamiętanych prób, waga wątpliwości i jaka część doświadczenia przechodzi na tor jeszcze niepróbowany.
+   */
+  lessonMost: 0.8,
+  lessonBroken: 0.4,
+  lessonKeep: 3,
+  lessonDoubt: 0.3,
+  lessonShared: 0.6,
   /** O ile metrów pewniejszy musi być atak po wewnętrznej na rywala, który zawsze ją zamyka, i do kiedy (s przed hamowaniem). */
   memoryMetres: 6,
   memoryLate: 0.7,

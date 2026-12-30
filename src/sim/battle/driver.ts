@@ -15,11 +15,13 @@ import { downforce, type Handling } from '../damage.ts';
 import { energyUse, support, type EnergyOrder } from '../energy.ts';
 import {
   BATTLE,
+  COLUMN,
   CAR,
   COOL_DOWN,
   CORNER,
   DT,
   ENERGY,
+  HAZARD,
   LOCK,
   SLIP,
   TEMPO,
@@ -29,12 +31,14 @@ import {
 } from '../params.ts';
 import { brakeLimit, gripProfile, lateralLimit, profileSpeed, withGrip, type SpeedProfile } from '../profile.ts';
 import type { Move } from '../queue.ts';
+import { pitLane } from '../pit/lane.ts';
 import { around, type Seen } from '../seen.ts';
 import { sample, type Lane, type LaneId, type Track } from '../track.ts';
 import { approachSpeed, inTheWay } from '../pit/approach.ts';
 import { standsOn, stopped } from '../stuck.ts';
 import { mistBehind, puddleGrip, underWheels } from '../water.ts';
-import { turnsBack } from '../routes.ts';
+import { KERB_USE } from '../kerbs.ts';
+import { KERBED, turnsBack } from '../routes.ts';
 import type { EventKind, GridEntry, Mode } from '../types.ts';
 import type { Neutral } from '../control.ts';
 import { neutralSpeed } from '../safety-car.ts';
@@ -42,11 +46,34 @@ import { arcsOf } from './arcs.ts';
 import { foresee, outsideGrip, timeThrough, type Runner } from './foresee.ts';
 import { once, weigh, zoneAfter, type Behaviour, type Body, type Forecast } from './plan.ts';
 import { rollout, type Actor } from './rollout.ts';
-import { NOTEBOOK, able, type Option, type Skill } from './skills.ts';
+import { NOTEBOOK, able, type BrakeCause, type Option, type Skill } from './skills.ts';
 import { queued, weaknessOf, type Weakness } from './weakness.ts';
 import { answered, feintTime, type Feint } from './feint.ts';
-import { blend, digest, guardChance, habitOf, known, recall, type Habit, type Habits } from './rival-memory.ts';
+import { threats, way, type Escape, type Threat } from './hazard.ts';
+import {
+  blend,
+  digest,
+  guardChance,
+  habitOf,
+  known,
+  learned,
+  lessonOf,
+  recall,
+  watchedGuard,
+  type Habit,
+  type Habits,
+} from './rival-memory.ts';
 import { caution, laterWorth, type Situation } from './situation.ts';
+import {
+  NO_COLUMN,
+  series,
+  seriesTime,
+  swayAt,
+  type Column,
+  type ColumnPhase,
+  type ColumnReason,
+  type Series,
+} from './column.ts';
 import { dodge, NO_DODGE, waterOn, type Dodge } from './rain.ts';
 import { tacticalSteps, traitsOf, type Traits } from './traits.ts';
 
@@ -144,6 +171,8 @@ export interface DriverMemory {
   readonly switched: boolean;
   readonly planned: boolean;
   readonly weighedExit: boolean;
+  /** Kontra w tym zakręcie już była: drugiej nie będzie, także po odpuszczeniu. */
+  readonly countered: boolean;
   readonly probed: boolean;
   readonly foiled: Foiled;
   readonly waited: Waited;
@@ -155,6 +184,20 @@ export interface DriverMemory {
   readonly dodge: Dodge;
   readonly mist: number;
   readonly gentle: boolean;
+  readonly column: Column;
+  readonly escape: Escape | null;
+  readonly tried: Tried | null;
+}
+
+/** Tor wybrany na ten zakręt za rywalem i spodziewany odstęp przed następnym hamowaniem (s): z tego kierowca się uczy. */
+export interface Tried {
+  readonly rivalId: string;
+  readonly zone: number;
+  readonly route: LaneId;
+  readonly shut: boolean;
+  readonly expected: number;
+  /** Od kiedy ten tor obowiązuje (s). */
+  readonly at: number;
 }
 
 /** Auto z przodu, którego wejście w zakręt kierowca właśnie obserwuje. */
@@ -246,6 +289,10 @@ export interface Intent {
   /** Rywal, który właśnie ma chwilową słabość. */
   readonly weak: string | null;
   readonly feints: boolean;
+  /** Ma już plan na ten zakręt z lepszym wyjściem zamiast wewnętrznej. */
+  readonly exits: boolean;
+  /** Co robi w kolejce za Safety Carem. */
+  readonly column: ColumnPhase;
 }
 
 /** Strona, po której auto jedzie w całym zakręcie; 0, gdy korzysta z całej szerokości. */
@@ -296,6 +343,7 @@ export class BattleDriver {
   private planned = false;
   /** Wyjście z tego zakrętu zostało już przemyślane, także wtedy, gdy nic z tego nie wynikło. */
   private weighedExit = false;
+  private countered = false;
   /** Kierowca zajął już przed tym zakrętem środek toru, żeby poszukać miejsca. */
   private probed = false;
   private foiled: Foiled = NOTHING_FOILED;
@@ -308,8 +356,17 @@ export class BattleDriver {
   pressure = 0;
   /** Ulewa: przesunięcie z powodu wody, mgła wodna przed kierowcą (0..1) i spokojny przejazd przez kałużę, której nie da się ominąć. */
   private dodge: Dodge = NO_DODGE;
+  private column: Column = NO_COLUMN;
+  /** Odsunięcie od toru jazdy w kolejce za Safety Carem w tym kroku (m). */
+  private sway = 0;
   private mist = 0;
   private gentle = false;
+  /** Zjazd na wolną stronę przed autami, które nagle hamują na prostej. */
+  private escape: Escape | null = null;
+  private tried: Tried | null = null;
+  /** Te auta w tym kroku i siła hamowania, z którą trwa zjazd. Powstają w każdym kroku od nowa. */
+  private dangers: readonly Threat[] = [];
+  private easing = 0;
   /** Ostatni wybór toru do walki, tylko do podglądu. */
   choice: Choice | null = null;
   private now = 0;
@@ -384,7 +441,8 @@ export class BattleDriver {
       (this.switched ? 256 : 0) +
       (this.planned ? 512 : 0) +
       (this.probed ? 1024 : 0) +
-      (this.weighedExit ? 2048 : 0)
+      (this.weighedExit ? 2048 : 0) +
+      (this.countered ? 4096 : 0)
     );
     yield this.foiled.inside * 16 + this.foiled.outside;
     yield this.waited.times;
@@ -392,7 +450,10 @@ export class BattleDriver {
     yield this.pressure;
     yield this.dodge.off + this.dodge.since * 16;
     yield this.mist + (this.gentle ? 2 : 0);
+    yield this.column.until + this.column.to * 64 + this.column.from + this.column.count * 4096;
     yield this.feint ? this.feint.since + (this.feint.over ? 0.5 : 0) : 0;
+    yield this.escape ? (this.escape.since + 1) * this.escape.side + (this.escape.over ? 0.5 : 0) : 0;
+    yield this.tried ? this.tried.zone * 32 + this.tried.route + this.tried.expected + this.tried.at : 0;
     yield* digest(this.habits);
     yield this.late;
     yield this.mistakes;
@@ -403,18 +464,33 @@ export class BattleDriver {
   /** Pamięć kierowcy do przeniesienia na inny komputer. Reszta wynika z konfiguracji wyścigu. */
   /** Co kierowca właśnie robi. Tylko dla jego własnego radia i podglądu: rywale tego nie widzą. */
   get intent(): Intent {
-    const { mode, rivalId, waited, weak, feint, guarding, gaveUp } = this;
+    const { mode, rivalId, waited, weak, feint, guarding, gaveUp, lane } = this;
     return {
       ...{ mode, rivalId, guarding, waits: gaveUp ? waited.rivalId : null, weak: weak?.rivalId ?? null },
       feints: feint !== null && !feint.over,
+      exits: this.planned && (lane === 4 || lane === 7 || lane === 10),
+      column: this.column.phase,
     };
   }
 
   save(): DriverMemory {
     const { lane, mode, rivalId, defendUntil, guarding, asked, zone, moves, defendZone } = this;
     const { judged, settled, declared, gaveUp, held, towNow, late, lateRival, mistakes, claim, movedAt } = this;
-    const { switched, planned, weighedExit, probed, foiled, waited, weak, habits, watched, feint, pressure } = this;
-    const { dodge, mist, gentle } = this;
+    const {
+      switched,
+      planned,
+      weighedExit,
+      countered,
+      probed,
+      foiled,
+      waited,
+      weak,
+      habits,
+      watched,
+      feint,
+      pressure,
+    } = this;
+    const { dodge, mist, gentle, column, escape, tried } = this;
     return {
       lane,
       mode,
@@ -439,6 +515,7 @@ export class BattleDriver {
       switched,
       planned,
       weighedExit,
+      countered,
       probed,
       foiled,
       waited,
@@ -450,6 +527,9 @@ export class BattleDriver {
       dodge,
       mist,
       gentle,
+      column,
+      escape,
+      tried,
     };
   }
 
@@ -610,9 +690,12 @@ export class BattleDriver {
     if (clock.step % this.every === 0) {
       this.watch(me, others, z);
       this.study(me, others, z);
+      this.learn(others, z);
       this.feelPressure(me, others);
     }
     if (this.track.wet && clock.step % this.every === 0) this.readWater(me, others, z);
+    this.watchBrakes(me, others, z, pace);
+    this.keepColumn(me, all);
     this.updateMode(me, others, z, pace, clock);
     if (this.late > 0 && z.toTurnIn <= 0) this.checkEntry(me, others, pace);
     this.chooseLane(me, others, z, clock, pace);
@@ -629,6 +712,7 @@ export class BattleDriver {
     if (forCorner(this.lane)) this.lane = central(this.lane) ? 0 : sign(me.lateral);
     this.moves = 0;
     this.judged = this.gaveUp = this.switched = this.planned = this.weighedExit = this.probed = false;
+    this.countered = false;
     this.settled = null;
     this.late = 0;
     this.claim = null;
@@ -688,14 +772,14 @@ export class BattleDriver {
     let next = now;
     if (now.brakes === null && his.turnIn > 0 && his.brake < car.speed && braking(car.speed, car.acceleration))
       next = { ...next, brakes: his.brake };
-    if (now.closed === null && his.turnIn > 0 && his.brake < car.speed * 0.2) {
+    // kto dojechał do rywala dopiero przy jego skręcie, widzi już ruch do szczytu, a nie wybraną stronę
+    if (now.closed === null && his.turnIn > car.speed * 0.5 && his.brake < car.speed * 0.2) {
       const closed = [1, 2, 5].includes(car.lane * z.zone.inside);
       const weigh = 1 + this.traits.adaptation / 2;
       next = { ...next, closed };
       const weight = known(habitOf(this.habits, car.driverId, z.index));
       this.remember(car, z.index, (h) => ({
-        closed: h.closed + (closed ? weigh : 0),
-        open: h.open + (closed ? 0 : weigh),
+        ...watchedGuard(h, closed, weigh),
         ...(next.brakes !== null && { brakes: blend(h.brakes, next.brakes, weight) }),
       }));
     }
@@ -711,6 +795,24 @@ export class BattleDriver {
 
   private remember(car: Seen, zone: number, change: (h: Habit) => Partial<Habit>): void {
     this.habits = recall(this.habits, car.driverId, zone, this.now, car.grip, change);
+  }
+
+  /** Przed następnym hamowaniem widać, co naprawdę dał tor wybrany na poprzedni zakręt. */
+  private learn(others: readonly Neighbour[], z: ZoneAhead): void {
+    const { tried } = this;
+    if (!tried) return;
+    const rival = others.find((o) => o.car.driverId === tried.rivalId);
+    const { neutral, yellow, giveTo, pit } = this.orders;
+    if (!rival || aside(rival.car) !== 0 || neutral || yellow || giveTo !== null || pit !== 0) {
+      this.tried = null;
+      return;
+    }
+    if (z.index === tried.zone || z.toBrake > Math.max(rival.gap, 0)) return;
+    const got = -rival.gap / Math.max(rival.car.speed, 20);
+    this.remember(rival.car, tried.zone, (h) => ({
+      lessons: learned(h.lessons, tried.route, tried.shut, got - tried.expected, 1 + this.traits.adaptation / 2),
+    }));
+    this.tried = null;
   }
 
   /** Jak prawdopodobne jest, że ten rywal zamknie tu wewnętrzną. */
@@ -790,6 +892,215 @@ export class BattleDriver {
     this.gentle = found.blocked;
   }
 
+  /** Za Safety Carem: kiedy dogrzać opony, kiedy zrobić przerwę, a kiedy od razu wrócić na swój tor jazdy. */
+  private keepColumn(me: Seen, all: readonly Neighbour[]): void {
+    const { column: c, now } = this;
+    this.sway = swayAt(c, now);
+    const turn = (next: Column, why: ColumnReason | ''): void => {
+      this.column = next;
+      if (next.phase !== c.phase || next.count !== c.count)
+        NOTEBOOK.column?.({ time: now, driverId: me.driverId, phase: next.phase, why });
+    };
+    const heat = this.orders.situation?.heat ?? 99;
+    let plan = series(me.driverId, c.count, heat, this.traits);
+    // na krótszej prostej robi mniej skrętów, a gdy nie zmieści się żaden, jedzie prosto
+    const room = (this.straightFor(me) - COLUMN.beforeZone) / COLUMN.faster;
+    if (c.phase !== 'sway')
+      while (plan.swings > 1 && seriesTime(plan) > room) plan = { ...plan, swings: plan.swings - 1 };
+    // wraca spokojnie, ale tym szybciej, im bliżej toru jazdy już jest
+    const rest = (why: ColumnReason): void => {
+      if (c.phase === 'rest') return;
+      const next = { ...c, left: 0, count: c.count + 1, from: this.sway, to: 0, since: now };
+      const time = Math.max(COLUMN.backLeast, COLUMN.back * Math.min(1, Math.abs(this.sway)));
+      if (Math.abs(this.sway) < 0.05) turn({ ...next, phase: 'rest', from: 0, until: now }, why);
+      else turn({ ...next, phase: 'back', until: now + time }, why);
+    };
+    if (c.phase === 'back') {
+      if (now >= c.until) turn({ ...c, phase: 'rest', from: 0, to: 0, since: now, until: now }, 'przerwa');
+      return;
+    }
+    if (!this.orders.neutral?.column || !this.able('column')) {
+      // pierwsza przerwa liczy się od dogonienia kolejki
+      if (this.orders.neutral && c.phase === 'rest') this.column = { ...c, since: now, until: now };
+      return rest('koniec kolejki');
+    }
+    // skręca od toru jazdy ku środkowi drogi i z powrotem, a gdy jedzie środkiem, w stronę, którą sam wybrał
+    const line = sample(this.track, this.track.lanes[0].lat, me.distance);
+    const side = Math.abs(line) > COLUMN.middle ? (line > 0 ? -1 : 1) : plan.side;
+    const wide = plan.reach * 2 * side;
+    const stop = this.columnStop(me, all, c.phase === 'sway' ? 0 : wide, plan, c);
+    switch (c.phase) {
+      case 'rest':
+        if (heat > COLUMN.wantBelow || now < c.until + plan.wait) return;
+        // odstęp może odbudować także w zakręcie, zanim zacznie się prosta
+        if (plan.gap > 0 && (!stop || stop === 'zakręt') && this.straightSoon(me, seriesTime({ ...plan, swings: 2 })))
+          return turn({ ...c, phase: 'gap', since: now, until: now + plan.gap }, '');
+        if (stop) {
+          this.column = { ...c, since: now };
+          return;
+        }
+        if (now < c.since + plan.delay) return;
+        return turn(this.nextSwing({ ...c, left: plan.swings + 1 }, wide, plan.swing), '');
+      case 'gap':
+        if (!stop && now >= c.until) return turn(this.nextSwing({ ...c, left: plan.swings + 1 }, wide, plan.swing), '');
+        if (stop && stop !== 'zakręt' && stop !== 'mało miejsca') return rest(stop);
+        return stop && now > c.until + COLUMN.patience ? rest(stop) : undefined;
+      case 'sway':
+        if (stop) return rest(stop);
+        if (now < c.until) return;
+        if (c.left <= 1) return rest('przerwa');
+        return turn(this.nextSwing(c, c.to === 0 ? wide : 0, plan.swing), '');
+    }
+  }
+
+  /** Ile sekund obecnej jazdy droga przed autem jest prosta. Sprawdza zawsze te same miejsca toru, co 10 m. */
+  private straightFor({ distance, speed }: Seen): number {
+    const from = Math.floor(distance / 10) * 10;
+    const most = speed * COLUMN.looks;
+    let s = 0;
+    while (s < most && this.straightAt(from + s)) s += 10;
+    return s / Math.max(1, speed);
+  }
+
+  private straightAt(distance: number): boolean {
+    const { track } = this;
+    return Math.abs(sample(track, track.lanes[0].curvature, distance)) < COLUMN.bend;
+  }
+
+  /** Czy niedługo zacznie się prosta, na której zmieści się seria trwająca tyle sekund: tylko wtedy warto robić miejsce. */
+  private straightSoon({ distance, speed }: Seen, time: number): boolean {
+    const need = (time * COLUMN.faster + COLUMN.beforeZone) * speed;
+    const most = (COLUMN.gapTime + COLUMN.patience / 2) * speed + need;
+    let run = 0;
+    for (let s = 0; s < most && run < need; s += 10) run = this.straightAt(distance + s) ? run + 10 : 0;
+    return run >= need;
+  }
+
+  private nextSwing(c: Column, to: number, swing: number): Column {
+    return { ...c, phase: 'sway', left: c.left - 1, from: this.sway, to, since: this.now, until: this.now + swing };
+  }
+
+  /** Co nie pozwala teraz skręcać. wide: jak daleko od toru jazdy i w którą stronę sięgnie seria, która dopiero ma się zacząć, albo 0. */
+  private columnStop(me: Seen, all: readonly Neighbour[], wide: number, plan: Series, c: Column): ColumnReason | null {
+    const { track, orders } = this;
+    const starts = c.phase !== 'sway';
+    const v = me.speed;
+    if (track.wet) return 'ulewa';
+    if (orders.pit !== 0 || me.finished) return 'aleja';
+    if (orders.giveTo !== null || (this.mode !== 'free' && this.mode !== 'tow')) return 'przeszkoda';
+    if (v < COLUMN.slowest || this.lane !== 0 || this.escaping || this.dangers.length > 0) return 'mało miejsca';
+    // cała droga aż do powrotu na tor jazdy: prosta, bez wjazdu i wyjazdu z alei
+    const time = starts ? seriesTime(plan) : c.until - this.now + COLUMN.back;
+    const edge = track.halfWidth - EDGE_ROOM;
+    const { lat } = track.lanes[0];
+    // przed serią liczy, że auto jeszcze się rozpędzi
+    if (this.straightFor(me) < time * (starts ? COLUMN.faster : 1) + COLUMN.beforeZone) return 'zakręt';
+    for (let t = 0; t <= time; t += 0.4) {
+      const at = me.distance + v * t;
+      if (Math.abs(sample(track, lat, at) + wide) > edge) return 'mało miejsca';
+    }
+    const lane = pitLane(track);
+    if (lane)
+      for (const mouth of [lane.entry, lane.exit]) {
+        const gap = around(me.distance, mouth, track.length);
+        if (gap > -COLUMN.pitMouth && gap < COLUMN.pitMouth + v * time) return 'aleja';
+      }
+    const [far, more] = starts ? [COLUMN.startGap, COLUMN.startTime] : [COLUMN.keepGap, COLUMN.keepTime];
+    let front: Neighbour | null = null;
+    for (const o of all) {
+      if (o.beside) return 'auto obok';
+      if (o.ahead && o.gap < COLUMN.wreck && (stopped(o.car) || aside(o.car) !== 0)) return 'przeszkoda';
+      if (o.ahead && (!front || o.gap < front.gap)) front = o;
+      if (!o.ahead && -o.gap < COLUMN.behind + Math.max(0, o.closing) * 2) return 'mało miejsca';
+    }
+    if (!front || front.gap > COLUMN.joined) return 'koniec kolejki';
+    if (front.car.acceleration < -COLUMN.ease || front.closing > COLUMN.closing) return 'poprzednik hamuje';
+    return front.gap < far + v * more ? 'mało miejsca' : null;
+  }
+
+  /**
+   * Ktoś z przodu nagle hamuje na prostej. Kierowca szuka strony, po której zmieści się obok całej grupy, a rozpoczętego
+   * zjazdu trzyma się tak długo, jak długo okno zostaje otwarte. Gdy się zamknie, zostaje za nimi i nie przecina im drogi.
+   */
+  private watchBrakes(me: Seen, others: readonly Neighbour[], z: ZoneAhead, pace: Pace): void {
+    this.easing = 0;
+    this.dangers = [];
+    if (!this.able('hazard') || me.finished || pace === 'coolDown' || this.orders.pit !== 0) return;
+    const ahead = others
+      .filter((o) => o.ahead && !o.beside && aside(o.car) === 0)
+      .sort((a, b) => a.gap - b.gap)
+      .map((o) => ({
+        ...o,
+        crosses: Math.abs(o.side) < HAZARD.inWay || (!this.escaping && this.meets(o)),
+        usual: this.usualSpeed(o.car, z),
+      }));
+    const fast = me.speed > HAZARD.slowest && ahead.length > 0;
+    this.dangers = fast ? threats(ahead, me.speed, z.toBrake) : [];
+    const { escape } = this;
+    if (this.dangers.length === 0) {
+      // manewr skończony dopiero wtedy, gdy nikt z tej grupy nie jest już zagrożeniem
+      if (escape && this.now - escape.since > 1) this.escape = null;
+      return;
+    }
+    const most = brakeLimit(me.speed) * this.grip;
+    const need = Math.max(...this.dangers.map((d) => d.need));
+    const { yellow, giveTo, neutral } = this.orders;
+    // pod żółtą flagą i podczas neutralizacji wolno tylko uniknąć zderzenia, którego hamulec już nie powstrzyma
+    const barred = (yellow || giveTo !== null || neutral !== null) && need < most;
+    if (escape?.over || (!escape && (need < HAZARD.escapeFrom * most || barred))) return;
+    const edge = this.track.halfWidth - EDGE_ROOM;
+    const sides: readonly (-1 | 1)[] = escape ? [escape.side] : [z.zone.inside, -z.zone.inside as -1 | 1];
+    let best: ReturnType<typeof way> = null;
+    for (const side of sides) {
+      const found = way(this.track, me, this.dangers, others, side, edge, SIDE, most, need > most * HAZARD.urgent);
+      if (found && (!best || found.brake < best.brake)) best = found;
+    }
+    if (escape) {
+      if (best) this.easing = best.brake;
+      else this.escape = { ...escape, over: true };
+      return;
+    }
+    if (!best || best.brake > need * HAZARD.worth) return;
+    this.escape = { side: best.side, since: this.now, over: false };
+    this.easing = best.brake;
+    this.lane = best.side;
+    const front = ahead[0]!;
+    this.chose(best.side, front, 0, 0, 'wolna strona obok hamujących aut');
+    this.report('probe', front.car.driverId, z, best.side === z.zone.inside, -front.gap, 'hamują', null);
+  }
+
+  /**
+   * Auto z przodu jedzie innym śladem, ale przed zakrętem albo w nim nikt już nie zdąży się z nim zrównać. To jeszcze nie
+   * jest jazda obok: kto zająłby wtedy swoją połowę jezdni, straciłby dobre wyjście za nic.
+   */
+  private trails(o: Neighbour, z: ZoneAhead): boolean {
+    return this.able('patience') && this.farEnough(o) && z.toBrake < 0 && z.toExit > 0;
+  }
+
+  private farEnough({ gap, ahead, closing }: Neighbour): boolean {
+    return ahead && gap > CAR.length + BATTLE.trailGap + clamp(closing, 0, 8) * BATTLE.trailTime;
+  }
+
+  /** Prędkość, z którą to auto i tak musiałoby tędy jechać przed zakrętem: najniższa z torów, na które może zjeżdżać. */
+  private usualSpeed(car: Seen, z: ZoneAhead): number {
+    const { lanes, lineCurvature } = this.track;
+    // w łuku i tuż przed nim każdy koryguje prędkość, więc krótkie hamowanie niczego jeszcze nie znaczy
+    if ([0, 0.4, 0.8].some((t) => sample(this.track, lineCurvature, car.distance + car.speed * t) > CORNER)) return 0;
+    const roads = new Set<LaneId>([0, car.lane, z.zone.inside, (2 * z.zone.inside) as LaneId]);
+    let least = Infinity;
+    for (const id of roads)
+      least = Math.min(
+        least,
+        profileSpeed(this.track, gripProfile(this.track, PACES.save, car.pace, car.grip, lanes[id]), car.distance),
+      );
+    return least;
+  }
+
+  /** Trwa zjazd na wolną stronę. */
+  private get escaping(): boolean {
+    return this.escape !== null && !this.escape.over;
+  }
+
   private weakened(rival: Neighbour): boolean {
     return this.weak !== null && this.weak.rivalId === rival.car.driverId;
   }
@@ -859,7 +1170,8 @@ export class BattleDriver {
       others.filter((o) => aside(o.car) === 0),
       true,
     );
-    const besideFront = front?.beside && front.gap > 0.5 && !front.car.finished ? front : undefined;
+    const besideFront =
+      front?.beside && front.gap > 0.5 && !front.car.finished && !this.trails(front, z) ? front : undefined;
     if (besideFront && !(this.mode === 'yield' || this.mode === 'attack' || this.mode === 'beside')) {
       this.setMode(z.toApex < 0 ? 'beside' : this.gaveUp ? 'yield' : 'attack', besideFront.car.driverId);
       this.declared = false;
@@ -920,8 +1232,43 @@ export class BattleDriver {
     return across * across > 2 * BATTLE.sweepStop * Math.max(room, 0);
   }
 
+  /** Tempo, z którego wynika odstęp: za wyraźnie wolniejszym autem także „Oszczędzaj” podjeżdża na zwykłą odległość. */
+  private near(pace: Pace, car: Seen): Pace {
+    const { yellow, giveTo, neutral } = this.orders;
+    const calm = !yellow && giveTo === null && neutral === null;
+    return pace === 'save' && calm && this.slower(car) ? 'normal' : pace;
+  }
+
+  /** Czy auto przed kierowcą jest wyraźnie wolniejsze także od jego spokojnego tempa. */
+  private slower(car: Seen): boolean {
+    return !car.official && this.pace * this.grip > car.pace * car.grip * BATTLE.slowerBy;
+  }
+
+  /** Czy to auto wlecze się, bo ma pękniętą oponę albo ciężką szkodę: mija się je tam, gdzie się da, bez planowania zakrętu. */
+  private crawls({ car, ahead, gap }: Neighbour, reach: number = BATTLE.planRange): boolean {
+    if (!ahead || gap > reach) return false;
+    const usual = profileSpeed(this.track, gripProfile(this.track, PACES.save, car.pace, car.grip), car.distance);
+    return car.speed < usual * BATTLE.crawls;
+  }
+
+  /**
+   * Kierowca wybrał już tor na cały ten zakręt. Trzyma się go do wyjścia, bo atak, odpuszczenie i powrót w jednym zakręcie
+   * kosztują więcej niż każdy z tych torów z osobna. Rozstrzyga na nowo, gdy obok pojawi się ktoś inny albo sam się broni.
+   */
+  private resolved(others: readonly Neighbour[], z: ZoneAhead): boolean {
+    const { tried } = this;
+    if (!this.able('patience') || !tried || tried.zone !== z.index || z.toExit <= 0) return false;
+    if (this.defendUntil !== null || this.now - tried.at > BATTLE.settledMost) return false;
+    const { yellow, giveTo, neutral } = this.orders;
+    if (yellow || giveTo !== null || neutral !== null) return false;
+    return !others.some((o) => (o.beside && o.car.driverId !== tried.rivalId) || this.crawls(o));
+  }
+
   private considerAttack(me: Seen, others: readonly Neighbour[], front: Neighbour, z: ZoneAhead, pace: Pace): void {
     if (this.sweeping(me)) return;
+    // auta z przodu nagle hamują: to nie jest okazja, dopóki nie ma wolnej strony
+    const enough = brakeLimit(me.speed) * this.grip * HAZARD.escapeFrom;
+    if (this.escaping || this.dangers.some((d) => d.need > enough)) return;
     if (this.gaveUp || z.toBrake < me.speed * 0.4 || front.gap > BATTLE.attackRange || front.car.finished) return;
     if (pace === 'coolDown' || me.speed < 30) return;
     if (this.blueFlag(me, others)) return;
@@ -941,6 +1288,8 @@ export class BattleDriver {
     for (const side of [z.zone.inside, -z.zone.inside as -1 | 1]) {
       if (Math.abs(front.side) >= 1.9 && side === sign(front.side)) continue;
       if (!this.hasRoom(front, side, z) || this.occupied(others, front, side)) continue;
+      // po tej stronie wlecze się dalej uszkodzone auto, więc atak skończyłby się hamowaniem za nim
+      if (others.some((o) => o !== front && o.lateral * side > 1 && this.crawls(o, BATTLE.crawlsFrom))) continue;
       // to samo miejsce, w którym ten rywal już się obronił, musi teraz wyglądać lepiej niż ostatnio
       const margin =
         this.predict(me, front, side, z, pace, blocker) -
@@ -954,7 +1303,12 @@ export class BattleDriver {
     const weak = !lapping && this.weakened(front);
     const courage = lapping
       ? -4
-      : Math.min(-this.risk(pace, -BATTLE.courage[pace]), me.drs ? BATTLE.drsCourage : 99) -
+      : Math.min(
+          -this.risk(pace, -BATTLE.courage[pace]),
+          me.drs ? BATTLE.drsCourage : 99,
+          // „Oszczędzaj” nie szuka walki, ale za wyraźnie wolniejszym autem traciłoby więcej, niż oszczędza
+          pace === 'save' && this.slower(front.car) ? BATTLE.slowerCourage : 99,
+        ) -
         (weak ? BATTLE.weakCourage[pace] : 0) +
         this.caution(me, others, z, pace) -
         (pace === 'save' ? 0 : this.traits.aggression * BATTLE.boldness) +
@@ -1324,39 +1678,96 @@ export class BattleDriver {
 
   /**
    * Ataku na wejściu nie ma, więc liczy się to, gdzie auto będzie przed następnym hamowaniem. Kierowca przejeżdża w głowie
-   * ten zakręt linią wyścigową, z późnym szczytem i z prostym wyjściem, za każdym razem przeciw kilku zachowaniom rywala,
-   * i wybiera inny tor niż linia wyścigowa tylko wtedy, gdy naprawdę coś daje.
+   * ten zakręt linią wyścigową, z późnym szczytem, z prostym wyjściem, po zewnętrznej i w szykanie z drugim łukiem, za
+   * każdym razem przeciw kilku zachowaniom rywala. Do prognozy dolicza to, co na tych torach za tym samym rywalem już mu
+   * wyszło, więc nie powtarza w kółko sposobu, który się nie sprawdza.
    */
   private planExit(me: Seen, others: readonly Neighbour[], front: Neighbour, z: ZoneAhead, pace: Pace): void {
-    const calm = this.mode === 'free' || this.mode === 'tow' || (this.mode === 'yield' && !front.beside);
+    const calm =
+      this.mode === 'free' ||
+      this.mode === 'tow' ||
+      (this.mode === 'yield' && (!front.beside || this.trails(front, z)));
     if (!this.able('plan') || !calm || (pace !== 'normal' && pace !== 'attack')) return;
-    if (this.defendUntil !== null || front.car.finished || this.laps(me, front.car)) return;
-    if (z.toBrake > me.speed * BATTLE.planFrom || z.toTurnIn < me.speed * 0.8) return;
+    if (this.defendUntil !== null || front.car.finished || this.laps(me, front.car) || this.escaping) return;
+    const patient = this.able('patience');
+    if (z.toBrake > me.speed * BATTLE.planFrom) return;
+    if (z.toTurnIn < me.speed * (patient ? BATTLE.planLast : BATTLE.planLastPlain)) return;
     if (front.gap > BATTLE.planRange || this.blueFlag(me, others)) return;
+    // rywal właśnie dał się nabrać na zwód: najpierw atak po stronie, którą zwolnił
+    if (patient && this.feint?.zone === z.index && this.mode !== 'yield') return;
+    // ktoś z przodu nagle hamuje: dopóki to trwa, prognoza całego zakrętu nic nie znaczy
+    const early = z.toBrake - front.gap > front.car.speed * HAZARD.beforeZone;
+    if (patient && early && braking(front.car.speed, front.car.acceleration)) return;
+    if (patient && this.crawls(front)) return;
     this.weighedExit = true;
-    const free = this.lane === 0;
-    const wide = -z.zone.inside;
+    const { inside } = z.zone;
+    const { car } = front;
+    if (!patient && this.lane !== 0) return;
+    const learns = patient && this.able('memory');
+    const kinds = [7, 10, ...(learns ? [1, ...(turnsBack(this.track, z.zone) ? [4] : [])] : [])];
     const routes: LaneId[] = [0];
-    for (const kind of [7, 10])
-      if (free && this.clearTo(me, others, (kind * wide) as LaneId)) routes.push((kind * wide) as LaneId);
+    for (const kind of kinds) {
+      const lane = (-kind * inside) as LaneId;
+      if (this.crossesTo(me, others, front, lane)) routes.push(lane);
+    }
     if (routes.length === 1) return;
     const behaviours = this.behaviours(front, z, false);
     const next = zoneAfter(this.track, z);
-    const found = routes.map((lane) => ({
-      lane,
-      ...this.weighed(me, others, front, z, pace, once(lane, z.toExit + BATTLE.exitRun), behaviours, next.toBrake),
-    }));
+    const habit = learns ? habitOf(this.habits, car.driverId, z.index) : undefined;
+    const shut = sideOf(car.lane) === inside || car.lane === 5 * inside;
+    // na prostej za zakrętem atak pójdzie tą stroną, której ten rywal zwykle nie zamyka
+    const closes = this.guardOdds(car.driverId, next.index, BATTLE.guardLikely) > 0.5;
+    const pass = (closes ? -next.zone.inside : next.zone.inside) as LaneId;
+    const found = routes.map((lane) => {
+      const run = (legs: Actor['legs']): Forecast =>
+        this.weighed(me, others, front, z, pace, legs, behaviours, next.toBrake);
+      const follows = run(once(lane, z.toExit + BATTLE.exitRun));
+      if (!patient) return { lane, ...follows, expected: follows.time };
+      const attacks = run([
+        { until: z.toExit + BATTLE.planPass, lane },
+        { until: Infinity, lane: pass },
+      ]);
+      const best = attacks.time > follows.time ? attacks : follows;
+      return { lane, ...best, expected: best.time, time: best.time + lessonOf(habit, lane, shut) };
+    });
     const plain = found[0]!;
+    const least = (patient ? BATTLE.planGain : BATTLE.planGainPlain)[pace] * (1 - this.traits.racecraft / 3);
+    // cierpliwy chętniej szykuje wyjście, agresywny odchodzi od linii tylko dla wyraźnej korzyści
+    const sure = patient ? least + (this.traits.aggression - this.traits.racecraft / 2) * BATTLE.planNerve : least;
     let best = plain;
-    for (const f of found)
-      if (f.time > best.time + (best === plain ? BATTLE.planGain[pace] * (1 - this.traits.racecraft / 3) : 0)) best = f;
+    for (const f of found) if (f.time > best.time + (best === plain ? sure : 0)) best = f;
+    // plan wyjścia nie może uprzedzić ataku, który jest jeszcze przed nim i daje więcej
+    if (patient && best !== plain && !shut && !this.gaveUp && front.gap < BATTLE.attackRange) {
+      const release = z.toExit + BATTLE.exitRun;
+      const [legs, chances] = [once(inside, release), this.behaviours(front, z, true)];
+      if (this.weighed(me, others, front, z, pace, legs, chances, next.toBrake).time > best.time) best = plain;
+    }
     this.note(me, front, z, found, best, best === plain ? 'inny tor nic nie daje' : 'szybciej na prostej');
-    if (best === plain || best.lead < -BATTLE.planReach) return;
+    if (learns)
+      this.tried = {
+        ...{ rivalId: car.driverId, zone: z.index, route: best.lane, shut },
+        ...{ expected: best.expected, at: this.now },
+      };
+    if (best === plain || best.lead < -BATTLE.planReach) {
+      // po odpuszczonym ataku wraca na linię wyścigową, zamiast tracić wyjście na swojej połowie jezdni
+      if (patient && this.lane !== 0 && this.crossesTo(me, others, front, 0)) this.lane = 0;
+      return;
+    }
     this.planned = true;
     this.lane = best.lane;
     const gain = best.time - plain.time;
     this.chose(best.lane, front, gain, 0, `przed następnym hamowaniem o ${gain.toFixed(2)} s bliżej`);
-    this.report('plan', front.car.driverId, z, false, -front.gap, 'lepsze wyjście', null);
+    // szerokie wejście w szykanę, po którym drugi łuk ma się po wewnętrznej, to ta sama kontra, tylko obmyślona wcześniej
+    this.countered = best.lane === -4 * inside;
+    if (this.countered) this.report('cutback', car.driverId, z, false, -front.gap, '', null);
+    else this.report('plan', car.driverId, z, false, -front.gap, 'lepsze wyjście', null);
+  }
+
+  /** Czy za plecami tego rywala da się jeszcze przejść na podany tor. Reszcie aut nie wolno przy tym zajechać drogi. */
+  private crossesTo(me: Seen, others: readonly Neighbour[], front: Neighbour, lane: LaneId): boolean {
+    if (this.clearTo(me, others, lane)) return true;
+    const rest = others.filter((o) => o !== front);
+    return this.farEnough(front) && this.clearTo(me, rest, lane);
   }
 
   /** Co może zrobić rywal, na którego patrzy kierowca, i jak bardzo jest to prawdopodobne. */
@@ -1626,6 +2037,8 @@ export class BattleDriver {
 
   private giveUp(rival: Neighbour, z: ZoneAhead, inside: boolean, reason: string, rule: string | null): void {
     this.gaveUp = true;
+    // ataku nie będzie, więc kierowca od nowa wybiera tor na ten zakręt, ale kontrę ma tylko jedną
+    if (this.able('patience') && !this.countered) this.weighedExit = this.planned = false;
     this.setMode('yield', rival.car.driverId);
     // zapamiętuje tylko próby przegrane z rywalem, a nie przerwane przez flagę albo oddanie pozycji
     // i tylko te, które odparła obrona: kto był za daleko, ten o obronie rywala niczego się nie dowiedział
@@ -1756,7 +2169,8 @@ export class BattleDriver {
     // ktoś jest po wewnętrznej i na szczycie będzie cały z przodu: jazda obok niego nic już nie da
     const divers = others.filter((o) => sideOf(o.car.lane) === inside && aside(o.car) === 0 && Math.abs(o.gap) < 25);
     const diver = nearest(divers, true) ?? nearest(divers, false);
-    if (!diver) return;
+    // o tym rywalu kierowca już zdecydował, wybierając tor na cały zakręt
+    if (!diver || (this.tried?.zone === z.index && this.tried.rivalId === diver.car.driverId)) return;
     const { apex } = this.forecast(me, diver, -inside as -1 | 1, z, pace, null);
     // dopóki na szczycie auta będą obok siebie, przecięcie linii skończyłoby się kontaktem: lepiej jechać dalej obok
     if (apex > -CAR.length - BATTLE.clearAtApex) return;
@@ -1814,7 +2228,7 @@ export class BattleDriver {
     noted: () => void,
   ): void {
     if (sideOf(this.lane) !== -z.zone.inside && !this.clearTo(me, others, route)) return;
-    this.planned = true;
+    this.planned = this.countered = true;
     this.endDefence();
     this.lane = route;
     noted();
@@ -1911,6 +2325,15 @@ export class BattleDriver {
       else this.lane = sign(me.lateral);
       return;
     }
+    if (this.escaping) {
+      this.lane = this.escape!.side;
+      return;
+    }
+    if (this.mode !== 'attack' && this.resolved(others, z)) {
+      this.planned = true;
+      this.lane = this.tried!.route;
+      return;
+    }
     this.pickRoute(me, others, z, pace);
     if (this.mode === 'attack' || this.mode === 'beside') return;
     if (this.orders.giveTo !== null && z.toBrake > me.speed * 1.2) {
@@ -1919,8 +2342,8 @@ export class BattleDriver {
       if (this.lane !== outside && this.clearTo(me, others, outside)) this.lane = outside;
       return;
     }
-    const left = others.some((o) => o.beside && o.side < 0);
-    const right = others.some((o) => o.beside && o.side > 0);
+    const left = others.some((o) => o.beside && o.side < 0 && !this.trails(o, z));
+    const right = others.some((o) => o.beside && o.side > 0 && !this.trails(o, z));
     if (left || right) {
       // komuś trzeba zostawić miejsce; przy aucie z obu stron zostaje na swoim pasie
       if (left === right) return;
@@ -1941,6 +2364,8 @@ export class BattleDriver {
         this.report('hold', nearest(others, false)?.car.driverId ?? null, z, true, 0, guardName(inside), 'WALKA-05');
         return;
       }
+      // w szybkim wyjściu z zakrętu nagły ruch w bok zabrałby prędkość: kierowca broni się dopiero, gdy auto się prostuje
+      if (this.able('hazard') && z.toBrake > me.speed * HAZARD.unhurried && !this.keepsPace(me, inside, pace)) return;
       if (moveVerdict(this.defenceFacts(me, z, others)).allowed && this.clearTo(me, others, inside)) {
         this.lane = inside;
         this.moves++;
@@ -1951,7 +2376,7 @@ export class BattleDriver {
       }
       return;
     }
-    if (this.lane === 0) return;
+    if (this.lane === 0 || (this.planned && this.tried?.zone === z.index && this.tried.route === this.lane)) return;
     // trasa wybrana na ten zakręt obowiązuje do jego końca
     const route = Math.abs(this.lane);
     // chyba że dopiero teraz widać w tym zakręcie auto zepchnięte na bok: obok niego nie ma miejsca na wolną stronę
@@ -1981,6 +2406,21 @@ export class BattleDriver {
       // po zmianie toru nikt nie powinien musieć hamować: ani rywal z tyłu, ani to auto
       const reserve = 1 + me.speed * BATTLE.headway.attack + clamp(closing, 0, 12) * (ahead ? 1.2 : 1.5);
       return Math.abs(gap) < BATTLE.minDistance + reserve;
+    });
+  }
+
+  /**
+   * Czy na dany tor jazdy da się teraz przejść bez straty prędkości: droga się prostuje, tor nie ucieka w bok inaczej niż
+   * auto, a w najbliższej chwili pozwala jechać tak szybko jak teraz.
+   */
+  private keepsPace(me: Seen, lane: LaneId, pace: Pace): boolean {
+    return [0, 0.4, 0.8, 1.2].every((t) => {
+      const at = me.distance + me.speed * t;
+      const { curvature, slope } = this.track.lanes[0];
+      if (sample(this.track, curvature, at) > HAZARD.straight) return false;
+      const parts = sample(this.track, this.track.lanes[lane].slope, at) - sample(this.track, slope, at);
+      if (Math.abs(parts) * me.speed > HAZARD.partsAt) return false;
+      return profileSpeed(this.track, this.profile(pace, lane), at) > me.speed;
     });
   }
 
@@ -2030,7 +2470,8 @@ export class BattleDriver {
     const curvature = sample(track, lane.curvature, s);
 
     // 1. ruch w bok: do swojego toru jazdy, ale nie bliżej sąsiada niż bezpieczny odstęp
-    const edge = track.halfWidth - EDGE_ROOM;
+    const kerb = KERBED.has(Math.abs(this.lane)) && !track.wet ? KERB_USE : 0;
+    const edge = track.halfWidth - EDGE_ROOM + kerb;
     let low = -edge;
     let high = edge;
     // prędkość w bok sąsiada, który wyznacza daną granicę
@@ -2038,7 +2479,8 @@ export class BattleDriver {
     let highSpeed = 0;
     for (const o of all) {
       // atakujący wychodzi zza rywala tak daleko, żeby zmieścić się obok niego
-      const passing = this.mode === 'attack' && o.car.driverId === this.rivalId;
+      const around = this.escaping && this.dangers.some((d) => d.car === o.car);
+      const passing = around || (this.mode === 'attack' && o.car.driverId === this.rivalId);
       if (!o.beside && !passing) continue;
       const sideways = me.lateralSpeed - o.car.lateralSpeed;
       if (passing && !this.crossed(o) ? this.lane < 0 : o.side > 0) {
@@ -2079,7 +2521,7 @@ export class BattleDriver {
       ? (sideOf(this.lane) || sign(me.lateral)) * edge
       : cut
         ? sample(track, lane.lat, s + v * BATTLE.preview)
-        : laneLat + this.dodge.off;
+        : laneLat + this.dodge.off + this.sway;
     const target = low > high ? (low + high) / 2 : clamp(aim, low, high);
     const advance = v / this.scale(lane.scale, s, offset);
     const drift = sample(track, lane.slope, s) * advance;
@@ -2214,6 +2656,7 @@ export class BattleDriver {
       underWheels(track, ahead, laneLat + this.dodge.off) > 0
     )
       wanted *= 1 - BATTLE.gentleGas * (1 + this.traits.rain / 2);
+    const planned = wanted;
     // niebieska flaga: na prostej auto dublowane zdejmuje nogę z gazu, aż lider będzie z przodu; nie zwalnia jednak
     // bez końca razem z kimś, kto nie może go teraz minąć, na przykład pod żółtą flagą
     const lapping = this.orders.yellow ? null : this.blueFlag(me, others);
@@ -2232,6 +2675,13 @@ export class BattleDriver {
       if (inWay) wanted = Math.min(wanted, clamp((Math.max(inWay.car.speed - 9, v1 * 0.7) - v) * 1.5, -14, 9));
     }
     if (clock.parking !== null && wanted > -clock.parking) wanted = -clock.parking;
+    // powód hamowania służy tylko dziennikowi: jazda go nie czyta
+    let cause: BrakeCause = wanted < planned ? 'przepis' : 'zakręt';
+    let causedBy: string | null = null;
+    let lowest = wanted;
+    const because = (why: BrakeCause, who: string | null): void => {
+      if (wanted < lowest) [cause, causedBy, lowest] = [why, who, wanted];
+    };
 
     // 3. auta z przodu
     let near = heldAt;
@@ -2242,28 +2692,50 @@ export class BattleDriver {
     const tailed = others.some((o) => !o.ahead && -o.gap < BATTLE.tail);
     for (const o of all) {
       if (!o.ahead) continue;
+      const danger = this.dangers.find((d) => d.car === o.car);
+      // obok tych aut jest wolna strona: wystarcza tyle hamulca, ile potrzeba, żeby zdążyć na nią zjechać
+      if (danger && this.escaping) {
+        if (this.easing > 0) wanted = Math.min(wanted, -this.easing);
+        because('zagrożenie', o.car.driverId);
+        continue;
+      }
+      if (danger && danger.need > HAZARD.from * brakeLimit(v) * this.grip)
+        wanted = Math.min(wanted, -danger.need * HAZARD.extra);
+      because('zagrożenie', o.car.driverId);
       let follow = this.follow(me, o, z, pace, tailed);
       // rywal już odpuszcza hamulec albo jest dość daleko: własny plan na zakręt wystarcza, więc nie ma na co hamować
       // auta, które wypadło z ręki albo jedzie obok kogoś i może mu zaraz ustąpić, nie da się przewidzieć: zostaje pełny zapas
       const steady = !dense && !o.car.official && o.car.loose === 0 && !squeezed(others, o);
       if (follow !== null && follow < own && steady && z.toBrake < v)
-        follow += (own - follow) * this.spareRoom(me, o, pace);
+        follow += (own - follow) * this.spareRoom(me, o, z, pace);
       if (follow !== null && follow < wanted) {
         wanted = follow;
         if (v > 5 && this.mode !== 'yield') near = clock.endTime;
       }
+      because(wanted < -0.9 * limit.brake ? 'ratunek' : 'odstęp', o.car.driverId);
       // brakuje miejsca z obu stron: auto z tyłu odpuszcza, zanim boki się zetkną
       if (low > high && o.beside && o.gap > 0.5)
         wanted = Math.min(wanted, Math.max(o.car.acceleration + (o.car.speed - 5 - v) * 5, -16));
+      because('ratunek', o.car.driverId);
       if (neutral && o.gap > 0.5 && aside(o.car) === 0) {
         // podczas neutralizacji auto z tyłu tej pary chowa się za to z przodu, nawet gdy jechały już obok siebie
         if (o.beside) wanted = Math.min(wanted, clamp((o.car.speed - 4 - v) * 1.5, -9, 9));
         else {
           // i trzyma odstęp także wtedy, gdy w wolnym zakręcie jadą innymi śladami, więc nigdy się z nim nie zrówna
           const short = BATTLE.minDistance + 3 + v * 0.3 - o.gap;
+          // przed dogrzewaniem opon odpuszcza gaz odrobinę wcześniej, bez hamowania, które poszłoby dalej w kolejkę
+          if (this.column.phase === 'gap' && short > -COLUMN.gapMore)
+            wanted = Math.min(wanted, clamp(o.car.speed - COLUMN.gapSlower - v, -COLUMN.gapBrake, 9));
+          // odrabia odstęp tym spokojniej, im jest mniejszy, więc cofnięcie się o kilka metrów nie robi harmonijki
+          else if (neutral.column && this.able('column') && o.car.acceleration > -COLUMN.ease)
+            wanted = Math.min(
+              wanted,
+              Math.max(o.car.acceleration + (o.car.speed + COLUMN.catches - short * COLUMN.catchesFar - v) * 1.5, -1),
+            );
           if (short > 0) wanted = Math.min(wanted, Math.max(o.car.acceleration + (o.car.speed - v) * 2 - short, -12));
         }
       }
+      because('przepis', o.car.driverId);
       if (o.gap < BATTLE.minDistance + 3 + v * 0.36 && Math.abs(o.side) < BATTLE.clearLateral) held = true;
     }
     // na drodze coś stoi, a na zjechanie w bok jest za mało czasu: kierowca zwalnia tyle, żeby zdążyć je ominąć
@@ -2274,9 +2746,11 @@ export class BattleDriver {
       if (missing <= 0) continue;
       const most = free / (missing / BATTLE.dodgeRate + BATTLE.dodgeStart);
       if (v > most) wanted = Math.min(wanted, (most - v) * 6);
+      because('ratunek', o.car.driverId);
     }
     // wynosi go na zewnątrz i sam skręt nie wystarczy: hamuje, aż łuk znowu się zmieści
     if (tooFast) wanted = Math.min(wanted, -BATTLE.wideBrake);
+    because('opony', null);
     held &&= clock.endTime - near < 1.5;
     this.held = held;
 
@@ -2285,6 +2759,7 @@ export class BattleDriver {
     // zawczasu, tym samym pedałem i z tą samą szybkością co zwykle: prędkość nigdy nie jest obcinana z zewnątrz.
     const cap = allowed(s + v * CAR.limitAhead) * 0.998;
     if (v > cap - 0.5) wanted = Math.min(wanted, (cap - v) * CAR.limitGain + (slope < 0 ? slope : 0));
+    because('zakręt', null);
     // ślizgające się koło słabiej hamuje, a przy uślizgu tyłu kierowca sam odejmuje gaz
     if (me.lock > 0 && wanted < 0) wanted = Math.max(wanted, -limit.brake) * (1 - LOCK.brakeLoss * me.lock);
     if (me.slip > 0 && wanted > 0) wanted = Math.min(wanted, limit.accel) * (1 - SLIP.throttleLoss * me.slip);
@@ -2297,6 +2772,11 @@ export class BattleDriver {
         me.acceleration,
         limits(v, load, params, tow, this.grip, extra),
       );
+    if (NOTEBOOK.brakes && braking(v, next.acceleration))
+      NOTEBOOK.brakes({
+        ...{ time: clock.endTime, driverId: me.driverId, cause, rivalId: causedBy },
+        ...{ force: -next.acceleration, speed: v, share: -next.acceleration / limit.brake },
+      });
     const moved = ((v + next.speed) / 2) * DT;
     const distance = s + moved / this.scale(lane.scale, s, me.lateral - laneLat);
     const newLat = sample(track, lane.lat, distance);
@@ -2409,6 +2889,18 @@ export class BattleDriver {
     return Math.abs(side) < CAR.width + BATTLE.nipRoom;
   }
 
+  /** Czy za chwilę to auto znajdzie się na torze jazdy kierowcy. */
+  private meets({ car }: Neighbour, off = 0): boolean {
+    const { lanes } = this.track;
+    const theirs = lanes[car.lane].lat;
+    const offset = car.lateral - sample(this.track, theirs, car.distance);
+    return [0.35, 0.7].some((t) => {
+      const at = car.distance + car.speed * t;
+      const his = sample(this.track, theirs, at) + offset * (1 - t);
+      return Math.abs(sample(this.track, lanes[this.lane].lat, at) + off * (1 - t) - his) < BATTLE.clearLateral;
+    });
+  }
+
   /** Przyspieszenie, przy którym auto nie wjedzie w to z przodu, albo null, gdy nie wchodzą sobie w drogę. */
   private follow(me: Seen, o: Neighbour, z: ZoneAhead, pace: Pace, tailed: boolean): number | null {
     const { track } = this;
@@ -2421,12 +2913,9 @@ export class BattleDriver {
     const mine = track.lanes[this.lane];
     const myScale = this.scale(mine.scale, me.distance, me.lateral - sample(track, mine.lat, me.distance));
     const shorter = myScale / this.scale(track.lanes[car.lane].scale, car.distance, offset);
-    let later = false;
-    for (const t of [0.35, 0.7]) {
-      const at = car.distance + car.speed * t;
-      const his = sample(track, theirs, at) + offset * (1 - t);
-      if (Math.abs(sample(track, track.lanes[this.lane].lat, at) - his) < BATTLE.clearLateral) later = true;
-    }
+    // blisko hamowania liczy się też to, że to auto samo jeszcze nie zdążyło dojechać na swój tor
+    const lag = z.toBrake < v ? me.lateral - sample(track, mine.lat, me.distance) : 0;
+    const later = this.meets(o, now ? lag : 0);
     if (this.mode === 'yield' && car.driverId === this.rivalId && !now) {
       // odpuszczenie: spokojne cofnięcie się za rywala przed skrętem, bez szarpnięcia hamulcem
       const time = Math.max(1.1, (z.toTurnIn / Math.max(v, 1)) * 0.8);
@@ -2441,7 +2930,8 @@ export class BattleDriver {
     const most = clamp(gap * 0.4, 9, 14);
     const spare = z.toBrake > v * 0.5 ? 9 : clamp(brakeLimit(v) * this.grip * 0.95 + car.acceleration, 1.5, most);
     if (now && later) {
-      const past = car.trail[Math.min(car.trail.length - 1, this.delay(pace, z.toBrake / Math.max(v, 1)))]!;
+      const past =
+        car.trail[Math.min(car.trail.length - 1, this.delay(this.near(pace, car), z.toBrake / Math.max(v, 1)))]!;
       const free = gap - (car.trail[0]!.distance - past.distance) - BATTLE.minDistance;
       // prędkość sprzed chwili trzeba przeliczać tam, gdzie rywal wtedy był: w szykanie kilka metrów dalej łuk jest inny
       const then = myScale / this.scale(track.lanes[car.lane].scale, past.distance, offset);
@@ -2473,7 +2963,7 @@ export class BattleDriver {
    * Prognoza rywala jest ostrożna: hamuje dalej tak jak teraz, aż do spokojnej prędkości w tym miejscu, i sam nie przyspiesza.
    * Osobno liczy się najgorszy przypadek, czyli hamowanie rywala od tej chwili z całych sił.
    */
-  private spareRoom(me: Seen, { car, gap }: Neighbour, pace: Pace): number {
+  private spareRoom(me: Seen, { car, gap }: Neighbour, z: ZoneAhead, pace: Pace): number {
     const { track } = this;
     const mine = track.lanes[this.lane];
     const his = track.lanes[car.lane];
@@ -2482,8 +2972,12 @@ export class BattleDriver {
     let [x, y, v, u] = [me.distance, me.distance + gap, me.speed, car.speed];
     // auto, które przy mnie prawie stoi, ma kłopoty: przed nim zwalnia się od razu
     if (u < v * BATTLE.standing) return 0;
-    const { roomStep, roomSteps, roomDelay } = BATTLE;
-    const late = v * roomDelay + Math.max(0, v * v - u * u) / (2 * brakeLimit(v) * this.grip);
+    const { roomStep, roomSteps } = BATTLE;
+    // kto przed zakrętem puścił hamulec, a jedzie dużo wolniej, niż tu można, zaraz odjedzie: kierowca od razu wraca do
+    // swojego planu; w samym zakręcie większy zapas pozwala wcześniej dodać gazu na wyjściu
+    const slowed = z.toTurnIn > gap && u < profileSpeed(track, calm, y) * BATTLE.roomSlowed;
+    const delay = car.acceleration < 0 ? BATTLE.roomDelay : slowed ? BATTLE.roomFree : BATTLE.roomExit;
+    const late = v * delay + Math.max(0, v * v - u * u) / (2 * brakeLimit(v) * this.grip);
     let room = gap - CAR.length - late - BATTLE.roomLeast;
     for (let k = 0; k < roomSteps; k++) {
       const top = profileSpeed(track, calm, y);

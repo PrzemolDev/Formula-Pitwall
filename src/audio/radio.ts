@@ -4,6 +4,7 @@
  * Dokładne liczby zostają na ekranie: zdania nie są sklejane z cyfr.
  */
 import type { Intent } from '../sim/battle/driver.ts';
+import type { Escort } from '../sim/control.ts';
 import type { RaceEvent } from '../sim/types.ts';
 import { PIT_MISS } from '../sim/pit/names.ts';
 import { LOCAL, type LocalLine } from '../local.ts';
@@ -41,6 +42,13 @@ export interface RadioFacts {
   readonly hurt?: { readonly pays: boolean; readonly planned: boolean } | null;
   /** VSC albo Safety Car: nikt nie wyprzedza, więc odstępy nic nie znaczą. */
   readonly neutral?: boolean;
+  /** Miejsce w kolejce za Safety Carem i to, co dzieje się po jego zjeździe; null poza nią i pod VSC. */
+  readonly escort?: Escort | null;
+  /** O ile °C cały komplet opon jest cieplejszy niż dolna granica swojego okna i ile z niego zostało (0 do 1). */
+  readonly heat?: number;
+  readonly wear?: number;
+  /** Ile postojów po opony zostało jeszcze w planie; bez tego pola inżynier o planie nie mówi. */
+  readonly stopsLeft?: number | null;
   /** Rozbite auto czeka na torze na służby: dyrekcja może jeszcze ogłosić VSC albo Safety Car. */
   readonly wreck?: boolean;
   /** Wyścig w ulewie: DRS nie działa do mety. */
@@ -208,10 +216,13 @@ const REPEATABLE = 60;
 /** Rady o zjeździe do boksu, przy których panel radia prowadzi do strategii. */
 const PLANS: ReadonlySet<LineId> = new Set([
   ...(['zjedz-teraz', 'zjedz-albo-zwolnij', 'nie-dotrwaja', 'korek', 'pusty-tor', 'lider-zjechal'] as const),
+  ...(['sc-postoj-1', 'sc-postoj-2', 'plan-wczesniej'] as const),
   ...(['rywal-zjechal', 'tani-postoj', 'opony-20', 'opony-10', 'skrzydlo-ciezkie'] as const),
 ]);
 /** Większy skok czasu wyścigu to powrót do gry, a nie zwykła klatka. */
 const JUMP = 2;
+
+const SLOW = { since: -1, queued: -1, heat: 0, warmed: -99, cold: false, ends: false, green: -99 };
 
 export class Radio {
   mode: RadioMode = 'standard';
@@ -242,10 +253,12 @@ export class Radio {
   private story = { rival: '', time: 0 };
   private last: RadioFacts | null = null;
   private battles = 0;
-  private near = { behind: '', ahead: false, held: 0, chased: 0 };
+  private near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
   private told = { start: false, finish: false, waiting: false, rain: false };
   /** Rada, która teraz obowiązuje, od kiedy, i te, które już padły. */
   private tip = { key: '', since: 0, said: new Set<string>() };
+  /** Neutralizacja: od kiedy trwa, od kiedy auto jedzie w kolejce, czy grzało opony i od kiedy trwa walka po niej. */
+  private slow = SLOW;
   /** Zapowiedziane wezwanie do boksu i to, czy kierowca usłyszał, że ma stać. */
   private pit = { call: '', early: false, held: false, clean: true };
 
@@ -270,10 +283,11 @@ export class Radio {
     this.defences.clear();
     this.attackers.clear();
     this.story = { rival: '', time: 0 };
-    this.near = { behind: '', ahead: false, held: 0, chased: 0 };
+    this.near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
     this.told = { start: false, finish: false, waiting: false, rain: false };
     this.tip = { key: '', since: 0, said: new Set() };
     this.pit = { call: '', early: false, held: false, clean: true };
+    this.slow = SLOW;
   }
 
   /** Jedno zdarzenie z rejestru wyścigu. */
@@ -282,6 +296,7 @@ export class Radio {
     this.time = f.time;
     if (this.control(e, f)) return;
     const mine = e.driverId === f.me;
+    this.nearby(e, f);
     if (!mine && e.rivalId !== f.me) return;
     const rival = (mine ? e.rivalId : e.driverId) ?? '';
     const inFront: Item['valid'] = (g) => before(g, g.me, rival) && !g.mustGiveBack;
@@ -314,11 +329,18 @@ export class Radio {
       case 'yield':
         // rywal może też ustąpić, gdy to gracz go atakuje: wtedy nie ma czego chwalić w obronie
         if (!mine && e.time - (this.attackers.get(rival) ?? -99) < 12)
-          this.add('obronione', { valid: inFront, topic: 'obronione', rest: 60 });
+          this.add(this.next('obronione', 'obronione-2'), { valid: inFront, topic: 'obronione', rest: 60 });
         else if (mine && e.reason === 'rywal obronił wewnętrzną') {
           this.defended(rival, e, behind);
-          this.intends('k-zamknal', 'zamknal', 40, (g) => behind(g) && !attacking(g, rival));
-        }
+          const calm: Item['valid'] = (g) => behind(g) && !attacking(g, rival);
+          const often = (this.defences.get(rival)?.count ?? 0) > 2;
+          // o nowym sposobie mówi tylko wtedy, gdy naprawdę ma już inny plan na ten zakręt
+          if (f.intent?.exits) this.intends(often ? 'k-stale-tak' : 'k-na-wyjsciu', 'zamknal', 40, calm);
+          else if (this.often('zamknal', 3))
+            this.add('brak-miejsca', { now: true, wait: 4, valid: calm, topic: 'zamknal', rest: 40 });
+          else this.intends('k-zamknal', 'zamknal', 40, calm);
+        } else if (mine && e.rule === null)
+          this.intends('k-nie-zmieszcze', 'zamknal', 40, (g) => behind(g) && !attacking(g, rival));
         return;
       case 'defend':
       case 'hold':
@@ -403,6 +425,13 @@ export class Radio {
           return this.add('auto-nie-dojedzie', { rank: DANGER, wait: 8, valid: () => true, reply: 'k-caly' });
         this.add('rozbity', { rank: DANGER, wait: 8, valid: () => true, reply: 'k-caly', answered: true });
         return;
+      case 'lockup':
+        if (mine && f.rain && !f.neutral)
+          this.add('ulewa-hamuj', { valid: (g) => clear(g) && !g.inPit, topic: 'slisko', rest: 60, wait: 4 });
+        return;
+      case 'wide':
+        if (mine && f.rain) this.intends('k-slisko', 'slisko', 60, (g) => !g.inPit, 2.5);
+        return;
       case 'limits':
         // trzeci wyjazd kończy się ostrzeżeniem, a następne karą: o nich mówi decyzja sędziów
         if (mine && e.lead < 3) this.add('limity-1', { rank: ORDER, valid: racing, topic: 'limity', rest: 15 });
@@ -457,24 +486,195 @@ export class Radio {
   /** Neutralizacja dotyczy wszystkich, więc mówi o niej także inżynier auta, które nie brało udziału w wypadku. */
   private control(e: RaceEvent, f: RadioFacts): boolean {
     const during: Item['valid'] = (g) => g.neutral === true && !g.finished && !g.out;
-    const say = (id: LineId, valid: Item['valid']): true => {
-      this.add(id, { rank: DANGER, wait: 6, topic: 'neutralizacja', valid });
+    const green: Item['valid'] = (g) => !g.neutral && !g.finished && !g.out && !g.trouble;
+    const say = (id: LineId, valid: Item['valid'], reply?: LineId): true => {
+      const answer = reply && { reply, answered: this.often(reply, 2) };
+      this.add(id, { rank: DANGER, wait: 6, topic: 'neutralizacja', valid, ...answer });
       return true;
     };
     switch (e.kind) {
       case 'vsc':
+        // rady i zachęty sprzed flagi nie mają już sensu
+        this.fresh(f);
+        return say(this.next('vsc', 'vsc-2'), during, 'k-vsc-zwalniam');
       case 'sc':
-        return say(e.kind, during);
+        this.fresh(f);
+        return say('sc', during, 'k-sc-przyjal');
+      case 'sc-stays':
+        this.slow = { ...this.slow, ends: false };
+        return say('sc-zostaje', during);
       case 'vsc-ending':
-        return say('vsc-koniec', during);
-      case 'sc-in':
-        return say(f.restarts ? 'sc-lider' : 'sc-zjezdza', during);
+        return say(this.next('vsc-koniec', 'vsc-koniec-2'), during);
+      case 'sc-in': {
+        this.slow = { ...this.slow, ends: true };
+        // kto przed chwilą grzał opony, mówi, że kończy
+        const reply = f.time - this.slow.warmed < 10 ? 'k-prostuje' : 'k-gotowy';
+        const lines = f.restarts ? (['sc-lider', 'sc-lider-2'] as const) : (['sc-zjezdza', 'sc-zjezdza-2'] as const);
+        return say(this.next(lines[0], lines[1]), during, reply);
+      }
       case 'vsc-end':
+        this.over(f);
+        return say(this.next('zielona', 'vsc-zielona'), green, 'k-vsc-gaz');
       case 'sc-end':
-        return say('zielona', (g) => !g.neutral && !g.finished && !g.out && !g.trouble);
+        // za liderem wolno wyprzedzać dopiero od linii: o tym mówi osobne zdanie, gdy auto ją minie
+        if (f.escort?.free === false) return true;
+        this.over(f);
+        return say(this.next('zielona', 'zielona-2'), green, 'k-jedziemy');
       default:
         return false;
     }
+  }
+
+  /** Nowa flaga albo restart: sugestie z poprzedniej sytuacji nie mogą się już odezwać. */
+  private fresh(f: RadioFacts): void {
+    this.queue = this.queue.filter((i) => i.rank === DANGER);
+    this.slow = { ...SLOW, since: f.time, green: -99 };
+  }
+  private over(f: RadioFacts): void {
+    this.queue = this.queue.filter((i) => i.rank === DANGER && i.topic !== 'kolejka');
+    this.slow = { ...SLOW, cold: this.slow.cold, green: f.time };
+  }
+
+  /** Kolejka za Safety Carem, chłodne opony, zjazd i wznowienie. Każde zdanie opisuje to, co już się stało. */
+  private escorted(f: RadioFacts, last: RadioFacts): void {
+    const { slow } = this;
+    const { escort, heat = 99 } = f;
+    const cold = heat < 0;
+    const calm: Item['valid'] = (g) => !!g.neutral && !g.inPit && !g.trouble && !g.finished;
+    if (slow.cold && heat > 3) {
+      this.slow = { ...this.slow, cold: false };
+      this.add('cieple', {
+        rank: ORDER,
+        valid: (g) => moving(g) && (g.heat ?? 0) > 2,
+        wait: 10,
+        topic: 'zimne',
+        rest: 20,
+      });
+    }
+    if (!escort) {
+      // pod VSC nikt nikogo nie goni
+      if (f.neutral && slow.since >= 0 && f.time - slow.since > 9 && !slow.ends) {
+        this.slow = { ...slow, ends: true };
+        this.add('vsc-odstepy', { valid: (g) => calm(g) && !g.escort, wait: 4, topic: 'vsc-odstepy', rest: 60 });
+      }
+      return;
+    }
+    const before = last.escort;
+    // auto minęło linię po restarcie: od teraz wolno mu wyprzedzać
+    if (escort.free && before?.free === false && slow.green < 0 && !f.finished) {
+      this.over(f);
+      this.add('linia', {
+        ...{ rank: DANGER, wait: 3, topic: 'neutralizacja', reply: 'k-jedziemy' },
+        ...{ answered: this.often('linia', 2), valid: (g) => !g.neutral && moving(g) },
+      });
+      return;
+    }
+    if (escort.free) return;
+    if (escort.away) return this.restarting(f, last, cold);
+    if (!f.neutral || slow.ends || f.inPit) return;
+    const queue: Extra = { rank: ORDER, wait: 4, topic: 'kolejka', answered: this.often('kolejka', 2) };
+    if (escort.place === 'near' && before?.place === 'far' && f.time - slow.since > 6)
+      this.add(this.next('sc-dojazd-1', 'sc-dojazd-2'), {
+        ...{ ...queue, reply: 'k-sc-widze', valid: (g) => calm(g) && g.escort?.place === 'near' },
+      });
+    if (escort.place !== 'in') return;
+    const inside: Item['valid'] = (g) => calm(g) && g.escort?.place === 'in' && !g.escort.away;
+    if (slow.queued < 0) {
+      this.slow = { ...slow, queued: f.time, heat };
+      const id = f.restarts ? 'sc-prowadzisz' : escort.formed ? 'sc-zebrana' : 'sc-kolejka';
+      this.add(id, { ...queue, wait: 6, reply: f.restarts ? 'k-sc-mam' : 'k-sc-odstep', valid: inside });
+      return;
+    }
+    const { column = 'rest' } = f.intent ?? {};
+    const was = last.intent?.column ?? 'rest';
+    const queued = f.time - slow.queued;
+    if (column === 'sway') {
+      this.slow = { ...this.slow, warmed: f.time };
+      if (was !== 'sway') {
+        const id = cold ? this.next('k-grzeje-1', 'k-grzeje-2') : 'k-grzeje-1';
+        this.habit(id, 'grzeje', 40, (g) => inside(g) && g.intent?.column === 'sway');
+      }
+    } else if (column === 'gap' && was !== 'gap')
+      this.habit('k-miejsce', 'miejsce', 60, (g) => inside(g) && g.intent?.column === 'gap');
+    if (!cold || column === 'sway') return;
+    if (queued > 7 && !slow.cold) {
+      this.slow = { ...this.slow, cold: true };
+      const id =
+        heat < slow.heat - 1 ? this.next('zimne-1', 'zimne-2', 'zimne-miejsce') : this.next('zimne-2', 'zimne-miejsce');
+      this.add(id, { rank: ORDER, wait: 8, topic: 'zimne', rest: 60, valid: (g) => inside(g) && (g.heat ?? 0) < 0 });
+    }
+    // na ciasnym torze nie ma gdzie: kierowca sam wyjaśnia, czemu jedzie prosto
+    if (queued > 28 && slow.warmed < 0 && column === 'rest')
+      this.habit('k-ciasno', 'ciasno', 90, (g) => inside(g) && (g.heat ?? 0) < 0);
+  }
+
+  /** Safety Car jest już w alei: lider wybiera chwilę, a reszta pilnuje odstępu. */
+  private restarting(f: RadioFacts, last: RadioFacts, cold: boolean): void {
+    const away: Item['valid'] = (g) => !!g.escort?.away && !g.escort.free && !g.inPit && moving(g);
+    const [now, before] = [f.escort!, last.escort];
+    if (now.gone && !before?.gone) {
+      if (f.restarts) this.habit('k-ruszam', 'ruszam', 10, away);
+      else
+        this.add('sc-rusza', {
+          rank: DANGER,
+          wait: 1.5,
+          topic: 'wznowienie',
+          valid: (g) => away(g) && !!g.escort?.gone,
+        });
+    } else if (!now.gone && !before?.away) {
+      this.add(f.restarts ? 'sc-twoj-ruch' : 'sc-czeka', {
+        ...{ rank: ORDER, wait: 3, topic: 'wznowienie', valid: (g) => away(g) && !g.escort?.gone },
+        ...(!f.restarts && { reply: 'k-czekam' as const, answered: this.often('sc-czeka', 2) }),
+      });
+      if (cold)
+        this.add('zimne-restart', {
+          ...{ rank: ORDER, wait: 7, topic: 'zimne', reply: 'k-chlodne', answered: true },
+          valid: (g) => away(g) && (g.heat ?? 0) < 0,
+        });
+    }
+  }
+
+  /** Kierowca mówi o swojej jeździe w neutralizacji, gdy wolno już mówić o czymkolwiek poza walką. */
+  private habit(id: LineId, topic: string, rest: number, valid: Item['valid']): void {
+    this.add(id, { rank: PLACE, wait: 2.5, now: this.quiet >= SPOKEN_REST, topic, rest, valid });
+  }
+
+  /** To, co zrobili inni, a co gracz widzi z auta albo z ekranu: rywal w wodzie i postój pod Safety Carem. */
+  private nearby({ kind, driverId, time }: RaceEvent, f: RadioFacts): void {
+    const { order, me } = f;
+    const place = order.indexOf(me);
+    if (kind === 'spin' && f.rain && driverId === order[place - 1] && (f.ahead ?? 99) < 8)
+      this.add('ulewa-rywal', {
+        rank: DANGER,
+        wait: 2,
+        topic: 'ulewa-rywal',
+        rest: 20,
+        valid: (g) => moving(g) && !g.inPit,
+      });
+    else if (kind === 'pit-entry' && f.escort && f.neutral && Math.abs(order.indexOf(driverId) - place) === 1)
+      this.add('sc-rywal-zjechal', {
+        ...{ wait: 6, topic: 'sc-rywal', rest: 60, rank: ORDER },
+        valid: (g) => !!g.neutral && !g.inPit && moving(g) && g.time - time < 8,
+      });
+  }
+
+  /** Ulewa: widoczność za rywalem i chwile, w których auto naprawdę straciło przyczepność. */
+  private wet(f: RadioFacts, step: number): void {
+    if (!f.rain || f.neutral || f.inPit || f.trouble || f.time < 30) return;
+    const { near } = this;
+    near.mist = f.ahead !== null && f.ahead < 1.1 ? near.mist + step : 0;
+    if (near.mist < 2) return;
+    const close: Item['valid'] = (g) => clear(g) && (g.ahead ?? 9) < 1.2;
+    if (this.often('ulewa', 2)) this.intends('k-ledwo-widze', 'mgla', 75, close, 2);
+    else this.add('ulewa-widok', { valid: close, topic: 'mgla', rest: 75 });
+    near.mist = 0;
+  }
+
+  /** Prawda co n-ty raz: kierowca czasem odpowiada, a czasem milczy. */
+  private often(what: string, n: number): boolean {
+    const turn = this.turns.get(what) ?? 0;
+    this.turns.set(what, turn + 1);
+    return turn % n === 0;
   }
 
   /** Opony: przy 20% rada, przy 10% wyraźne ostrzeżenie, przy 5% auto traci przyczepność. */
@@ -552,6 +752,8 @@ export class Radio {
         }
         return;
       case 'pit-entry':
+        // w alei rady o dogrzewaniu, zjeździe i kolejce są spóźnione
+        this.queue = this.queue.filter((i) => i.rank === DANGER || i.topic === 'zjazd');
         if (f.hurt?.planned && !f.box?.penalty)
           this.add('nowe-skrzydlo', { rank: ORDER, wait: 5, valid: (g) => g.pit?.coming === true });
         return;
@@ -591,6 +793,11 @@ export class Radio {
         ...{ ...extra, valid: (g) => racing(g) && before(g, front!, me) },
       });
     else this.add(this.pit.clean ? 'wyjazd' : 'wyjazd-zimne', { ...extra, valid: racing });
+    if (f.stopsLeft === 1 || f.stopsLeft === 0)
+      this.add(f.stopsLeft ? 'drugi-postoj' : 'ostatni-postoj', {
+        ...{ rank: ORDER, wait: 14, topic: 'plan', valid: (g) => moving(g) && !g.inPit && g.stopsLeft === f.stopsLeft },
+        ...(f.stopsLeft && { reply: 'k-jeszcze-jeden' as const, answered: true }),
+      });
   }
 
   /** Wezwanie pada na okrążeniu zjazdu, a wcześniejsze jest najpierw zapowiedziane. */
@@ -615,6 +822,9 @@ export class Radio {
       this.pit = { ...pit, call: far, early: false };
       return;
     }
+    // pod flagą zjazd przesunięty na wcześniej to zmiana planu
+    if (f.neutral && last.box && !last.box.penalty && !box.penalty && last.box.lap > box.lap)
+      this.add('plan-wczesniej', { rank: ORDER, wait: 6, topic: 'plan', reply: 'k-nowy-plan', valid: same });
     const byName = personal('box', f.names[f.me]);
     // opony zmienione przed zjazdem trzeba nazwać od nowa, a samo przypomnienie wystarczy po imieniu
     const id: LineId = box.penalty
@@ -626,7 +836,7 @@ export class Radio {
           : ({ S: 'box-s', M: 'box-m', H: 'box-h', W: 'box-w' } as const)[box.compound];
     this.add(id, {
       ...{ rank: ORDER, wait: 8, topic: 'zjazd', valid: same },
-      ...{ reply: now ? 'k-zjezdzam' : 'k-przyjalem', answered: true },
+      ...{ reply: !now ? 'k-przyjalem' : f.neutral ? 'k-dobry-moment' : 'k-zjezdzam', answered: true },
     });
     this.pit = { ...pit, call, early: !now };
   }
@@ -653,7 +863,7 @@ export class Radio {
       clean: f.pit?.clean ?? true,
     };
     this.checked = true;
-    this.near = { behind: '', ahead: false, held: 0, chased: 0 };
+    this.near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
     this.told = { start: f.time > 0, finish: f.finished, waiting: false, rain: f.time > 0 };
   }
 
@@ -678,10 +888,14 @@ export class Radio {
       this.add('deszcz-drs', { rank: ORDER, wait: 40, valid: (g) => moving(g) && !g.inPit && !g.yellow });
     }
     if (f.cheapStop && !last.cheapStop)
-      this.add('tani-postoj', {
+      this.add(f.escort ? this.next('sc-postoj-1', 'sc-postoj-2', 'tani-postoj') : 'tani-postoj', {
         ...{ rank: ORDER, wait: 8, topic: 'tani-postoj', rest: 30 },
         valid: (g) => g.cheapStop === true && !g.box && !g.inPit,
       });
+    // szansa na tani zjazd minęła, a kierowca został: mówi o tym tylko wtedy, gdy opony naprawdę mają zapas
+    if (!f.cheapStop && last.cheapStop && f.neutral && f.lap > last.lap && !f.box && (f.wear ?? 0) > 0.4)
+      this.habit('k-jeszcze-jada', 'tani-postoj', 0, (g) => !!g.neutral && !g.box && !g.inPit && moving(g));
+    this.escorted(f, last);
     if (f.yellow && !last.yellow && !f.neutral)
       this.add(this.next('zolta-1', 'zolta-2'), {
         ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15 },
@@ -700,6 +914,7 @@ export class Radio {
       else if (f.laps >= 4 && f.lap === Math.ceil(f.laps / 2) + 1) this.add('polowa', { valid: racing });
     }
     this.strategy(f);
+    this.wet(f, step);
     this.gaps(f, step);
   }
 
@@ -826,6 +1041,13 @@ export class Radio {
     if (f.time < 25 || f.yellow || f.neutral || f.trouble || f.inPit) return;
     const place = f.order.indexOf(f.me);
     const { ahead, behind } = f;
+    // zaraz po wznowieniu wszyscy jadą blisko siebie: wystarczy jedno zdanie o tym, co z tego wynika
+    if (f.time - this.slow.green < 14 && this.slow.green > 0) {
+      if (behind !== null && behind < 0.6 && behind <= (ahead ?? 9))
+        this.add('restart-za', { valid: (g) => clear(g) && (g.behind ?? 9) < 0.8, topic: 'restart', rest: 60 });
+      else if (ahead !== null && ahead < 0.6)
+        this.add('restart-przed', { valid: (g) => clear(g) && (g.ahead ?? 9) < 0.8, topic: 'restart', rest: 60 });
+    }
     near.held = behind !== null && behind < 0.7 ? near.held + step : 0;
     const id = f.order[place + 1] ?? '';
     // za plecami jest już ktoś inny, więc historia zaczyna się od nowa

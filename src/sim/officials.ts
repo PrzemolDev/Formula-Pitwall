@@ -122,6 +122,8 @@ interface State {
   yellow: number[];
   /** Odcinki, w których flaga świeciła w poprzednim kroku. */
   lit: boolean[];
+  /** Auta, przez które świeci teraz żółta flaga w danym odcinku. */
+  cause: string[][];
   limits: number[];
   excursions: Array<Excursion | null>;
   /** Pozycje do oddania, osobno dla każdego auta. */
@@ -169,6 +171,7 @@ export class Officials {
       // przed startem czas wyścigu jest ujemny, więc „nigdy” musi być dużo wcześniej
       yellow: Array.from({ length: this.sectors }, () => -1000),
       lit: Array.from({ length: this.sectors }, () => false),
+      cause: Array.from({ length: this.sectors }, () => []),
       limits: each(() => 0),
       excursions: each(() => null),
       duties: each(() => []),
@@ -207,6 +210,16 @@ export class Officials {
     return yellow[this.sectorOf(distance)]! > time || yellow[this.sectorOf(distance + GAME.flagWarning)]! > time;
   }
 
+  /** Czy żółta flaga w odcinku tego auta albo tuż za nim świeci tylko z jego powodu. */
+  private caused(car: CarState, time: number): boolean {
+    const { yellow, cause } = this.state;
+    const near = [car.distance, car.distance - CAR.length * 4, car.distance + GAME.flagWarning].map((s) =>
+      this.sectorOf(s),
+    );
+    const lit = near.filter((k) => yellow[k]! > time);
+    return lit.length > 0 && lit.every((k) => cause[k]!.length === 1 && cause[k]![0] === car.driverId);
+  }
+
   /** Czy żółta flaga świeci w którymkolwiek odcinku między dwoma punktami toru. */
   yellowBetween(from: number, to: number, time: number): boolean {
     const { yellow } = this.state;
@@ -219,7 +232,7 @@ export class Officials {
   }
 
   private flags(cars: readonly CarState[], time: number): void {
-    const { yellow, lit } = this.state;
+    const { yellow, lit, cause } = this.state;
     const until = time + GAME.yellowTail;
     let who: CarState | null = null;
     for (const c of cars) {
@@ -228,7 +241,10 @@ export class Officials {
       const slow = c.speed < GAME.slowCar && time > START.lights * 2;
       // rozbite auto ma flagę od uderzenia do uprzątnięcia, także zaraz po starcie i zanim stanie
       if (c.trouble?.kind !== 'spin' && !slow && !c.out) continue;
-      yellow[this.sectorOf(c.distance)] = until;
+      const at = this.sectorOf(c.distance);
+      if (yellow[at]! <= time) cause[at] = [];
+      if (!cause[at]!.includes(c.driverId)) cause[at]!.push(c.driverId);
+      yellow[at] = until;
       who = c;
     }
     yellow.forEach((t, k) => {
@@ -480,6 +496,8 @@ export class Officials {
     const b = cars[j]!;
     if (!this.yellowAt(a.distance, time) || a.finishTime !== null || b.finishTime !== null) return;
     if (a.trouble || b.trouble || b.burst || b.out || this.state.excursions[j] || b.speed < GAME.slowCar) return;
+    // flaga ostrzega właśnie przed tym autem, więc kto je omija, niczego nie zyskuje
+    if (this.caused(b, time)) return;
     if (Math.abs(a.distance - b.distance) > this.track.length / 2) return;
     if (this.state.duties[j]!.some((d) => d.rivalId === a.driverId)) return;
     // auto, które właśnie wraca po obrocie, dopiero się rozpędza

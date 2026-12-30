@@ -28,7 +28,8 @@ Do 8 punktów wystarczy żółta flaga, 9 to VSC, od 10 albo przy aucie na linii
 1. Wyjeżdża z alei tak, żeby znaleźć się tuż przed liderem. Pomarańczowe światła.
 2. Auta między nim a liderem dostają zielone światło, mijają go i dojeżdżają na koniec kolejki.
 3. Służby zaczynają pracę, gdy stawka się zbierze albo gdy za Safety Carem minie 0,12 okrążenia. Pracują 15 sekund.
-4. Zapowiedź zjazdu. Pada wcześniej, jeśli sprzątanie skończy się, zanim Safety Car dojedzie do wjazdu. Światła gasną, Safety Car zjeżdża do alei, a lider prowadzi stawkę i sam wybiera chwilę, w której rusza.
+   W zebranej kolejce kierowcy dogrzewają opony łagodnymi skrętami. Każdy robi serię od dwóch do czterech wychyleń w swojej chwili, tylko na dość prostym i szerokim odcinku, i wraca na tor przed zakrętem. Przestaje, gdy ktoś jest blisko, na drodze coś stoi albo auto ma polecenie zjazdu. W Monako takiego miejsca prawie nie ma, więc tam trzymają tylko odstęp.
+4. Zapowiedź zjazdu na ostatniej ćwiartce okrążenia przed wjazdem do alei. Chwila zjazdu się przez to nie zmienia. Światła gasną, Safety Car zjeżdża do alei, a lider prowadzi stawkę i sam wybiera chwilę, w której rusza.
 5. Wyprzedzać wolno dopiero za linią mety.
 
 Kolejny wypadek przed zjazdem zatrzymuje go na torze. Na ostatnim okrążeniu nie ma restartu, stawka mija metę bez wyprzedzania.
@@ -41,12 +42,15 @@ Kolejny wypadek przed zjazdem zatrzymuje go na torze. Na ostatnim okrążeniu ni
 - Pasek na górze zawsze mówi o zakazie wyprzedzania, na telefonie w pionie w krótszej wersji.
 - Safety Car jest w tabeli, na minimapie i można go obserwować kamerą.
 
+## Ile daje dogrzewanie
+
+Ciepło bierze się wyłącznie z prawdziwej siły na oponach (`tyres.ts`), bez żadnej premii. W parach tych samych wyścigów opony są przed wznowieniem cieplejsze o około 1 °C na Monzy, a na Spielbergu i w Monako różnicy praktycznie nie ma. Przyczepność przy restarcie jest taka sama. Porównanie z dogrzewaniem i bez: `npm run kolejka-sc -- [--tor monza] [--ulewa] [--ile 8]`.
+
 ## Model
 
 `src/render/safety-car`: fikcyjne auto sportowe bez znaków firmowych ze światłami na dachu. Koła liczą obrót z przejechanej drogi.
 
 ## Czego jeszcze nie ma
 
-- zygzakowania dla utrzymania temperatury opon,
 - oddublowania przed restartem,
 - czerwonej flagi i odłamków na torze.

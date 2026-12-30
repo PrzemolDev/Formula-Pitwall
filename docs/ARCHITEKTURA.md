@@ -128,12 +128,22 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 | Plik w `battle`   | Za co odpowiada                                                                                                  |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `rival-memory.ts` | jak często rywal zamyka wewnętrzną w tej strefie; świeże obserwacje ważą więcej, nowy wyścig zaczyna się od zera |
+| `hazard.ts`       | nagłe hamowanie na prostej: jak mocno zwolnić i na którą wolną stronę zjechać                                    |
+| `column.ts`       | rozkład skrętów przy dogrzewaniu opon w kolejce za Safety Carem                                                  |
 | `feint.ts`        | zwód: jeden ruch na strefę, tylko z wolną drogą powrotu                                                          |
 | `weakness.ts`     | chwilowa słabość rywala (blokada, uślizg, szeroki wyjazd, walka z kimś innym) i jak długo jest okazją            |
 | `situation.ts`    | koniec wyścigu, zjazd, zużyte opony i ktoś z tyłu: o ile metrów pewniejsza ma być decyzja                        |
 | `rain.ts`         | omijanie kałuż i mgły na prostej oraz ostrożność w ulewie                                                        |
 | `traits.ts`       | cztery charaktery i ich cechy, jedyne miejsce do strojenia                                                       |
 | `skills.ts`       | wyłączniki umiejętności do pomiarów i dziennik decyzji                                                           |
+
+**Nagłe hamowanie z przodu.** Zwykłą jazdą za autem przed zakrętem zajmuje się reguła odstępu. Gdy ktoś hamuje tam, gdzie się zwykle nie hamuje, `hazard.ts` liczy potrzebne opóźnienie dla każdego auta z przodu, także zasłoniętego przez inne, a potem prowadzi prognozę po obu stronach. Kierowca zjeżdża tylko wtedy, gdy zmieści się całą szerokością auta także przed tym, kto jedzie obok albo dojeżdża z tyłu. Jednej strony trzyma się do końca, a gdy okno się zamknie, zostaje za autami z przodu. Liczby są w `HAZARD`.
+
+**Obrona.** Broniący się zjeżdża na wewnętrzną dopiero wtedy, gdy nie musi do tego hamować. Na prośbę o obronę wydaną w szybkim łuku czeka na prostą.
+
+**Czego się uczy.** Po każdym przejeździe kierowca porównuje wynik z własną prognozą, osobno dla każdego toru oraz dla zamkniętej i wolnej wewnętrznej. Tor, który drugi raz wychodzi gorzej, traci w następnym porównaniu. Gdy rywal zacznie jechać inaczej niż prawie zawsze dotąd, dawne obserwacje od razu tracą większość wagi. Za powtarzaną obroną kierowca szuka nie tylko innej strony hamowania, ale też późniejszego gazu, który daje wyższą prędkość na następnej prostej.
+
+**Tarki.** `src/sim/kerbs.ts` zna jedną regułę ich położenia i korzystają z niej obraz oraz trasy do walki. Trasa może wejść kołami najwyżej 0,45 m na niską część tarki, nigdy przy bandzie, przy alei ani w ulewie.
 
 **Pamięć i zapis.** Wszystko, co kierowca pamięta między krokami, jest w `DriverMemory`, a więc w zapisie wyścigu, w stanie wysyłanym po powrocie do gry i w sumie kontrolnej.
 
@@ -293,7 +303,7 @@ O blokadzie koła decyduje symulacja (`locks.ts`), a obraz i dźwięk tylko ją 
 - `drive.ts` odtwarza bieg, obroty i gaz z prędkości i przyspieszenia auta.
 - `synth.ts` liczy raz przy starcie pętle silnika i szumu. Wysokość dźwięku zmienia potem szybkość odtwarzania.
 - `engines.ts` opisuje brzmienie silników V10 i V6. Pełne brzmienie ma najwyżej sześć aut, resztę stawki zastępuje wspólny, daleki szum.
-- `radio.ts` dobiera całe, nagrane zdanie do zdarzeń i faktów z `src/app/radio-facts.ts`. Teksty są w `glosy/kwestie.json`. Własny kierowca mówi o tym, co naprawdę robi (`Race.intentOf`), a kwestia, która zdążyła stracić sens, nie jest już wypowiadana.
+- `radio.ts` dobiera całe, nagrane zdanie do zdarzeń i faktów z `src/app/radio-facts.ts`. Teksty są w `glosy/kwestie.json`. Własny kierowca mówi o tym, co naprawdę robi (`Race.intentOf`), a kwestia, która zdążyła stracić sens, nie jest już wypowiadana. Na jedną sytuację jest kilka zdań, a gra wybiera to, którego dawno nie było. Rozmowę z całego wyścigu za Safety Carem wypisuje `npx vite-node tools/radio.ts kolejka [ziarno] [tryb] [tor]`, a `npx vite-node tools/radio.ts nagrania` sprawdza wszystkie pliki.
 - `pit.ts` rozpisuje postój z `car.pit.stop` na odgłosy podnośników, kluczy i kół. Pilnuje kroków symulacji, a nie klatek, więc po powrocie do gry nic nie dogrywa zaległych dźwięków.
 - `mixer.ts` łączy silniki, radio, opony, wiatr, sygnały i nagrania. Ogranicznik na końcu pilnuje, żeby suma nie była przesterowana.
 - `surroundings.ts` decyduje, kiedy słychać trybuny, wiwaty, łąkę i klucze. Nagrania są wbudowane w stronę.

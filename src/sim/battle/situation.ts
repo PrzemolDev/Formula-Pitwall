@@ -11,6 +11,8 @@ export interface Situation {
   readonly toBox: number | null;
   /** Kondycja własnych opon (0..1). */
   readonly wear: number;
+  /** O ile °C własne opony są cieplejsze niż dolna granica ich okna; ujemne: są zimne. */
+  readonly heat: number;
 }
 
 /**

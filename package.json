@@ -46,6 +46,8 @@
     "opony": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/opony.ts",
     "dwa-wypadki": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dwa-wypadki.ts",
     "rady": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/rady.ts",
+    "kolejka-sc": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/kolejka-sc.ts",
+    "serie-walki": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/serie-walki.ts",
     "strategie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/strategie.ts",
     "wyjazd": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/wyjazd.ts",
     "walka": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/walka.ts",

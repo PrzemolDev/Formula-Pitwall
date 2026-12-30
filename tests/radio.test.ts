@@ -120,7 +120,7 @@ describe('radio', () => {
     tell(event('attack', 'lem', 'prz'));
     expect(run(6)).toEqual(['atak-wew']);
     tell(event('yield', 'lem', 'prz'));
-    expect(run(6)).toEqual(['obronione']);
+    expect(run(6).map(BASE)).toEqual(['obronione']);
   });
 
   it('tryby: tylko ważne, pełne rozmowy z kierowcą i same napisy bez dźwięku', () => {
@@ -363,21 +363,23 @@ describe('radio o oponach, wypadku i neutralizacji', () => {
       run(4)
         .filter((id) => id !== 'cisza')
         .at(-1),
-    ).toBe('vsc');
-    expect(run(20, { yellow: false, ahead: 0.5, behind: 0.5 })).toEqual([]);
+    ).toMatch(/^vsc(-2)?$/);
+    // jedyne, co wolno dodać, to że odstępy stoją
+    const quiet = run(20, { yellow: false, ahead: 0.5, behind: 0.5 });
+    expect(quiet.filter((id) => id !== 'k-vsc-zwalniam')).toEqual(['vsc-odstepy']);
     tell(event('vsc-ending', 'lem', null));
-    expect(run(3)).toEqual(['vsc-koniec']);
+    expect(BASE(run(4)[0])).toBe('vsc-koniec');
     tell(event('vsc-end', 'lem', null), { neutral: false, ahead: 6, behind: 6 });
-    expect(run(0.2)).toEqual(['zielona']);
+    expect(['zielona', 'vsc-zielona']).toContain(run(0.2)[0]);
   });
 
   it('przed restartem lider słyszy co innego niż reszta, a tani postój jest podpowiedziany raz', () => {
     const behind = setup();
     behind.tell(event('sc-in', 'var', null), { neutral: true, restarts: false });
-    expect(behind.run(0.2)).toEqual(['sc-zjezdza']);
+    expect(behind.run(0.2).map(BASE)).toEqual(['sc-zjezdza']);
     const leads = setup();
     leads.tell(event('sc-in', 'var', null), { neutral: true, restarts: true });
-    expect(leads.run(0.2)).toEqual(['sc-lider']);
+    expect(leads.run(0.2).map(BASE)).toEqual(['sc-lider']);
     const cheap = setup();
     expect(cheap.run(20, { neutral: true, cheapStop: true })).toEqual(['tani-postoj']);
   });
@@ -387,6 +389,7 @@ describe('radio: kierowca mówi, co naprawdę robi', () => {
   type Mind = NonNullable<RadioFacts['intent']>;
   const mind = (x: Partial<Mind> = {}): Mind => ({
     ...{ mode: 'free', rivalId: null, guarding: false, waits: null, weak: null, feints: false },
+    ...{ exits: false, column: 'rest' },
     ...x,
   });
   const attack = mind({ mode: 'attack', rivalId: 'var' });
@@ -486,5 +489,186 @@ describe('radio: kierowca mówi, co naprawdę robi', () => {
     quiet.tell(event('attack', 'prz', 'var', { inside: true, reason: 'po wewnętrznej' }), { intent: attack });
     expect(quiet.run(0.3)).toEqual([]);
     expect(quiet.radio.caption).toBeNull();
+  });
+});
+
+describe('radio w neutralizacji, na chłodnych oponach i w ulewie', () => {
+  type Mind = NonNullable<RadioFacts['intent']>;
+  type Escort = NonNullable<RadioFacts['escort']>;
+  const mind = (x: Partial<Mind> = {}): Mind => ({
+    ...{ mode: 'free', rivalId: null, guarding: false, waits: null, weak: null, feints: false },
+    ...{ exits: false, column: 'rest' },
+    ...x,
+  });
+  const escort = (x: Partial<Escort> = {}): Escort => ({
+    ...{ place: 'far', formed: false, away: false, gone: false, free: false },
+    ...x,
+  });
+  type Stage = ReturnType<typeof setup>;
+  /** Safety Car wyjechał, a auto dogania kolejkę. */
+  const chase = (s: Stage): void => {
+    s.tell(event('sc', 'lem', null), { neutral: true, escort: escort(), heat: 4, intent: mind() });
+    s.run(9);
+  };
+  const joined = (s: Stage, more: Partial<RadioFacts> = {}): void => {
+    chase(s);
+    s.run(6, { escort: escort({ place: 'near' }) });
+    s.run(8, { escort: escort({ place: 'in' }), ...more });
+  };
+  const called = (s: Stage, more: Partial<RadioFacts> = {}): void => {
+    joined(s, more);
+    s.tell(event('sc-in', 'var', null));
+    s.run(8);
+  };
+
+  const SCENES: readonly ((s: Stage) => void)[] = [
+    (s) => joined(s),
+    (s) => joined(s, { restarts: true }),
+    (s) => {
+      chase(s);
+      s.run(8, { escort: escort({ place: 'in', formed: true }) });
+      s.tell(event('sc-stays', 'lem', null));
+      s.run(6);
+    },
+    // opony stygną, kierowca robi miejsce i je grzeje, a potem wracają do okna
+    (s) => {
+      joined(s);
+      s.run(16, { heat: -3 });
+      s.run(6, { intent: mind({ column: 'gap' }) });
+      s.run(10, { intent: mind({ column: 'sway' }) });
+      s.tell(event('sc-in', 'var', null), { intent: mind({ column: 'back' }) });
+      s.run(12, { intent: mind(), heat: 5 });
+    },
+    (s) => {
+      joined(s, { heat: -4 });
+      s.run(40);
+    },
+    // zjazd, jazda za liderem do linii i wznowienie
+    (s) => {
+      called(s, { heat: -2 });
+      s.run(14, { escort: escort({ away: true }) });
+      s.run(4, { escort: escort({ away: true, gone: true }) });
+      s.run(6, { escort: escort({ away: true, gone: true, free: true }), neutral: false, behind: 0.4, ahead: 2 });
+      s.run(8);
+    },
+    (s) => {
+      called(s, { restarts: true });
+      s.run(8, { escort: escort({ away: true }) });
+      s.run(4, { escort: escort({ away: true, gone: true }) });
+      s.tell(event('sc-end', 'prz', null), { neutral: false, escort: escort({ away: true, gone: true, free: true }) });
+      s.run(12, { ahead: 0.4, behind: 2, restarts: false });
+    },
+    (s) => {
+      s.tell(event('vsc', 'lem', null), { neutral: true });
+      s.run(20);
+      s.tell(event('vsc-ending', 'lem', null));
+      s.run(6);
+      s.tell(event('vsc-end', 'lem', null), { neutral: false });
+      s.run(6);
+    },
+    // tani zjazd: rada, zmiana planu, a w drugim razie kierowca zostaje
+    (s) => {
+      joined(s);
+      s.run(8, { cheapStop: true, box: { compound: 'H', lap: 4 }, wear: 0.6 });
+      s.run(10, { box: { compound: 'H', lap: 2 } });
+    },
+    (s) => {
+      joined(s);
+      s.run(10, { cheapStop: true, wear: 0.6 });
+      s.run(6, { cheapStop: false, lap: 3 });
+      s.tell(event('pit-entry', 'lem', null));
+      s.run(6);
+    },
+    ...[1, 0].map((stopsLeft) => (s: Stage) => {
+      s.tell(event('pit-exit', 'prz', null), { stopsLeft });
+      s.run(16);
+    }),
+    // walka: zamknięte drzwi z planem i bez, brak miejsca i udana obrona
+    ...[mind({ exits: true }), mind()].map((intent) => (s: Stage) => {
+      for (let k = 0; k < 4; k++) {
+        s.tell(event('yield', 'prz', 'var', { reason: 'rywal obronił wewnętrzną', rule: null }), { intent });
+        s.run(45);
+      }
+    }),
+    (s) => {
+      s.tell(event('yield', 'prz', 'var', { reason: 'za mało, by skręcić obok', rule: null }));
+      s.run(6);
+      s.tell(event('attack', 'lem', 'prz'));
+      s.run(8);
+      s.tell(event('yield', 'lem', 'prz'));
+      s.run(6);
+    },
+    (s) => {
+      s.run(6, { rain: true, time: 200 });
+      s.run(30, { ahead: 0.8 });
+      s.run(90, { ahead: 5 });
+      s.run(30, { ahead: 0.8 });
+      s.tell(event('spin', 'var', null));
+      s.run(80, { ahead: 5 });
+      s.tell(event('lockup', 'prz', null));
+      s.run(80);
+      s.tell(event('wide', 'prz', null));
+      s.run(6);
+    },
+  ];
+  /** Kwestie dodane w etapie 15.7: 35 inżyniera i 25 kierowcy. */
+  const NEW = Object.keys(LINES).slice(Object.keys(LINES).indexOf('sc-dojazd-1')) as LineId[];
+
+  it('każda z 60 nowych kwestii ma sytuację, w której naprawdę pada', () => {
+    expect(NEW.filter((id) => LINES[id].who === 'engineer')).toHaveLength(35);
+    expect(NEW.filter((id) => LINES[id].who === 'driver')).toHaveLength(25);
+    expect(new Set(Object.values(LINES).map((l) => l.text)).size).toBe(Object.keys(LINES).length);
+    const heard = new Set<string>();
+    for (const chance of [0, 0.4, 0.7]) {
+      vi.spyOn(Math, 'random').mockReturnValue(chance);
+      for (const scene of SCENES) {
+        const s = setup('full');
+        scene(s);
+        for (const id of s.said) heard.add(id);
+      }
+    }
+    expect(NEW.filter((id) => !heard.has(id))).toEqual([]);
+  });
+
+  it('po zjeździe do alei, zmianie flagi i restarcie nie wracają stare sugestie', () => {
+    const s = setup('full');
+    joined(s, { heat: -4 });
+    // rada o zjeździe i chłodnych oponach czeka na wolne radio, a flaga już się zmienia
+    s.run(0.1, { cheapStop: true });
+    s.tell(event('sc-end', 'var', null), {
+      ...{ neutral: false, cheapStop: false, escort: escort({ away: true, free: true }) },
+    });
+    const after = s.run(20).map(BASE);
+    expect(after).not.toContain('sc-postoj');
+    expect(after).not.toContain('zimne');
+    const pit = setup('full');
+    joined(pit, { heat: -4 });
+    pit.run(7);
+    pit.tell(event('pit-entry', 'prz', null), { inPit: true });
+    expect(pit.run(10).filter((id) => /zimne|sc-|k-grzeje/.test(id))).toEqual([]);
+  });
+
+  it('o cieple mówi tylko o całym komplecie, a o grzaniu wtedy, gdy kierowca naprawdę grzeje opony', () => {
+    for (const id of NEW) expect(LINES[id].text).not.toMatch(/przód|tył/i);
+    const warm = setup('full');
+    joined(warm, { heat: 12 });
+    warm.run(60);
+    expect(warm.said.filter((id) => /zimne|grzeje|ciasno/.test(id))).toEqual([]);
+  });
+
+  it('kierowca raz odpowiada, a raz milczy, i nikt nie mówi dwa razy z rzędu tym samym zdaniem', () => {
+    const answers: boolean[] = [];
+    const calls: string[] = [];
+    const { tell, run } = setup();
+    for (let k = 0; k < 4; k++) {
+      tell(event('vsc', 'lem', null), { neutral: true });
+      const said = run(8);
+      calls.push(said[0]!);
+      answers.push(said.includes('k-vsc-zwalniam'));
+      tell(event('vsc-end', 'lem', null), { neutral: false });
+      run(20);
+    }
+    expect(new Set(answers).size).toBe(2);
+    for (let k = 1; k < calls.length; k++) expect(calls[k]).not.toBe(calls[k - 1]);
   });
 });

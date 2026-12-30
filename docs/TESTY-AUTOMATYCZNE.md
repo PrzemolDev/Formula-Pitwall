@@ -32,6 +32,15 @@ npm run auto -- przegladarka boksy postoj --watki 3
 npm run auto -- siec krotki caly wypadek laczona ulewa scenariusz  # różne porty, więc idą naraz
 ```
 
+Serie prób samego kierowcy liczą się bez obrazu, a przerwaną dokończy to samo polecenie. Z `--gra <folder>` liczą te same próby na innej wersji źródeł, więc wyniki da się porównać parami.
+
+```
+npm run serie-walki -- pojedynki --zapis <plik>        # dwóch ludzi, 5 okrążeń: obrona stała, wczesna, późna albo żadna
+npm run serie-walki -- hamowanie --zapis <plik>        # dwa auta z przodu nagle hamują, różne wolne strony
+npm run serie-walki -- grupy --zapis <plik>            # cztery auta od startu, z zamianą miejsc i charakterów
+npm run kolejka-sc -- --tor monza                      # kolejka za Safety Carem z dogrzewaniem i bez
+```
+
 `karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 5 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie.
 
 ## Wynik i kod wyjścia

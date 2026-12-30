@@ -23,6 +23,16 @@ import type { CarState } from './types.ts';
  * sc: Safety Car wezwany albo na torze, sc-in: zjeżdża na końcu tego okrążenia, a potem lider prowadzi stawkę do linii,
  * restart: zielona flaga, ale nie wszyscy minęli jeszcze linię, więc oni nadal nie wyprzedzają.
  */
+export interface Escort {
+  readonly place: 'far' | 'near' | 'in';
+  /** Cała stawka jest już razem. */
+  readonly formed: boolean;
+  /** Safety Car zjechał do alei. */
+  readonly away: boolean;
+  readonly gone: boolean;
+  readonly free: boolean;
+}
+
 export type ControlPhase = 'none' | 'vsc' | 'vsc-ending' | 'sc' | 'sc-in' | 'restart';
 
 /** Rozbite auto, które czeka na torze na służby. */
@@ -62,6 +72,8 @@ export interface ControlState {
 /** Co neutralizacja nakazuje jednemu autu. pace: udział wzorcowej prędkości albo null, gdy wolno jechać swoim tempem. */
 export interface Neutral {
   readonly pace: number | null;
+  /** Stawka jedzie już w kolejce za Safety Carem i nie zapowiedziano jego zjazdu. */
+  readonly column?: boolean;
 }
 
 /** Ile kroków pamięta Safety Car na obrazie toru, tak samo jak inne auta. */
@@ -156,7 +168,8 @@ export class RaceControl {
     const { phase, pace, held, gone } = this.state;
     if (phase === 'none' || car.finishTime !== null) return null;
     if (phase === 'restart') return held[i] ? { pace: null } : null;
-    if (phase !== 'sc-in' || this.onTrack) return { pace };
+    if (phase !== 'sc-in' || this.onTrack)
+      return { pace, column: phase === 'sc' && this.onTrack && this.state.caughtAt !== null };
     if (!held[i]) return null;
     if (gone) return { pace: null };
     return { pace: car === leader ? Math.min(pace, SAFETY_CAR.hold) : pace };
@@ -272,6 +285,26 @@ export class RaceControl {
       tail = gap;
     }
     return { tail, all: gaps.length > 0 };
+  }
+
+  /**
+   * Miejsce auta w kolejce za Safety Carem, dla radia: far daleko, near dojeżdża do jej końca, in jedzie w niej. Tylko
+   * odczyt, nie zmienia wyścigu. gone: lider już ruszył po zjeździe Safety Cara, free: temu autu wolno znów wyprzedzać.
+   */
+  escort(cars: readonly CarState[], car: CarState): Escort | null {
+    const { phase, safetyCar: sc, held, gone, formed } = this.state;
+    if (phase !== 'sc' && phase !== 'sc-in' && phase !== 'restart') return null;
+    const { tail } = sc && this.onTrack ? this.queue(cars, sc) : { tail: 0 };
+    const back = sc ? mod(sc.distance - car.distance, this.track.length) : 0;
+    const place =
+      !this.onTrack || car.pit ? 'far' : back <= tail ? 'in' : back < tail + SAFETY_CAR.near ? 'near' : 'far';
+    return {
+      place,
+      formed: formed !== null,
+      away: phase !== 'sc' && !this.onTrack,
+      gone,
+      free: !held[cars.indexOf(car)],
+    };
   }
 
   /** Światło na końcu alei: czerwone, gdy Safety Car rusza, zbliża się do wjazdu albo prowadzi stawkę obok wyjazdu. */
@@ -539,6 +572,8 @@ export class RaceControl {
       const ready = time + way / SAFETY_CAR.top - SAFETY_CAR.spare;
       if (state.hazards.some((h) => h.ruling?.response !== 'yellow' && (h.clearAt ?? Infinity) > ready)) return;
       if (!leader || way < SAFETY_CAR.notice) return;
+      // zapowiedź dopiero w drugiej części okrążenia: do tej chwili stawka jedzie w kolejce i może dogrzewać opony
+      if (way > SAFETY_CAR.early * track.length) return;
       // okrążenie, na którego końcu Safety Car minie wjazd do alei; na ostatnim już się nie wznawia
       const lap =
         Math.floor((leader.distance + mod(sc.distance - leader.distance, track.length) + way) / track.length) + 1;
