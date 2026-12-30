@@ -73,9 +73,10 @@ export class Spray {
         uNow: { value: 0 },
         uTone: { value: new THREE.Color() },
         uFade: { value: 1 },
+        uBillow: FX.billow,
       },
-      vertexShader: `attribute vec4 place,motion,shape; varying vec2 vUv; varying float vA; varying vec3 vC;
-        uniform float uNow,uFade; uniform vec3 uTone; uniform vec4 uGlow[10],uGlowC[10];${RED_GLSL}
+      vertexShader: `attribute vec4 place,motion,shape; varying vec2 vUv; varying float vA,vThin; varying vec3 vC;
+        uniform float uNow,uFade,uBillow; uniform vec3 uTone; uniform vec4 uGlow[10],uGlowC[10];${RED_GLSL}
         void main(){
           float kind=floor(shape.w),t=uNow-place.w,age=t/motion.w;
           if(age<0.||age>=1.||shape.z<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
@@ -97,15 +98,18 @@ export class Spray {
           vec2 c=vec2(cos(turn),sin(turn)),k=mist?vec2(position.x*c.x-position.y*c.y,position.x*c.y+position.y*c.x)*.7:position.xy;
           vUv=vec2((k.x*.5+.5)*.5+(mist?0.:.5),k.y*.5+.5);
           float gone=1.-age; vA=shape.z*uFade*(mist?smoothstep(0.,.07,age)*pow(gone,1.3):gone);
-          vC=kind>2.5&&!drop?uTone*vec3(.62,.52,.40):uTone*(mist?1.:drop?1.3:1.12);
+          // każdy kłąb jest trochę inny i z wiekiem się rwie, więc smuga nie wygląda jak gładka rura
+          float other=fract(fract(shape.w)*57.31),torn=mist?uBillow:0.;
+          vA*=mix(1.,.55+1.5*other*other,torn); vThin=torn*(.10+.42*age);
+          vC=kind>2.5&&!drop?uTone*vec3(.62,.52,.40):uTone*(mist?mix(1.,.80+.34*fract(other*13.7),torn):drop?1.3:1.12);
           for(int i=0;i<10;i++){
             if(uGlow[i].w<=0.)continue;
             vec3 d=uGlow[i].xyz-p; float q2=dot(d.xz,d.xz);
             vC+=i<6?uGlowC[i].rgb*(uGlow[i].w*.5/(1.+q2/210.)):RED*(uGlow[i].w*facing(i,-d.xz/max(sqrt(q2),.01))*1.1/(.8+q2*.45));
           }
         }`,
-      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying vec3 vC;
-        void main(){ float a=texture2D(uMap,vUv).a*vA; if(a<.003)discard; gl_FragColor=vec4(vC,a);
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA,vThin; varying vec3 vC;
+        void main(){ float a=max(0.,texture2D(uMap,vUv).a-vThin)/(1.-vThin)*vA; if(a<.003)discard; gl_FragColor=vec4(vC,a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -196,20 +200,24 @@ export class Spray {
     };
     const spread = (v: number): number => (Math.random() - 0.5) * 2 * v;
     // mgła: dłuższa, wyższa i gęstsza wraz z prędkością
-    for (let k = times(speed * 2.3 * share * water); k > 0; k--)
+    const billow = FX.billow.value;
+    for (let k = times(speed * 2.3 * share * water); k > 0; k--) {
+      // większość wody wyrzucają tylne koła, a resztę podnosi podłoga
+      const wheel = Math.random() < 0.72 * billow ? (Math.random() < 0.5 ? -0.82 : 0.82) : 0;
       throwAt(
         -2.1 - Math.random() * 0.8,
-        spread(0.75),
+        wheel ? wheel + spread(0.2) : spread(0.75),
         0.35 + Math.random() * 0.4,
         speed * (0.24 + Math.random() * 0.26),
-        spread(1.2 + speed * 0.02),
+        wheel * (0.5 + Math.random()) + spread(1.2 + speed * 0.02),
         0.5 + speed * 0.034 * Math.random(),
         (0.45 + fast * 1.9) * (0.7 + Math.random() * 0.5),
         0.45 + fast * 0.35,
-        0.8 + fast * 2.5,
+        0.8 + fast * (2.5 + 0.5 * billow),
         ((0.09 + 0.3 * fast) * thin * water) / Math.sqrt(share),
         off ? 3 : 0,
       );
+    }
     // wachlarz przy każdym kole
     for (let k = times(speed * 1.5 * share * water); k > 0; k--) {
       const side = Math.random() < 0.5 ? -1 : 1;

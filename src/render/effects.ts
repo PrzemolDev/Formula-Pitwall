@@ -14,6 +14,7 @@ export const EFFECTS = {
   wear: 'Guma, brud i ślady opon na jezdni',
   light: 'Mocniejsze słońce i chłodniejszy cień',
   surface: 'Faktura asfaltu, trawy, żwiru i betonu',
+  billow: 'Kłębiasta woda za autami: dwa pióropusze spod kół',
   bits: 'Dym, iskry i krople',
   close: 'Dokładny bolid z bliska',
   clouds: 'Cienie chmur',

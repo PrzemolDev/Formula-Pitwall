@@ -142,7 +142,12 @@ const one = async (race: Race): Promise<void> => {
             if (zoom) rig.zoom[shot] = zoom;
             g.follow = g.me;
             g.snapCamera = true;
+            // skok kamery czyści cząstki, a na zdjęciu mają zostać: woda spod kół, dym i ślady powstały w drodze
+            const { spray, smoke, skids, sparks, debris } = g.view;
+            const kept = [spray, smoke, skids, sparks, debris];
+            for (const k of kept) k.clear = () => undefined;
             for (let i = 0; i < 3; i++) g.update(0);
+            for (const k of kept) delete k.clear;
           },
           { zoom: shot.zoom ?? 0, shot: shot.shot ?? 'own' },
         );
