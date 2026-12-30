@@ -22,6 +22,8 @@ const load = () => {
 };
 const { chromium } = load();
 const PAGE = new URL('../dist-plik/index.html', import.meta.url).href;
+/** Wszystkie kwestie radia, żeby mierzyć panele z najdłuższymi zdaniami. */
+const LINES = JSON.parse(readFileSync(new URL('../src/audio/glosy/kwestie.json', import.meta.url), 'utf8'));
 const SHOTS = process.env.SHOTS;
 /** Nazwa bolidu #24 taka, z jaką zbudowano grę: z prywatnych ustawień albo z repozytorium. */
 const OWN = new URL('../prywatne/ustawienia.json', import.meta.url);
@@ -512,6 +514,60 @@ const suites = {
         p.publish();
       });
       await look('długie napisy');
+
+      // ---- historia radia: sześć najdłuższych kwestii nie może wyjść za okno ani zasłonić boksów
+      const longest = Object.values(LINES)
+        .map((x) => x.text)
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 6);
+      const filled = await page.evaluate((texts) => {
+        const p = window.pitwall;
+        const old = { who: 'engineer', lap: 12, urgent: false, plan: false, seconds: 5, state: 'heard' };
+        p.radio.log = [p.radio.log[0], ...texts.map((text, i) => ({ ...old, id: 900 + i, text }))].slice(0, 6);
+        p.publish();
+        return p.radio.log.length;
+      }, longest);
+      await settle(page);
+      await page.click('#radio button[aria-label="Historia radia"]');
+      await look('historia radia');
+      const scroll = () =>
+        page.evaluate(() => {
+          const e = document.querySelector('#hist ol');
+          return { top: e.scrollTop, room: e.scrollHeight - e.clientHeight };
+        });
+      const [still, zoomed] = [await scroll(), await page.evaluate(() => window.pitwall.view.rig.zoom.own)];
+      await page.hover('#hist ol');
+      await page.mouse.wheel(0, 60);
+      await page.waitForTimeout(250);
+      check(
+        `${name}: kółko myszy nad historią przewija ją, zamiast przybliżać obraz`,
+        (still.room < 1 || (await scroll()).top > 0) &&
+          zoomed === (await page.evaluate(() => window.pitwall.view.rig.zoom.own)),
+        JSON.stringify([still, await scroll()]),
+      );
+      const fits = [];
+      for (const on of [false, true]) {
+        await advanced(on);
+        await settle(page);
+        fits.push(
+          await page.evaluate(() => {
+            const panel = document.querySelector('#hist').getBoundingClientRect();
+            const list = document.querySelector('#hist ol');
+            list.scrollTop = 1e6;
+            const last = list.lastElementChild.getBoundingClientRect();
+            return panel.bottom <= innerHeight && last.bottom <= panel.bottom + 1 && list.children.length;
+          }),
+          await reachable('#pit button'),
+        );
+      }
+      await advanced(false);
+      check(
+        `${name}: historia radia mieści się w oknie, da się ją przewinąć do końca, a „Boksy” i „Strategia” odbierają kliknięcia`,
+        fits.join() === [filled, true, filled, true].join(),
+        fits.join(),
+      );
+      await page.click('#hist button[aria-label="Zamknij"]');
+      check(`${name}: historia radia się zamyka`, !(await page.$('#hist')));
       check(`${name}: układ bez błędów (${looks} pomiarów)`, !problems.length, problems.join(' || '));
       check(`${name}: bez błędów strony`, !g.errors.length, g.errors.join(' | '));
       await g.browser.close();

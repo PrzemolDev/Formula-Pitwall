@@ -698,6 +698,14 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 12px;
+    /* kolumna kończy się nad paskiem poleceń i napisem nad nim, więc historia radia nie zasłoni „Boksów” ani „Strategii” */
+    max-height: calc(100% - var(--m) * 2 - var(--tile) - 46px);
+    > * {
+      flex: none;
+    }
+    > #hist {
+      flex: 0 1 auto;
+    }
   }
   .showhud {
     display: flex;
@@ -1257,10 +1265,21 @@
     }
   }
   #hist {
+    display: flex;
+    flex-direction: column;
+    min-height: 96px;
     padding: 10px 14px;
     header {
       display: flex;
+      flex: none;
       justify-content: space-between;
+    }
+    ol {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--mut) transparent;
     }
     li {
       margin-top: 4px;

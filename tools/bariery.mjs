@@ -34,7 +34,8 @@ for (const { id } of TRACKS) {
   await page.waitForFunction(
     (t) => !window.pitwall.building && window.pitwall.view?.track.id === t && !!window.pitwall.view.path.BD,
     id,
-    { polling: 100 },
+    // w audycie obok pracują inne przeglądarki i budowa toru bez karty graficznej trwa wtedy dłużej niż zwykłe 30 s
+    { polling: 100, timeout: 90000 },
   );
   const drawn = await page.evaluate(`(${solidAround})()`);
   found[id] = drawn;

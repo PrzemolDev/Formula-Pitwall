@@ -435,8 +435,13 @@ export class GameWindow {
       },
       { ...camera, sparing },
     );
-    // dwie klatki przeglądarki: panele i obraz trafiają na ekran razem
-    await this.browser.run(() => new Promise<void>((r) => setTimeout(r, 120)));
+    // dwie klatki przeglądarki: panele i obraz trafiają na ekran razem. Panel, który właśnie wjeżdża, staje na swoim miejscu,
+    // bo inaczej to samo zdjęcie wychodzi za każdym razem trochę inne
+    await this.browser.run(async () => {
+      await new Promise<void>((r) => setTimeout(r, 60));
+      for (const a of document.getAnimations()) if (a.effect?.getTiming().iterations === 1) a.finish();
+      await new Promise<void>((r) => setTimeout(r, 60));
+    });
   }
 
   /** Skrót stanu i zapis wyścigu z wnętrza gry. */
