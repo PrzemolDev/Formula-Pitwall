@@ -13,6 +13,8 @@ import { loadCar, loadCloseUp } from '../render/scene/car.ts';
 import { GraphicsUnavailable } from '../render/view.ts';
 import { BugReport } from './BugReport.tsx';
 import { Diagnostics } from './Diagnostics.tsx';
+import { Intro, Podium } from './broadcast/Ceremony.tsx';
+import { Replay } from './broadcast/Replay.tsx';
 import { Hud } from './Hud.tsx';
 import { Lost } from './Lost.tsx';
 import { Results } from './menu/Finish.tsx';
@@ -44,6 +46,7 @@ export function App({ game }: { game: Game }) {
         .map((e) => e.getBoundingClientRect())
         .filter((r) => r.width > 0);
     const portrait = H > W;
+    const list = root.querySelector('#powtorka .chwile')?.getBoundingClientRect();
     const form = root.querySelector('.gf')?.getBoundingClientRect();
     if (form) {
       // garaż: bolid stoi obok formularza, a na telefonie w pionie nad nim
@@ -63,7 +66,12 @@ export function App({ game }: { game: Game }) {
     const board = portrait && root.querySelector('#pit') ? root.querySelector('#board') : null;
     if (board) floor.push((board.getBoundingClientRect().top + Math.min(...floor)) / 2);
     const bottom = Math.min(H, ...floor) - (messages && NUMBER);
-    game.setFree({ x: left, y: top, w: Math.max(120, W - left), h: Math.max(120, bottom - top) });
+    game.setFree({
+      x: left,
+      y: top,
+      w: Math.max(120, (list?.width ? list.left : W) - left),
+      h: Math.max(120, bottom - top),
+    });
   }, [game]);
 
   useEffect(() => game.followAddress(), [game]);
@@ -123,6 +131,8 @@ export function App({ game }: { game: Game }) {
     s.hud,
     s.shot,
     s.results,
+    !!s.replay?.ready,
+    s.intro === null,
     s.lights > 0,
     !!s.pit,
   ]);
@@ -136,15 +146,15 @@ export function App({ game }: { game: Game }) {
     s.control ||
     s.net?.status === 'lost' ||
     s.net?.status === 'refused';
-  const race = s.screen === 'race';
-  const hint = race && s.sound.waiting && !s.results && !s.panel && !busy;
+  const race = s.screen === 'race' || s.replay !== null;
+  const hint = race && s.sound.waiting && !s.results && !s.replay && !s.intro && !s.podium && !s.panel && !busy;
   if (status === 'no-graphics' || status === 'error' || s.broken)
     return <Problem noGraphics={status === 'no-graphics'} />;
   return (
     <div
       id="stage"
       ref={stage}
-      className={`${s.screen} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}`}
+      className={`${race ? 'race' : 'start'} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}`}
       style={{ '--hud': s.prefs.scale / 100 } as CSSProperties}
     >
       <canvas ref={canvas} aria-label="Widok wyścigu z helikoptera" />
@@ -154,16 +164,23 @@ export function App({ game }: { game: Game }) {
       ) : status === 'loading' || s.building ? (
         <div id="loading" role="status">
           <b>Formula Pitwall</b>
-          <span>Buduję tor {s.track.name}</span>
+          <span>Buduję tor {s.building ?? s.track.name}</span>
           <i>
             <u />
           </i>
         </div>
+      ) : s.replay ? (
+        <Replay game={game} s={s} r={s.replay} />
+      ) : s.podium ? (
+        <Podium game={game} s={s} />
+      ) : s.intro && !s.intro.live ? (
+        <Intro game={game} s={s} />
       ) : s.results ? (
         <Results game={game} s={s} />
       ) : (
         <>
           <Hud game={game} s={s} />
+          {s.intro && <Intro game={game} s={s} />}
           {s.panel && <Pause game={game} s={s} />}
         </>
       )}

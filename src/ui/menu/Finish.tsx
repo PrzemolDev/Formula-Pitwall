@@ -174,6 +174,15 @@ function Side({ record, s }: { record: RaceRecord; s: Snapshot }) {
 const about = (record: RaceRecord): string =>
   [record.trackName, lapsWord(record.laps), moodName(record)].filter(Boolean).join(', ');
 
+/** Powtórka tego wyniku. Gdy jej nie ma, przycisk mówi dlaczego. */
+function ReplayButton({ game, s }: { game: Game; s: Snapshot }) {
+  return (
+    <button id="obejrzyj" disabled={s.noReplay !== null} title={s.noReplay ?? ''} onClick={() => game.openReplay()}>
+      Obejrzyj powtórkę
+    </button>
+  );
+}
+
 /** Tabela nad wyścigiem. Pokazuje się po mecie gracza, a pozostali mogą jeszcze jechać. */
 export function Results({ game, s }: { game: Game; s: Snapshot }) {
   const record = s.record!;
@@ -219,6 +228,8 @@ export function Results({ game, s }: { game: Game; s: Snapshot }) {
                 : ''}
         </p>
         {racing.length > 0 && <button onClick={() => game.showResults(false)}>Obserwuj końcówkę</button>}
+        {s.canPodium && <button onClick={() => game.openPodium()}>Podium</button>}
+        <ReplayButton game={game} s={s} />
         {!s.net && !season && <button onClick={() => game.toStartScreen()}>Menu</button>}
         {s.net && <button onClick={() => game.leave()}>Opuść pokój</button>}
         {s.net?.host && <button onClick={() => game.toStartScreen()}>Wszyscy do pokoju</button>}
@@ -269,7 +280,9 @@ export function SavedResult({ game, s }: { game: Game; s: Snapshot }) {
         )}
       </div>
       <Foot>
+        {record && s.noReplay && <p>{s.noReplay}</p>}
         <button onClick={() => history.back()}>Wstecz</button>
+        {record && <ReplayButton game={game} s={s} />}
         {record && !s.net ? (
           <button className="pri go" onClick={() => game.repeat(record)}>
             Rewanż na torze {record.trackName}

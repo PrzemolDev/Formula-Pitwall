@@ -85,6 +85,7 @@ Spis obiektów (`objects.ts`) jest jedynym źródłem położeń. Korzystają z 
 3. `node --experimental-strip-types tools/obraz/czytelnosc.ts dist-plik/index.html <tor> <folder> dzien-sucho`: z ilu metrów każdy znak da się odczytać ze zwykłej kamery i czy coś go zasłania. Drugi zestaw warunków to `noc-ulewa`.
 4. Gra z dopiskiem `?obraz` w adresie: suwak „Nazwy i metry obiektów przy torze” podpisuje każdy obiekt. Czerwony podpis to uwaga z kontroli, a żółte koło to wolne miejsce wokół obiektu.
 5. `npx vitest run tests/nowy-tor.test.ts tests/otoczenie.test.ts`.
+6. Na końcu, po każdej zmianie band, drzew, budynków albo trybun: `npm run build:plik`, potem `npm run kamery` (wszystkie tory naraz, około minuty). Program na nowo ustawia kamery z pobocza i dozwoloną wysokość ujęcia z góry. `npm run kamery -- --sprawdz` tylko porównuje.
 
 `tests/petla.ts` to sztuczna pętla z nawrotem, wzniesieniem i hamowaniem przez linię mety. Nie ma jej w menu. Sprawdza, że nowy tor dostaje te same obiekty bez zmian w rysowaniu.
 

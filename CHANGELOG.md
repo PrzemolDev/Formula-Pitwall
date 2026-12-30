@@ -6,6 +6,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Powtórka po wyścigu. W wynikach i w historii jest przycisk „Obejrzyj powtórkę”: lista najważniejszych chwil, pasek czasu, pauza, przewijanie, prędkości od 0,25× do 2× i wybór kamery. Gra pamięta sześć ostatnich wyścigów. Zapis z innej wersji gry nie otworzy się, a obok przycisku jest powód.
+- Trzy nowe kamery w wyścigu i w powtórce: z pobocza, znad głowy kierowcy i szerokie ujęcie z góry. Zmienia je klawisz C. Gdy ściana, tunel albo drzewa zasłaniają auto, wraca zwykły widok ze śmigłowca.
+- Reżyser (klawisz V): gra sama wybiera auto i kamerę tam, gdzie coś się dzieje. Działa dopiero po włączeniu, a własny wybór auta lub kamery od razu go wyłącza.
+- Krótka prezentacja toru i pól startowych przed wyścigiem oraz podium po ostatecznych wynikach. Obie da się pominąć jednym klawiszem i wyłączyć w ustawieniach.
 - Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
 - Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
 - Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.

@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -49,6 +49,9 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
   await page.addInitScript(
     ([manual, quality]) => {
       localStorage.setItem('pitwall-jakosc', quality);
+      // prezentację i podium sprawdza próba transmisja, a pozostałe zaczynają od razu od wyścigu
+      if (!localStorage.getItem('pitwall-ustawienia'))
+        localStorage.setItem('pitwall-ustawienia', JSON.stringify({ show: false }));
       // każdy wyścig ma inne ziarno, a próby muszą dać się powtórzyć
       let number = 1;
       Math.random = () => (number = (number * 16807) % 2147483647) / 2147483647;
@@ -1195,7 +1198,8 @@ const suites = {
         const signs = () =>
           page.evaluate(() => {
             const { drs, group } = window.pitwall.view.trackside;
-            return { drs: drs.children.length, all: group.children.length };
+            const own = Object.values(drs).reduce((sum, part) => sum + part.children.length, 0);
+            return { drs: own, all: group.children.length };
           });
         const without = await signs();
         check(
@@ -3419,6 +3423,184 @@ const suites = {
     await small.shot('zgloszenie-telefon');
     await small.browser.close();
     rmSync(folder, { recursive: true, force: true });
+  },
+
+  /** Kamery, reżyser, powtórka, prezentacja i podium, tak jak używa ich gracz. */
+  async transmisja() {
+    const g = await open({ width: 1280, height: 720 });
+    const { page } = g;
+    const snap = () => page.evaluate(() => window.pitwall.getSnapshot());
+    const step = (n = 1, dt = 1 / 60) => g.frames(n, dt);
+    await page.evaluate(() => window.pitwall.setPrefs({ show: true }));
+    await tab(page, 'gp');
+    await page.click('.choose');
+    await page.click('.go');
+    await built(page);
+    await step(3);
+    let s = await snap();
+    check('start z menu zaczyna się od prezentacji toru, a wyścig czeka', s.intro?.stage === 'track' && s.step === 0);
+    await g.shot('prezentacja');
+    await page.click('#oprawa button');
+    await step(3);
+    s = await snap();
+    check('pominięcie od razu zaczyna odliczanie', s.intro === null && s.step > 0 && !(await page.$('#oprawa')));
+    await page.evaluate(() => window.pitwall.start({ laps: 1 }));
+    await built(page);
+    await step(2);
+    check('rewanż i ponowny start idą bez prezentacji', (await snap()).intro === null);
+    await g.driveTo(700);
+    const shown = {};
+    for (const [name, angle] of [
+      ['Pobocze', 'side'],
+      ['Bolid', 'board'],
+      ['Z góry', 'air'],
+      ['Śmigłowiec', 'heli'],
+    ]) {
+      await page.click(`#right .kamery >> text=${name}`);
+      await step(2);
+      shown[angle] = await page.evaluate(() => window.pitwall.view.shown);
+      await g.shot(`kamera-${angle}`);
+    }
+    check(
+      'każda kamera daje swój obraz',
+      Object.entries(shown).every(([a, b]) => a === b),
+      JSON.stringify(shown),
+    );
+    await page.keyboard.press('v');
+    s = await snap();
+    check('klawisz V włącza reżysera', s.director);
+    await page.click('#tower li:nth-child(2) button');
+    s = await snap();
+    check('wybór auta przez gracza wyłącza reżysera', !s.director && s.follow === s.rows[1].id);
+    await page.keyboard.press('c');
+    await page.evaluate(() => window.pitwall.backToMe());
+    s = await snap();
+    check('powrót do siebie przywraca własny bolid i zwykłą kamerę', s.follow === s.me && s.angle === 'heli');
+
+    // meta: podium, wyniki, powtórka
+    await page.evaluate(() => {
+      const g = window.pitwall;
+      const { view } = g;
+      g.view = null;
+      for (let i = 0; i < 15600 && g.session.race.phase !== 'finished'; i++) g.update(1 / 60);
+      g.view = view;
+      for (let i = 0; i < 40 && !g.results; i++) g.update(0.1);
+      g.publish();
+    });
+    s = await snap();
+    check('po ostatecznych wynikach jest podium z trójką kierowców', s.podium?.rows.length === 3);
+    check(
+      'podium zgadza się z tabelą',
+      s.podium?.rows.every((r, i) => r.id === s.record.rows[i].id),
+    );
+    await g.shot('podium');
+    await page.keyboard.press('Escape');
+    check('Esc przechodzi do wyników', !!(await page.waitForSelector('#results', { timeout: 3000 })));
+    const result = () =>
+      page.evaluate(() => {
+        const { session, history } = window.pitwall;
+        const { race } = session;
+        return JSON.stringify([race.log, race.cars.map((c) => [c.driverId, c.finishTime, c.penalty]), history]);
+      });
+    const before = await result();
+    const ready = () =>
+      page.evaluate(() => {
+        const g = window.pitwall;
+        for (let i = 0; i < 900 && !g.replay.race; i++) g.update(1 / 60);
+        for (let i = 0; i < 2; i++) g.update(1 / 60);
+        g.publish();
+      });
+    await page.click('#obejrzyj');
+    await ready();
+    s = await snap();
+    check(
+      'powtórka ma listę chwil ze startem i metą',
+      ['start', 'finish'].every((k) => s.replay.moments.some((m) => m.kind === k)),
+    );
+    await page.click('.chwile li:last-child button');
+    await step(2);
+    s = await snap();
+    const { from, to } = s.replay.moments.at(-1);
+    check('kliknięcie chwili przewija kilka sekund przed nią', s.replay.step >= from && s.replay.step < to);
+    await g.shot('powtorka');
+    await page.keyboard.press('Space');
+    const still = (await snap()).replay.step;
+    await step(5);
+    check('pauza zatrzymuje powtórkę', (await snap()).replay.step === still);
+    await page.click('.tempo >> text=0,25×');
+    await page.keyboard.press('Space');
+    await step(60);
+    check('zwolnienie 0,25×', Math.abs((await snap()).replay.step - still - 15) <= 1);
+    const bar = await page.locator('#powtorka .pasek').boundingBox();
+    await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    s = await snap();
+    check('pasek czasu przewija', Math.abs(s.replay.step / s.replay.last - 0.5) < 0.01);
+    // klawisze poleceń nie mogą trafić do wyścigu
+    for (const key of ['1', '3', 'q', 'e', 'b', 'd', 'w']) await page.keyboard.press(key);
+    await page.keyboard.press('ArrowRight');
+    await step(3);
+    await page.goBack();
+    await page.waitForSelector('#results', { timeout: 3000 });
+    check('Wstecz zamyka powtórkę i wraca do wyników', !(await page.$('#powtorka')));
+    check('oglądanie nie zmienia wyniku, historii ani poleceń', (await result()) === before);
+
+    // to samo z historii, a potem zapis, którego nie da się odtworzyć
+    await page.click('#results >> text=Menu');
+    await page.evaluate(() => window.pitwall.go('wyniki'));
+    await page.click('.X-wyniki #obejrzyj');
+    await built(page);
+    await ready();
+    s = await snap();
+    check('powtórka z historii', s.replay?.ready && s.screen === 'start');
+    await page.keyboard.press('Escape');
+    check('po zamknięciu wracają wyniki z historii', !!(await page.waitForSelector('.X-wyniki', { timeout: 3000 })));
+    await page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem('pitwall-powtorki'));
+      localStorage.setItem(
+        'pitwall-powtorki',
+        JSON.stringify(all.map((r) => ({ ...r, recording: { ...r.recording, model: 1 } }))),
+      );
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.pitwall?.view, null, { polling: 100, timeout: 40000 });
+    await page.evaluate(() => window.pitwall.go('wyniki'));
+    await page.waitForSelector('.X-wyniki #obejrzyj');
+    check(
+      'zapis z innej wersji gry: przycisk nieczynny, obok powód',
+      (await page.isDisabled('#obejrzyj')) && /wersj/.test(await page.innerText('.X-wyniki .nx')),
+    );
+    check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
+    await g.browser.close();
+    // telefon poziomo: odtwarzacz mieści się na ekranie
+    const small = await open({ width: 844, height: 390, touch: true });
+    await small.page.evaluate(() => window.pitwall.start({ laps: 1 }));
+    await built(small.page);
+    await small.page.click('#cams [title="Szybkie ustawienia"]');
+    await small.page.click('#right .kamery >> text=Pobocze');
+    const picked = await small.page.evaluate(() => window.pitwall.getSnapshot().angle);
+    const [bar1, menu] = [
+      await small.page.locator('#right .kamery').boundingBox(),
+      await small.page.locator('#menu').boundingBox(),
+    ];
+    check(
+      'na telefonie kamery są w szybkich ustawieniach',
+      picked === 'side' && bar1.y + bar1.height <= menu.y && menu.y + menu.height <= 391,
+      JSON.stringify([bar1, menu]),
+    );
+    await small.shot('kamery-telefon');
+    await small.finishRace(260);
+    await small.page.evaluate(() => {
+      const g = window.pitwall;
+      g.openReplay();
+      for (let i = 0; i < 900 && !g.replay.race; i++) g.update(1 / 60);
+      g.update(1 / 60);
+      g.publish();
+    });
+    const box = await small.page.locator('#powtorka footer').boundingBox();
+    const player = box && box.x >= 0 && box.x + box.width <= 845 && box.y > 180 && box.y + box.height <= 391;
+    check('odtwarzacz mieści się na telefonie', player, JSON.stringify(box));
+    await small.shot('powtorka-telefon');
+    await small.browser.close();
   },
 
   async 'brak-grafiki'() {

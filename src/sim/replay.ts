@@ -86,14 +86,20 @@ export function configMark(config: RaceConfig): string {
 /** Najdłuższy zapis, jaki odtwarzamy: 12 godzin wyścigu. Większa liczba oznacza uszkodzony plik. */
 const LONGEST = 60 * 60 * 60 * 12;
 
-export function replay(rec: Recording): Race {
+/** Dlaczego tego zapisu nie da się wiernie odtworzyć w tej wersji gry, albo null, gdy się da. */
+export function refusal(rec: Recording): string | null {
   if (rec.model !== MODEL_VERSION)
-    throw new Error(`Zapis pochodzi z wersji ${rec.model} modelu jazdy, a gra ma wersję ${MODEL_VERSION}.`);
-  if (rec.rules !== rulesetName)
-    throw new Error(`Zapis powstał na przepisach ${rec.rules}, a gra ma przepisy ${rulesetName}.`);
-  if (rec.configMark !== configMark(rec.config)) throw new Error('Zapis jest uszkodzony: zmieniono obsadę wyścigu.');
+    return `Zapis pochodzi z wersji ${rec.model} modelu jazdy, a gra ma wersję ${MODEL_VERSION}.`;
+  if (rec.rules !== rulesetName) return `Zapis powstał na przepisach ${rec.rules}, a gra ma przepisy ${rulesetName}.`;
+  if (rec.configMark !== configMark(rec.config)) return 'Zapis jest uszkodzony: zmieniono obsadę wyścigu.';
   if (!Number.isInteger(rec.step) || rec.step < 0 || rec.step > LONGEST)
-    throw new Error('Zapis jest uszkodzony: niepoprawna liczba kroków.');
+    return 'Zapis jest uszkodzony: niepoprawna liczba kroków.';
+  return null;
+}
+
+export function replay(rec: Recording): Race {
+  const reason = refusal(rec);
+  if (reason) throw new Error(reason);
   const race = new Race(rec.config);
   for (const c of rec.commands) race.submit(c);
   while (race.step < rec.step) {
