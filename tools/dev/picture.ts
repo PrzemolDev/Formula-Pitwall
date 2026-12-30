@@ -160,6 +160,8 @@ export class GameWindow {
 
   /** Start bez menu. Polecenia z zapisu wyścigu bez obrazu trafiają do kolejki i działają w swoich krokach. */
   async start(setup: RaceSetup, seed: number, commands: readonly Command[] = []): Promise<void> {
+    // dokładny bolid doczytuje się w tle i zużywa losy tak samo jak mgła, więc budowa toru rusza dopiero po nim
+    await this.browser.until('dokładny bolid', () => window.pitwall.view && window.pitwall.view.assets?.close !== null);
     await this.browser.run(
       ({ setup, seed, commands }) => {
         const g = window.pitwall;

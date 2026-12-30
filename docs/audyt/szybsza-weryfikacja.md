@@ -59,6 +59,7 @@ Zatwierdzone wzorce nie były przy tym zmieniane. Usterki istniały tylko w kopi
 - **SSIM** pomaga w kolejności oglądania: najniższe wartości (0,82–0,92) miały zbliżenia opony, gdzie naprawdę zmienił się kształt felgi i cień. Duży procent zmienionych punktów przy SSIM powyżej 0,99 oznaczał inne światło na trawie. Nie służy do zaliczania prób.
 
 - **Inne nazwy na zdjęciach.** Końcowy przebieg pokazał 14 różnic w tej samej wersji gry. Na wzorcach były nazwy demonstracyjne, a narzędzie opisało je jako prywatne, bo użyło gry zbudowanej wcześniej z innymi nazwami. Poprawiony jest opis wzorców, bez zmiany zdjęć, a narzędzie buduje teraz grę ponownie, gdy zmieniają się nazwy.
+- **Mgła zależna od czasu wczytywania.** W jednym z trzech końcowych przebiegów trzy zdjęcia nocnej ulewy w Monako miały inny układ kłębów. Gra doczytuje w tle dokładny model bolidu, a to zużywa te same liczby losowe co mgła. Próba czeka teraz na ten model przed budową toru. Sześć jednoczesnych przebiegów dało potem obrazy identyczne z wzorcami. W samej grze to nie jest usterka.
 
 ## Ograniczenia
 
