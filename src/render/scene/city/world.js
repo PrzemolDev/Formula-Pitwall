@@ -1262,7 +1262,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     {
       const C = 4,
         cell = new Map(),
-        key = (a, b) => a * 100003 + b;
+        key = (a, b) => a * 100003 + b,
+        box = [Infinity, -Infinity, Infinity, -Infinity];
       for (let k = 0; k < PL.N; k++)
         if (!PL.TUN[k] && row[k][3][0] - row[k][0][0] > 0.3)
           for (const h of [0, 0.5])
@@ -1274,7 +1275,12 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
                   x = lerp(PL.X[k] - PL.TZ[k] * d, PL.X[m] - PL.TZ[m] * e, h),
                   z = lerp(PL.Z[k] + PL.TX[k] * d, PL.Z[m] + PL.TX[m] * e, h),
                   y = lerp(lerp(row[k][j][1], row[k][j + 1][1], t), lerp(row[m][j][1], row[m][j + 1][1], t), h),
-                  q = key(Math.floor(x / C), Math.floor(z / C));
+                  [u, v] = [Math.floor(x / C), Math.floor(z / C)],
+                  q = key(u, v);
+                box[0] = Math.min(box[0], u);
+                box[1] = Math.max(box[1], u);
+                box[2] = Math.min(box[2], v);
+                box[3] = Math.max(box[3], v);
                 let c = cell.get(q);
                 if (!c) cell.set(q, (c = []));
                 c.push([x, z, y, k, m]);
@@ -1304,8 +1310,9 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
             z1 = Math.floor(Math.max(az, bz, cz) / C),
             D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
           if (Math.abs(D) < 1e-4 || (x1 - x0) * (z1 - z0) > 900) continue;
-          for (let u = x0; u <= x1; u++)
-            for (let v = z0; v <= z1; v++) {
+          // teren sięga kilku kilometrów, a szukane punkty leżą tylko w wąskim pasie alei
+          for (let u = Math.max(x0, box[0]); u <= Math.min(x1, box[1]); u++)
+            for (let v = Math.max(z0, box[2]); v <= Math.min(z1, box[3]); v++) {
               const l = cell.get(key(u, v));
               if (l)
                 for (const [x, z, y, k, m] of l) {
@@ -2465,6 +2472,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       pr = M.palm ? (M.desert ? 0.8 : 0.45) : 0,
       cn = M.con || 0;
     const nz = (x, z) => Math.sin(x * 0.013 + z * 0.007) * 0.5 + Math.sin(z * 0.017 - x * 0.005) * 0.5;
+    // drzew są tysiące, a punktów starego owalu setki, więc dokładnie liczy się tylko drzewo z kratki obok niego
+    const cellOf = (x, z) => Math.floor(x / 32) * 4096 + Math.floor(z / 32),
+      byOval = new Set();
+    for (const { x, z, lift } of ovals.flat(2)) {
+      const r = 7.5 + 1.8 * lift,
+        [u0, u1, v0, v1] = [x - r, x + r, z - r, z + r].map((v) => Math.floor(v / 32));
+      for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) byOval.add(u * 4096 + v);
+    }
     for (let i = 0; i < n; i++) {
       const x = tr[i * 2],
         z = tr[i * 2 + 1],
@@ -2484,7 +2499,11 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         )
           continue;
       }
-      if (ovals.some((rows) => rows.some((o) => Math.hypot(x - o.x, z - o.z) < 7.5 + 1.8 * o.lift))) continue;
+      if (
+        byOval.has(cellOf(x, z)) &&
+        ovals.some((rows) => rows.some((o) => Math.hypot(x - o.x, z - o.z) < 7.5 + 1.8 * o.lift))
+      )
+        continue;
       if (isW(x, z) || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r * 0.8)) continue;
       const u = R(),
         kind = u < pr ? 'palm' : R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0)) ? 'con' : 'a',

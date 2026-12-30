@@ -32,6 +32,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.
+- Nowa Monza buduje się o około jedną trzecią szybciej.
 - Gdy komputer nie nadąża, gra najpierw odejmuje ozdoby (dalekich kibiców i odbicia lamp), potem rozmycie, a dopiero na końcu ostrość. Gdy znów jest płynnie, wszystko wraca po kolei.
 - Blask reflektora nie zasłania już bolidów, gdy lampa wypada na jezdni przy oglądanym aucie. Odbicia lamp na mokrej nawrotce w Monako są słabsze i nie zlewają się w białą plamę.
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
