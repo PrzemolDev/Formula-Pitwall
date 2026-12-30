@@ -34,6 +34,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
+- Woda za autami ma postać rwących się kłębów spod kół zamiast gładkiej białej smugi, więc auto jadące w niej lepiej widać.
+- Bolidy mają połysk lakieru, a karbon z bliska skośny splot.
+- Drzewo, które zasłania jezdnię przy Twoim aucie, znika w całości, a nie tylko od góry.
+- W szczegółach grafiki jest nowy wybór „Faktury i połysk”, a profil Ultra ma gęstszy deszcz i mgłę wodną. Profil Niska nie używa nowych faktur.
 - Asfalt ma ziarno, łaty, spękania i ciemny ślad gumy na linii jazdy, a pobocza koszoną trawę, przetarte krawędzie i żwir z kamyków. Wzór nie powtarza się w widoczny sposób i nie migocze w oddali.
 - Drzewa mają liście i igły, przez które przechodzi światło, zamiast gładkich brył. W profilu Niska zostają prostsze drzewa.
 - Budynki przy torze mają wnęki okien, balkony, okiennice, attyki i dachy z dachówki.
