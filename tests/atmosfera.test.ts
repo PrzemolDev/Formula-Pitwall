@@ -111,6 +111,8 @@ describe('efekty niskich ujęć', () => {
     const at = s.mesh.geometry.getAttribute('position');
     for (let i = 0; i < at.count; i++) lamps.add(at.getZ(i));
     expect([...lamps]).toEqual(Array.from({ length: FLOODS }, (_, i) => i));
+    // lampy w garażach świecą na 7 m i smugi nie mają, bo stożek wchodziłby w mechaników
+    expect(s.mesh.material.vertexShader).toContain('step(10.0,uGlowC[i].w)');
     s.dispose();
   });
 
