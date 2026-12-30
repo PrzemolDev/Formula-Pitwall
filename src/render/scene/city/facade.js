@@ -58,6 +58,12 @@ export const BUILD = `
       bc*=(.80+.4*f.r)*(1.+(k-.5)*.45*near_)*(1.-.35*near_*smoothstep(.72,1.,fract(vR.y/.33))); gRough=.9;
     }else{
       bc=pow(bc,vec3(1.12))*(.68+.3*f.g); float gx=step(.955,fract(vW.x/9.+f.b*.02))+step(.955,fract(vW.z/9.)); bc*=1.-.07*min(gx,1.); gRough=.92;
-      if(uSurfK>0.){ vec4 t=loose(uTarmac,vW.xz,7.,f.g); bc*=1.+uSurfK*((t.r-.5)*.8-.22*t.a); }
+      if(uSurfK>0.){
+        /* papa: pasy co 1,1 m z zakładem, a barwa ścian przechodzi na dach tylko trochę */
+        float px=length(fwidth(vW.xz)),seen=1.-smoothstep(.06,.25,px),strip=vW.x/1.1,lap=smoothstep(.93,.97,fract(strip));
+        float base=dot(bc,vec3(.33)),tone=rnd(vec2(floor(strip),floor(vR.w*31.)+floor(vW.z/9.)));
+        vec3 felt=mix(vec3(base),bc,.45)*(.80+.10*f.b)*(1.+(tone-.5)*.12*seen)*(1.-.16*lap*seen);
+        felt*=1.+(texture2D(uTarmac,vW.xz/5.).r-.5)*.35; bc=mix(bc,felt,uSurfK);
+      }
     }
     diffuseColor.rgb=bc*mix(1.,.6,uNight);`;

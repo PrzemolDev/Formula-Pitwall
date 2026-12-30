@@ -1703,6 +1703,7 @@ export class RaceView {
     const size = clamp(c.dist * 0.42, 26, 1500);
     const [dx, dy, dz] = world.th.sunDir;
     const { sun } = world;
+    world.light(FX.light.value);
     this.renderer.toneMappingExposure = toneOf(world.th.exposure * this.open, this.mood, FX.tone.value);
     sun.target.position.set(c.x, c.y, c.z);
     sun.position.set(c.x + dx * size * 2, c.y + dy * size * 2, c.z + dz * size * 2);

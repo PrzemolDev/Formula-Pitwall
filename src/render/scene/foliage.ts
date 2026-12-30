@@ -26,7 +26,7 @@ function leafTexture(): THREE.Texture {
     x.rect(ox + 3, oy + 3, half - 6, half - 6);
     x.clip();
     const needles = field > 1;
-    const count = needles ? 520 : 620;
+    const count = needles ? 520 : 1150;
     for (let i = 0; i < count; i++) {
       const light = Math.round(70 + 150 * (i / count) * (0.55 + 0.45 * r()) + 30 * r());
       x.fillStyle = x.strokeStyle = `rgb(${light},255,0)`;
@@ -49,7 +49,7 @@ function leafTexture(): THREE.Texture {
       x.translate(ox + half / 2 + Math.cos(a) * d, oy + half / 2 + Math.sin(a) * d);
       x.rotate(r() * 6.283);
       x.beginPath();
-      x.ellipse(0, 0, 5 + r() * 4.5, 2.8 + r() * 2.4, 0, 0, 6.283);
+      x.ellipse(0, 0, 3.4 + r() * 3.2, 2.6 + r() * 2.2, 0, 0, 6.283);
       x.fill();
       x.restore();
     }
@@ -162,7 +162,8 @@ export function crownGeometry(kind: Crown): THREE.BufferGeometry {
       const at = new THREE.Vector3(x + n.x * reach, y + n.y * reach * 0.88, z + n.z * reach);
       const face = n
         .clone()
-        .add(new THREE.Vector3(r() - 0.5, r() * 0.5, r() - 0.5))
+        // zwrócone ku górze, bo karta widziana z boku zamienia liście w długie kreski
+        .add(new THREE.Vector3(r() - 0.5, 0.75 + r() * 0.6, r() - 0.5))
         .normalize();
       const u = new THREE.Vector3().crossVectors(Math.abs(face.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : up, face);
       u.normalize().applyAxisAngle(face, r() * 6.283);
