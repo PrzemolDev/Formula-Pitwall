@@ -37,12 +37,11 @@ Otwórz adres z wiersza `Local`, zwykle http://localhost:5173. Grę zatrzymuje C
 
 ## Wyścig ze znajomymi
 
-Grę prowadzi komputer jednej osoby, gospodarza. Pozostali otwierają link w przeglądarce i niczego nie instalują. Komputery łączy tunel [WireGuard](https://www.wireguard.com), a gospodarz uruchamia serwer plikiem `Uruchom-serwer.cmd`.
+Grę prowadzi komputer jednej osoby, gospodarza. Pozostali otwierają link w przeglądarce i niczego nie instalują. Komputery łączy tunel [WireGuard](https://www.wireguard.com), a gospodarz uruchamia grę plikiem `START.cmd` i wybiera „Ze znajomymi”. Ten sam plik uruchamia też grę solo.
 
-1. Zbuduj grę i serwer: `npm.cmd run build:plik`, a potem `npm.cmd run build:serwer`.
-2. Pobierz z [nodejs.org](https://nodejs.org/dist/latest-v22.x/) archiwum `node-v22…-win-x64.zip`, sprawdź jego sumę SHA-256 i rozpakuj.
-3. Złóż folder gospodarza: `node tools/paczka-windows.mjs <folder z Node.js> <folder wynikowy>`.
-4. Kliknij w nim `Uruchom-serwer.cmd`. Instrukcja dla gospodarza i znajomych jest w `CZYTAJ-TO.txt` obok.
+1. Pobierz z [nodejs.org](https://nodejs.org/dist/v22.24.0/) archiwum `node-v22.24.0-win-x64.zip` i rozpakuj je.
+2. Złóż paczkę: `npm.cmd run paczka -- <folder z Node.js>`. Gra zbuduje się sama z bieżącego commita, a wynik trafi do `dist-paczka`.
+3. Kliknij w niej `START.cmd`. Instrukcja jest obok, w `START-TUTAJ.txt`, a rozwiązania kłopotów w `POMOC.txt`.
 
 Przykładowe konfiguracje tunelu, bez prawdziwych danych, są w [`przyklady/wireguard`](przyklady/wireguard). Serwer nie szyfruje połączenia sam, dlatego **nie wystawiaj go do internetu**: używaj go tylko w tunelu.
 

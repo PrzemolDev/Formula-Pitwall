@@ -94,6 +94,7 @@ import {
 } from './season.ts';
 import { graphicsNow, hasOwn, readBefore, readChoice, saveBefore, saveChoice, type GraphicsChoice } from './quality.ts';
 import { newId, save } from './storage.ts';
+import { buildText } from '../version.ts';
 
 /** Skąd bierze się wyścig: z lokalnej sesji albo z serwera. */
 interface Session {
@@ -1746,7 +1747,7 @@ export class Game {
     const s = this.snapshot;
     return JSON.stringify(
       {
-        gra: 'Formula Pitwall 0.4.8, płynniejsza grafika i zgłaszanie błędów',
+        gra: `Formula Pitwall, ${buildText}`,
         siec: s.net && {
           wyscig: s.net.race,
           krok: race.step,
