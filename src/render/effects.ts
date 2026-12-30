@@ -16,6 +16,7 @@ export const EFFECTS = {
   surface: 'Faktura asfaltu, trawy, żwiru i betonu',
   billow: 'Kłębiasta woda za autami: dwa pióropusze spod kół',
   bits: 'Dym, iskry i krople',
+  paint: 'Połysk lakieru i splot karbonu na bolidach',
   close: 'Dokładny bolid z bliska',
   clouds: 'Cienie chmur',
   air: 'Przymglenie w oddali i niebo',

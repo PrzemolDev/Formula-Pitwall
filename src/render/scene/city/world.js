@@ -186,7 +186,14 @@ export const REVEAL_GLSL = `
       if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
       if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
       else{
-        vec2 o=vW.xz-uCar.xz; if(v.y>-.02*length(v.xz)||vW.y-uCar.y<1.7+.1*length(o))return;
+        vec2 o=vW.xz-uCar.xz; 
+        /* niskie rzeczy daleko od auta zostają, ale drzewo znika całe: z samego dołu korony robiła się czarna plama */
+        #ifdef LEAFY
+          float low=1.;
+        #else
+          float low=1.7+.1*length(o);
+        #endif
+        if(v.y>-.02*length(v.xz)||vW.y-uCar.y<low)return;
         vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
         k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
       }
@@ -2558,12 +2565,13 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           // bez mieszania, ale z zachowaną przezroczystością: tylko wtedy wygładzanie krawędzi obejmuje liście
           blending: T.NoBlending,
         }),
-        `float cut=leafCut(vR); if(cut<.02||(vR.z<.5&&gHide>.04))discard; diffuseColor.a=clamp(cut,0.,1.);
+        `float cut=leafCut(vR); if(cut<.02||(vR.z<.5&&gHide>.02))discard; diffuseColor.a=clamp(cut,0.,1.);
          float lump=texture2D(uN,(vW.xz+vW.y*.6)*.021).b; vec3 leaf=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.84)*leafLight*(.82+.42*lump);
          leaf=mix(leaf,leaf*vec3(1.16,1.04,.72),smoothstep(.6,1.,leafLight)*.7); diffuseColor.rgb=leaf*mix(1.,.5,uNight); gRough=.86;`,
         // karta z drugiej strony świeci tak samo jak z przodu, bo to ta sama korona
         { reveal: true, uniforms: LEAF, head: LEAF_GLSL, normal: 'normal*=faceDirection;' },
       );
+      lm.defines.LEAFY = '';
       sway(lm, 'tree');
       track(lm);
       ld = track(leafShadow());
