@@ -418,7 +418,20 @@ const suites = {
 
         // ---- ustawienia: zapis, działanie i zmiana klawisza
         await tab(page, 'ustawienia');
+        // jeden szczegół grafiki tworzy profil własny, a gotowy profil wraca bez śladu po nim
+        await page.click('.grafika summary');
+        await page.selectOption('#g-crowd', '1');
+        const own = await page.evaluate(() => {
+          const { quality, graphics } = window.pitwall.getSnapshot();
+          return { quality, crowd: graphics.crowd, shadows: graphics.shadows };
+        });
         await page.selectOption('#gq', 'medium');
+        const ready = await page.evaluate(() => window.pitwall.getSnapshot().graphics);
+        check(
+          `${name}: szczegół grafiki tworzy własny profil, a gotowy zostaje bez zmian`,
+          own.quality === 'own' && own.crowd === 1 && ready.shadows === 1 && ready.scale === 100,
+          JSON.stringify({ own, ready }),
+        );
         await page.focus('#sk');
         for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
         await press('#rm');

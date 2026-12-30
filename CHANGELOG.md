@@ -21,8 +21,13 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Filmowe ujęcia postoju działają na wszystkich torach. Gdy postój się wydłuża, kamera pokazuje dlaczego: poprawiane koło, zakładane skrzydło albo nadjeżdżające auto. Klawisz i przycisk widoku z góry działają jak dotąd.
 - Uszkodzenia bolidu widać od najlżejszych: po małym uderzeniu skrzydło albo krawędź podłogi lekko się wygina, po mocniejszym brakuje kawałka, a w miejscu pęknięcia widać ciemny laminat. Uszkodzone koło jest przechylone i skręcone.
 
+- Grafika ma cztery profile: Niska, Średnia, Wysoka i Ultra, oraz własny, w którym osobno wybierasz cienie, otoczenie, kibiców, odbicia lamp, krople i mgłę, dokładność bolidu z bliska, rozmycie i skalę obrazu. Flagi, tablice, światła i pogoda są widoczne w każdym profilu.
+- Przycisk „Sprawdź mój komputer” w ustawieniach rysuje dwie najcięższe sceny, pokazuje czasy klatek i proponuje profil. Możesz go przyjąć, odrzucić albo wrócić do poprzedniego. Gra nigdy nie zmienia profilu sama.
+
 ### Zmienione
 
+- Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
+- Gdy komputer nie nadąża, gra najpierw odejmuje ozdoby (dalekich kibiców i odbicia lamp), potem rozmycie, a dopiero na końcu ostrość. Gdy znów jest płynnie, wszystko wraca po kolei.
 - Blask reflektora nie zasłania już bolidów, gdy lampa wypada na jezdni przy oglądanym aucie. Odbicia lamp na mokrej nawrotce w Monako są słabsze i nie zlewają się w białą plamę.
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
 - Odłamki lecą z tej części i tej strony auta, która ucierpiała, toczą się po pochyleniu drogi i wyglądają jak kawałki nadwozia. Klapa tylnego skrzydła opada razem z nim.

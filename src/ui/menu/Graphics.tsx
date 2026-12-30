@@ -22,6 +22,7 @@ export function GraphicsFields({ game, s }: { game: Game; s: Snapshot }) {
       <Choose<Quality>
         {...{ id: 'gq', name: 'Grafika', value: s.quality, list: QUALITY_LIST, set: (q) => game.setQuality(q) }}
       />
+      <Checkup game={game} s={s} />
       <details className="grafika">
         <summary>Szczegóły grafiki</summary>
         {LEVELS.map(([key, name, names]) => (
@@ -38,7 +39,6 @@ export function GraphicsFields({ game, s }: { game: Game; s: Snapshot }) {
         />
         <small>Każda zmiana tworzy profil Własna. Flagi, tablice, światła i pogoda są widoczne zawsze.</small>
       </details>
-      <Checkup game={game} s={s} />
     </>
   );
 }
