@@ -246,6 +246,10 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - `src/render/fluency.ts` obniża ostrość i rozmycie, gdy klatki są za wolne, i przywraca je po stopniu, gdy obraz jest płynny.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
 
+## HUD wyścigu
+
+Panele leżą w `src/ui/hud`, a telefon i małe okno mają osobny `src/ui/HudMaly.tsx`. `model.ts` zamienia migawkę na proste modele, a komponenty rysują się od nowa tylko po zmianie swojego modelu. Skąd są dane, jak liczy się układ i co przeszło ze starego HUD-u: `docs/HUD.md`.
+
 ## Żywe otoczenie
 
 Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside/staff.ts`, `watchers.ts`) tylko czytają wyścig. Zegar sceny to krok symulacji w sekundach (`life/pace.ts`), a losowość ma własne ziarno z nazwy trybuny, więc nic z obrazu nie wraca do symulacji. `src/app/crowd-facts.ts` zamienia zapis zdarzeń na owacje i ciszę. Zasady dla nowego toru są w `docs/OTOCZENIE-TORU.md`.

@@ -40,6 +40,8 @@ export class RemoteSession {
   race: Race;
   /** Odmowa ostatniego polecenia, do pokazania graczowi. */
   refusal: string | null = null;
+  /** Klawisz polecenia, które wyścig właśnie wykonał: do krótkiego potwierdzenia na ekranie. Czyta i zeruje go gra. */
+  confirmed: OrderKey | null = null;
   private sent: Sent | null = null;
   private lastNumber = 0;
   readonly loop: RemoteLoop;
@@ -63,7 +65,10 @@ export class RemoteSession {
 
   /** Klawisz do podświetlenia: polecenie w drodze do serwera albo czekające na swój krok. */
   get pending(): OrderKey | null {
-    if (this.sent && this.sent.step !== null && this.race.step > this.sent.step) this.sent = null;
+    if (this.sent && this.sent.step !== null && this.race.step > this.sent.step) {
+      this.confirmed = this.sent.key;
+      this.sent = null;
+    }
     // serwer nie odpowiedział wcale: lepiej to powiedzieć, niż czekać bez końca
     if (this.sent?.step === null && this.out.now() - this.sent.at > ANSWER_TIME) {
       this.sent = null;

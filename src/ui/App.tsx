@@ -128,6 +128,7 @@ export function App({ game }: { game: Game }) {
     s.showroom,
     s.route,
     s.prefs.scale,
+    s.prefs.advanced,
     s.hud,
     s.shot,
     s.results,

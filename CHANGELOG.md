@@ -19,6 +19,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
 - Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
+- Nowy HUD wyścigu na komputerze: kolejność ze znakami drużyn, mapa z sektorami i strefami DRS, radio z falą głosu i historią, skośny pasek poleceń i panel bolidu. Środek obrazu zostaje wolny. Telefon i małe okno zachowują prosty HUD.
+- Dwa tryby HUD-u, uproszczony i zaawansowany. Zmienia je klawisz Z, przełącznik pod mapą albo ustawienia, także w trakcie wyścigu, a gra pamięta wybór. Zaawansowany pokazuje telemetrię, zasięg opon dla każdego tempa oraz to, jak szybko maleje odstęp do rywala.
+- Strategia boksów na jednej osi: wybierasz okrążenie zjazdu, także późniejsze, i widzisz, które opony wystarczą do mety.
+- Polecenia pokazują, czy zostały wysłane, przyjęte albo odrzucone, a zablokowane podają krótki powód. HUD osobno mówi, co kierowca robi i czy wolno teraz wyprzedzać.
 - Przy wymianie przedniego skrzydła widać całą pracę: jeden mechanik zdejmuje uszkodzony przód i zanosi go do garażu, drugi przynosi nowy, zakłada go i mocuje. Oba przody mają malowanie bolidu.
 - Garaże przy stanowiskach mają wnętrza w barwach zespołów, a pod ścianą stoją stojaki z oponami, wózki i butle. Klucze mechaników mają węże z wysięgnika nad autem.
 - Tablica nad stanowiskiem oglądanego auta pokazuje miejsce, okrążenie, opony i czas postoju, a przy dłuższym postoju jego powód: poprawkę koła, nowe skrzydło albo ruch w alei.
@@ -27,6 +31,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Zjazd zaplanowany na dalsze okrążenie kierowca tylko przyjmuje, a inżynier zapowiada go okrążenie wcześniej.
+- Pilne ostrzeżenie przerywa radę inżyniera, a rada o ataku przepada, gdy pojawi się żółta flaga albo neutralizacja. Nie wraca po wznowieniu.
 - Blask reflektora nie zasłania już bolidów, gdy lampa wypada na jezdni przy oglądanym aucie. Odbicia lamp na mokrej nawrotce w Monako są słabsze i nie zlewają się w białą plamę.
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
 - Odłamki lecą z tej części i tej strony auta, która ucierpiała, toczą się po pochyleniu drogi i wyglądają jak kawałki nadwozia. Klapa tylnego skrzydła opada razem z nim.
