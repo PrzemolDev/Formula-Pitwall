@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mod } from '../../sim/track.ts';
 import { rng } from '../scene/geo.ts';
+import type { CrowdStand } from '../scene/seats.ts';
 import type { V3 } from './kit.ts';
 import type { EscapeRoad } from './places.ts';
 import { TILT, TURN, type Cells, type Kit } from './signs.ts';
@@ -250,14 +251,30 @@ export function equipment(kit: Kit): void {
   }
 }
 
-/** Numery trybun na ich przednich ścianach, od strony toru. */
+/** Tyle trybun ma własny numer: w atlasie znaków jest miejsce na kilkanaście, a małe trybuny i tak są w cieniu dużych. */
+const NUMBERED = 10;
+
+/** Numery największych trybun na ich przednich ścianach, od strony toru, w kolejności jazdy. */
 export function standNumbers({ ground, solids, faces }: Kit, c: Cells): void {
   const { path } = ground;
   if (path.cfg.city) return;
-  path.cfg.stands.forEach(([from, to, side], i) => {
+  const long = ({ s: [from, to] }: CrowdStand): number => mod(to - from, path.len);
+  const biggest = [...(path.stands ?? [])].sort((a, b) => long(b) - long(a)).slice(0, NUMBERED);
+  const numbered = biggest.sort((a, b) => a.s[0] - b.s[0]);
+  numbered.forEach((stand, i) => {
+    const { s: [from, to], side, rows } = stand; // prettier-ignore
+    const first = rows[0];
+    if (!first) return;
     const label = c.stand(`TRYBUNA ${i + 1}`);
-    for (const s of to - from > 160 ? [from + 30, to - 30] : [(from + to) / 2]) {
-      const lat = side * (Math.max(...[from, s, to].map((v) => path.BD![side > 0 ? 1 : 0][path.idx(v)[0]]!)) + 4.2);
+    const length = long(stand);
+    for (const s of length > 160 ? [from + 30, to - 30] : [from + length / 2]) {
+      // tablica wisi na przedniej ścianie, tuż przed pierwszym rzędem, ale nigdy bliżej niż za bandą
+      const p = path.at(s);
+      const lateral = ([x, , z]: readonly [number, number, number]): number => (z - p.z) * p.tx - (x - p.x) * p.tz;
+      const [u, v] = [first.a, first.b].map((q) => (q[0] - p.x) * p.tx + (q[2] - p.z) * p.tz) as [number, number];
+      const t = Math.min(1, Math.max(0, u === v ? 0.5 : u / (u - v)));
+      const front = lateral(first.a) + (lateral(first.b) - lateral(first.a)) * t;
+      const lat = side * Math.max(Math.abs(front) - 1, ground.barrier(s, side) + 1.6);
       const face = ground.frame(s, lat, { yaw: TURN }).tilted(0, 1.9, 0, TILT);
       solids.box(face, [-2.05, 2.05], [-0.05, 1.05], [0, 0.08], STEEL);
       faces.face(face, [-2, 2], [0, 1], -0.02, label);

@@ -238,7 +238,7 @@ export class RaceView {
   private readonly links: SVGSVGElement;
   private cornerTags: Array<{ el: HTMLElement; s: number }> = [];
   private track!: Track;
-  private images: VenueImages = null;
+  private images!: VenueImages;
   private marks: readonly DrsMarks[] = [];
   private playerId: string;
   private cars = new Map<string, CarObject>();

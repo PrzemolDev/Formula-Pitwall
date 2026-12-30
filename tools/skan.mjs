@@ -79,6 +79,30 @@ export function privateRules(folder = PRIVATE) {
   return { words: [...new Set(words)], files };
 }
 
+/**
+ * Obraz bez skompresowanych pikseli. W setkach kilobajtów szumu trafia się przypadkiem coś w rodzaju „s@t.aO”, więc
+ * adresu e-mail szukamy w nim tylko tam, gdzie może być naprawdę: w opisach obrazu i we wszystkim poza nim.
+ */
+function withoutPixels(bytes) {
+  const png = bytes.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n';
+  const webp = bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
+  if (!png && !webp) return null;
+  const kept = [];
+  let at = png ? 8 : 12;
+  while (at + 8 <= bytes.length) {
+    const size = png ? bytes.readUInt32BE(at) : bytes.readUInt32LE(at + 4);
+    const kind = bytes.toString('latin1', png ? at + 4 : at, png ? at + 8 : at + 4);
+    const end = png ? at + 12 + size : at + 8 + size + (size % 2);
+    // uszkodzony obraz albo koniec: resztę pliku sprawdzamy jak zwykły tekst
+    if (end > bytes.length) break;
+    if (!/^(IDAT|VP8 |VP8L|ALPH)$/.test(kind)) kept.push(bytes.subarray(at, end));
+    at = end;
+    if (kind === 'IEND') break;
+  }
+  kept.push(bytes.subarray(at));
+  return Buffer.concat(kept).toString('latin1');
+}
+
 /** Sprawdza jeden plik i zwraca listę problemów. */
 export function check(path, data, own = { words: [], files: new Map() }, built = false) {
   const found = [];
@@ -95,9 +119,10 @@ export function check(path, data, own = { words: [], files: new Map() }, built =
     if (/^\xff\xd8/.test(bytes.toString('latin1', 0, 2)) && bytes.subarray(0, 4096).includes('Exif\0'))
       add(`zdjęcie z danymi EXIF${inside}`);
     const rules = [...TEXT, ...own.words.map((w) => [wordRule(w), 'prywatne słowo'])];
+    const calm = withoutPixels(bytes) ?? text;
     if (!RULES.has(path))
       for (const [bad, why, fine] of rules)
-        for (const [hit] of text.matchAll(bad)) if (!fine?.test(hit)) add(why + inside, hit);
+        for (const [hit] of (bad === EMAIL ? calm : text).matchAll(bad)) if (!fine?.test(hit)) add(why + inside, hit);
     return text;
   };
   const text = look(data, '');

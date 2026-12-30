@@ -1,0 +1,8 @@
+numpy==2.6.0
+scipy
+shapely
+pillow
+requests
+pyarrow
+rasterio
+matplotlib

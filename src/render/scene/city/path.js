@@ -22,8 +22,9 @@ export const ringOf = (r) => {
   return o;
 };
 
-/* guide: linia jazdy i siła hamowania z symulacji, żeby ślady gumy leżały tam, gdzie jeżdżą auta */
-export function makePath(D, M, guide) {
+/* guide: linia jazdy i siła hamowania z symulacji, żeby ślady gumy leżały tam, gdzie jeżdżą auta.
+   own: gotowa nitka gry (ScenePath); wtedy dane mają tylko otoczenie, a tor jest dokładnie ten, po którym jadą auta */
+export function makePath(D, M, guide, own) {
   const N = D.n,
     ds = D.ds,
     len = D.L,
@@ -39,9 +40,9 @@ export function makePath(D, M, guide) {
     }
     return o;
   };
-  const X = un(D.x),
-    Z = un(D.z),
-    Y = un(D.y),
+  const X = own ? own.X : un(D.x),
+    Z = own ? own.Z : un(D.z),
+    Y = own ? own.Y : un(D.y),
     HW = F().fill(D.hw[0]);
   if (D.hw[1]) dec(D.hw[1], Uint8Array).forEach((v, i) => (HW[i] = v / 20));
   const gauss = (A, sig) => {
@@ -70,10 +71,10 @@ export function makePath(D, M, guide) {
     }
     return o;
   };
-  const TX = F(),
-    TZ = F(),
-    K = F();
-  for (let i = 0; i < N; i++) {
+  const TX = own ? own.TX : F(),
+    TZ = own ? own.TZ : F(),
+    K = own ? own.K : F();
+  for (let i = 0; i < N && !own; i++) {
     const a = mod(i - 1, N),
       b = (i + 1) % N,
       dx = X[b] - X[a],
@@ -82,12 +83,12 @@ export function makePath(D, M, guide) {
     TX[i] = dx / l;
     TZ[i] = dz / l;
   }
-  for (let i = 0; i < N; i++) {
+  for (let i = 0; i < N && !own; i++) {
     const a = mod(i - 1, N),
       b = (i + 1) % N;
     K[i] = (TX[a] * TZ[b] - TZ[a] * TX[b]) / (2 * ds);
   } // dodatnia = zakręt w prawo
-  const KS = gauss(K, 22);
+  const KS = own ? own.KS : gauss(K, 22);
   /* pochylenie poprzeczne wybranych zakrętów */
   const BK = F();
   for (const c in M.bank || {}) {
@@ -99,7 +100,7 @@ export function makePath(D, M, guide) {
       BK[i] += q[2] * Math.tan((deg * Math.PI) / 180) * smooth(L / 2 + 35, L / 2 - 10, d);
     }
   }
-  const { RL, BR } = guide(X, Z);
+  const { RL, BR } = own ?? guide(X, Z);
   let x0 = 1e9,
     x1 = -1e9,
     z0 = 1e9,
@@ -207,6 +208,14 @@ export function makePath(D, M, guide) {
     MID = [],
     MI = [];
   [-1, 1].forEach((sd, q) => {
+    if (own) {
+      /* zasięg pobocza toru stałego policzyła już gra */
+      EXT.push(own.EXT[q]);
+      WAT.push(F().map((_, i) => wls[q](i)));
+      MID.push(F().fill(99));
+      MI.push(new Int32Array(N).fill(-1));
+      return;
+    }
     const E = F(),
       W = F(),
       Q = F().fill(99),
