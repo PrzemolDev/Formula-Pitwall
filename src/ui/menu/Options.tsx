@@ -101,6 +101,15 @@ export function OptionsBody({ game, s }: { game: Game; s: Snapshot }) {
             set={(scale) => set({ scale })}
           />
           <Check
+            {...{
+              id: 'hd',
+              name: 'Zaawansowany HUD',
+              note: `Telemetria, odstępy i tempo zbliżania. W wyścigu przełącza go klawisz ${keyName(s.keys.detail)}`,
+            }}
+            on={prefs.advanced}
+            set={(advanced) => set({ advanced })}
+          />
+          <Check
             {...{ id: 'rm', name: 'Mniej ruchu kamery', note: 'Bez ujęć filmowych, najazdów i ruchomych flag' }}
             on={prefs.calm}
             set={(calm) => set({ calm })}

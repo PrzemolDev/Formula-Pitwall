@@ -188,11 +188,13 @@ export function placeLabels(
   frame: Pick<MapFrame, 'width' | 'height'>,
   cars: ReadonlyArray<{ readonly id: string; readonly text: string; readonly at: Point; readonly normal: Point }>,
   taken: readonly Point[],
+  [w, h]: Point = [20, 14],
 ): Label[] {
-  const [w, h] = [20, 14];
   const placed: Label[] = [];
+  // tak daleko napis nie dotyka własnego auta w żadnym kierunku
+  const clear = Math.max(21, Math.ceil(Math.hypot(w / 2 + 5, h / 2 + 5)));
   for (const { id, text, at, normal } of cars) {
-    for (const side of [15, -15, 21, -21]) {
+    for (const side of [15, -15, clear, -clear]) {
       const x = at[0] + normal[0] * side;
       const y = at[1] + normal[1] * side;
       if (x < w / 2 || y < h / 2 || x > frame.width - w / 2 || y > frame.height - h / 2) continue;

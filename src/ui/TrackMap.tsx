@@ -21,31 +21,11 @@ import {
   type ZoneShape,
 } from './map/geometry.ts';
 import { hintOf } from './map/hint.ts';
+import { LAYERS, readLayers, withLayer, type Layer, type Layers } from './map/layers.ts';
 
 export { outline };
 
 const SECTORS = [0, 1, 2] as const;
-
-/** Warstwy, które gracz może schować. Żółtej flagi i własnego auta nie da się wyłączyć. */
-const LAYERS = [
-  ['sectors', 'Sektory'],
-  ['drs', 'DRS'],
-  ['numbers', 'Numery'],
-  ['pit', 'Boksy'],
-] as const;
-type Layer = (typeof LAYERS)[number][0];
-type Layers = Readonly<Record<Layer, boolean>>;
-
-const LAYERS_KEY = 'pitwall-mapa';
-const readLayers = (): Layers => {
-  let off: readonly string[] = [];
-  try {
-    off = (localStorage.getItem(LAYERS_KEY) ?? '').split(',');
-  } catch {
-    // pamięć przeglądarki bywa zablokowana: widać wszystko
-  }
-  return Object.fromEntries(LAYERS.map(([id]) => [id, !off.includes(id)])) as Layers;
-};
 
 /** Wymiary w pikselach ekranu, wspólne dla każdego toru. */
 const SMALL = { road: 4.5, dot: 3.6, me: 0.78, margin: 15, lane: 9, drs: 6.5 };
@@ -273,15 +253,7 @@ function MiniMap({ game, s }: { game: Game; s: Snapshot }) {
     window.addEventListener('keydown', close, true);
     return () => window.removeEventListener('keydown', close, true);
   }, [large]);
-  const toggle = (id: Layer): void => {
-    const next = { ...layers, [id]: !layers[id] };
-    setLayers(next);
-    try {
-      localStorage.setItem(LAYERS_KEY, LAYERS.flatMap(([k]) => (next[k] ? [] : [k])).join(','));
-    } catch {
-      // brak zapisu nie przeszkadza w grze
-    }
-  };
+  const toggle = (id: Layer): void => setLayers(withLayer(layers, id));
 
   const { track } = game;
   const { zones, lane, sectors, back } = s.map;
