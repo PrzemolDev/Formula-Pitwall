@@ -13,6 +13,8 @@ const SIDES = 14;
 /** Długość smugi i jej promień przy lampie i na dole (m). */
 const LONG = 19;
 const WIDE = [0.7, 7.5] as const;
+/** Smugę ma tylko reflektor na maszcie, czyli lampa o co najmniej takim zasięgu (m). Lampy w garażach wiszą nisko i świecą na kilka metrów. */
+const MAST = 10;
 
 export class Shafts {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -46,8 +48,8 @@ export class Shafts {
             vec3 out_=vec3(cos(position.x),0.,sin(position.x));
             vW=lamp.xyz+out_*mix(${WIDE[0].toFixed(2)},${WIDE[1].toFixed(2)},t)-vec3(0.,t*${LONG.toFixed(1)},0.);
             vN=normalize(out_+vec3(0.,${((WIDE[1] - WIDE[0]) / LONG).toFixed(3)},0.)); vT=t; vC=uGlowC[i].rgb;
-            vHalo=lamp.w*(1.-max(over(lamp.xyz),over(lamp.xyz-vec3(0.,${(LONG / 2).toFixed(1)},0.))));
-            gl_Position=lamp.w>0.?projectionMatrix*viewMatrix*vec4(vW,1.):vec4(2.,2.,2.,1.);
+            vHalo=lamp.w*step(${MAST.toFixed(1)},uGlowC[i].w)*(1.-max(over(lamp.xyz),over(lamp.xyz-vec3(0.,${(LONG / 2).toFixed(1)},0.))));
+            gl_Position=vHalo>0.?projectionMatrix*viewMatrix*vec4(vW,1.):vec4(2.,2.,2.,1.);
           }`,
         fragmentShader: `uniform float uLevel; varying vec3 vN,vW,vC; varying float vT,vHalo;
           void main(){
