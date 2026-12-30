@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { houseWalls } from '../src/render/scene/city/houses.js';
-import { TRACKS } from '../src/sim/track.ts';
+import { mastGap } from '../src/render/scene/mood.ts';
+import { getTrack, TRACKS } from '../src/sim/track.ts';
 import {
   checkScene,
   checkSources,
@@ -108,5 +109,18 @@ describe('Dane torów w grze', () => {
     expect(world).not.toMatch(/^import .*(monza|monaco|spielberg)\.data\.js/m);
     expect(houseWalls('monaco').length).toBeGreaterThan(300);
     expect(houseWalls('monza')).toEqual([]);
+  });
+
+  it('nocą na okrążeniu mieści się pełna liczba masztów, więc światło nie urywa się na linii mety', () => {
+    for (const { id } of TRACKS) {
+      const { length } = getTrack(id);
+      const gap = mastGap(length);
+      expect(length / gap, id).toBeCloseTo(Math.round(length / gap), 9);
+      expect(Math.abs(gap - 52), id).toBeLessThan(1);
+    }
+    // jezdnia i maszty biorą odstęp z tego samego miejsca
+    const world = readFileSync(`${root}src/render/scene/city/world.js`, 'utf8');
+    expect(world).toContain('fract(s/uMast)');
+    expect(world).toContain('stepM = U.uMast.value');
   });
 });
