@@ -8,7 +8,9 @@ import { FX } from '../effects.ts';
 import { MOOD, RED_GLSL } from './mood.ts';
 import { puff } from './puff.ts';
 
-const MOST = 2600;
+const MOST = 4000;
+/** Zapas profilu Wysokiego: od niego liczy się gęstość mgły w pozostałych profilach. */
+const USUAL = 2600;
 /** Krople odrywające się od bieżnika mają własny, mały zapas, żeby nie skracały życia mgle. */
 const DROPS = 700;
 const ALL = MOST + DROPS;
@@ -123,7 +125,7 @@ export class Spray {
   /** Najwięcej cząstek naraz; 0 wyłącza wodę. */
   setup(limit: number, night: boolean): void {
     this.limit = Math.min(MOST, limit);
-    this.drops = Math.round((DROPS * this.limit) / MOST);
+    this.drops = Math.min(DROPS, Math.round((DROPS * this.limit) / USUAL));
     this.mesh.geometry.instanceCount = this.limit + this.drops;
     (this.mesh.material.uniforms['uTone']!.value as THREE.Color).set(night ? '#2a3345' : '#c3ccd2');
     this.clear();
@@ -162,7 +164,7 @@ export class Spray {
     if (!this.limit || speed < 2.5 || water < 0.03) return;
     const fast = Math.min(1, speed / 82);
     // telefon rysuje mniej cząstek, więc każda jest trochę większa i gęstsza
-    const share = (this.limit / MOST) * Math.min(1, 6 / emitters);
+    const share = (this.limit / USUAL) * Math.min(1, 6 / emitters);
     const thin = 1 / (1 + 0.32 * crowd);
     const times = (perSecond: number): number => Math.floor(perSecond * dt + Math.random());
     const spot = (ahead: number, side: number): readonly [number, number] => [

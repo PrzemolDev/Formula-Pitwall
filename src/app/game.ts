@@ -526,6 +526,10 @@ export class Game {
   private net: NetClient | null = null;
   private raceNumber = 0;
   private view: RaceView | null = null;
+  /** Co naprawdę działa w obrazie, dla panelu deweloperskiego. */
+  get picture(): string {
+    return this.view?.working ?? 'poza wyścigiem';
+  }
   /** Zanim wczyta się obraz, wyścig czeka na niego tak samo jak na zbudowanie toru. */
   private seen = false;
   private building: string | null = null;

@@ -17,7 +17,9 @@ export interface Graphics {
   /** Odbicia lamp w mokrym asfalcie. */
   readonly shine: 0 | 1;
   /** Liczba kropel i cząstek mgły wodnej. */
-  readonly weather: 0 | 1 | 2;
+  readonly weather: 0 | 1 | 2 | 3;
+  /** Dokładna faktura jezdni, trawy i ścian oraz połysk lakieru. Bez niej zostają same barwy. */
+  readonly surface: 0 | 1;
   /** Dokładny bolid z bliska i ostrzejszy Safety Car. */
   readonly models: 0 | 1;
   /** Czy profil pozwala na rozmycie ruchu. O włączeniu decyduje osobny wybór gracza. */
@@ -30,10 +32,21 @@ export interface Graphics {
 
 export const IMAGE_SCALE = { min: 50, max: 150, step: 10 } as const;
 export const PRESETS: Readonly<Record<Preset, Graphics>> = {
-  low: { shadows: 0, world: 0, crowd: 0, shine: 0, weather: 0, models: 0, blur: 0, scale: 100, cap: 1 },
-  medium: { shadows: 1, world: 1, crowd: 1, shine: 1, weather: 1, models: 1, blur: 1, scale: 100, cap: 1.25 },
-  high: { shadows: 2, world: 2, crowd: 2, shine: 1, weather: 2, models: 1, blur: 1, scale: 100, cap: 2 },
-  ultra: { shadows: 3, world: 2, crowd: 2, shine: 1, weather: 2, models: 1, blur: 1, scale: 150, cap: 2 },
+  low: { shadows: 0, world: 0, crowd: 0, shine: 0, weather: 0, surface: 0, models: 0, blur: 0, scale: 100, cap: 1 },
+  medium: {
+    shadows: 1,
+    world: 1,
+    crowd: 1,
+    shine: 1,
+    weather: 1,
+    surface: 1,
+    models: 1,
+    blur: 1,
+    scale: 100,
+    cap: 1.25,
+  },
+  high: { shadows: 2, world: 2, crowd: 2, shine: 1, weather: 2, surface: 1, models: 1, blur: 1, scale: 100, cap: 2 },
+  ultra: { shadows: 3, world: 2, crowd: 2, shine: 1, weather: 3, surface: 1, models: 1, blur: 1, scale: 150, cap: 2 },
 };
 export const PRESET_NAMES: ReadonlyArray<readonly [Preset, string]> = [
   ['low', 'Niska, bez cieni'],
@@ -45,8 +58,8 @@ export const isPreset = (v: unknown): v is Preset => typeof v === 'string' && Ob
 
 /** Mapa cieni, drzewa, krople i cząstki dla kolejnych stopni. */
 export const SHADOW_SIZE = [0, 1024, 2048, 4096] as const;
-export const DROPS = [4200, 5000, 7000] as const;
-export const SPRAY = [800, 1600, 2600] as const;
+export const DROPS = [4200, 5000, 7000, 9000] as const;
+export const SPRAY = [800, 1600, 2600, 4000] as const;
 /** Część odległości, z której widać ruchomych kibiców. */
 export const CROWD_REACH = [0, 0.6, 1] as const;
 
@@ -74,7 +87,8 @@ export function readOwn(from: unknown): Graphics {
     world: pick('world', 2),
     crowd: pick('crowd', 2),
     shine: pick('shine', 1),
-    weather: pick('weather', 2),
+    weather: pick('weather', 3),
+    surface: pick('surface', 1),
     models: pick('models', 1),
     blur: pick('blur', 1),
     scale: scale >= min && scale <= max ? Math.round(scale / step) * step : base.scale,

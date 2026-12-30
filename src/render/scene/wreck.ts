@@ -6,8 +6,8 @@
  * Tylko obraz: o uszkodzeniach rozstrzyga symulacja. Tabela wszystkich stanów jest w docs/USZKODZENIA.md.
  */
 import * as THREE from 'three';
-import { FX } from '../effects.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { COAT } from './surface.ts';
 import { gradeOf, INTACT, type Damage, type Grade, type Sides } from '../../sim/damage.ts';
 
 /** Ile brakuje po lewej i prawej stronie: 0 nic, 1 końcówka, 2 połowa skrzydła. */
@@ -256,7 +256,7 @@ export function bentLights(lamp: THREE.Material, hurt: Hurt): void {
  * Bezbarwny lakier na malowaniu: ostry błysk słońca i niebo odbite tym mocniej, im bardziej z boku patrzy kamera. Ciemne
  * części bez malowania to matowy karbon: nie dostają połysku, a z bliska widać na nich skośny splot.
  */
-const COAT = `
+const GLOSS = `
   if (uCoat > 0.0) {
     float painted = smoothstep(0.03, 0.10, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * (1.0 - bare) * uCoat;
     float edge = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
@@ -284,7 +284,7 @@ const WEAVE = `
 export function scratched(paint: THREE.MeshStandardMaterial, hurt: Hurt): void {
   bent(paint, hurt, (s) => {
     s.uniforms['uScratches'] = hurt.scratches;
-    s.uniforms['uCoat'] = FX.paint;
+    s.uniforms['uCoat'] = COAT;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCar;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position;');
@@ -328,7 +328,7 @@ export function scratched(paint: THREE.MeshStandardMaterial, hurt: Hurt): void {
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, bare);',
       )
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${COAT}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GLOSS}`);
   });
   paint.customProgramCacheKey = () => 'lakier-bolidu';
 }

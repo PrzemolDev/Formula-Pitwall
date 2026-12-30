@@ -17,7 +17,8 @@ export const TURF_TILE = 9;
 export const SURFACE = {
   uTarmac: { value: null as THREE.Texture | null },
   uTurf: { value: null as THREE.Texture | null },
-  uSurfK: FX.surface,
+  /** Siła faktury: suwak deweloperski razy wybór gracza, patrz dress(). */
+  uSurfK: { value: 1 },
 };
 
 const NOISE = `
@@ -96,6 +97,14 @@ export function bakeSurfaces(renderer: THREE.WebGLRenderer): { dispose(): void }
  * Próbka kafla z dwóch obróconych względem siebie położeń. Łagodny szum wybiera, które widać, więc wzór nie powtarza się
  * co kilkanaście metrów.
  */
+/** Siła połysku lakieru, wspólna dla wszystkich bolidów. */
+export const COAT = { value: 1 };
+/** Włącza fakturę nawierzchni i połysk lakieru; działa od następnej klatki. */
+export function dress(on: boolean): void {
+  SURFACE.uSurfK.value = on ? FX.surface.value : 0;
+  COAT.value = on ? FX.paint.value : 0;
+}
+
 export const SURFACE_GLSL = `
   uniform sampler2D uTarmac,uTurf;
   vec4 loose(sampler2D t,vec2 p,float tile,float pick){

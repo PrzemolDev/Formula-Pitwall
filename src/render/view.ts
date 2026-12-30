@@ -20,6 +20,7 @@ import { RearLights, RearSignal } from './scene/rear-lights.ts';
 import { Patter } from './scene/patter.ts';
 import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
+import { dress } from './scene/surface.ts';
 import { Sparks } from './scene/sparks.ts';
 import { Debris, noseSwap, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
 import { Wear, type WearState } from './scene/wear.ts';
@@ -426,6 +427,20 @@ export class RaceView {
     return { calls, triangles, pixelRatio: this.renderer.getPixelRatio() };
   }
 
+  /** Co naprawdę działa w tej chwili, po decyzjach profilu i automatu płynności: dla panelu deweloperskiego. */
+  get working(): string {
+    const { shadows, world, surface, weather } = this.graphics;
+    const { calls, triangles, pixelRatio } = this.stats;
+    const on = (v: boolean): string => (v ? 'tak' : 'nie');
+    return [
+      `skala obrazu ${Math.round(pixelRatio * 100)}% (automat ${Math.round(this.fluency.scale * 100)}%)`,
+      `cienie ${SHADOW_SIZE[shadows]} px, otoczenie ${world}, faktury ${on(surface > 0)}`,
+      `rozmycie ${on(this.blurs)}, ozdoby ${on(this.fluency.decor)}, odbicia lamp ${on(MOOD.uShine.value > 0)}`,
+      `krople i mgła ${this.mood.rain ? DROPS[weather] + SPRAY[weather] : 0}`,
+      `${calls} wywołań, ${Math.round(triangles / 1000)} tys. trójkątów`,
+    ].join('\n');
+  }
+
   /** Nowe ustawienia grafiki. Tor buduje się od nowa tylko wtedy, gdy zmieniły się cienie albo otoczenie. */
   setGraphics(g: Graphics): void {
     const before = this.graphics;
@@ -477,6 +492,7 @@ export class RaceView {
     this.clock += dt;
     MOOD.uRainT.value = this.clock % 1800;
     MOOD.uShine.value = this.graphics.shine && this.fluency.decor ? 1 : 0;
+    dress(this.graphics.surface > 0);
     if (snap) {
       this.smoke.clear();
       this.sparks.clear();
