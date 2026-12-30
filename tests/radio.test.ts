@@ -263,6 +263,15 @@ describe('radio w alei serwisowej', () => {
     expect(run(5)).toEqual([]);
   });
 
+  it('zjazd za kilka okrążeń kierowca tylko przyjmuje, a zapowiedź pada okrążenie wcześniej', () => {
+    const { run } = setup();
+    expect(run(8, { box: { compound: 'H', lap: 6 } })).toEqual(['k-przyjalem']);
+    expect(run(8, { box: { compound: 'M', lap: 7 } })).toEqual(['k-przyjalem']);
+    expect(run(8, { lap: 3 })).toEqual([]);
+    expect(run(8, { lap: 6 })).toEqual(['box-nastepne', 'k-przyjalem']);
+    expect(run(8, { lap: 7 })).toEqual(['box-m', 'k-zjezdzam']);
+  });
+
   it('czekaj pada tylko, gdy auto naprawdę czeka, a jedź przerywa je razem ze światłem', () => {
     const { run, tell } = setup();
     const stand = { inPit: true, pit: PIT };

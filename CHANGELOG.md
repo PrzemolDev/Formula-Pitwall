@@ -17,6 +17,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Zjazd zaplanowany na dalsze okrążenie kierowca tylko przyjmuje, a inżynier zapowiada go okrążenie wcześniej.
 - Pilne ostrzeżenie przerywa radę inżyniera, a rada o ataku przepada, gdy pojawi się żółta flaga albo neutralizacja. Nie wraca po wznowieniu.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.

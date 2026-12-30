@@ -605,6 +605,13 @@ export class Radio {
     const call = callOf(box);
     if (inPit || (pit.call === call && !(now && pit.early))) return;
     const same: Item['valid'] = (g) => !!g.box && callOf(g.box) === call && !g.inPit;
+    // o dalszym planie inżynier przypomni okrążenie wcześniej, a teraz kierowca tylko go przyjmuje
+    if (box.lap > f.lap + 1) {
+      const far = `${call} później`;
+      if (pit.call !== far) this.add('k-przyjalem', { rank: ORDER, wait: 8, topic: 'zjazd', valid: same });
+      this.pit = { ...pit, call: far, early: false };
+      return;
+    }
     const byName = personal('box', f.names[f.me]);
     // opony zmienione przed zjazdem trzeba nazwać od nowa, a samo przypomnienie wystarczy po imieniu
     const id: LineId = box.penalty
