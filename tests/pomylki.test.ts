@@ -1,14 +1,16 @@
 /** Pomyłki kierowców: skąd bierze się szansa, co kosztuje błąd i że każdy komputer liczy to samo. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { messageFor } from '../src/app/messages.ts';
 import { pack, unpack } from '../src/net/protocol.ts';
 import { CALM, errorChance, errorMetres, errorSize, ERROR_WHY, settle, spinShare } from '../src/sim/battle/error.ts';
 import { PERSONAS } from '../src/sim/battle/traits.ts';
+import { nextLuck } from '../src/sim/locks.ts';
 import { ERROR } from '../src/sim/params.ts';
 import { Race } from '../src/sim/race.ts';
 import { stateHash } from '../src/sim/replay.ts';
 import type { RaceEvent } from '../src/sim/types.ts';
 import { stage, type Placed } from '../tools/scena.ts';
+import { Wire, world } from './net-helpers.ts';
 
 const ME = 'ja';
 const { balanced } = PERSONAS;
@@ -92,6 +94,10 @@ function braking(size: number | null, rivals: readonly Placed[] = []): Race {
   );
   return Race.load(race.config, { ...saved, drivers });
 }
+/** Początek ciągu, z którego wypada najgorszy możliwy los: największa pomyłka. */
+const LUCKY = (() => {
+  for (let luck = 1; ; luck++) if (nextLuck(luck) < 4294967296 * 1e-6) return luck;
+})();
 const run = (race: Race, seconds: number): Race => {
   for (let k = 0; k < seconds * 60; k++) race.advance();
   return race;
@@ -153,4 +159,34 @@ it('gracz dostaje krótki powód swojej pomyłki, a cudze blokady nie zasłaniaj
   expect(text(event('lockup', 'zużyte opony', 'r'))).toBeUndefined();
   expect(text(event('wide', 'za późne hamowanie: mokry tor'))).toBe('Za późne hamowanie: mokry tor');
   expect(text(event('spin', 'uślizg tyłu: mokry tor'))).toMatch(/^Obrót: mokry tor\./);
+});
+
+describe('pomyłka w grze przez sieć', () => {
+  let w: ReturnType<typeof world>;
+  afterEach(() => w?.stop());
+
+  it('gość, który wraca do gry w trakcie obrotu, widzi to samo co gospodarz i serwer', () => {
+    w = world();
+    const [host, guest] = w.race(new Wire(1), new Wire(40, 20));
+    const race = (): Race => w.room.race!;
+    const until = (ready: () => boolean): void => {
+      for (let i = 0; i < 4000 && !ready(); i++) w.run(0.05);
+      expect(ready()).toBe(true);
+    };
+    until(() => race().car('lem').lap === 2);
+    // ustawiony los: najmocniejszy możliwy błąd na najbliższym dużym hamowaniu
+    const { driver } = (
+      race() as unknown as { runtime: Array<{ entry: { driverId: string }; driver: { luck: number } }> }
+    ).runtime.find((r) => r.entry.driverId === 'lem')!;
+    until(() => {
+      driver.luck = LUCKY;
+      return race().events.some((e) => e.driverId === 'lem' && e.reason.includes(': ') && e.kind === 'spin');
+    });
+    guest!.refresh();
+    host!.refresh();
+    w.run(12);
+    expect(race().car('lem').out).toBeNull();
+    expect(guest!.client.restores).toBe(1);
+    expect(w.same([host!, guest!])).toBe(true);
+  });
 });
