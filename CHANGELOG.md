@@ -6,6 +6,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
+- Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
+- Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.
+- Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
+- Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 - Przy wymianie przedniego skrzydła widać całą pracę: jeden mechanik zdejmuje uszkodzony przód i zanosi go do garażu, drugi przynosi nowy, zakłada go i mocuje. Oba przody mają malowanie bolidu.
 - Garaże przy stanowiskach mają wnętrza w barwach zespołów, a pod ścianą stoją stojaki z oponami, wózki i butle. Klucze mechaników mają węże z wysięgnika nad autem.
@@ -16,6 +21,9 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
 - W Monako plac przed garażami jest równy. Wcześniej auto i mechanicy stali jednym bokiem w ziemi.
+- Stary owal na Monzy leży na ziemi i ma pochylone łuki, a nad tor przechodzi tylko raz, jako wiadukt z podporami. Wcześniej jego koniec wisiał w powietrzu.
+- Na Monzy trzy budki sędziów stały na skraju alei serwisowej, a jedna w schodach kładki. Mają nowe miejsca.
+- Dane toru wczytują się dopiero po jego wybraniu.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.

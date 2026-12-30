@@ -1,4 +1,5 @@
 /** To, co otoczenie toru wie o wyścigu. Zwykłe dane z lokalnego stanu gry: nic nie jest dosyłane przez sieć. */
+import { NO_CROWD, type CrowdFacts } from '../life/pulse.ts';
 import { NO_FLAGS, type FlagFacts } from './signals.ts';
 
 export interface Entry {
@@ -44,6 +45,8 @@ export interface TracksideFacts {
   readonly exitOpen: boolean;
   /** Dyrekcja nie pozwala teraz używać DRS, na przykład na pierwszych okrążeniach albo w ulewie. */
   readonly drsClosed: boolean;
+  /** Potwierdzone zmiany pozycji, meta i czas ciszy po wypadkach, z czasu symulacji. */
+  readonly crowd: CrowdFacts;
 }
 
 export const NO_FACTS: TracksideFacts = {
@@ -61,4 +64,5 @@ export const NO_FACTS: TracksideFacts = {
   result: null,
   exitOpen: true,
   drsClosed: false,
+  crowd: NO_CROWD,
 };

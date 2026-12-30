@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"id":"przyklad-trybuna","class":"grandstand","name":"Trybuna Główna"},"geometry":{"type":"Polygon","coordinates":[[[-0.0010342,0.0017267],[-4.5e-05,0.0017267],[-4.5e-05,0.0016008],[-0.0010342,0.0016008],[-0.0010342,0.0017267]]]}},
+{"type":"Feature","properties":{"id":"przyklad-trybuna-2","class":"grandstand"},"geometry":{"type":"Polygon","coordinates":[[[0.0019207,-0.0005173],[0.0021958,-0.0007491],[0.0021263,-0.0008316],[0.0018511,-0.0005999],[0.0019207,-0.0005173]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-1","class":"house","height":6},"geometry":{"type":"Polygon","coordinates":[[[-0.0007195,0.0006205],[-0.0003597,0.0006205],[-0.0003597,0.0004587],[-0.0007195,0.0004587],[-0.0007195,0.0006205]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-2","class":"house","height":7},"geometry":{"type":"Polygon","coordinates":[[[-0.0001799,0.0007195],[0.0,0.0007195],[0.0,0.0005396],[-0.0001799,0.0005396],[-0.0001799,0.0007195]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-3","class":"house","height":8},"geometry":{"type":"Polygon","coordinates":[[[-0.0030757,-0.0010162],[-0.0028598,-0.0010162],[-0.0028598,-0.0011421],[-0.0030757,-0.0011421],[-0.0030757,-0.0010162]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-4","class":"house","height":9},"geometry":{"type":"Polygon","coordinates":[[[-0.0033005,-0.0004856],[-0.0031746,-0.0004856],[-0.0031746,-0.0005936],[-0.0033005,-0.0005936],[-0.0033005,-0.0004856]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-5","class":"house","height":10},"geometry":{"type":"Polygon","coordinates":[[[0.0028329,-0.0011871],[0.0031027,-0.0011871],[0.0031027,-0.001331],[0.0028329,-0.001331],[0.0028329,-0.0011871]]]}},
+{"type":"Feature","properties":{"id":"przyklad-dom-6","class":"house","height":11},"geometry":{"type":"Polygon","coordinates":[[[6.3e-05,-0.0008454],[0.0002968,-0.0008454],[0.0002968,-0.0009533],[6.3e-05,-0.0009533],[6.3e-05,-0.0008454]]]}},
+{"type":"Feature","properties":{"id":"przyklad-zbedny","class":"shed"},"geometry":{"type":"Polygon","coordinates":[[[0.0025181,0.0005846],[0.002698,0.0005846],[0.002698,0.0004047],[0.0025181,0.0004047],[0.0025181,0.0005846]]]}}
+]}
