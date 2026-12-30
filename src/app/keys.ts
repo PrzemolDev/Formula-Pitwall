@@ -14,6 +14,8 @@ export const ACTIONS = [
   'film',
   'hud',
   'sound',
+  'camera',
+  'director',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Keys = Readonly<Record<Action, string>>;
@@ -31,6 +33,8 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = {
   film: 'Ujęcia filmowe',
   hud: 'Ukryj panele',
   sound: 'Wycisz dźwięk',
+  camera: 'Zmień kamerę',
+  director: 'Reżyser',
 };
 export const DEFAULT_KEYS: Keys = {
   save: 'Digit1',
@@ -45,8 +49,11 @@ export const DEFAULT_KEYS: Keys = {
   film: 'KeyF',
   hud: 'KeyH',
   sound: 'KeyG',
+  camera: 'KeyC',
+  director: 'KeyV',
 };
 const KEY = 'pitwall-klawisze';
+const SPARE = [...'NOPJKLXYZTUI'].map((letter) => `Key${letter}`);
 
 /** Klawisze, które można przypisać. Esc, F2, F8 i strzałki mają stałe znaczenie. */
 const NAMES: Readonly<Record<string, string>> = {
@@ -72,6 +79,10 @@ export function readKeys(v: unknown = load(KEY)): Keys {
   if (!isRecord(v)) return DEFAULT_KEYS;
   const out = { ...DEFAULT_KEYS };
   for (const a of ACTIONS) if (typeof v[a] === 'string' && keyName(v[a])) out[a] = v[a];
+  // zapis sprzed dodania polecenia: gdy jego fabryczny klawisz jest już zajęty, dostaje pierwszy wolny
+  for (const a of ACTIONS)
+    if (!(a in v) && ACTIONS.some((b) => b !== a && b in v && out[b] === out[a]))
+      out[a] = SPARE.find((code) => !Object.values(out).includes(code)) ?? out[a];
   // dwa polecenia na jednym klawiszu: zapis jest uszkodzony
   return new Set(Object.values(out)).size === ACTIONS.length ? out : DEFAULT_KEYS;
 }

@@ -103,7 +103,7 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
         ) : (
           <>
             <a href={season ? '#sezon' : '#gp'}>Wstecz</a>
-            <button className="pri go" onClick={() => game.start()}>
+            <button className="pri go" onClick={() => game.begin()}>
               Do wyścigu
             </button>
           </>

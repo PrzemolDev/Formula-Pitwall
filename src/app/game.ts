@@ -15,7 +15,7 @@ import { FixedLoop } from '../sim/loop.ts';
 import { type Tempo } from '../sim/params.ts';
 import type { Retired } from '../sim/burst.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../sim/race.ts';
-import { record } from '../sim/replay.ts';
+import { record as recordRace, refusal } from '../sim/replay.ts';
 import { RaceSession, type CommandResult } from '../sim/session.ts';
 import {
   lapsOn,
@@ -38,7 +38,7 @@ import type { DrsView } from '../sim/drs.ts';
 import type { Outcome, PassKind } from '../rules/stewards.ts';
 import type { Gap } from '../sim/timing.ts';
 import { cleanName } from '../net/protocol.ts';
-import { trackInfo, type LaneId, type Track, type TrackInfo } from '../sim/track.ts';
+import { getTrack, trackInfo, type LaneId, type Track, type TrackInfo } from '../sim/track.ts';
 import {
   drsIn,
   startTyres,
@@ -49,12 +49,19 @@ import {
   type Order,
   type RaceEvent,
 } from '../sim/types.ts';
+import { introAt, type IntroStage } from '../render/broadcast/intro.ts';
+import { ANGLES, type Angle } from '../render/broadcast/angles.ts';
+import { Director } from './broadcast/director.ts';
+import { ReplayPlayer, RATES, type Rate, type ReplaySource } from './replay/player.ts';
+import { findReplay, keepReplay } from './replay/store.ts';
+import { replayView, type ReplayView } from './replay/view.ts';
+import type { Highlight } from './replay/moments.ts';
 import { BlackBox, caughtErrors, hardware, picture, reportName, reportZip, type Caught } from './bug-report.ts';
 import { controlView, type ControlView } from './control-view.ts';
 import { Motion } from './poses.ts';
 import { mapView, SectorLog, type MapView } from './map-view.ts';
 import { pitLive, pitView, type PitView } from './pit-view.ts';
-import { tracksideFacts } from './trackside.ts';
+import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
 import { cardFor, FOR_ALL, messageFor, nextMessage, type Message, type StewardCard } from './messages.ts';
@@ -209,6 +216,15 @@ export interface NetState {
   readonly answered: boolean;
 }
 
+export interface PodiumRow {
+  readonly id: string;
+  readonly name: string;
+  readonly team: string;
+  readonly color: string;
+  /** Czas z karami (s). */
+  readonly time: number;
+}
+
 export interface Snapshot {
   readonly screen: Screen;
   /** Otwarty ekran menu. W trakcie wyścigu nie ma znaczenia. */
@@ -297,6 +313,22 @@ export interface Snapshot {
   readonly rows: readonly CarRow[];
   readonly follow: string;
   readonly shot: Shot;
+  /** Wybrana kamera transmisyjna i to, czy wybiera ją reżyser. */
+  readonly angle: Angle;
+  readonly director: boolean;
+  /** Prezentacja przed startem: część i kierowca w kadrze. live: w sieci, gdzie wyścig już odlicza. */
+  readonly intro: {
+    readonly stage: IntroStage['stage'];
+    readonly driver: string | null;
+    readonly live: boolean;
+  } | null;
+  readonly podium: { readonly rows: readonly PodiumRow[] } | null;
+  /** Klasyfikacja jest już ostateczna, więc można pokazać podium. */
+  readonly canPodium: boolean;
+  /** Oglądana powtórka albo null. */
+  readonly replay: ReplayView | null;
+  /** Dlaczego nie da się otworzyć powtórki pokazywanego wyniku albo null, gdy można. */
+  readonly noReplay: string | null;
   readonly hud: boolean;
   readonly results: boolean;
   /** Pozycje startowe kierowców, licząc od 1. */
@@ -374,6 +406,10 @@ const SETTLE_PIECE = 12;
 const SETTLE_RACING = 3;
 /** Adres strony w trakcie wyścigu: przycisk Wstecz otwiera wtedy pauzę, zamiast zgubić wyścig. */
 const RACE_HASH = '#wyscig';
+/** Tyle milisekund w jednej klatce gra poświęca na przygotowanie powtórki; pasek postępu nadal się rusza. */
+const REPLAY_PIECE = 24;
+/** Po tylu sekundach podium samo ustępuje wynikom. */
+const PODIUM_TIME = 14;
 const TYPING = 'input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select';
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 const teamText = (team: string): string => cleanText(team.toLocaleUpperCase('pl')).trimEnd();
@@ -484,6 +520,13 @@ export class Game {
   private eventsRead = 0;
   private passes = new Map<string, number>();
   private follow = PLAYER_ID;
+  private angle: Angle = 'heli';
+  private directing = false;
+  private intro: { t: number; readonly live: boolean } | null = null;
+  private podium: { t: number; readonly rows: readonly PodiumRow[] } | null = null;
+  private podiumSeen = false;
+  private readonly director = new Director();
+  private replay: ReplayPlayer | null = null;
   private hud = true;
   private results = false;
   private watching = false;
@@ -584,14 +627,16 @@ export class Game {
   }
   /** Światło i pogoda tego wyścigu. */
   private get mood(): { night: boolean; rain: boolean } {
-    const { timeOfDay, weather } = this.session.race.config;
+    const { timeOfDay, weather } = this.replay?.source.recording.config ?? this.session.race.config;
     return { night: timeOfDay === 'night', rain: weather === 'rain' };
   }
   /** Stawia na ekranie tor bieżącego wyścigu. Budowanie zajmuje chwilę, więc najpierw pojawia się napis. */
   private showTrack(): void {
-    const { view, track, mood } = this;
+    const { view, mood } = this;
+    const config = this.replay?.source.recording.config;
+    const track = config ? getTrack(config.trackId, config.weather === 'rain', config.laps) : this.track;
     const order = ++this.buildOrder;
-    const needed = this.screen === 'race' || this.net !== null;
+    const needed = this.screen === 'race' || this.net !== null || this.replay !== null;
     const ready = view ? view.shows(track, mood) : this.seen;
     this.building = needed && !ready ? track.name : null;
     if (!view || !this.building) return;
@@ -690,6 +735,7 @@ export class Game {
   }
 
   private enterRace(session: RemoteSession, fresh: boolean): void {
+    this.closeReplay();
     const same = !fresh && this.screen === 'race' && this.raceNumber === session.info.race;
     session.loop.beforeStep = () => this.remember();
     this.session = session;
@@ -707,6 +753,8 @@ export class Game {
     this.message = this.card = null;
     this.remember();
     if (fresh) this.sendDrsMode();
+    // powrót do trwającego wyścigu nie zaczyna się od prezentacji
+    if (fresh && session.race.step < 60) this.introduce(true);
   }
   private setPlayer(me: string, names: Readonly<Record<string, string>>): void {
     this.me = me;
@@ -742,6 +790,11 @@ export class Game {
     return allowed(found === 'start' ? 'menu' : (found ?? 'menu'), this.net !== null);
   }
   private readonly onHash = (): void => {
+    if (this.replay) {
+      // przycisk Wstecz zamyka powtórkę, a wyniki zostają
+      history.pushState(null, '', this.screen === 'race' ? RACE_HASH : `#${this.route}`);
+      return this.closeReplay();
+    }
     if (this.screen !== 'race') return this.enter(allowed(routeOf(location.hash) ?? 'menu', this.net !== null));
     if (location.hash === RACE_HASH) return;
     if (this.results && !this.net) return this.toStartScreen();
@@ -755,6 +808,7 @@ export class Game {
     if (typeof location !== 'undefined' && location.hash !== RACE_HASH) location.hash = RACE_HASH;
   }
   private backToMenu(route: Route): void {
+    this.closeReplay();
     this.screen = 'start';
     this.panel = null;
     this.trial = null;
@@ -922,6 +976,7 @@ export class Game {
   }
   private keep(race: Race, context: RecordContext, round: number | null, id: string | undefined): RaceRecord {
     const record = recordOf(race, context);
+    keepReplay(record.id, { recording: recordRace(race), people: context.people, me: context.me });
     this.history = addRecord(this.history, record);
     this.forgetful = !readHistory().some((r) => r.id === record.id);
     const { season } = this.career;
@@ -976,6 +1031,62 @@ export class Game {
     if (!this.view) return false;
     this.view.picture(id, into);
     return true;
+  }
+
+  // ---- prezentacja przed startem i podium ----
+  /** Start z menu: przed pierwszym światłem krótka prezentacja, o ile gracz jej nie wyłączył. */
+  begin(): void {
+    this.start();
+    if (!this.net) this.introduce(false);
+  }
+  private get ceremonies(): boolean {
+    return this.prefs.show && !this.prefs.calm;
+  }
+  private introduce(live: boolean): void {
+    if (this.ceremonies && this.view) this.intro = { t: 0, live };
+    this.publish();
+  }
+  skipIntro(): void {
+    if (!this.intro) return;
+    this.intro = null;
+    this.snapCamera = true;
+    this.publish();
+  }
+  /** Pierwsza trójka w kolejności z karami, bez aut, które odpadły. */
+  private get winners(): PodiumRow[] {
+    return this.session.race
+      .order()
+      .filter((c) => c.finishTime !== null && !c.out)
+      .slice(0, 3)
+      .map((c) => {
+        const { name, team, look } = this.people[c.driverId]!;
+        return { id: c.driverId, name, team, color: look.c1, time: c.finishTime! + c.penalty };
+      });
+  }
+  /** Zwycięzcę wolno ogłosić dopiero, gdy wszyscy skończyli, a sędziowie zamknęli wszystkie sprawy. */
+  private get canPodium(): boolean {
+    const { race } = this.session;
+    return (
+      this.screen === 'race' && !this.trial && race.phase === 'finished' && !pending(race) && !!this.winners.length
+    );
+  }
+  openPodium(): void {
+    if (this.podium || !this.canPodium || !this.view) return;
+    const rows = this.winners;
+    this.podiumSeen = true;
+    this.podium = { t: 0, rows };
+    this.view.setPodium(
+      rows.map((r) => this.people[r.id]!),
+      this.track.name,
+    );
+    this.publish();
+  }
+  closePodium(): void {
+    if (!this.podium) return;
+    this.podium = null;
+    this.view?.setPodium(null);
+    this.snapCamera = true;
+    this.publish();
   }
 
   // ---- akcje gracza ----
@@ -1126,6 +1237,8 @@ export class Game {
    * przychodzi od razu, a nie z przepisów wyścigu.
    */
   private sendOrder(order: Order): void {
+    // podczas powtórki żaden przycisk ani klawisz nie dotyczy trwającej sesji
+    if (this.replay) return;
     const result = this.session.order(LOCAL_CLIENT, this.me, order);
     this.sound.cue(result.ok ? 'tap' : 'refused');
     if (!result.ok && this.net) this.say(result.reason);
@@ -1134,14 +1247,177 @@ export class Game {
   private say(text: string, tone: Message['tone'] = 'bad'): void {
     this.message = { text, tone, time: this.session.race.time };
   }
+  /** Gracz sam wybiera auto, więc reżyser ustępuje. */
   watch(driverId: string): void {
+    this.directing = false;
+    this.aim(driverId);
+  }
+  private aim(driverId: string): void {
     if (driverId !== this.follow) this.view?.cameraRig?.retarget();
     this.follow = driverId;
     this.setShot('own');
     this.publish();
   }
+  /** Jeden przycisk przywraca własny bolid i zwykłą kamerę. */
   backToMe(): void {
-    this.watch(this.me);
+    this.angle = 'heli';
+    this.watch(this.replay?.source.me ?? this.me);
+  }
+
+  // ---- kamery transmisyjne i reżyser ----
+  setAngle(angle: Angle): void {
+    if (this.intro) this.intro = null;
+    this.directing = false;
+    this.angle = angle;
+    if (this.shot !== 'own') this.setShot('own');
+    this.publish();
+  }
+  nextAngle(): void {
+    this.setAngle(ANGLES[(ANGLES.indexOf(this.angle) + 1) % ANGLES.length]!);
+  }
+  /** Reżyser działa tylko po włączeniu przez gracza. Wyłączony zostawia ostatnie auto i ujęcie. */
+  setDirector(on: boolean): void {
+    this.directing = on;
+    if (on) {
+      this.director.reset(this.follow);
+      if (this.shot !== 'own') this.setShot('own');
+    }
+    this.publish();
+  }
+  private letDirect(race: Race, dt: number): void {
+    if (!this.directing || race.phase === 'countdown') return;
+    const { view } = this;
+    const { follow, angle } = this.director.update(race, dt, this.prefs.calm, (a, car) => !view || view.sees(a, car));
+    if (follow !== this.follow) this.aim(follow);
+    this.angle = angle;
+  }
+
+  // ---- powtórka ----
+  /** Zapis pokazywanego wyniku: z właśnie skończonego wyścigu albo z historii. */
+  private replaySource(): { source: ReplaySource | null; why: string | null } {
+    if (this.screen === 'race') {
+      const { race } = this.session;
+      if (race.phase !== 'finished') return { source: null, why: 'Powtórka będzie gotowa, gdy wszyscy skończą.' };
+      const { people, me } = this;
+      const recording = recordRace(race);
+      return { source: { recording, people, me }, why: refusal(recording) };
+    }
+    const record = this.viewed ?? this.history[0];
+    if (this.net || !record) return { source: null, why: 'Powtórkę otworzysz po wyjściu z pokoju.' };
+    return findReplay(record.id);
+  }
+  /** Powód braku powtórki zależy od wyniku na ekranie, a zapis czyta się z pamięci, więc odpowiedź czeka gotowa. */
+  private replayAsked = { key: '', why: null as string | null };
+  private noReplay(): string | null {
+    const live = this.screen === 'race';
+    if (!live && this.route !== 'wyniki') return null;
+    const { race } = this.session;
+    const key = live ? `${this.raceId} ${this.raceNumber} ${race.phase}` : `${(this.viewed ?? this.history[0])?.id}`;
+    if (live && race.phase !== 'finished') return 'Powtórka będzie gotowa, gdy wszyscy skończą.';
+    if (this.replayAsked.key !== key) this.replayAsked = { key, why: this.replaySource().why };
+    return this.replayAsked.why;
+  }
+  /** Otwiera powtórkę. Wyścig na serwerze i jego wynik zostają nietknięte. */
+  openReplay(): void {
+    if (this.replay || this.podium) return;
+    const { source, why } = this.replaySource();
+    if (!source || why) return;
+    this.replay = new ReplayPlayer(source);
+    this.directing = false;
+    this.angle = 'heli';
+    this.follow = source.me;
+    this.setShot('own');
+    this.view?.showroom.show(false);
+    this.view?.setPeople(source.me, source.people);
+    this.showTrack();
+    this.publish();
+  }
+  closeReplay(): void {
+    if (!this.replay) return;
+    this.replay = null;
+    this.directing = false;
+    this.angle = 'heli';
+    this.follow = this.me;
+    this.view?.playTrail(null);
+    this.setPlayer(this.me, this.names);
+    this.showDrs();
+    this.showTrack();
+    this.snapCamera = true;
+    this.sound.rest(true);
+    this.publish();
+  }
+  toggleReplay(): void {
+    this.replay?.toggle();
+    this.publish();
+  }
+  seekReplay(step: number): void {
+    if (!this.replay?.race) return;
+    this.replay.only = false;
+    this.replay.seek(step);
+    this.publish();
+  }
+  skipReplay(seconds: number): void {
+    if (!this.replay?.race) return;
+    this.replay.skip(seconds);
+    this.publish();
+  }
+  setReplayRate(rate: Rate): void {
+    if (this.replay) this.replay.rate = rate;
+    this.publish();
+  }
+  /** Otwiera ważną chwilę i ustawia kamerę na jej bohaterze, o ile nie prowadzi jej reżyser. */
+  openMoment(moment: Highlight): void {
+    if (!this.replay?.race) return;
+    this.replay.open(moment);
+    if (moment.who && !this.directing) this.aim(moment.who);
+    this.publish();
+  }
+  /** Same ważne chwile po kolei, z reżyserem. */
+  playMoments(on: boolean): void {
+    const { replay } = this;
+    if (!replay?.race) return;
+    replay.only = on;
+    const first = replay.tape.moments[0];
+    if (on && first) {
+      if (!replay.moment) replay.open(replay.tape.moments.find((m) => m.from >= replay.step) ?? first);
+      replay.playing = true;
+      this.setDirector(true);
+    }
+    this.publish();
+  }
+
+  /** Klatka powtórki: własny wyścig i zegar odtwarzacza. Trwająca sesja nie bierze w tym udziału. */
+  private playReplay(player: ReplayPlayer, seconds: number, dt: number): void {
+    if (this.building) return void this.sound.rest(true);
+    if (!player.race) {
+      player.prepare(REPLAY_PIECE);
+      if (player.race) this.view?.playTrail(player.tape.trail, player.tape.last);
+      if (player.race) this.showDrs();
+      return void this.sound.rest(true);
+    }
+    const before = player.step;
+    const events = this.caught ? [] : player.advance(seconds);
+    const race = player.race;
+    // przewinięcie albo następna chwila z listy: reżyser zaczyna od nowa
+    if (player.cut) {
+      this.snapCamera = true;
+      this.director.reset(this.follow);
+      const { moment } = player;
+      if (player.only && moment?.who && player.step !== before) this.aim(moment.who);
+      player.cut = false;
+    }
+    const moving = player.playing && !this.caught;
+    this.letDirect(race, moving ? dt : 0);
+    if (!this.view) return;
+    this.draw(dt);
+    for (const e of events) this.effects(e);
+    // zwolniony i przyspieszony silnik brzmi fałszywie, więc dźwięk jest tylko w zwykłym tempie
+    const quiet = !moving || player.rate !== 1;
+    this.sound.rest(quiet);
+    if (quiet) return;
+    const start = { revs: race.phase === 'countdown' ? Math.max(0, race.lights - 2) / 3 : 0, garage: false };
+    const scene = this.view.heard(player.poses(), player.safety(), this.follow, start);
+    if (scene) this.sound.frame(scene, dt);
   }
   private setShot(shot: Shot): void {
     this.shot = shot;
@@ -1149,19 +1425,20 @@ export class Game {
   }
   toggleShot(): void {
     if (this.shot === 'own') {
+      this.directing = false;
       this.setShot('full');
       this.publish();
       return;
     }
     // z całego toru wraca się zawsze do swojego auta, a po mecie do aut, które jeszcze walczą
-    this.watch(this.watching ? this.follow : this.me);
+    this.watch(this.watching || this.replay ? this.follow : this.me);
   }
   private get inGarage(): boolean {
     return this.screen === 'start' && this.route === 'garaz';
   }
   zoom(factor: number): void {
     if (this.inGarage) this.view?.showroom.zoomBy(factor);
-    else this.view?.cameraRig?.zoomBy(factor);
+    else this.view?.zoomBy(factor);
   }
   toggleHud(): void {
     this.hud = !this.hud;
@@ -1209,7 +1486,7 @@ export class Game {
         bledy: caughtErrors(names),
         ...(racing ? { pogoda: this.mood, krok: race.step, auta, walka, sedziowie } : {}),
       },
-      recording: racing ? record(race) : null,
+      recording: racing ? recordRace(race) : null,
       history: racing ? this.blackBox.of(race) : [],
       names,
       picture: picture(this.building ? null : canvas, names),
@@ -1271,7 +1548,7 @@ export class Game {
           przywroceniaStanu: s.net.restores,
           gracze: s.net.room?.players,
         },
-        zapis: record(race),
+        zapis: recordRace(race),
         decyzjeMojegoKierowcy: this.thoughts,
         obraz: {
           fps: Math.round(s.fps),
@@ -1353,13 +1630,18 @@ export class Game {
 
   /** Znaki DRS przy torze stoją tam, gdzie strefy ma ten wyścig. */
   private showDrs(): void {
-    const { config, drs } = this.session.race;
+    const { config, drs } = this.replay?.race ?? this.session.race;
     this.view?.setDrs(drsIn(config) === 'off' ? [] : drs.zones);
   }
 
   /** Nowy wyścig zaczyna się od kamery przy moim aucie, z panelami i bez starych komunikatów. */
   private resetRaceView(): void {
     this.follow = this.me;
+    this.angle = 'heli';
+    this.directing = false;
+    this.intro = null;
+    this.podiumSeen = false;
+    this.closePodium();
     this.results = this.watching = false;
     this.message = this.card = null;
     this.eventsRead = 0;
@@ -1390,7 +1672,7 @@ export class Game {
     this.measure(ms);
     this.update(ms / 1000);
     // panele odświeżają się 10 razy na sekundę, obraz 3D w każdej klatce, a menu tylko po zmianie
-    const live = this.screen === 'race' || this.net !== null || this.diagnostics;
+    const live = this.screen === 'race' || this.net !== null || this.diagnostics || this.replay !== null;
     if (live && now - this.published > 100) {
       this.published = now;
       this.publish();
@@ -1400,14 +1682,21 @@ export class Game {
   /** Jedna klatka: tyle kroków, ile minęło czasu, i jeden obraz. Test wywołuje to bez pętli przeglądarki. */
   update(seconds: number): void {
     const dt = Math.min(seconds, 0.1);
+    const { replay } = this;
     if (this.screen !== 'race') {
+      if (replay) return this.playReplay(replay, seconds, dt);
       this.sound.rest(true);
       this.signals();
       if (this.inGarage) this.view?.renderStudio(this.me, dt);
       return;
     }
     // solo czeka na tor i na gracza, a w sieci czas wyznacza serwer
-    const waiting = !this.net && (this.paused || this.building !== null);
+    const { intro } = this;
+    const waiting = !this.net && (this.paused || this.building !== null || intro !== null);
+    if (intro && !this.building && !this.paused) {
+      intro.t += dt;
+      if (!introAt(intro.t, intro.live) || (intro.live && this.session.race.phase !== 'countdown')) this.skipIntro();
+    }
     if (!waiting) this.loop.advance(seconds);
     this.blackBox.look(this.session.race);
     this.sectorLog.read(this.session.race.car(this.me), `${this.net?.session?.info.race ?? 'solo'}`);
@@ -1415,6 +1704,9 @@ export class Game {
     if (!waiting) this.radio.update(this.radioNow(), Math.min(seconds, 0.25));
     this.showEnding();
     this.keepResult();
+    if (replay) return this.playReplay(replay, seconds, dt);
+    if (this.podium) return this.showPodium(dt);
+    this.letDirect(this.session.race, waiting ? 0 : dt);
     this.sound.rest(waiting);
     // stary tor nie pasuje do położeń aut z nowego
     if (!this.view || this.building) return;
@@ -1424,18 +1716,34 @@ export class Game {
     if (scene) this.sound.frame(scene, dt);
   }
 
+  private showPodium(dt: number): void {
+    this.podium!.t += dt;
+    this.sound.rest(true);
+    this.view?.renderPodium(dt);
+    if (this.podium!.t > PODIUM_TIME) this.closePodium();
+  }
+
   /** Jeden obraz wyścigu. */
   private draw(dt: number): void {
     const { view } = this;
     if (!view) return;
-    const poses = this.poses();
-    const safetyCar = this.safetyPose();
+    const { replay } = this;
+    if (replay && !replay.race) return;
+    const race = replay?.race ?? this.session.race;
+    const poses = replay ? replay.poses() : this.poses();
+    const safetyCar = replay ? replay.safety() : this.safetyPose();
     // Safety Car zjechał: kamera wraca do auta gracza
     if (this.follow === SAFETY_CAR_ID && (!safetyCar || safetyCar.parked)) this.backToMe();
-    view.setFacts(tracksideFacts(this.session.race, this.people, this.follow, this.screen !== 'race'));
+    view.setFacts(
+      tracksideFacts(race, replay?.source.people ?? this.people, this.follow, !replay && this.screen !== 'race'),
+    );
     view.film = this.pitFilm && !this.prefs.calm;
-    view.staged = this.screen === 'race' && this.session.race.config.scenario === 'crash';
-    view.render(poses, safetyCar, this.follow, dt, this.screen === 'race' ? dt * this.rate : 0, this.snapCamera);
+    view.angle = this.angle;
+    view.intro = this.intro && !replay ? introAt(this.intro.t, this.intro.live) : null;
+    view.staged = !replay && this.screen === 'race' && race.config.scenario === 'crash';
+    // dym, woda i iskry płyną w tempie powtórki i stoją razem z nią
+    const speed = replay ? (replay.playing ? replay.rate : 0) : this.screen === 'race' ? this.rate : 0;
+    view.render(poses, safetyCar, this.follow, dt, dt * speed, this.snapCamera);
     this.snapCamera = false;
   }
 
@@ -1489,7 +1797,9 @@ export class Game {
     if (finished === null || this.results) return;
     if (race.phase === 'finished') {
       const last = Math.max(...race.cars.map((c) => c.finishTime ?? c.out?.at ?? 0));
-      if (race.time > last + 1.5) this.results = true;
+      if (race.time <= last + 1.5) return;
+      this.results = true;
+      if (this.ceremonies && !this.podiumSeen) this.openPodium();
     } else if (!this.watching && race.time > finished + (out ? AFTER_CRASH : AFTER_FINISH)) this.watchRacing();
   }
 
@@ -1497,7 +1807,7 @@ export class Game {
   private watchRacing(): void {
     this.watching = true;
     const racing = this.session.race.order().find((c) => c.finishTime === null && !c.out);
-    if (racing) this.watch(racing.driverId);
+    if (racing && !this.directing) this.watch(racing.driverId);
   }
 
   private poses(): CarPose[] {
@@ -1534,14 +1844,19 @@ export class Game {
       if ((e.driverId === this.me || e.rivalId === this.me || FOR_ALL.has(e.kind)) && race.time - e.time < 1)
         this.radio.event(e, this.radioNow());
       // po powrocie do gry rejestr zaczyna się od początku, a stare zderzenia nie mają już iskrzyć
-      if (e.kind === 'contact' && e.rivalId && race.time - e.time < 0.5) {
-        this.view?.contact(e.driverId, e.rivalId, e.lead);
-        this.sound.hit(e.lead / 3, this.follow === e.driverId || this.follow === e.rivalId);
-      }
-      if (race.time - e.time < 0.5) this.wreckage(e);
+      if (race.time - e.time < 0.5 && !this.replay) this.effects(e);
     }
     if (this.message && race.time - this.message.time > MESSAGE_TIME) this.message = null;
     if (this.card && race.time - this.card.time > CARD_TIME) this.card = null;
+  }
+  /** Iskry, odłamki i odgłos zderzenia, zawsze raz na zdarzenie. */
+  private effects(e: RaceEvent): void {
+    if (e.kind === 'contact' && e.rivalId) {
+      this.view?.contact(e.driverId, e.rivalId, e.lead);
+      if (!this.replay || this.replay.rate === 1)
+        this.sound.hit(e.lead / 3, this.follow === e.driverId || this.follow === e.rivalId);
+    }
+    this.wreckage(e);
   }
   /** Iskry od bariery i odłamki. Obraz tylko powtarza zdarzenia z symulacji. */
   private wreckage({ kind, driverId, lead, reason }: RaceEvent): void {
@@ -1549,7 +1864,12 @@ export class Game {
     if (kind !== 'damage') return;
     const [part = '', , grade] = reason.split('|');
     if (part !== 'arm' && (grade === 'medium' || grade === 'serious'))
-      this.view?.shed(driverId, part, this.people[driverId]!.look.c1, grade === 'serious');
+      this.view?.shed(
+        driverId,
+        part,
+        (this.replay?.source.people ?? this.people)[driverId]!.look.c1,
+        grade === 'serious',
+      );
   }
   private radioNow(): RadioFacts {
     return radioFacts(this.session.race, this.me, this.people, this.tip(), this.hurt());
@@ -1694,6 +2014,15 @@ export class Game {
     return !same(draft.look, saved.look) || cleanName(draft.nick) !== saved.nick;
   }
 
+  private introNow(): Snapshot['intro'] {
+    const now = this.intro && introAt(this.intro.t, this.intro.live);
+    if (!now) return null;
+    const { grid } = this.session.race.config;
+    const order = [...grid].sort((a, b) => a.slot - b.slot);
+    const driver = now.stage === 'grid' ? (order[this.view?.introCar ?? 0]?.driverId ?? null) : null;
+    return { stage: now.stage, driver, live: this.intro!.live };
+  }
+
   private publish(): void {
     const { race } = this.session;
     this.readEvents();
@@ -1793,6 +2122,13 @@ export class Game {
       })),
       follow: this.follow,
       shot: this.shot,
+      angle: this.angle,
+      director: this.directing,
+      intro: this.introNow(),
+      podium: this.podium,
+      canPodium: this.canPodium,
+      replay: this.replay && replayView(this.replay),
+      noReplay: this.noReplay(),
       hud: this.hud,
       results: this.results,
       startTyres: Object.fromEntries(race.config.grid.map((g) => [g.driverId, startTyres(race.config, g)])),
@@ -1831,6 +2167,14 @@ export class Game {
       if (e.code === 'Escape') this.closeReport();
       return;
     }
+    if (this.podium) {
+      if (['Escape', 'Space', 'Enter'].includes(e.code)) this.closePodium();
+      return;
+    }
+    // przed startem dowolny klawisz przechodzi do wyścigu, a w sieci klawisze są już poleceniami
+    if (this.intro && !this.intro.live) return void (e.preventDefault(), this.skipIntro());
+    if (this.replay && this.replayKey(e)) return e.preventDefault();
+    if (this.replay) return;
     const typing = (e.target as Element | null)?.closest?.(TYPING) != null;
     if (e.code === 'Escape' && this.screen === 'race' && !this.results) {
       this.open(this.panel === 'ustawienia' || !this.panel ? 'pauza' : null);
@@ -1851,6 +2195,27 @@ export class Game {
     e.preventDefault();
   };
 
+  /** Klawisze powtórki. Żaden z nich nie wydaje poleceń w wyścigu. */
+  private replayKey(e: KeyboardEvent): boolean {
+    const action = actionOf(this.keys, e.code);
+    if (e.code === 'Escape') this.closeReplay();
+    else if (e.code === 'Space' || e.code === 'KeyK') this.toggleReplay();
+    else if (e.code === 'ArrowLeft') this.skipReplay(-5);
+    else if (e.code === 'ArrowRight') this.skipReplay(5);
+    else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      const at = RATES.indexOf(this.replay!.rate) + (e.code === 'ArrowUp' ? 1 : -1);
+      this.setReplayRate(RATES[Math.max(0, Math.min(RATES.length - 1, at))]!);
+    } else if (action === 'camera') this.nextAngle();
+    else if (action === 'director') this.setDirector(!this.directing);
+    else if (action === 'shot') this.toggleShot();
+    else if (action === 'hud') this.toggleHud();
+    else if (action === 'sound') this.setSound({ on: !this.sound.settings.on });
+    else if (e.key === '+' || e.key === '=') this.zoom(0.85);
+    else if (e.key === '-') this.zoom(1 / 0.85);
+    else return false;
+    return true;
+  }
+
   private act(action: Action): void {
     if (action === 'save' || action === 'normal' || action === 'attack') this.setTempo(action);
     else if (action === 'defend') this.defend();
@@ -1861,6 +2226,8 @@ export class Game {
     else if (action === 'keep') this.toggleKeep();
     else if (action === 'shot') this.toggleShot();
     else if (action === 'hud') this.toggleHud();
+    else if (action === 'camera') this.nextAngle();
+    else if (action === 'director') this.setDirector(!this.directing);
   }
 
   private readonly onWheel = (e: WheelEvent): void => {

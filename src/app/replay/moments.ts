@@ -44,6 +44,8 @@ export const TAIL = 5;
 export const MOST = 16;
 /** Zamiany tej samej pary w takim odstępie (s) to jeden pojedynek. */
 const SAME_DUEL = 12;
+/** Bliżej siebie (s) dwa pojedynki tej samej pary nie trafiają na listę osobno. */
+const SAME = 20;
 /** Walka: od takiego odstępu (s), do takiego i co najmniej tak długo (s). */
 const FIGHT = { from: 0.8, to: 1.2, long: 8 };
 /** Po starcie przez tyle sekund wszyscy jadą w grupie, więc liczy się sam start. */
@@ -180,10 +182,18 @@ export class MomentLog {
     const winner = race.order()[0];
     if (winner?.finishTime != null)
       this.add('finish', LIGHTS_OUT_STEP + s(winner.finishTime), winner.driverId, 20, { lap: winner.lapTimes.length });
-    const all = this.found.filter((m) => !this.covered(m));
-    return [...all]
-      .sort((a, b) => b.rating - a.rating || a.step - b.step)
-      .slice(0, MOST)
+    const all = this.found.filter((m) => !this.covered(m)).sort((a, b) => b.rating - a.rating || a.step - b.step);
+    // ta sama para tuż po sobie to dla widza jedna walka: zostaje jej ciekawsza chwila
+    const pair = (m: Highlight): string => [m.who, m.other].sort().join();
+    const duel = (m: Highlight): boolean => m.kind === 'pass' || m.kind === 'fight';
+    const chosen: Highlight[] = [];
+    for (const m of all) {
+      if (chosen.length === MOST) break;
+      const again =
+        duel(m) && chosen.some((o) => duel(o) && pair(o) === pair(m) && Math.abs(o.step - m.step) < s(SAME));
+      if (!again) chosen.push(m);
+    }
+    return chosen
       .sort((a, b) => a.step - b.step)
       .map((m) => ({ ...m, from: Math.max(0, m.from), to: Math.min(race.step, m.to) }));
   }

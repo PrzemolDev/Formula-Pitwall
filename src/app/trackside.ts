@@ -126,4 +126,4 @@ function notice(race: Race, yellow: readonly number[]): TracksideFacts['incident
 }
 
 /** Po mecie zostało jeszcze zdarzenie bez decyzji sędziów, więc wyniki mogą się zmienić. */
-const pending = ({ officials }: Race): boolean => officials.state.incidents.some((i) => !i.ruling);
+export const pending = ({ officials }: Race): boolean => officials.state.incidents.some((i) => !i.ruling);

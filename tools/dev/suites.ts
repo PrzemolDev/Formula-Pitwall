@@ -324,6 +324,7 @@ const ALONE = new Set(['dzwiek', 'skutki', 'zegar']);
 const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> = [
   [/^(docs|tests|scenariusze|tools\/dev|server|src\/net|paczka-windows)\//, []],
   [/^tools\/(?!test-przegladarki)/, []],
+  [/^src\/(render\/(broadcast|podium|recorded)|app\/(replay|broadcast)|ui\/broadcast)/, ['transmisja', 'ui']],
   [/^src\/audio\//, ['dzwiek', 'radio']],
   [/^src\/(ui\/BugReport|app\/(bug-report|zip))/, ['zgloszenie']],
   [/^src\/look\/|Garage|Sponsors|showroom|studio/, ['menu', 'wyglad', 'model']],

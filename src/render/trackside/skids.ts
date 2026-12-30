@@ -141,6 +141,7 @@ export class Skids {
     this.look.fill(0);
     this.full.fill(0);
     this.last.clear();
+    this.next = 0;
     this.send();
   }
   dispose(): void {
