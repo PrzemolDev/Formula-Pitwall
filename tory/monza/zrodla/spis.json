@@ -1,0 +1,80 @@
+{
+  "budynki.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=buildings/type=building",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 9412,
+    "pobrano": "2026-12-30",
+    "sha256": "940a6f8c74755168b1e6f5229896472561d96595efb8fa0d32f1117ab224bef4"
+  },
+  "drogi.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=transportation/type=segment",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 4471,
+    "pobrano": "2026-12-30",
+    "sha256": "17cd175ca35e3909b88d076bfceac5ea77a57f78c3d40d1014d048036bbdc250"
+  },
+  "satelita-kolory.png": {
+    "zrodlo": "Copernicus Sentinel-2 L2A, 32/T/NR/2026/7/S2A_32TNR_20260731_1_L2A",
+    "licencja": "Zawiera zmodyfikowane dane Copernicus Sentinel 2026",
+    "pobrano": "2026-12-30",
+    "sha256": "9b62de9d54a674453ec1a5fe316b0d17e8b8b7a67859173b16f2cd51b4f84347"
+  },
+  "satelita-podczerwien.png": {
+    "zrodlo": "Copernicus Sentinel-2 L2A, 32/T/NR/2026/7/S2A_32TNR_20260731_1_L2A",
+    "licencja": "Zawiera zmodyfikowane dane Copernicus Sentinel 2026",
+    "pobrano": "2026-12-30",
+    "sha256": "9238830b2e3a7016ef2b68a8dda5a4e609d54dbc0aa219a9332028945b11df20"
+  },
+  "teren.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=land",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 7562,
+    "pobrano": "2026-12-30",
+    "sha256": "44be30569ecfe7ed7800c381a9519232f5ac778ac51b211b2a0f7c9e47166ea5"
+  },
+  "urzadzenia.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=infrastructure",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 5616,
+    "pobrano": "2026-12-30",
+    "sha256": "617092949815a482e762e9b247395ab493f3821cabe2fd22c89af2bea114a7a6"
+  },
+  "uzytkowanie.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=land_use",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 1274,
+    "pobrano": "2026-12-30",
+    "sha256": "db9ca799d8341287a6c8a9dfa2c33e79391be9be02e3e1dce74ec7b4118b2338"
+  },
+  "woda.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=water",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 119,
+    "pobrano": "2026-12-30",
+    "sha256": "893b084669304b03ebe9700a6406593b4b1654def118dfa082330abd9064302b"
+  },
+  "wysokosci-powierzchnia.png": {
+    "zrodlo": [
+      "Copernicus_DSM_COG_10_N45_00_E009_00_DEM"
+    ],
+    "licencja": "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus DS 2014-2018, licencja Copernicus",
+    "rola": "tylko kontrola",
+    "krok_m": 10,
+    "pobrano": "2026-12-30",
+    "sha256": "949126a72be1699eb167f87a7bf26d87dc36c45a78ea6a6d9d559d1681c870f3",
+    "zero_cm": 16203,
+    "wartosc_cm": 1
+  },
+  "wysokosci-teren.png": {
+    "zrodlo": [
+      "eudem/eudem_dem_5deg_n45e005.tif"
+    ],
+    "licencja": "AWS Terrain Tiles; dane: EU-DEM, Unia Europejska, Copernicus",
+    "rola": "budowanie",
+    "krok_m": 10,
+    "pobrano": "2026-12-30",
+    "sha256": "70865a246d78220523814c6c2da08f3d826aff756190aaf27920f86e765dc682",
+    "zero_cm": 16343,
+    "wartosc_cm": 1
+  }
+}

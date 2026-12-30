@@ -1,0 +1,96 @@
+{
+  "id": "monza",
+  "nazwa": "Autodromo Nazionale Monza",
+  "sezon": 2025,
+  "konfiguracja": "układ Grand Prix używany od 2000 r., szykany i strefy DRS według mapy FIA na sezon 2025",
+  "rodzaj": "park",
+  "ziarno": 7,
+  "linia": {
+    "z_gry": true,
+    "gps": "src/sim/monzaGps.ts"
+  },
+  "uklad": {
+    "opis": "x na wschód, z na południe, metry; s to droga od linii startu zgodnie z jazdą, w bok dodatnio w prawo",
+    "srodek": [9.286587806451614, 45.62342066935485],
+    "skala": 1.00179,
+    "dlaczego_skala": "gra rozciąga rzut GPS do oficjalnych 5793 m, więc otoczenie rozciąga się tak samo",
+    "obszar": [-2370, -2340, 2710, 2740]
+  },
+  "zrodla": {
+    "mapa": { "wydanie": "2026-12-16.0" },
+    "wysokosci": { "krok": 10 },
+    "satelita": { "scena": "32/T/NR/2026/7/S2A_32TNR_20260731_1_L2A" }
+  },
+  "wysokosci": {
+    "okno_m": 260,
+    "kwantyl": 22,
+    "wygladzenie_m": 75,
+    "drzewa_m": 50,
+    "zasieg_m": 700
+  },
+  "budynki": { "zapas_m": 2.2, "zasieg_m": 900, "wysokosc_m": 7, "najwiecej": 1600 },
+  "trybuny": {
+    "zapas_m": 4,
+    "najmniej_m2": 90,
+    "najdalej_m": 32,
+    "dach": ["Tribuna Centrale", "Tribuna Laterale Destra", "Tribuna Laterale Sinistra"]
+  },
+  "drzewa": { "ile": 10000, "zasieg_m": 430, "zapas_m": 6 },
+  "tory_betonowe": [
+    {
+      "nazwa": "stary owal, łuk północny",
+      "szerokosc": 11,
+      "pochylenie_m": 5.4,
+      "nad_torem_m": 6.6,
+      "punkty": [
+        [-268, -172],
+        [-235, -196],
+        [-190, -222],
+        [-110, -250],
+        [-55, -262],
+        [0, -265],
+        [60, -256],
+        [110, -238],
+        [165, -198],
+        [207, -160],
+        [245, -105],
+        [268, -50],
+        [282, 10],
+        [290, 90],
+        [284, 200]
+      ]
+    },
+    {
+      "nazwa": "stary owal, prosta wschodnia",
+      "szerokosc": 10,
+      "pochylenie_m": 0,
+      "nad_torem_m": 0,
+      "punkty": [
+        [284, 200],
+        [270, 330],
+        [246, 520],
+        [220, 780],
+        [193, 1000],
+        [168, 1172]
+      ]
+    },
+    {
+      "nazwa": "stary owal, łuk południowy",
+      "szerokosc": 11,
+      "pochylenie_m": 5.4,
+      "nad_torem_m": 0,
+      "punkty": [
+        [168, 1172],
+        [150, 1292],
+        [108, 1374],
+        [30, 1443],
+        [-60, 1483],
+        [-170, 1501],
+        [-270, 1488],
+        [-350, 1448],
+        [-420, 1382],
+        [-452, 1310]
+      ]
+    }
+  ]
+}
