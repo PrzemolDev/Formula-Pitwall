@@ -1554,6 +1554,7 @@ export class Game {
           box: c.pit.box,
           stop: c.pit.stop,
           holdFor: c.pit.holdFor,
+          wing: c.pit.wing,
           old: last?.compound ?? startTyres(race.config, race.config.grid[i]!),
           fresh: c.pit.compound,
         },
@@ -1594,7 +1595,16 @@ export class Game {
       pit: sc.pit && {
         u: mix(p.u ?? sc.pit.u, sc.pit.u),
         w: mix(p.u === null ? sc.pit.w : p.w, sc.pit.w),
-        ...{ slope: sc.pit.slope, phase: sc.pit.phase, box: 0, stop: null, holdFor: null, old: 'M', fresh: null },
+        ...{
+          slope: sc.pit.slope,
+          phase: sc.pit.phase,
+          box: 0,
+          stop: null,
+          holdFor: null,
+          wing: null,
+          old: 'M',
+          fresh: null,
+        },
       },
       sinceLane: null,
       step: race.step - 1 + t,
@@ -1645,9 +1655,9 @@ export class Game {
   private wreckage({ kind, driverId, lead, reason }: RaceEvent): void {
     if (kind === 'wall') this.view?.scrape(driverId, lead);
     if (kind !== 'damage') return;
-    const [part = '', , grade] = reason.split('|');
+    const [part = '', side, grade] = reason.split('|');
     if (part !== 'arm' && (grade === 'medium' || grade === 'serious'))
-      this.view?.shed(driverId, part, this.people[driverId]!.look.c1, grade === 'serious');
+      this.view?.shed(driverId, part, Number(side), this.people[driverId]!.look.c1, grade === 'serious');
   }
   private radioNow(): RadioFacts {
     return radioFacts(this.session.race, this.me, this.people, this.tip(), this.hurt());

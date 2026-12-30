@@ -33,3 +33,21 @@ Odgłosy mechaników rozpisuje z tego planu `src/audio/pit.ts`. Radio mówi o we
 - `crew.ts`: harmonogram mechaników ze skrótu ziarna wyścigu. Animacja (`src/render/pit/moves.ts`) tylko go odczytuje.
 - Nowy tor: `node --experimental-strip-types tools/aleje.ts <folder z JSON torów> monza monaco nowy`, bez zmian w kodzie. Aleja z tunelem w Yas Marina nie była próbowana.
 - `npm run boksy -- monza 0 20 14 4` liczy losowe postoje i wypisuje nałożenia aut. Szóste pole to tempo stawki, np. `0.45` jak za samochodem bezpieczeństwa.
+
+## Obraz postoju
+
+Wszystko w `src/render/pit` tylko czyta plan postoju z symulacji. Nic nie wydłuża postoju i nie pamięta poprzednich klatek, więc po powrocie do gry i przy innej liczbie klatek ekipa stoi tak samo.
+
+| Plik         | Co robi                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `plan.ts`    | wybiera auto obsługiwane przy stanowisku. Ekipa wychodzi dopiero do auta w alei, więc nie zdradza rozkazów rywala |
+| `moves.ts`   | miejsce, postawa i dłonie każdego mechanika, koła, podnośniki i nosy w rękach                                     |
+| `nose.ts`    | chwile, w których stary przód odchodzi od auta i nowy trafia na miejsce. Czyta je też dźwięk                      |
+| `crew.ts`    | rysuje ludzi, narzędzia, węże i koła jednym zestawem brył na wszystkie ekipy                                      |
+| `garages.ts` | wnętrza garaży, sprzęt i tablice. Odległość bramy mierzy na gotowym otoczeniu, więc nowy tor nie wymaga ustawień  |
+| `board.ts`   | napisy na tablicy: tylko to, co widać przy aucie albo podaje dyrekcja                                             |
+| `film.ts`    | ujęcia: dojazd, praca, poprawiane koło, wymiana przodu, czekanie na ruch, wyjazd                                  |
+
+Każde koło i każdy przód jest zawsze w jednym miejscu: na aucie, w rękach albo w garażu. Pilnuje tego `tests/boksy-obraz.test.ts`.
+
+Klatki z dowolnego postoju robi `node --experimental-strip-types tools/obraz/postoj.ts dist-plik/index.html tools/obraz/plan-postoj.json <folder>`. Ten sam plan uruchomiony na dwóch wersjach gry daje porównanie przed i po.
