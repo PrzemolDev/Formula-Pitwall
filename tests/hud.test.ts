@@ -13,7 +13,7 @@ import { raceConfig } from '../src/sim/setup.ts';
 import type { RaceConfig } from '../src/sim/types.ts';
 import { PitBox } from '../src/ui/hud/Dock.tsx';
 import { fitsFull, layoutOf } from '../src/ui/hud/layout.ts';
-import { pitTile, SHORTEST, shortReason } from '../src/ui/hud/model.ts';
+import { keyCap, passing, pitTile, SHORTEST, shortReason } from '../src/ui/hud/model.ts';
 
 const ME = 'prz';
 const race = (more: Partial<RaceConfig> = {}): Race => new Race({ ...raceConfig(3), drs: 'on', ...more });
@@ -73,8 +73,28 @@ describe('polecenia', () => {
       const move = moveVerdict({ ...calm, ...change });
       if (!move.allowed) reasons.push(move.reason);
     }
+    // odmowa obrony podczas neutralizacji i powód, którego jeszcze nikt nie skrócił
+    reasons.push('podczas neutralizacji nikt nie wyprzedza', 'zupełnie nowy, długi powód odmowy');
     expect(reasons.every(Boolean)).toBe(true);
     for (const r of reasons) expect(shortReason(r).length, `${r}: ${shortReason(r)}`).toBeLessThanOrEqual(SHORTEST);
+  });
+
+  it('każdy klawisz, który można przypisać, mieści się na przycisku', () => {
+    expect(['Space', 'Enter', 'Numpad4', 'KeyB', 'Digit1'].map(keyCap)).toEqual(['␣', '↵', 'N4', 'B', '1']);
+  });
+
+  it('odpowiedź na „czy wolno wyprzedzać” zapowiada flagę przed autem i zna przejazd przez metę', () => {
+    const at = (distance: number, more: object): Snapshot =>
+      ({
+        ...{ me: ME, phase: 'racing', control: null, yellow: [], yellowHere: false },
+        rows: [{ id: ME, distance, finishTime: null, out: null, inPit: null }],
+        ...more,
+      }) as unknown as Snapshot;
+    const yellow = [[0, 1800]] as const;
+    expect(passing(at(5000, {}), 5793)).toEqual({ quiet: false, ban: null, flagAhead: false });
+    expect(passing(at(5300, { yellow }), 5793).flagAhead).toBe(true);
+    expect(passing(at(2500, { yellow }), 5793).flagAhead).toBe(false);
+    expect(passing(at(100, { yellow, yellowHere: true }), 5793).ban).toMatch(/żółta flaga/);
   });
 
   it('nowy klawisz nie odbiera klawisza ustawionego przez gracza', () => {

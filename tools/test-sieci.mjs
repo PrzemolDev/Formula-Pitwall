@@ -2,8 +2,9 @@
  * Gra przez sieć w prawdziwych przeglądarkach: zbudowany serwer jako osobny proces, każdy gracz we własnej przeglądarce,
  * a między nimi pośrednik TCP, który opóźnia albo przerywa połączenie. To nadal jeden komputer, a nie prawdziwy WireGuard.
  *
- *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [krotki|caly|monako]
+ *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|krotki|caly|monako]
  *
+ * hud: gospodarz i gość z dużym HUD-em, opóźnieniem 400 ms, odświeżeniem i przerwą (około minuty).
  * krotki: pokój, sterowanie, obca strona, odświeżenie, przerwa 10 s i rewanż (około 1,5 minuty).
  * caly: cztery osoby jadą 3 okrążenia w czasie rzeczywistym, potem porównanie wyników i rewanż (około 5 minut).
  * monako: to samo w Monako, które wybiera gospodarz (około 4,5 minuty).
@@ -21,6 +22,7 @@ import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { layoutFaults } from './uklad-hud.mjs';
 
 const load = () => {
   for (const base of [import.meta.url, '/opt/node22/lib/node_modules/'])
@@ -206,6 +208,123 @@ async function setup(port, delays, extra = '') {
 }
 
 const suites = {
+  /** Duży HUD u gospodarza i gościa z opóźnieniem 400 ms: polecenia są najpierw wysłane, a przyjęte dopiero po odpowiedzi. */
+  async hud() {
+    const w = await setup(6900, [400]);
+    const [host, guest] = [await w.open(0), await w.open(1)];
+    await guest.page.click('.go');
+    await until('zgoda na start', async () => !(await host.page.isDisabled('.go')));
+    await host.page.click('.go');
+    for (const p of [host, guest]) await until('wyścig', async () => (await p.snapshot()).screen === 'race');
+    const text = async (p, css) => (await p.page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
+    /** Napisy kafelka po kolei, zebrane w stronie, bo stan „wysłano” trwa krócej niż rozmowa z przeglądarką. */
+    const record = (p, css) =>
+      p.page.evaluate((css) => {
+        window.said = [];
+        clearInterval(window.saying);
+        window.saying = setInterval(() => {
+          const now = document.querySelector(css)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
+          if (now && window.said.at(-1) !== now) window.said.push(now);
+        }, 20);
+      }, css);
+    const said = (p) => p.page.evaluate(() => window.said);
+    const box = (p, id) => p.page.evaluate((id) => window.pitwall.session.race.car(id).box, id);
+    await wait(6500);
+
+    await record(guest, '#c-attack');
+    await guest.page.click('#c-attack');
+    await wait(1200);
+    const tempo = await said(guest);
+    check(
+      'tempo gościa: najpierw „wysłano”, potem działa u obu',
+      tempo.some((t) => /wysłano/.test(t)) &&
+        (await guest.page.getAttribute('#c-attack', 'aria-pressed')) === 'true' &&
+        (await host.car('lem')).tempo === 'attack',
+      tempo.join(' | '),
+    );
+
+    // szybkie podwójne kliknięcie zamawia jeden zjazd i nie trafia w „Zmień” ani „Odwołaj”
+    await record(guest, '#pit');
+    await guest.page.dblclick('#c-box');
+    await until('zjazd u gościa', async () => /Zjazd/.test(await text(guest, '#pit')));
+    await wait(1500);
+    const pit = await said(guest);
+    const [mine, theirs] = [await box(guest, 'lem'), await box(host, 'lem')];
+    check(
+      'podwójne kliknięcie „Boksy”: wysłano, potwierdzony, ten sam zjazd u obu',
+      pit.some((t) => /wysłano/.test(t)) &&
+        /potwierdzony/.test(await text(guest, '#pit')) &&
+        !!mine &&
+        JSON.stringify(mine) === JSON.stringify(theirs) &&
+        !(await guest.page.$('#strategy')),
+      `${pit.join(' | ')} ${JSON.stringify([mine, theirs])}`,
+    );
+    check(
+      'zjazd gościa nie jest zjazdem gospodarza',
+      (await box(host, 'prz')) === null && /Boksy/.test(await text(host, '#pit')),
+    );
+
+    const faults = [];
+    for (const [who, p] of [
+      ['gospodarz', host],
+      ['gość', guest],
+    ])
+      for (const key of ['', 'z', 'z']) {
+        if (key) await p.page.keyboard.press(key);
+        await wait(700);
+        const found = await p.page.evaluate(layoutFaults);
+        if (found.length) faults.push(`${who}: ${found.join('; ')}`);
+      }
+    check('układ u obu osób i w obu trybach bez nachodzenia', !faults.length, faults.join(' || '));
+
+    // odświeżenie strony: tryb, plan i pytanie o zmianę zostają
+    await guest.page.keyboard.press('z');
+    await guest.page.reload();
+    await until('powrót', async () => (await guest.snapshot().catch(() => ({}))).screen === 'race', 30000);
+    await wait(1200);
+    check(
+      'po odświeżeniu zostaje tryb zaawansowany i potwierdzony zjazd',
+      !!(await guest.page.$('.vc.adv')) &&
+        /Zjazd, okr\. \d+ potwierdzony Zmień Odwołaj/.test(await text(guest, '#pit')),
+      await text(guest, '#pit'),
+    );
+    await guest.page.click('#pit .change >> nth=1');
+    await until(
+      'odwołanie u obu',
+      async () => !(await box(host, 'lem')) && /^\S+ Boksy/.test(await text(guest, '#pit')),
+    );
+    check('odwołanie dochodzi do gospodarza', true);
+
+    // przerwa: polecenie wydane bez łącza nie może udawać przyjętego
+    w.proxies[0].freeze(true);
+    await wait(6500);
+    check('bez łącza widać komunikat', /Brak połączenia/.test(await text(guest, '#lost')), await text(guest, '#lost'));
+    check(
+      'gospodarz widzi, kto jest rozłączony',
+      /rozłączony/.test(await text(host, '#tower')),
+      await text(host, '#tower'),
+    );
+    await record(guest, '#c-save');
+    await guest.page.click('#c-save');
+    await wait(800);
+    const dead = await said(guest);
+    check('polecenie bez łącza nie jest „przyjęte”', !dead.some((t) => /przyjęte/.test(t)), dead.join(' | '));
+    w.proxies[0].freeze(false);
+    await until('powrót łącza', async () => (await guest.snapshot()).net.status === 'online', 20000);
+    await wait(1200);
+    await guest.page.click('#c-normal');
+    await wait(1200);
+    check('po powrocie polecenia działają', (await host.car('lem')).tempo === 'normal');
+    check(
+      'bez błędów stron',
+      !host.errors.length && !guest.errors.length,
+      [...host.errors, ...guest.errors].join(' | '),
+    );
+    await host.shot('hud-gospodarz');
+    await guest.shot('hud-gosc');
+    await w.stop();
+  },
+
   async krotki() {
     const w = await setup(6100, [50]);
     const host = await w.open(0);

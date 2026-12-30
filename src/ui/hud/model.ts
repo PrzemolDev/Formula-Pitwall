@@ -19,7 +19,12 @@ import { driver } from '../../sim/setup.ts';
 import { clock, FEEL_NAME, gapText, kmh } from '../format.ts';
 import type { IconName, Livery } from './icons.tsx';
 
-const keyName = (code: string): string => nameOfKey(code) ?? '';
+/** Klawisz na przycisku ma miejsce na dwa znaki, więc długie nazwy zastępuje znak z klawiatury. */
+const CAPS: Readonly<Record<string, string>> = { Spacja: '␣', Enter: '↵' };
+export const keyCap = (code: string): string => {
+  const name = nameOfKey(code) ?? '';
+  return CAPS[name] ?? name.replace('Num ', 'N');
+};
 export const pl = (v: number, digits = 1): string => v.toFixed(digits).replace('.', ',');
 /** Ten kierowca już nie jedzie: minął metę albo rozbił auto. */
 export const done = (r: CarRow): boolean => r.finishTime !== null || r.out !== null;
@@ -317,22 +322,31 @@ export function doing(s: Snapshot): Doing {
   return is('normal', `jedzie za ${text}`);
 }
 
-/** Zakaz wyprzedzania jednym zdaniem, null, gdy wolno, a quiet, gdy pytanie nie ma sensu: na polu, w alei i po mecie. */
-export function passing(s: Snapshot): { readonly quiet: boolean; readonly ban: string | null } {
+export interface Passing {
+  readonly quiet: boolean;
+  readonly ban: string | null;
+  /** Jeszcze wolno, ale tuż przed autem zaczyna się odcinek z żółtą flagą. */
+  readonly flagAhead: boolean;
+}
+/** Z tylu metrów widać zapowiedź żółtej flagi, czyli około 10 s jazdy. */
+const FLAG_AHEAD = 700;
+/** length: długość toru. Zakaz wyprzedzania jednym zdaniem, null, gdy wolno, a quiet, gdy pytanie nie ma sensu: na polu, w alei i po mecie. */
+export function passing(s: Snapshot, length: number): Passing {
   const me = mine(s);
   const quiet = s.phase === 'countdown' || done(me) || me.inPit !== null;
-  if (s.control?.atLine) return { quiet, ban: 'Wyprzedzaj dopiero za linią mety' };
+  const calm = { quiet, flagAhead: false };
+  if (s.control?.atLine) return { ...calm, ban: 'Wyprzedzaj dopiero za linią mety' };
   const stop = neutral(s);
-  if (stop) return { quiet, ban: `Zakaz wyprzedzania: ${stop === 'vsc' ? 'VSC' : 'Safety Car'}` };
-  return { quiet, ban: s.yellowHere ? 'Zakaz wyprzedzania: żółta flaga' : null };
+  if (stop) return { ...calm, ban: `Zakaz wyprzedzania: ${stop === 'vsc' ? 'VSC' : 'Safety Car'}` };
+  if (s.yellowHere) return { ...calm, ban: 'Zakaz wyprzedzania: żółta flaga' };
+  const flagAhead = s.yellow.some(([from]) => (((from - me.distance) % length) + length) % length < FLAG_AHEAD);
+  return { quiet, ban: null, flagAhead };
 }
 
-export interface NowModel extends Doing {
-  readonly ban: string | null;
-  readonly quiet: boolean;
+export interface NowModel extends Doing, Passing {
   readonly rate: { readonly value: number; readonly good: boolean } | null;
 }
-export function nowOf(s: Snapshot): NowModel {
+export function nowOf(s: Snapshot, length: number): NowModel {
   const { icon, text } = doing(s);
   const front = s.rows[mine(s).position - 2];
   const { ahead } = s.trends;
@@ -340,7 +354,7 @@ export function nowOf(s: Snapshot): NowModel {
   const rate = told && ahead?.rivalId === front.id ? ahead.rate : null;
   return {
     ...{ icon, text },
-    ...passing(s),
+    ...passing(s, length),
     rate: rate === null || Math.abs(rate) < STEADY ? null : { value: rate, good: rate < 0 },
   };
 }
@@ -440,7 +454,7 @@ export function commandsOf(s: Snapshot): CommandsModel {
   return {
     over,
     tempos: TEMPOS.map((tempo) => ({
-      ...{ tempo, key: keyName(s.keys[tempo]), on: me.tempo === tempo },
+      ...{ tempo, key: keyCap(s.keys[tempo]), on: me.tempo === tempo },
       mark: markOf(s, tempo),
       risky: tempo === 'attack' && me.limits >= FIA.limitWarnings,
       range:
@@ -453,7 +467,7 @@ export function commandsOf(s: Snapshot): CommandsModel {
           : null,
     })),
     defend: {
-      key: keyName(s.keys.defend),
+      key: keyCap(s.keys.defend),
       active: left !== null || waiting,
       blocked: !!blocked && left === null && !waiting,
       mark: orderMark(s, 'defend', !!blocked),
@@ -461,7 +475,7 @@ export function commandsOf(s: Snapshot): CommandsModel {
       part: left === null ? 0 : Math.min(1, Math.ceil(left) / DEFENCE),
     },
     boost: {
-      key: keyName(s.keys.boost),
+      key: keyCap(s.keys.boost),
       active: energy.active,
       blocked: !!energy.blocked && !energy.active,
       mark: orderMark(s, 'boost', !!energy.blocked),
@@ -469,7 +483,7 @@ export function commandsOf(s: Snapshot): CommandsModel {
       store: Math.round(energy.store * 40) / 40,
     },
     drs: {
-      key: keyName(s.keys.drs),
+      key: keyCap(s.keys.drs),
       active: s.drs.open,
       blocked: !s.drs.open && s.drs.status !== 'ready',
       mark: orderMark(s, 'drs', s.drs.status !== 'ready'),
@@ -489,6 +503,7 @@ const SHORT: Readonly<Record<string, string>> = {
   'pęknięta opona': 'bez opony',
   'ratuję auto': 'poślizg',
   neutralizacja: 'SC / VSC',
+  'podczas neutralizacji nikt nie wyprzedza': 'SC / VSC',
   'najpierw zakręt': 'w zakręcie',
   'zaraz hamowanie': 'hamuje',
   'za mało energii': 'ładuje się',
@@ -505,7 +520,8 @@ const SHORT: Readonly<Record<string, string>> = {
 };
 /** Tyle znaków mieści się pod nazwą polecenia na najwęższym ekranie. */
 export const SHORTEST = 11;
-export const shortReason = (text: string): string => SHORT[text] ?? text;
+/** Powód, którego nie ma na liście, nie może wyjść poza przycisk: cały stoi wtedy w podpowiedzi. */
+export const shortReason = (text: string): string => SHORT[text] ?? (text.length > SHORTEST + 3 ? 'niedostępne' : text);
 
 // ---- boksy ----
 /** Kara odbywana w alei: przejazd bez zatrzymania albo zatrzymanie bez obsługi. */
@@ -536,7 +552,7 @@ export function pitTile(s: Snapshot): PitTile {
   const pass = f?.pass ?? null;
   return {
     state: why ? 'off' : order ? (pit!.committed ? 'locked' : 'set') : pit!.askLap !== null ? 'ask' : 'call',
-    key: keyName(s.keys.box),
+    key: keyCap(s.keys.box),
     tyre: order?.compound ?? pit?.suggestion ?? 'M',
     pass,
     lap: order?.lap ?? pit?.askLap ?? f?.lap ?? 0,
@@ -644,7 +660,7 @@ export function pitNotes(s: Snapshot): ReadonlyArray<Note & { readonly live?: tr
   if (owed)
     bad(
       f.pass
-        ? `Zjedź po karę (${PASS[owed.kind]}) do końca okr. ${owed.until}, inaczej +${owed.missed} s na mecie`
+        ? `Zjedź po karę (${PASS[owed.kind]}, bez zmiany opon) do końca okr. ${owed.until}, inaczej +${owed.missed} s`
         : `Kara (${PASS[owed.kind]}) nadal czeka, do końca okr. ${owed.until}`,
     );
   if (pit.askLap !== null)

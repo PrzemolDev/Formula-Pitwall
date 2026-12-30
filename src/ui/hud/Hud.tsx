@@ -72,7 +72,7 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
   }, [possible]);
   const toggle = (): void => setOpen((was) => !was && possible);
 
-  const racing = passing(s);
+  const racing = passing(s, game.track.length);
   const duel = useDuel(duelOf(s), racing.quiet || racing.ban !== null || watching);
   const news = s.message && s.phase !== 'countdown' ? s.message : null;
   const radio = (
@@ -147,7 +147,11 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
             {note && <PitNote m={{ text: note.text, tone: note.tone }} />}
           </div>
           <div id="dock">
-            {watching ? <Watching game={game} s={s} /> : <Now m={nowOf(s)} news={news && { ...news, time: 0 }} />}
+            {watching ? (
+              <Watching game={game} s={s} />
+            ) : (
+              <Now m={nowOf(s, game.track.length)} news={news && { ...news, time: 0 }} />
+            )}
             <div className="barc">
               <Commands game={game} m={commandsOf(s)} />
               <section id="pit" data-edge="bottom" aria-label="Boksy">

@@ -45,7 +45,7 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
   const late = end < cut;
   /** Podpis obok miejsca na osi: przy prawym brzegu staje po lewej stronie, bo dalej by się nie zmieścił. */
   const at = (laps: number) =>
-    laps / n > 0.7 ? { className: 'in', style: { right: X(n - laps) } } : { style: { left: X(laps) } };
+    laps / n > 0.55 ? { className: 'in', style: { right: X(n - laps) } } : { style: { left: X(laps) } };
   /** Na krótkim pasku za zjazdem nie ma miejsca na napis. */
   const tight = rest / n < 0.24;
   const step = Math.ceil(n / NUMBERS);

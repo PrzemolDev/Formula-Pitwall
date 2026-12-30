@@ -44,6 +44,8 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
     ? await chromium.launchPersistentContext(folder, { args, ...window_ })
     : await chromium.launch({ args });
   const page = folder ? (browser.pages()[0] ?? (await browser.newPage())) : await browser.newPage(window_);
+  // bez karty graficznej budowanie sceny po kliknięciu startu potrafi zająć stronie ponad 30 s
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -189,7 +191,9 @@ const inspect = async (page) => {
       .filter(
         (e) =>
           e.clientWidth > 0 &&
+          // skośne tło kafelka wystaje poza jego prostokąt; same napisy mierzy layoutFaults
           !e.classList.contains('cb') &&
+          !e.querySelector(':scope > .cb') &&
           getComputedStyle(e).display !== 'inline' &&
           e.scrollWidth > e.clientWidth + 1,
       )
@@ -1422,7 +1426,8 @@ const suites = {
         const signs = () =>
           page.evaluate(() => {
             const { drs, group } = window.pitwall.view.trackside;
-            return { drs: drs.children.length, all: group.children.length };
+            const marks = Object.values(drs).reduce((sum, part) => sum + part.children.length, 0);
+            return { drs: marks, all: group.children.length };
           });
         const without = await signs();
         check(
@@ -2936,7 +2941,14 @@ const suites = {
         await g.driveTo(L + 40);
         const after = await place();
         const jump = Math.hypot(after[0] - before[0], after[1] - before[1]);
-        check(`${name}: przejazd przez metę jest płynny`, jump > 2 && jump < 25, `${jump.toFixed(1)} px na 80 m`);
+        // mapa rośnie z oknem, więc próg wynika z jej skali: tyle powinno mieć 80 m drogi na mapie
+        const scale = await page.$eval('#mini :is(.trackmap, .tmap) .edge', (e) => e.getTotalLength());
+        const expected = (80 * scale) / L;
+        check(
+          `${name}: przejazd przez metę jest płynny`,
+          jump > 0.6 * expected && jump < 1.1 * expected,
+          `${jump.toFixed(1)} px na 80 m, z długości toru wychodzi ${expected.toFixed(1)}`,
+        );
         await look('monako', true);
 
         // ---- wyścig bez DRS
@@ -3007,7 +3019,7 @@ const suites = {
         );
         check(
           `${name}: tabela i tabliczka mówią o końcu jazdy`,
-          /odpada/.test(await text('#tower')) && /Rozbite/.test(await text('#board')),
+          /odpada/.test(await text('#tower')) && /Rozbite/i.test(await text('#board')),
         );
         check(
           `${name}: polecenia są wyłączone`,

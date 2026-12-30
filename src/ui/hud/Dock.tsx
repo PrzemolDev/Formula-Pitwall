@@ -59,8 +59,8 @@ export const Now = quiet(function Now({ m, news }: { m: NowModel; news: Message 
       )}
       {!m.quiet && (
         <p className={m.ban ? 'pass no' : 'pass yea'} role="status">
-          <Icon n={m.ban ? 'lock' : 'check'} s={17} />
-          {m.ban ?? 'Wyprzedzanie dozwolone'}
+          <Icon n={m.ban ? 'lock' : m.flagAhead ? 'flag' : 'check'} s={17} />
+          {m.ban ?? (m.flagAhead ? 'Dozwolone, zaraz żółta flaga' : 'Wyprzedzanie dozwolone')}
         </p>
       )}
     </div>
@@ -277,7 +277,7 @@ function Drs({ game, m, over }: { game: Game; m: DrsModel; over: string | null }
         <span className="nm">
           <b>DRS</b>
         </span>
-        <small>{shortReason(m.text)}</small>
+        <small>{over ? 'koniec' : shortReason(m.text)}</small>
       </span>
     </div>
   );
