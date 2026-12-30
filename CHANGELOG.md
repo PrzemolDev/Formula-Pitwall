@@ -69,6 +69,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - W Monako tablice i panele przy samych domach nie wchodzą już w ściany, między innymi przed Sainte-Dévote i Mirabeau, a budki sędziów stoją w lukach między budynkami.
 - Historia radia przewija się kółkiem myszy w swoim panelu i nie zasłania „Boksów” ani „Strategii”, także w niskim oknie.
 
+### Naprawione
+
+- Nocą na linii startu Monzy światło reflektorów nie urywa się już równą krawędzią w poprzek toru i trawy. Maszty stoją teraz co równą część okrążenia na każdym torze.
+- Maszt oświetlenia, który z kamery wypada przy tabliczce, nie ma już dziury w środku.
+
 ## 0.4.8, 29 grudnia 2026
 
 ### Dodane
