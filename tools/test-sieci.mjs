@@ -193,8 +193,8 @@ async function setup(port, delays, extra = '') {
         }, id),
       snapshot: () =>
         g(() => {
-          const { me, follow, screen, net, step, results } = window.pitwall.getSnapshot();
-          return { me, follow, screen, net, step, results };
+          const { me, follow, screen, net, step, results, building } = window.pitwall.getSnapshot();
+          return { me, follow, screen, net, step, results, building };
         }),
       table: () => g(() => document.querySelector('#results tbody')?.innerText.replace(/\s+/g, ' ') ?? ''),
     };
@@ -472,7 +472,11 @@ const suites = {
     await guest.page.reload();
     await until(
       'powrót po odświeżeniu',
-      async () => (await guest.snapshot().catch(() => ({}))).screen === 'race',
+      // dopóki tor się buduje, strona gościa stoi i pokazuje chwilę sprzed budowania
+      async () => {
+        const { screen, building } = await guest.snapshot().catch(() => ({}));
+        return screen === 'race' && building === null;
+      },
       30000,
     );
     await wait(1000);
