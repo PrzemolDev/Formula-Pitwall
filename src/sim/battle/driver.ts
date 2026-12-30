@@ -1265,7 +1265,7 @@ export class BattleDriver {
   }
 
   private considerAttack(me: Seen, others: readonly Neighbour[], front: Neighbour, z: ZoneAhead, pace: Pace): void {
-    if (this.sweeping(me)) return;
+    if (this.sweeping(me) || !this.able('attack')) return;
     // auta z przodu nagle hamują: to nie jest okazja, dopóki nie ma wolnej strony
     const enough = brakeLimit(me.speed) * this.grip * HAZARD.escapeFrom;
     if (this.escaping || this.dangers.some((d) => d.need > enough)) return;

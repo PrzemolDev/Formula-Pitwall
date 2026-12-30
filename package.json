@@ -56,6 +56,7 @@
     "drs": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/drs.ts",
     "linie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/linie.ts",
     "energia": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/energia.ts",
+    "poczatek": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/poczatek.ts",
     "podciecie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/podciecie.ts",
     "cien": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/cien.ts",
     "tunel": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/tunel.ts",
