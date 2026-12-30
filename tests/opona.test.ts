@@ -6,6 +6,7 @@ import { BURST, CAR } from '../src/sim/params.ts';
 import { Race } from '../src/sim/race.ts';
 import { stateHash } from '../src/sim/replay.ts';
 import { raceConfig } from '../src/sim/setup.ts';
+import { getTrack } from '../src/sim/track.ts';
 import type { GridEntry } from '../src/sim/types.ts';
 import { randomRace } from '../tools/losowy-wyscig.ts';
 import { exits, slowCar } from '../tools/wyjazd.ts';
@@ -209,6 +210,8 @@ describe('zjazd wymuszają tylko opony', () => {
     '%s: rada przy 20, ostrzeżenie przy 10, luz przy 5 procentach i pęknięcie przy zerze',
     (track) => {
       const race = solo(2, 10, track);
+      // w Monako na 10 okrążeń komplet sięga mety, więc wszystkie tory mają tu opony najkrótszego wyścigu
+      (race as { track: unknown }).track = getTrack(track);
       const car = race.car('prz');
       until(race, () => car.burst !== null || car.out !== null);
       expect(low(race)).toEqual([

@@ -3,6 +3,7 @@ import type { PitFacts, RadioFacts } from '../audio/radio.ts';
 import { lapsAt } from '../sim/forecast.ts';
 import { DT, TYRES } from '../sim/params.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../sim/race.ts';
+import { planNow } from './pit-view.ts';
 import type { CarState } from '../sim/types.ts';
 import type { DamageView } from './damage-view.ts';
 import type { People } from './people.ts';
@@ -62,6 +63,7 @@ export function radioFacts(
     inPit: car.pit !== null,
     box: car.box,
     pit: pitFacts(race, car),
+    stopsLeft: stopsLeft(race, car),
     aheadPitted: (race.step - (order[place - 1]?.pits.at(-1)?.left ?? -Infinity)) * DT < JUST_LEFT,
     mustGiveBack: duty.some((d) => !d.keep),
     pending: race.officials.state.incidents.some(
@@ -80,6 +82,14 @@ function cheapStop({ control, pits, track, config, time }: Race, car: CarState):
   if (!control.cheapStop(pits.entryOn(car.lap) - car.distance, time)) return false;
   return lapsAt(track, car, car.tempo) < config.laps - car.distance / track.length;
 }
+
+/** Ile zjazdów ma jeszcze plan zaraz po powrocie z alei. Później plan pokazuje już tylko ekran strategii. */
+function stopsLeft(race: Race, car: CarState): number | null {
+  const last = car.pits.at(-1);
+  if (!last?.compound || car.pit || car.finishTime !== null || (race.step - last.left) * DT > PLAN_TOLD) return null;
+  return planNow(race, car)?.stops.length ?? null;
+}
+const PLAN_TOLD = 40;
 
 function pitFacts({ step }: Race, { pit }: CarState): PitFacts | null {
   if (!pit) return null;

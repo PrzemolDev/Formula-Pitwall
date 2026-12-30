@@ -32,21 +32,32 @@ function life(race: Race): number {
 }
 
 describe('zużycie', () => {
-  it.each(TRACKS)(
-    '%s: na 10 okrążeń nikt nie dojedzie na jednym komplecie, a im szybsze tempo, tym wcześniej',
-    (track) => {
-      const [save, normal, attack] = TEMPOS.map((tempo) => life(solo(track, 10, tempo))) as [number, number, number];
-      console.log(track, 'pośrednie do zera:', [save, normal, attack].map((v) => v.toFixed(2)).join(' / '));
-      expect(attack).toBeLessThan(normal - 0.8);
-      expect(normal).toBeLessThan(save - 0.8);
-      expect(save).toBeLessThan(9.5);
-      // zjazd przy „Normalnie” wypada po 5. albo 6. okrążeniu
-      expect(normal).toBeGreaterThan(6);
-      expect(normal).toBeLessThan(7.2);
-      // także na twardych i przy oszczędzaniu komplet kończy się przed metą
-      expect(life(solo(track, 10, 'save', 'H'))).toBeLessThan(9.9);
-    },
-  );
+  it.each(TRACKS)('%s: im szybsze tempo, tym wcześniej kończą się opony, a trwałość rośnie z dystansem', (track) => {
+    const race = solo(track, 10, 'normal');
+    const { stretch } = race.track;
+    const normal = life(race) / stretch;
+    // na wolnym torze i twardych oponach spokojna jazda dojeżdża do mety, więc te próby mierzą krótszy wyścig
+    const [save, attack] = (['save', 'attack'] as const).map((tempo) => {
+      const short = solo(track, 12, tempo);
+      (short as { track: unknown }).track = getTrack(track);
+      return life(short);
+    }) as [number, number];
+    console.log(track, 'pośrednie do zera:', [save, normal, attack].map((v) => v.toFixed(2)).join(' / '));
+    expect(attack).toBeLessThan(normal - 0.8);
+    expect(normal).toBeLessThan(save - 0.8);
+    expect(save).toBeLessThan(9.5);
+    expect(normal).toBeGreaterThan(6);
+    expect(normal).toBeLessThan(7.2);
+  });
+
+  it('na 10 okrążeń jest prawdziwy wybór: twarde i Oszczędzaj bez postoju albo postój i Normalnie', () => {
+    // komplet z większym zapasem kończył się tu przed metą w każdym tempie, więc postój był przymusem
+    const calm = solo('monza', 10, 'save', 'H');
+    life(calm);
+    expect(calm.phase).toBe('finished');
+    expect(calm.cars[0]!.tyres.wear).toBeGreaterThan(0);
+    expect(life(solo('monza', 10, 'attack', 'H'))).toBeLessThan(8.5);
+  });
 
   it.each(TRACKS)('%s: 5 okrążeń da się przejechać atakiem na pośrednich bez zjazdu', (track) => {
     const race = solo(track, 5, 'attack');
@@ -244,6 +255,8 @@ describe('prognoza', () => {
     for (const compound of DRY_COMPOUNDS)
       for (const tempo of TEMPOS) {
         const race = solo(track, 14, tempo, compound);
+        // opony zwykłej trwałości: w wyścigu na 14 okrążeń spokojna jazda na twardych nie kończy się przed metą
+        (race as { track: unknown }).track = getTrack(track);
         const said: Array<readonly [number, number]> = [];
         while (race.cars[0]!.tyres.wear > 0 && race.phase !== 'finished') {
           if (race.step % 2400 === 0 && race.cars[0]!.speed > 20)
@@ -271,7 +284,7 @@ describe('prognoza', () => {
     const told: string[] = [];
     let view = tyreView(race, 'prz', null);
     let words = 0;
-    while (laps(race) < 7.5) {
+    while (laps(race) < 7.5 * race.track.stretch && told.at(-1) !== 'gone') {
       race.advance();
       if (race.step % 30) continue;
       const next = tyreView(race, 'prz', view);

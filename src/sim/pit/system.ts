@@ -712,6 +712,7 @@ export class PitSystem {
       passPenalty: 0,
       damage: INTACT,
       pits: [],
+      stops: null,
       pit,
     } as unknown as CarState;
     let step = 0;

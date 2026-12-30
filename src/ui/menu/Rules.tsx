@@ -1,6 +1,5 @@
 /** Zasady wyścigu w wyglądzie prototypu. Te same wybory ma gracz solo i gospodarz pokoju. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { STOP_FROM_LAPS } from '../../sim/pit/advice.ts';
 import { PIT_DATA } from '../../sim/pit/data.ts';
 import {
   CHARACTER_CHOICES,
@@ -40,7 +39,7 @@ const CONTACTS: Readonly<Record<RaceSetup['contacts'], string>> = {
   light: 'Tylko lekkie odbicie',
 };
 const STOPS: Readonly<Record<RaceSetup['stops'], string>> = {
-  auto: `Jeden od ${STOP_FROM_LAPS} okrążeń`,
+  auto: 'Tyle, ile trzeba',
   one: 'Zawsze jeden',
   none: 'Rywale nie zjeżdżają',
 };

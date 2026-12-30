@@ -13,6 +13,7 @@ import type { PassKind } from '../../rules/stewards.ts';
 import type { DrsStatus } from '../../sim/drs.ts';
 import type { Tempo } from '../../sim/params.ts';
 import { compoundName, compoundNote } from '../../sim/pit/names.ts';
+import type { Outlook } from '../../sim/pit/plan.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import { SAFETY_CAR_ID } from '../../sim/seen.ts';
 import { driver } from '../../sim/setup.ts';
@@ -562,6 +563,56 @@ export function pitTile(s: Snapshot): PitTile {
   };
 }
 
+const CHAIN = ' → ';
+/** Liczba postojów słowem. */
+const stopsWord = (n: number): string => (n === 0 ? 'bez postoju' : n === 1 ? '1 postój' : `${n} postoje`);
+const span = ({ from, to }: { readonly from: number; readonly to: number }): string =>
+  from === to ? `${to}` : `${from}–${to}`;
+export interface PlanLine {
+  /** Na przykład „M → H → M · 2 postoje”. */
+  readonly title: string;
+  /** Zakresy okrążeń kolejnych zjazdów albo pusty tekst. */
+  readonly laps: string;
+  readonly why: string;
+}
+/**
+ * Plan na resztę wyścigu jednym zdaniem. To prognoza dla samotnej jazdy w tempie Normalnie, więc sekundy są zaokrąglone,
+ * a dalsze zjazdy podaje zakresem. now: opony na aucie.
+ */
+export function planLine(now: Compound, plan: Outlook): PlanLine {
+  const { stops, other, ordered, saving } = plan;
+  const [n, later] = [stops.length, stops.at(-1)];
+  const seconds = other && Math.round(other.behind);
+  const about = seconds === 0 ? 'prawie tyle samo' : `ok. ${seconds} s`;
+  const home = saving
+    ? `opony dojadą do mety, jeśli przez ok. ${Math.ceil(saving)} okr. oszczędzasz`
+    : 'opony dojadą do mety';
+  const why = ordered
+    ? n > 1
+      ? `potem jeszcze jeden zjazd, okr. ${span(later!)}`
+      : 'nowe opony dojadą do mety'
+    : !other
+      ? n === 0
+        ? home
+        : n === 1
+          ? 'te opony nie dojadą do mety'
+          : 'jeden postój nie wystarczy'
+      : saving
+        ? home
+        : other.stops > n
+          ? seconds === 0
+            ? 'jeszcze jeden postój dałby prawie to samo'
+            : `jeszcze jeden postój kosztowałby ${about}`
+          : other.stops === 0
+            ? `jazda bez postoju byłaby wolniejsza o ${about}`
+            : `świeższe opony dają ${about} więcej niż jeden postój`;
+  return {
+    title: `${[now, ...stops.map((s) => s.compound)].join(CHAIN)} · ${stopsWord(n)}`,
+    laps: n ? `zjazd: okr. ${stops.map(span).join(' i ')}` : '',
+    why,
+  };
+}
+
 export interface PlanTyre {
   readonly id: Compound;
   readonly name: string;
@@ -570,6 +621,8 @@ export interface PlanTyre {
 }
 export interface PlanModel {
   readonly tyre: Compound;
+  /** Okrążenie zjazdu z planu, od razu ustawione w panelu. */
+  readonly lap: number;
   readonly tyres: readonly PlanTyre[];
   readonly suggested: Compound;
   readonly now: { readonly tyre: Compound; readonly laps: number };
@@ -613,19 +666,21 @@ export function planOf(s: Snapshot): PlanModel | null {
   const driven = Math.max(0, me.distance) / s.track.length;
   const from = Math.max(me.lap, 1);
   const { order } = pit;
+  const next = pit.plan?.ordered ? undefined : pit.plan?.stops[0];
   return {
-    tyre: order && !order.penalty ? order.compound : pit.suggestion,
+    tyre: order && !order.penalty ? order.compound : (next?.compound ?? pit.suggestion),
+    lap: order?.lap ?? Math.max(next?.lap ?? 0, pit.earliest),
     tyres: pit.choices.map((id) => ({
       ...{ id, name: compoundName(id), note: compoundNote(id), laps: tenth(pit.fresh[id] ?? 0) },
     })),
-    suggested: pit.suggestion,
+    suggested: next?.compound ?? pit.suggestion,
     now: { tyre: s.tyres.compound, laps: tenth(s.tyres.laps[me.tempo]) },
     tempo: me.tempo,
     ...{ from, earliest: pit.earliest, laps: s.laps, driven: Math.round((driven - from + 1) * 50) / 50 },
     order: order && { lap: order.lap, tyre: order.compound, pass: !!order.penalty },
     window: pit.window,
     cost: { lap: f.lap, loss: pl(f.loss), place: placeText(f), cheap: f.cheap },
-    notes: pitNotes(s).filter((n) => !n.live && !n.finish),
+    notes: pitNotes(s).filter((n) => !n.live && !n.finish && !n.told),
     wing: s.damage?.wing ? { on: s.damage.wing.planned, seconds: pl(s.damage.wing.seconds) } : null,
     mark: markOf(s, 'pit', 'serve'),
   };
@@ -655,6 +710,8 @@ interface PitNote extends Note {
   readonly live?: true;
   /** Zasięg nowych opon przy najbliższym zjeździe. Panel strategii liczy go sam dla wybranego okrążenia. */
   readonly finish?: true;
+  /** Plan zjazdów. Panel strategii pokazuje go sam, dla wybranego okrążenia i opon. */
+  readonly told?: true;
 }
 /** Wszystko, co warto wiedzieć o zjeździe, od najważniejszego. */
 export function pitNotes(s: Snapshot): readonly PitNote[] {
@@ -680,11 +737,20 @@ export function pitNotes(s: Snapshot): readonly PitNote[] {
   // uszkodzenie jest nowsze i pilniejsze niż znane od startu okno zjazdu, a na ekranie mieści się jedna rada
   const repair = s.damage && !f.pass && !pit.committed ? repairNote(s.damage) : null;
   if (repair) out.push(repair);
+  const lap = Math.max(mine(s).lap, 1);
   if (!order && window && !pit.lastSafe)
-    out.push({ text: `Opony każą zjechać: koniec okr. ${windowText(window)}`, tone: 'plain' });
+    out.push({
+      // zjazd jeszcze daleko: ważniejszy jest cały plan niż jego najbliższe okno
+      text:
+        pit.plan && window[0] > lap + 1
+          ? `Plan: ${planLine(s.tyres.compound, pit.plan).title}, zjazd ok. okr. ${pit.plan.stops[0]?.lap ?? window[0]}`
+          : `Opony każą zjechać: koniec okr. ${windowText(window)}`,
+      tone: 'plain',
+      ...(pit.plan && { told: true }),
+    });
   if (f.cheap && !order) out.push({ text: 'Teraz postój kosztuje mniej', tone: 'good' });
   if (pit.short && !pit.committed)
-    out.push({ text: tooShort(pit.choices.at(-1) === 'W' ? 'Deszczowe' : 'Twarde'), tone: 'bad', finish: true });
+    out.push({ text: 'Opony nie dojadą do mety nawet z dwoma postojami: zwolnij', tone: 'bad', finish: true });
   if (f.penalty > 0) out.push({ text: `W postoju odbędziesz karę ${f.penalty} s`, tone: 'plain' });
   if (f.queue > 0.3) bad(`Kolejka za kolegą z zespołu: ${pl(f.queue)} s`);
   if (f.near) out.push({ text: `Na wyjeździe blisko ${codeOf(s, f.near.driverId)}`, tone: 'plain' });

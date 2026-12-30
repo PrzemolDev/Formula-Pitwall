@@ -234,7 +234,8 @@ describe('pęknięta opona a zjazd', () => {
 });
 
 it('cały wyścig ze zjazdami na Spielbergu odtwarza się co do bitu', () => {
-  const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'spielberg', laps: 7, weather: 'rain' }, 20261230));
+  // na siedem okrążeń deszczowe opony wystarczają do mety, a na osiem część rywali woli postój
+  const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'spielberg', laps: 8, weather: 'rain' }, 20261230));
   until(race, () => race.over);
   expect(race.cars.some((c) => c.pits.length > 0)).toBe(true);
   expect(verify(JSON.parse(JSON.stringify(record(race)))).matches).toBe(true);
