@@ -6,6 +6,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Powtórka po wyścigu. W wynikach i w historii jest przycisk „Obejrzyj powtórkę”: lista najważniejszych chwil, pasek czasu, pauza, przewijanie, prędkości od 0,25× do 2× i wybór kamery. Gra pamięta sześć ostatnich wyścigów. Zapis z innej wersji gry nie otworzy się, a obok przycisku jest powód.
+- Trzy nowe kamery w wyścigu i w powtórce: z pobocza, znad głowy kierowcy i szerokie ujęcie z góry. Zmienia je klawisz C. Gdy ściana, tunel albo drzewa zasłaniają auto, wraca zwykły widok ze śmigłowca.
+- Reżyser (klawisz V): gra sama wybiera auto i kamerę tam, gdzie coś się dzieje. Działa dopiero po włączeniu, a własny wybór auta lub kamery od razu go wyłącza.
+- Krótka prezentacja toru i pól startowych przed wyścigiem oraz podium po ostatecznych wynikach. Obie da się pominąć jednym klawiszem i wyłączyć w ustawieniach.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 
 ### Zmienione

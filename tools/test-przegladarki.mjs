@@ -3574,6 +3574,19 @@ const suites = {
     const small = await open({ width: 844, height: 390, touch: true });
     await small.page.evaluate(() => window.pitwall.start({ laps: 1 }));
     await built(small.page);
+    await small.page.click('#cams [title="Szybkie ustawienia"]');
+    await small.page.click('#right .kamery >> text=Pobocze');
+    const picked = await small.page.evaluate(() => window.pitwall.getSnapshot().angle);
+    const [bar1, menu] = [
+      await small.page.locator('#right .kamery').boundingBox(),
+      await small.page.locator('#menu').boundingBox(),
+    ];
+    check(
+      'na telefonie kamery są w szybkich ustawieniach',
+      picked === 'side' && bar1.y + bar1.height <= menu.y && menu.y + menu.height <= 391,
+      JSON.stringify([bar1, menu]),
+    );
+    await small.shot('kamery-telefon');
     await small.finishRace(260);
     await small.page.evaluate(() => {
       const g = window.pitwall;

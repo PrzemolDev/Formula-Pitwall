@@ -46,13 +46,19 @@
   flex-wrap: wrap;
 }
 #right .kamery button {
+  flex-basis: 28%;
   height: 32px;
-  padding: 0 6px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+#right .kamery button:nth-child(n + 4) {
+  border-top: 1px solid var(--t-line);
+}
+#right .kamery button:nth-child(4) {
+  border-left: 0;
 }
 #right .kamery .rezyser {
-  flex-basis: 100%;
-  border-left: 0;
-  border-top: 1px solid var(--t-line);
+  flex-basis: 45%;
 }
 
 #powtorka {
@@ -351,8 +357,9 @@
     display: none;
   }
 }
-@media (max-height: 520px) {
-  #right .kamery {
+/* na telefonie wybór kamery chowa się w szybkich ustawieniach */
+@media (max-width: 720px), (max-height: 520px) {
+  #right .kamery:not(:has(+ #menu)) {
     display: none;
   }
 }
@@ -502,6 +509,12 @@
   }
   #oprawa li small {
     display: none;
+  }
+}
+@media (max-width: 560px) {
+  #oprawa:not(.podium) :is(.tytul, .pole) {
+    bottom: 80px;
+    max-width: calc(100% - 48px);
   }
 }
 #powtorka .tempo button[aria-pressed='true'] {

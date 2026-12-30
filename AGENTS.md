@@ -47,7 +47,7 @@ Pełny opis jest w `docs/ARCHITEKTURA.md`. Najważniejsze reguły:
 - **W grze przez sieć rozstrzyga serwer.** Po zmianie wpływającej na wyścig podnieś `MODEL_VERSION` (`src/sim/params.ts`), a po zmianie wiadomości `PROTOCOL` (`src/net/protocol.ts`).
 - Nowy rodzaj obiektu 3D, który pojawia się w trakcie wyścigu, dopisz do `prepare()` w `src/render/view.ts`, bo inaczej obraz stanie przy jego pierwszym pokazaniu.
 - Liczby do strojenia są w `src/sim/params.ts`, a przepisy w `src/rules/fia2025.ts`. Zmiany równowagi mierz na co najmniej 160 wyścigach: 40 daje mylące wyniki.
-- `src/sim/walls.ts`, `src/sim/pit/data.ts` i `src/render/scene/city/*.data.js` tworzą narzędzia. Nie poprawiaj ich ręcznie.
+- `src/sim/walls.ts`, `src/sim/pit/data.ts`, `src/render/broadcast/cameras.data.ts` i `src/render/scene/city/*.data.js` tworzą narzędzia. Nie poprawiaj ich ręcznie.
 
 | Folder                                          | Co w nim jest                                          |
 | ----------------------------------------------- | ------------------------------------------------------ |
@@ -77,6 +77,6 @@ Najpierw `npm ci` (Node.js 22.12 lub nowszy). Szczegóły są w `docs/TESTY-AUTO
 - Nie luzuj progów, nie wyłączaj testów i nie nadpisuj wzorców tylko po to, żeby było zielono.
 - W chmurze i w GitHub Actions nie ma karty graficznej, więc `test-full` kończy się tam wynikiem NIEPEŁNY (kod 3). To celowe. Płynność i prawdziwy obraz sprawdza się na komputerze właściciela.
 - Zmianę grafiki obejrzyj na zrzutach (`npm run auto -- zdjecia …`), zanim uznasz ją za gotową.
-- Po zmianie otoczenia toru: `npm run otoczenie -- <id toru>`, `npm run build:plik`, potem `npm run bariery` i `npm run czysty-tor -- <id toru>`. Zasady: `docs/OTOCZENIE-TORU.md`.
+- Po zmianie otoczenia toru: `npm run otoczenie -- <id toru>`, `npm run build:plik`, potem `npm run bariery`, `npm run kamery` i `npm run czysty-tor -- <id toru>`. Zasady: `docs/OTOCZENIE-TORU.md`.
 
 GitHub Actions (`.github/workflows/testy.yml`) uruchamia przy każdej zmianie naraz: typy i format, strażnika prywatności z całą historią, testy w kilku częściach, budowanie gry i serwera oraz wyścig w prawdziwej przeglądarce. Gotowej gry nigdzie nie wysyła.

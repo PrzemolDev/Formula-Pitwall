@@ -752,7 +752,10 @@ export class RaceView {
       return new THREE.Vector3(p.x, p.y + up, p.z);
     };
     this.shown = 'side';
-    return this.aimAt(at(shot.eye), at(shot.look), shot.fov, 0.3, order[shot.car] ?? cars[0]!);
+    // na wąskim ekranie kadr jest wyższy, żeby auta nadal mieściły się na szerokość
+    const wide = Math.max(1, 1.3 / (this.size.w / this.size.h));
+    const fov = Math.min(78, (Math.atan(Math.tan((shot.fov * Math.PI) / 360) * wide) * 360) / Math.PI);
+    return this.aimAt(at(shot.eye), at(shot.look), fov, 0.3, order[shot.car] ?? cars[0]!);
   }
   /** Kamera przy ziemi. Zwraca jej odpowiednik z góry: od niego zależą cienie, wybór modeli i szczegóły przy torze. */
   private aimAt(from: THREE.Vector3, to: THREE.Vector3, fov: number, near: number, car: CarPose): CameraState {
