@@ -24,6 +24,8 @@ import { Sparks } from './scene/sparks.ts';
 import { Debris, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
 import { Wear } from './scene/wear.ts';
 import { scenePath, type ScenePath } from './scene/path.ts';
+import { peoplePlaces, type PeoplePlace } from './scene/people-places.ts';
+import type { CrowdStand } from './scene/seats.ts';
 import { buildVenue, loadVenue, type VenueImages, type World } from './scene/venue.ts';
 import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safety-car.ts';
 import { SafetyCarWheels } from './safety-car/wheels.ts';
@@ -369,6 +371,11 @@ export class RaceView {
     this.skids.clear();
     this.wear.clear();
     this.spray.clear();
+  }
+
+  /** Ludzie przy torze po zbudowaniu otoczenia, razem z rzędami trybun: do narzędzi i żywego otoczenia. */
+  people(): { places: PeoplePlace[]; stands: readonly CrowdStand[] } {
+    return { places: peoplePlaces(this.track, this.path), stands: this.path.stands ?? [] };
   }
 
   get stats(): { calls: number; triangles: number; pixelRatio: number } {

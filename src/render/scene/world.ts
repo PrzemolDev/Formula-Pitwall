@@ -17,6 +17,7 @@ import { HALF } from './path.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
 import { getTrack } from '../../sim/track.ts';
+import { standId } from './seats.ts';
 
 const THEMES = {
   day: {
@@ -915,7 +916,8 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
 
   /* trybuny */
   const crowd = new Geo(),
-    steps = new Geo();
+    steps = new Geo(),
+    seats = [];
   cfg.stands.forEach(([s0, s1, side, rows], si) => {
     const n = Math.max(3, Math.round((s1 - s0) / 9)),
       base =
@@ -926,6 +928,12 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
       const r = P.at(s, d * side, h);
       return [r.x, r.y, r.z];
     };
+    const at = P.at((s0 + s1) / 2),
+      stand = {
+        id: standId(s0, s1, side, P.len),
+        ...{ side, s: [s0, s1], rows: [], face: [at.tz * side, -at.tx * side], roof: rows > 8 },
+      };
+    seats.push(stand);
     for (let k = 0; k < n; k++) {
       const a = lerp(s0, s1, k / n) + 0.15,
         b = lerp(s0, s1, (k + 1) / n) - 0.15,
@@ -945,6 +953,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
           u0,
           v + 0.125,
         ]);
+        stand.rows.push({ a: q(a, d + dep / 2, h), b: q(b, d + dep / 2, h), aisles: [] });
         steps.quad(q(a, d, h - ris), q(b, d, h - ris), q(b, d, h), q(a, d, h), '#8d9096');
       }
       const D = base + rows * dep,
@@ -986,6 +995,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
       }
     }
   });
+  P.stands = seats;
   const crowdM = new T.MeshStandardMaterial({
     map: track(crowdTex(night)),
     roughness: 1,
@@ -993,7 +1003,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
     emissive: night ? '#667' : '#000',
     emissiveIntensity: 0.25,
   });
-  add(crowd.build(), crowdM);
+  P.crowd = crowd.p.length ? add(crowd.build(), crowdM) : null;
   add(steps.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }), {
     cast: true,
   });

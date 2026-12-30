@@ -1,5 +1,6 @@
 import type { Kerbs } from '../kerbs.ts';
 import type { Rail } from '../path.ts';
+import type { CrowdStand } from '../seats.ts';
 import type * as THREE from 'three';
 import type { Flood, Mood } from '../mood.ts';
 
@@ -14,6 +15,8 @@ export interface City {
   readonly P: {
     readonly BD: readonly [Float32Array, Float32Array];
     readonly rails: readonly Rail[];
+    readonly stands?: readonly CrowdStand[];
+    readonly crowd?: THREE.Mesh | null;
     readonly BG: readonly [Float32Array, Float32Array];
     ground(x: number, z: number): number;
     laneY(x: number, z: number): number;
