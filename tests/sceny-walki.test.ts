@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pack, unpack } from '../src/net/protocol.ts';
-import { habitOf, known } from '../src/sim/battle/rival-memory.ts';
+import { habitOf, known, type Habit } from '../src/sim/battle/rival-memory.ts';
 import { NOTEBOOK, WITHOUT, type Decision } from '../src/sim/battle/skills.ts';
 import type { DriverMemory } from '../src/sim/battle/driver.ts';
 import { brakingZones } from '../src/sim/corners.ts';
@@ -59,16 +59,20 @@ describe('1. pamięć o rywalu w jeździe', () => {
       cars: [{ id: 'lider', back: 0, pace: 1.006, tempo: 'attack' }, me(0.5), { id: 'inny', back: 3 }],
     });
     const length = race.track.length;
+    const lider = (): Habit => habitOf((race.save().drivers[1]! as DriverMemory).habits, 'lider', 0)!;
+    let fresh: Habit | null = null;
     while (race.car('lider').distance < 3.5 * length) {
+      if (!fresh && race.car('ja').distance > 0.5 * length) fresh = lider();
       const at = race.car('lider').distance % length;
       // lider prosi o obronę przed pierwszą szykaną na każdym okrążeniu
       if (at > 60 && at < 63) race.submit({ type: 'defend', step: race.step, driverId: 'lider' });
       race.advance();
     }
     const { habits } = race.save().drivers[1]! as DriverMemory;
-    const first = habitOf(habits, 'lider', 0)!;
-    expect(first.closed).toBeGreaterThan(0.9);
-    expect(first.open).toBe(0);
+    expect(fresh!.closed).toBeGreaterThan(0.9);
+    // po dwóch kolejnych okrążeniach bez obserwacji z bliska pamięć blednie, ale niczego nie przekręca
+    expect(lider().closed).toBeGreaterThan(0.6);
+    expect(lider().open).toBe(0);
     expect(known(habitOf(habits, 'inny', 0))).toBe(0);
     expect((new Race(config).save().drivers[1]! as DriverMemory).habits).toEqual([]);
   });
@@ -81,7 +85,9 @@ describe('1. pamięć o rywalu w jeździe', () => {
   /** Kierowca pamięta trzy podobne obrony tego rywala przed tym zakrętem. */
   const remembers = (rivalId: string) => (memory: DriverMemory, time: number) => ({
     ...memory,
-    habits: [{ rivalId, zone: 1, closed: 3, open: 0, brakes: 0, exit: 1, foiled: 2, passed: 0, time, grip: 0.95 }],
+    habits: [
+      { rivalId, zone: 1, closed: 3, open: 0, brakes: 0, exit: 1, foiled: 2, passed: 0, time, grip: 0.95, lessons: [] },
+    ],
   });
 
   it('po trzech podobnych obronach szykuje inny ruch, a gdy rywal zostawi wewnętrzną, i tak z niej korzysta', () => {
@@ -113,8 +119,13 @@ describe('2. zwód', () => {
     expect(mine.filter((e) => e === 'feint|')).toHaveLength(1);
     expect(mine).toContain('feint|rywal zjechał');
     expect(events.some((e) => e.driverId === 'a' && e.kind === 'defend')).toBe(true);
-    expect(mine).toContain('attack|po zewnętrznej');
+    // po zwodzie wraca na szeroką linię i nie pcha się w zamkniętą wewnętrzną; od etapu 15 rywal zjeżdża spokojniej,
+    // więc na dalszy atak po zewnętrznej starcza drogi dopiero wtedy, gdy kierowca idzie tam od razu, bez zwodu
+    expect(mine).not.toContain('attack|po wewnętrznej');
     expect(closest).toBeGreaterThan(0.2);
+    const direct = play({ ...scene, cars: [scene.cars[0]!, me(0.4)] }, 1500);
+    expect(direct.mine).toContain('attack|po zewnętrznej');
+    expect(direct.order).toBe('ja a');
   });
 
   it('gdy rywal nie reaguje, nie ma drugiego zwodu przed tym zakrętem ani slalomu', () => {
@@ -202,10 +213,13 @@ describe('4. plan na następny zakręt', () => {
   });
 
   it('atak, który ma szanse, zaczyna od razu i w nieskończoność nie czeka nigdy', () => {
-    const { mine, gap } = later({ track: 'monza', zone: 0, before: 6, cars: [{ id: 'a', back: 0 }, me(0.35)] }, true);
-    expect(mine).not.toContain('plan|atak w następnym zakręcie');
-    expect(mine.some((e) => e.startsWith('attack|'))).toBe(true);
-    expect(gap).toBeGreaterThan(0);
+    for (const back of [0.2, 0.3, 0.4, 0.5]) {
+      const cars = [{ id: 'a', back: 0 }, me(back)];
+      const { mine, gap } = later({ track: 'monza', zone: 0, before: 6, cars }, true);
+      expect(mine).not.toContain('plan|atak w następnym zakręcie');
+      expect(mine.some((e) => e.startsWith('attack|'))).toBe(true);
+      expect(gap, `odstęp ${back}`).toBeGreaterThan(0);
+    }
     const long = play(
       { track: 'monaco', zone: 0, before: 6, cars: [{ id: 'a', back: 0 }, me(0.2, { pace: 1.004 })] },
       3000,
@@ -215,16 +229,12 @@ describe('4. plan na następny zakręt', () => {
 
   it('namysł nad planem wyjścia nie zabiera kontry w szykanie', () => {
     // błąd z budowy 0.4.7: samo sprawdzenie planu blokowało kontrę, gdy kierowca jechał już po zewnętrznej
-    const { mine, st } = play(
-      {
-        ...{ track: 'monza', zone: 0, before: 6 },
-        cars: [{ id: 'a', back: 0, entry: guards }, me(0.2)],
-      },
-      400,
-    );
-    expect(mine.some((e) => e.startsWith('cutback|'))).toBe(true);
-    // bez kontry zostawał po tym zakręcie ponad 50 m z tyłu
-    expect(st.race.car('a').distance - st.race.car('ja').distance).toBeLessThan(20);
+    const at = (back: number): Run =>
+      play({ track: 'monza', zone: 0, before: 6, cars: [{ id: 'a', back: 0, entry: guards }, me(back)] }, 400);
+    expect(at(0.15).mine.some((e) => e.startsWith('cutback|'))).toBe(true);
+    // bez kontry i bez planu zostawał po tym zakręcie ponad 50 m z tyłu
+    const { race } = at(0.2).st;
+    expect(race.car('a').distance - race.car('ja').distance).toBeLessThan(20);
   });
 });
 

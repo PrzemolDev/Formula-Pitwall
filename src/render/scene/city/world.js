@@ -10,6 +10,7 @@ import { mastGap, MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { KERB_GLSL, Kerbs } from '../kerbs.ts';
+import { KERB_AFTER, KERB_BEFORE, KERB_WIDTH, kerbKind } from '../../../sim/kerbs.ts';
 import { sway } from '../../life/wind.ts';
 import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
@@ -1466,9 +1467,9 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     for (let i = 0; i < N; i += seg)
       for (const side of [-1, 1]) {
         if (P.deck[i]) continue;
-        const inn = P.K[i] * side > 0.0045,
-          out = -P.KS[mod(i - 14, N)] * side > 0.0055 || -P.KS[mod(i + 18, N)] * side > 0.008;
-        if (!inn && !out) continue;
+        const kind = kerbKind(P.K[i], P.KS[mod(i - KERB_BEFORE, N)], P.KS[mod(i + KERB_AFTER, N)], side),
+          inn = kind === 'inner';
+        if (!kind) continue;
         if (
           side === ps &&
           isPit(i) &&
@@ -1477,7 +1478,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         )
           continue;
         const h = half[i],
-          w = Math.min(inn ? 1.5 : 1.25, EXT[sdQ(side)][i] - h - 0.3);
+          w = Math.min(KERB_WIDTH[kind], EXT[sdQ(side)][i] - h - 0.3);
         if (w < 0.4) continue;
         kerbs.add(i, seg, side, w, inn && M.kerb2 ? 1 : 0);
         const a = i * ds,

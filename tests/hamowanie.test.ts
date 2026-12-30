@@ -1,6 +1,7 @@
 /** Hamowanie za rywalem (zlecenie do wersji 0.3.3): reakcja na auto z przodu nie może kosztować czasu po ustaniu zagrożenia. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { best, run, type Result } from '../tools/hamowanie.ts';
+import { WITHOUT } from '../src/sim/battle/skills.ts';
 import { Race } from '../src/sim/race.ts';
 
 const [RETTIFILO, ROGGIA, ASCARI, PARABOLICA] = [0, 1, 4, 5];
@@ -12,6 +13,29 @@ const cases = (c: Partial<Case>): { c: Case; pair: Result; alone: Result } => {
 };
 
 describe('hamowanie za rywalem', () => {
+  // te próby mierzą samą jazdę za autem: od etapu 15 kierowca może zamiast niej zacząć manewr (zjazd na wolną stronę albo
+  // plan wyjścia), a jego koszt i zysk sprawdza osobno ostatnia próba
+  const all = { has: () => true } as unknown as ReadonlySet<string>;
+  beforeEach(() => void WITHOUT.set('plan', all).set('hazard', all));
+  afterEach(() => WITHOUT.clear());
+
+  it('manewr zamiast jazdy za rywalem nigdy nie kończy się kontaktem, a po nagłym hamowaniu nie kosztuje czasu', () => {
+    for (const kind of ['zwykłe', 'impuls'] as const)
+      for (const zone of [RETTIFILO, ASCARI, PARABOLICA])
+        for (const drs of [false, true]) {
+          if (drs && zone !== RETTIFILO) continue;
+          const plain = cases({ kind, zone, drs }).pair;
+          WITHOUT.clear();
+          const { pair } = cases({ kind, zone, drs });
+          WITHOUT.set('plan', all).set('hazard', all);
+          const name = `${kind}, zakręt ${zone}${drs ? ', DRS' : ''}`;
+          expect(pair.contacts, name).toBe(0);
+          expect(pair.minBody, name).toBeGreaterThan(1);
+          // plan wyjścia oddaje czas w samym zakręcie, a zyskuje na następnej prostej, której ta próba już nie mierzy
+          if (kind === 'impuls') expect(pair.time - plain.time, name).toBeLessThan(0.1);
+        }
+  });
+
   it('zwykłe hamowanie: szczyt zakrętu tak szybki jak solo i bez hamowania po ustaniu zagrożenia', () => {
     for (const zone of [RETTIFILO, ASCARI])
       for (const gap of [0.2, 0.4]) {

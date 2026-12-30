@@ -19,12 +19,22 @@ function attempt(t: Pick<Duel, 'place' | 'behind'> & Partial<Duel>): { o: Outcom
 
 describe('kierowca atakujący broniącego się rywala (audyt 0.2.1, punkty 5–7)', () => {
   it('w szykanie atakuje po zewnętrznej i kończy manewr w drugim łuku', () => {
-    for (const place of ['Rettifilo', 'Roggia'] as const) {
-      const { o } = attempt({ place, behind: 24, q: 150, ...(place === 'Roggia' && { rival: 'save' }) });
+    for (const behind of [23, 24]) {
+      const { o } = attempt({ place: 'Rettifilo', behind, q: 150 });
       expect(o.q).toBe('wykonana');
       expect(o.apexSide).toBe('z');
       expect(o.turnIn).toBeLessThan(5.4);
       expect(o.kept).toBe(true);
+    }
+  });
+
+  // od etapu 15 broniący się nie zjeżdża na środek w szybkim łuku przed Roggią, bo nagle by tam zahamował: czeka na prostą
+  // i zostaje na szerokiej linii, a taka obrona zatrzymuje atak, który wcześniej wychodził dzięki jego błędowi
+  it('na Roggii broniący się czeka ze zjazdem na prostą i nie traci pozycji przez własne hamowanie', () => {
+    for (const behind of [28, 30, 32]) {
+      const { o } = attempt({ place: 'Roggia', behind, q: 150, rival: 'save' });
+      expect(o.q).toBe('utrzymana');
+      expect(o.kept).toBe(false);
     }
   });
 
@@ -38,16 +48,19 @@ describe('kierowca atakujący broniącego się rywala (audyt 0.2.1, punkty 5–7
   });
 
   it('gdy rywal zamknie wewnętrzną, raz przed hamowaniem przechodzi na drugą stronę', () => {
-    for (const place of ['Roggia', 'Ascari'] as const) {
-      const { o, mine } = attempt({ place, behind: 18, q: 150, ...(place === 'Roggia' && { rival: 'save' }) });
+    for (const [place, behind] of [
+      ['Rettifilo', 22],
+      ['Ascari', 18],
+    ] as const) {
+      const { o, mine } = attempt({ place, behind, q: 150 });
       expect(mine.filter((e) => e.kind === 'switch')).toHaveLength(1);
       expect(o.kept).toBe(true);
     }
   });
 
-  // `behind` dobrane tak, żeby odstęp przy hamowaniu wynosił około 43 m, jak przed zmianą modelu jazdy
+  // od etapu 15 za rywalem w szykanie trzyma o metr większy zapas, więc czysty wyjazd ma dopiero z dalszego odstępu
   it('bez szans na atak hamuje wcześniej i wychodzi z zakrętu szybciej niż rywal', () => {
-    const { o, mine } = attempt({ place: 'Ascari', behind: 48, rival: 'save' });
+    const { o, mine } = attempt({ place: 'Ascari', behind: 54, rival: 'save' });
     expect(o.exitMe).toBeGreaterThan(o.exitRival + 5);
     // rozpęd z lepszego wyjścia od razu daje następną próbę, a zwykła linia wystarcza bez osobnego planu wyjścia
     expect(mine.map((e) => e.kind)).toEqual(['attack']);

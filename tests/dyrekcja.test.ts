@@ -27,10 +27,10 @@ const until = (race: Race, ready: () => boolean, onStep?: () => void): void => {
 };
 const phase = (race: Race): ControlPhase => race.control!.state.phase;
 const count = (race: Race, kind: EventKind): number => race.events.filter((e) => e.kind === kind).length;
-const field = (cars: number, laps: number, trackId = 'monza'): RaceConfig => ({
+const field = (cars: number, laps: number, trackId = 'monza', seed = 5): RaceConfig => ({
   trackId,
   laps,
-  seed: 5,
+  seed,
   grid: Array.from({ length: cars }, (_, slot): GridEntry => ({
     driverId: `d${String(slot).padStart(2, '0')}`,
     slot,
@@ -181,7 +181,8 @@ describe('VSC', () => {
 describe('Safety Car', () => {
   it.each([
     ['próba w Monako', () => started('safety-car'), 5],
-    ['22 auta na Monzy', () => new Race(field(22, 6)), 22],
+    // ziarno 6: w 5 od etapu 15 aż trzy auta mają po starcie uszkodzone skrzydło i słusznie zjeżdżają w neutralizacji
+    ['22 auta na Monzy', () => new Race(field(22, 6, 'monza', 6)), 22],
   ] as const)('%s: zbiera stawkę bez zmiany kolejności, zjeżdża i wznawia wyścig', (_, begin, cars) => {
     const race = begin();
     const { bad, step } = watch(race);
@@ -246,8 +247,9 @@ describe('Safety Car', () => {
     const before = (distance: number): number => mod(distance - leader.distance, length);
     expect(before(late.distance)).toBeGreaterThan(before(race.control!.state.safetyCar!.distance));
     expect(late.distance).toBeLessThan(leader.distance);
-    until(race, () => phase(race) === 'none');
+    until(race, () => phase(race) === 'restart');
     expect(race.order().map((c) => c.driverId)).toEqual(['d00', 'd01', 'd03', 'd02']);
+    until(race, () => phase(race) === 'none');
     // po restarcie dwaj pierwsi mogą się wyprzedzać, ale dublowany nie odzyskuje okrążenia
     until(race, () => race.over);
     expect(
@@ -356,17 +358,13 @@ describe('kilka wypadków i ostatnie auta', () => {
   });
 
   it('gdy lider stoi w boksie, Safety Car nie wyjeżdża tuż za autem, które właśnie obejmuje prowadzenie', () => {
-    // dwa wypadki z losowania 651: lider zjeżdża tuż przed wezwaniem, a drugi mija wyjazd z alei
-    const base = setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 651);
-    const faults: Readonly<Record<string, number>> = { lem: 27305.2, var: 27690.81 };
-    const race = new Race({
-      ...base,
-      grid: base.grid.map((g) =>
-        faults[g.driverId]
-          ? { ...g, rival: { defends: false, tempos: [], ...g.rival, fault: faults[g.driverId]! } }
-          : g,
-      ),
-    });
+    // losowanie 651: lider zjeżdża tuż przed wezwaniem, a drugi mija wtedy wyjazd z alei. Od etapu 15 kierowcy z pękniętą
+    // oponą nie zostają tam na torze, więc oba wypadki są ustawione w chwili, w której wydarzyły się poprzednio
+    const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 651));
+    until(race, () => race.car('fer').pit !== null);
+    expect(race.order()[0]!.driverId).toBe('fer');
+    wreck(race, 'lem', 'line');
+    wreck(race, 'var', 'line');
     until(race, () => count(race, 'sc-led') === 1);
     const at = (kind: EventKind): number => race.events.find((e) => e.kind === kind)!.time;
     // przed poprawką nowy lider gonił Safety Cara 275 s
