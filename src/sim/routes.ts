@@ -13,6 +13,7 @@
  * Znak to strona, po której auto wjeżdża w zakręt.
  */
 import { brakingZones, type BrakingZone } from './corners.ts';
+import { kerbRoom } from './kerbs.ts';
 import { bendLine, measure, mod, sample, smoothLoop, type Lane, type LaneId, type Track } from './track.ts';
 
 /** Ile metrów za zakrętem nurkowanie wraca na tor, z którego powstało. */
@@ -29,6 +30,8 @@ const TURNS_BACK = 0.0035;
 
 /** Trasy, które wjeżdżają w zakręt od zewnętrznej. */
 const OUTER: ReadonlySet<FightLane> = new Set<FightLane>([4, 7, 8, 10]);
+/** Trasy, które na suchym mogą najechać na niską część tarki, żeby skrócić drogę albo otworzyć wyjście. */
+export const KERBED: ReadonlySet<number> = new Set<FightLane>([4, 7, 10]);
 /** Tyle metrów od środka jezdni zostaje dla auta po wewnętrznej, gdy ta trasa jedzie obok niego. */
 const GIVEN = 1.3;
 /** Późny szczyt: o tyle metrów dalej od wewnętrznej niż linia wyścigowa na zwykłym szczycie i na takiej drodze za nim. */
@@ -56,13 +59,20 @@ export function turnsBack(track: Track, z: BrakingZone): boolean {
 }
 
 /** Trasa jak base, a w podanych odcinkach ułożona od nowa we własnych granicach. */
-function route(track: Track, id: LaneId, base: Lane, parts: readonly Part[]): Lane {
+function route(
+  track: Track,
+  id: LaneId,
+  base: Lane,
+  parts: readonly Part[],
+  room: readonly [Float64Array, Float64Array] | null,
+): Lane {
   if (!parts.length) return { ...base, id };
   const { n, ds } = track;
   const low = Float64Array.from(base.lat);
   const high = Float64Array.from(base.lat);
   const share = new Float64Array(n);
   const steps = Math.round(BLEND / ds);
+  const edge = track.halfWidth - 1.5;
   for (const { from, to, inside, bounds } of parts) {
     const [first, last] = [Math.ceil(from / ds), Math.floor(to / ds)];
     for (let i = first; i <= last; i++) {
@@ -70,6 +80,9 @@ function route(track: Track, id: LaneId, base: Lane, parts: readonly Part[]): La
       const [, a, b] = bounds.find(([until]) => i * ds <= until)!;
       low[k] = inside > 0 ? a : -b;
       high[k] = inside > 0 ? b : -a;
+      // przy samej krawędzi jest jeszcze niska tarka
+      if (room && low[k] === -edge) low[k] = -edge - room[0][k]!;
+      if (room && high[k] === edge) high[k] = edge + room[1][k]!;
       // łagodny początek i koniec przejścia: przy zwykłej prostej auto szarpałoby w bok na jego granicach
       const t = Math.min(1, (i - first) / steps, (last - i) / steps);
       share[k] = t * t * (3 - 2 * t);
@@ -101,6 +114,7 @@ export function fightLanes(track: Track, overlap: number): FightLanes {
   const { lanes, length } = track;
   const edge = track.halfWidth - 1.5;
   const zones = brakingZones(track);
+  const room = [kerbRoom(track, -1), kerbRoom(track, 1)] as const;
   const make = (kind: FightLane, side: -1 | 1): Lane => {
     const parts: Part[] = [];
     zones.forEach((z, k) => {
@@ -156,7 +170,7 @@ export function fightLanes(track: Track, overlap: number): FightLanes {
       parts[parts.length - 1] = { ...last, to: first.from + length };
     const id = (kind * side) as LaneId;
     const base = kind === 5 || kind === 7 || kind === 10 ? lanes[0] : lanes[side];
-    return route(track, id, base, parts);
+    return route(track, id, base, parts, KERBED.has(kind) ? room : null);
   };
   return Object.fromEntries(
     FIGHT.flatMap((kind) => [-1, 1].map((side) => [kind * side, make(kind, side as -1 | 1)])),

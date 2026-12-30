@@ -12,7 +12,7 @@ import { bodyGap } from './poscig.ts';
 export interface ExitResult {
   /** Najmocniejsze hamowanie w grupie w pobliżu wyjazdu ponad to, co i tak wymusza tor (m/s²). */
   readonly braking: number;
-  /** Największa i średnia strata auta z grupy (s) 700 m za wyjazdem. */
+  /** Największa i średnia strata miejsca w grupie (s) 700 m za wyjazdem. */
   readonly worst: number;
   readonly mean: number;
   /** Najdłuższy czas, w którym auto z grupy jechało wolniej niż 5 m/s. */
@@ -81,7 +81,11 @@ function measure(track: string, shift: number, kind: 'wyjazd' | 'opona'): ExitRe
       braking = Math.max(braking, usual - now[k + 2]!);
     }
   }
-  const lost = GROUP.map((id) => busy.done.get(id)! - clean.done.get(id)!);
+  // auta z grupy ścigają się też między sobą, więc porównuje się kolejne miejsca, a nie te same auta: kto w zamieszaniu
+  // wyprzedził kolegę, ten niczego grupie nie zabrał
+  const times = (done: ReadonlyMap<string, number>): number[] => [...done.values()].sort((a, b) => a - b);
+  const [usual, held] = [times(clean.done), times(busy.done)];
+  const lost = held.map((t, k) => t - usual[k]!);
   const { race, car } = busy;
   return {
     braking,

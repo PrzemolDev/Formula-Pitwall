@@ -1290,6 +1290,7 @@ export class Race {
       toFinish: this.config.laps * length - car.distance,
       toBox: stops ? car.lap * length - car.distance : null,
       wear: car.tyres.wear,
+      heat: car.tyres.temperature - TYRES.compounds[car.tyres.compound].cold,
     };
   }
 

@@ -1,7 +1,7 @@
 /** Stan wyścigu dla radia, widziany oczami jednego gracza. Tylko odczyt. */
 import type { PitFacts, RadioFacts } from '../audio/radio.ts';
 import { lapsAt } from '../sim/forecast.ts';
-import { DT } from '../sim/params.ts';
+import { DT, TYRES } from '../sim/params.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../sim/race.ts';
 import type { CarState } from '../sim/types.ts';
 import type { DamageView } from './damage-view.ts';
@@ -51,6 +51,9 @@ export function radioFacts(
     hurt: damage && { pays: damage.advice !== 'stay', planned: damage.wing?.planned === true },
     rain: race.track.wet,
     neutral: race.control?.neutral ?? false,
+    escort: race.control?.escort(race.cars, car) ?? null,
+    heat: car.tyres.temperature - TYRES.compounds[car.tyres.compound].cold,
+    wear: car.tyres.wear,
     wreck: race.cars.some((c) => c.out && !c.out.cleared),
     restarts: race.control?.leader(race.cars) === car,
     cheapStop: cheapStop(race, car),

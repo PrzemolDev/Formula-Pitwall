@@ -101,9 +101,11 @@ describe('wybór trasy w walce', () => {
   // 0-19 to losowania sprzed opon (0.3.3), 20-39 doszły w 0.4.0: oba zestawy zostają jako próba regresji
   // od 0.4.7 kierowca opóźnia szczyt tylko wtedy, gdy naprawdę na tym zyska, więc w pojedynczym zakręcie robi to
   // rzadziej: pokazują to dodatkowe losowania 106 (Parabolica) i 157 (Lesmo 2)
-  const seeds = [...Array(40).keys(), 106, 157];
-  it.each([0, 14, 28])('losowe wyścigi od %i. dojeżdżają do końca', (from) => {
-    for (const seed of seeds.slice(from, from + 14)) {
+  // od etapu 15 broniący się rzadziej zjeżdża na kontrę dopiero w chwili ataku, a częściej trzyma ją od początku:
+  // zjazd „szeroko” pokazuje losowanie 155
+  const seeds = [...Array(40).keys(), 106, 155, 157];
+  it.each([0, 15, 30])('losowe wyścigi od %i. dojeżdżają do końca', (from) => {
+    for (const seed of seeds.slice(from, from + 15)) {
       const race = randomRace(4, seed);
       while (race.phase !== 'finished') race.advance();
       expect(
@@ -115,7 +117,7 @@ describe('wybór trasy w walce', () => {
   });
 
   it('w czterdziestu wyścigach kierowcy używają środka, obrony środkiem, nurkowania i kontry', () => {
-    expect(races.length).toBe(42);
+    expect(races.length).toBe(43);
     for (const kind of ['probe', 'dive', 'cutback', 'defend'] as const)
       expect(events(kind).length, kind).toBeGreaterThan(0);
     const defences = events('defend').map(({ race, index }) => race.events[index]!.reason);
@@ -134,17 +136,22 @@ describe('wybór trasy w walce', () => {
     }
   });
 
-  it('kontra przez drugi łuk pojawia się tylko w szykanach, a w pojedynczym zakręcie kierowca opóźnia szczyt', () => {
-    const single = events('cutback').filter(({ race, index }) => {
-      const { corner, reason } = race.events[index]!;
-      const back = turnsBack(
+  // od etapu 15 kierowca przejeżdża kontrę w myślach z rywalem przed sobą: w pojedynczym zakręcie, gdzie rywal zostaje
+  // na środku drogi, nie zyskuje na niej nic, więc zamiast niej planuje lepsze wyjście, zanim ktoś go zaatakuje
+  it('kontra przez drugi łuk pojawia się tylko w szykanach, a w pojedynczym zakręcie kierowca planuje wyjście', () => {
+    const single = (race: Race, corner: string): boolean =>
+      !turnsBack(
         race.track,
         brakingZones(race.track).find((z) => z.name === corner)!,
       );
-      if (!back) expect(reason, corner).toBe('późny szczyt');
-      return !back;
-    });
-    expect(single.length).toBeGreaterThan(0);
+    for (const { race, index } of events('cutback')) {
+      const { corner, reason } = race.events[index]!;
+      if (single(race, corner)) expect(reason, corner).toBe('późny szczyt');
+    }
+    const exits = events('plan').filter(
+      ({ race, index }) => race.events[index]!.reason === 'lepsze wyjście' && single(race, race.events[index]!.corner),
+    );
+    expect(exits.length).toBeGreaterThan(0);
   });
 
   it('ten sam wyścig daje te same decyzje', () => {
