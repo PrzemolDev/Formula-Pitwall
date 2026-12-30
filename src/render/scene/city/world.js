@@ -1203,13 +1203,19 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
             c[j][1] = lerp(y[k], s, smooth(4, 9, PL.D[k] - half[PL.TR[k]]));
           });
         }
-    /* i nie przechyla się na bok razem ze zboczem */
-    if (M.snug)
-      row.forEach((c, k) => {
-        const flat = (c[1][1] + c[2][1]) / 2,
-          f = 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]);
-        for (const e of c) e[1] = lerp(e[1], flat, f);
-      });
+    /* odcinek alei wzdłuż garaży: 1 przy stanowiskach, 0 dalej */
+    const wall = [gar.s0, (gar.s0 + gar.s1) / 2, gar.s1].map((s) => {
+        const p = gp(s, apron[1]);
+        return [p, PL.near(p.x, p.z)[1]];
+      }),
+      [first, last] = [wall[0][1], wall[2][1]].sort((a, b) => a - b),
+      boxes = (k) => 1 - smooth(5, 16, Math.max(first - k, k - last) * PL.ds);
+    /* i nie przechyla się na bok razem ze zboczem, a przy stanowiskach jest całkiem płaska */
+    row.forEach((c, k) => {
+      const flat = (c[1][1] + c[2][1]) / 2,
+        f = lerp(M.snug ? 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]) : 0, 0.97, boxes(k));
+      for (const e of c) e[1] = lerp(e[1], flat, f);
+    });
     {
       const C = 4,
         cell = new Map(),
@@ -1284,11 +1290,39 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       }
     }
     PL.lift = lift;
+    /* Plac przed garażami jest prawie płaski, tak jak prawdziwy: gdy aleja biegnie zboczem między dwiema nitkami toru, ziemia
+       ma tam uskok i auto stałoby jednym bokiem w gruncie. Wynik: wysokość placu i jego udział w tym miejscu (0..1). */
+    const aside = (x, z, k) => (x - PL.X[k]) * -PL.TZ[k] + (z - PL.Z[k]) * PL.TX[k],
+      toBoxes = Math.sign(aside(wall[1][0].x, wall[1][0].z, wall[1][1])),
+      yard = (x, z, deep = 0) => {
+        const [, k] = PL.near(x, z);
+        if (k < 0 || PL.TUN[k]) return null;
+        const e = aside(x, z, k) * toBoxes,
+          part = boxes(k);
+        if (part <= 0 || e < laneW - 0.4 || e > Math.abs(D0 - laneD) + 1.2 + deep) return null;
+        const side = row[k][toBoxes > 0 ? 3 : 0];
+        return [side[1] - 0.05 + lift[k] + 0.012 * (e - laneW), part];
+      },
+      D0 = apron[1],
+      floor = (P.boxFloor = (x, z) => {
+        const y = surf(x, z),
+          q = yard(x, z);
+        return q ? lerp(y, q[0], q[1]) : y;
+      });
+    P.yard = yard;
+    /* pobocza obu nitek schodzą pod plac; pod budynkiem i tak ich nie widać */
+    for (const g of under) {
+      const p = g.attributes.position.array;
+      for (let q = 0; q < p.length; q += 3) {
+        const y = yard(p[q], p[q + 2], 1.5);
+        if (y && p[q + 1] > y[0] - 0.3) p[q + 1] = lerp(p[q + 1], y[0] - 0.3, y[1]);
+      }
+    }
     /* wysokość narysowanej alei i płyty przed garażami w dowolnym punkcie: na niej jadą i stoją auta */
     P.ground = surf;
     P.laneY = (x, z) => {
       const [d, k] = PL.near(x, z);
-      if (k < 0 || d > laneW + 0.3) return surf(x, z) + 0.02;
+      if (k < 0 || d > laneW + 0.3) return floor(x, z) + 0.02;
       const across = (x - PL.X[k]) * -PL.TZ[k] + (z - PL.Z[k]) * PL.TX[k],
         c = row[k],
         j = across < c[1][0] ? 0 : across < c[2][0] ? 1 : 2,
@@ -1322,7 +1356,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       for (let k = 0; k <= n; k++)
         for (const d of [apron[0], (apron[0] + apron[1]) / 2, apron[1] + 1]) {
           const q = gp(lerp(a0, a1, k / n), d);
-          pos.push(q.x, q.g + 0.045, q.z);
+          pos.push(q.x, floor(q.x, q.z) + 0.045, q.z);
         }
       const f = [];
       for (let k = 0; k < n; k++)
@@ -1346,7 +1380,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
           b0,
           bn,
           (i) => {
-            const f = (d) => [d * ps, surf(P.X[i] - P.TZ[i] * d * ps, P.Z[i] + P.TX[i] * d * ps) + 0.045];
+            const f = (d) => [d * ps, floor(P.X[i] - P.TZ[i] * d * ps, P.Z[i] + P.TX[i] * d * ps) + 0.045];
             const e = [f(apron[0]), f((apron[0] + apron[1]) / 2), f(apron[1] + gs)];
             return ps * gs < 0 ? e.reverse() : e;
           },
@@ -1523,7 +1557,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         const d = E[i],
           x = P.X[i] - P.TZ[i] * d * side,
           z = P.Z[i] + P.TX[i] * d * side,
-          y = lerp(P.Y[i] + P.bankH(i, d * side), hB(x, z), smooth(half[i] + 4, half[i] + 24, d)),
+          high = lerp(P.Y[i] + P.bankH(i, d * side), hB(x, z), smooth(half[i] + 4, half[i] + 24, d)),
+          pad = P.yard?.(x, z, 8) /* pod placem przed garażami nie ma już uskoku */,
+          y = pad ? lerp(high, Math.min(high, pad[0] - 0.12), pad[1]) : high,
           lo = Math.min(P.Y[j], y);
         return { x, y, z, lo: lo - 0.7, up: y - P.Y[j] };
       };
@@ -1886,6 +1922,11 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       box = (g, s, d, y, L, H, W, c, t) => {
         const p = gp(s, d);
         g.box(p.x, p.g + y, p.z, L, H, W, ang(p), c, t);
+      },
+      /* bramy stoją na placu, a nie na poziomie toru po drugiej stronie budynku */
+      sill = (s) => {
+        const p = gp(s, D0 - gs * 0.3);
+        return P.boxFloor(p.x, p.z) - p.g;
       };
     const dp = PO.inner ? 9 : 12;
     P.garage = (k) => s0 + (k + 0.5) * gw;
@@ -1916,16 +1957,17 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       for (let h = 0; h < m; h++) {
         const s = c - gw / 2 + (h + 0.5) * w;
         if (!face) {
-          box(solid, s, D0 + (gs * dp) / 2, 0, w + 0.05, 4.8, dp, '#d8d7d2', '#b9bab8');
+          const low = Math.min(0, sill(s)) - 0.2;
+          box(solid, s, D0 + (gs * dp) / 2, low, w + 0.05, 4.8 - low, dp, '#d8d7d2', '#b9bab8');
           box(solid, s, D0 + gs * (dp / 2 + 1), 4.8, w + 0.05, 3.4, dp - 3, h % 2 ? '#2c2e33' : '#33363c', '#e2e1db');
         }
-        box(lit, s, D0 - gs * 0.15, 0.1, w - 0.7, 3.2, 0.3, lit0 ? '#f7e9c8' : '#4a4843');
-        box(solid, s, D0 - gs * 0.3, 3.4, w - 0.1, 1.0, 0.6, t.c1);
+        box(lit, s, D0 - gs * 0.15, sill(s) + 0.1, w - 0.7, 3.2, 0.3, lit0 ? '#f7e9c8' : '#4a4843');
+        box(solid, s, D0 - gs * 0.3, sill(s) + 3.4, w - 0.1, 1.0, 0.6, t.c1);
       }
       /* oznaczenie stanowiska tam, gdzie auto naprawdę staje */
       const q = (l, e) => {
         const r = stallPoint(k, l, e);
-        return [r.x, surf(r.x, r.z) + 0.09, r.z];
+        return [r.x, P.boxFloor(r.x, r.z) + 0.09, r.z];
       };
       if (Math.abs(apron[1] - apron[0]) > 4) {
         solid.quad(q(-3.2, -1.7), q(3.2, -1.7), q(3.2, -1.4), q(-3.2, -1.4), t.c1);

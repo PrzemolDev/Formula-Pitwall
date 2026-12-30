@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { deinterleaveGeometry } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../../look/look.ts';
 import type { HeldWheels } from '../pit/crew.ts';
+import { NOSE, type LooseNose } from '../pit/moves.ts';
 import type { Suspension } from '../suspension.ts';
 import { WHEELS, type WheelMotion } from '../wheels.ts';
 import contactMap from './bolid/cien.png?url';
@@ -24,7 +25,7 @@ import { ContactShadow, loadContact, mixShadows } from './contact.ts';
 import { canvasTex } from './geo.ts';
 import { helmetTexture, numberTexture, readPictures, type LiveryPainter, type Paintable } from './livery.ts';
 import type { Compound } from '../../sim/pit/state.ts';
-import { scratched, shape, shellOf, WHOLE_CAR, type Scratches, type Shell, type Wreck } from './wreck.ts';
+import { noseShape, scratched, shape, shellOf, WHOLE_CAR, type Scratches, type Shell, type Wreck } from './wreck.ts';
 import { litByLamps } from './mood.ts';
 import { closeWheel } from './rim.ts';
 import { TYRES, tyreMaterial, tyreTexture, type TyreMaterial } from './tyre.ts';
@@ -189,12 +190,26 @@ interface Body {
   readonly flap: THREE.Object3D;
   readonly hubs: readonly THREE.Object3D[];
   readonly wheels: readonly THREE.Object3D[];
+  /** Lakier nowego nosa w rękach mechaników: to samo malowanie, ale bez rys. Powstaje przy pierwszej wymianie. */
+  clean: Material | null;
   /** Malowanie gracza na karcie graficznej; null, zanim powstanie. */
   livery: THREE.WebGLRenderTarget | null;
 }
 
+const step = new THREE.Matrix4();
+
 export class Car {
   readonly g = new THREE.Group();
+  /** Przody bolidu w rękach mechaników, w układzie stanowiska: stary i nowy. */
+  readonly noses = new THREE.Group();
+  private readonly held = [false, true].map((fresh) => {
+    const mesh = new THREE.Mesh<THREE.BufferGeometry, Material>();
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.userData['fresh'] = fresh;
+    this.noses.add(mesh);
+    return mesh;
+  });
   /** Czy malowanie czeka na narysowanie. */
   private dirty = true;
   /** Czy na karcie graficznej nie ma jeszcze żadnego malowania. */
@@ -299,6 +314,7 @@ export class Car {
       flap,
       hubs,
       wheels,
+      clean: null,
       livery: null,
     };
     this.bodies.set(detail, body);
@@ -341,6 +357,8 @@ export class Car {
     this.g.remove(body.group);
     body.livery?.dispose();
     body.paint.dispose();
+    body.clean?.dispose();
+    for (const mesh of this.held) mesh.visible = false;
     this.bodies.delete('close');
     this.show('race');
   }
@@ -429,6 +447,47 @@ export class Car {
     this.fitted = [...fitted];
   }
 
+  /** Pokazuje nosy trzymane przez mechaników, w malowaniu tego auta i z tą samą dokładnością co samo auto. */
+  holdNoses(
+    noses: readonly LooseNose[],
+    frame: THREE.Matrix4 | null,
+    ground: (ahead: number, right: number) => number = () => 0,
+  ): void {
+    this.noses.visible = noses.length > 0 && !!frame;
+    if (!frame || !noses.length) return;
+    const body = [...this.bodies.values()].find((b) => b.group.visible)!;
+    const climb = Math.atan((ground(1.7, 0) - ground(-1.7, 0)) / 3.4);
+    for (const mesh of this.held) {
+      const fresh = mesh.userData['fresh'] as boolean;
+      const nose = noses.find((n) => n.fresh === fresh);
+      mesh.visible = !!nose;
+      if (!nose) continue;
+      mesh.geometry = noseShape(body.level.solid, fresh ? [0, 0] : this.wreck.front);
+      mesh.material = fresh ? this.cleanPaint(body) : body.paint;
+      mesh.layers.mask = body.solid.layers.mask;
+      // bryła ma zero w środku modelu, a obraca się wokół środka nosa i razem z autem pochyla się na wzniesieniu
+      const [x, y, z] = [NOSE[0] + nose.at[0], NOSE[1] + nose.at[1], NOSE[2] + nose.at[2]];
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix
+        .copy(frame)
+        .multiply(step.makeTranslation(x, y + ground(x, z), z))
+        .multiply(step.makeRotationZ(climb))
+        .multiply(step.makeRotationY(-nose.turn))
+        .multiply(step.makeTranslation(-CENTRE - NOSE[0], -NOSE[1], -NOSE[2]));
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+  }
+  private cleanPaint(body: Body): Material {
+    if (!body.clean) {
+      body.clean = body.paint.clone();
+      scratched(body.clean);
+      litByLamps(body.clean);
+    }
+    body.clean.map = body.paint.map;
+    body.clean.envMapIntensity = body.paint.envMapIntensity;
+    return body.clean;
+  }
+
   /** Koło z pękniętą oponą siada na obręczy; null: wszystkie całe. */
   setFlat(wheel: number | null): void {
     if (wheel === this.flat) return;
@@ -466,7 +525,7 @@ export class Car {
     this.painting++;
     this.contact.dispose();
     const own = [this.lights, this.helmet, this.digits, this.camera, this.shadow.material, this.shadow.geometry];
-    for (const x of [...own, ...this.tyres, ...this.painted, ...[...this.bodies.values()].map((b) => b.paint)])
-      x.dispose();
+    const paints = [...this.bodies.values()].flatMap(({ paint, clean }) => (clean ? [paint, clean] : [paint]));
+    for (const x of [...own, ...this.tyres, ...this.painted, ...paints]) x.dispose();
   }
 }

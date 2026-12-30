@@ -7,10 +7,11 @@
 import type { Span, Stop, WheelWork } from '../../sim/pit/crew.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import { WHEELS } from '../wheels.ts';
+import { noseLoose, noseSet } from './nose.ts';
 
 export type V3 = readonly [x: number, y: number, z: number];
 
-export type Role = 'gun' | 'off' | 'on' | 'front' | 'rear' | 'steady' | 'control';
+export type Role = 'gun' | 'off' | 'on' | 'front' | 'rear' | 'steady' | 'control' | 'newNose' | 'oldNose';
 
 export interface Figure {
   readonly role: Role;
@@ -32,9 +33,20 @@ export interface LooseWheel {
   readonly side: -1 | 1;
   readonly compound: Compound;
   readonly at: V3;
+  /** Numer koła w WHEELS i ile brakuje mu do ustawienia piasty: 1 przy aucie, 0 w rękach. */
+  readonly wheel: number;
+  readonly aligned: number;
+}
+/** Przód bolidu ze skrzydłem w rękach mechanika. */
+export interface LooseNose {
+  readonly fresh: boolean;
+  /** Przesunięcie względem miejsca na aucie i obrót wokół pionu, wokół środka nosa. */
+  readonly at: V3;
+  readonly turn: number;
 }
 export interface Tool {
-  readonly kind: 'gun' | 'jack';
+  /** Niski podnośnik sięga pod kadłub, gdy przód auta jest zdejmowany. */
+  readonly kind: 'gun' | 'jack' | 'lowJack';
   /** Przód (przy aucie) i uchwyt. */
   readonly from: V3;
   readonly to: V3;
@@ -43,6 +55,7 @@ export interface CrewScene {
   readonly figures: readonly Figure[];
   readonly wheels: readonly LooseWheel[];
   readonly tools: readonly Tool[];
+  readonly noses: readonly LooseNose[];
 }
 
 export interface CrewInput {
@@ -60,6 +73,8 @@ export interface CrewInput {
   /** Opony zdejmowane i zakładane. */
   readonly old: Compound;
   readonly fresh: Compound;
+  /** Ekipa ma przygotowany nowy przód: skrzydło jest uszkodzone i nikt nie odwołał wymiany. */
+  readonly wing?: boolean;
 }
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -89,7 +104,7 @@ export const fitted = (w: WheelWork, step: number): 'old' | 'none' | 'new' =>
 const HUB = 0.354;
 const lift = (stop: Stop | null, step: number, front: boolean): number => {
   const l = lifts(stop, step);
-  return 0.1 * (front ? l.front : l.rear);
+  return RAISED * (front ? l.front : l.rear);
 };
 
 /** Droga koła między piastą (t = 0) a rękami mechanika (t = 1): najpierw prosto w bok, potem w stronę człowieka. */
@@ -115,6 +130,63 @@ interface Post {
   tool: Tool | null;
   /** Kolejność wybiegania 0..1. */
   order: number;
+  nose?: LooseNose;
+  /** Droga przebyta podczas pracy (m), gdy człowiek właśnie idzie. */
+  walked?: number | null;
+}
+
+/** Środek zdejmowanego nosa względem środka auta. */
+export const NOSE: V3 = [2.2, 0.3, 0];
+/** Człowiek stoi przed nosem, od strony garażu. */
+const NOSE_MAN = { ahead: 0.95, side: 0.62 } as const;
+/** Tak wysoko niesie się nos ponad jego miejsce na aucie. */
+const CARRIED = 0.42;
+/** O tyle podnośniki unoszą auto (m). */
+const RAISED = 0.1;
+interface Step {
+  readonly at: number;
+  readonly x: number;
+  readonly z: number;
+  readonly face: number;
+  /** Uniesienie nosa. */
+  readonly up: number;
+}
+/** Marsz po kolejnych punktach: miejsce, kierunek i przebyta droga. */
+function march(steps: readonly Step[], now: number): Step & { readonly walked: number | null } {
+  let walked = 0;
+  for (let i = 1; i < steps.length; i++) {
+    const [a, b] = [steps[i - 1]!, steps[i]!];
+    const far = Math.hypot(b.x - a.x, b.z - a.z);
+    if (now < b.at) {
+      const t = clamp((now - a.at) / Math.max(1, b.at - a.at));
+      const e = steps.length > 2 ? t : ease(t);
+      const moves = far > 0.3 && t > 0;
+      return {
+        ...{ at: now, x: mix(a.x, b.x, e), z: mix(a.z, b.z, e), up: mix(a.up, b.up, ease(t)) },
+        ...{ face: a.face + turn(a.face, b.face) * ease(t), walked: moves ? walked + far * e : null },
+      };
+    }
+    walked += far;
+  }
+  return { ...steps.at(-1)!, walked: null };
+}
+/** Nos trzymany przed sobą: razem z człowiekiem tworzy jedną sztywną całość. */
+function heldNose(fresh: boolean, { x, z, face, up }: Step, g: -1 | 1): { nose: LooseNose; hands: [V3, V3] } {
+  const own = Math.atan2(-NOSE_MAN.side * g, -NOSE_MAN.ahead);
+  const far = Math.hypot(NOSE_MAN.ahead, NOSE_MAN.side);
+  const [cx, cz] = [x + Math.cos(face) * far, z + Math.sin(face) * far];
+  const spin = face - own;
+  /** Punkt nosa w układzie auta, gdy nos jest na miejscu. */
+  const on = (ahead: number, y: number, side: number): V3 => [
+    cx + ahead * Math.cos(spin) - side * Math.sin(spin),
+    y + up,
+    cz + ahead * Math.sin(spin) + side * Math.cos(spin),
+  ];
+  return {
+    nose: { fresh, at: [cx - NOSE[0], up, cz - NOSE[2]], turn: spin },
+    // jedna dłoń na czubku nosa, druga na płycie bocznej skrzydła
+    hands: [on(0.55, 0.36, g * 0.02), on(0.3, 0.34, g * 0.88)],
+  };
 }
 
 const toward = (x: number, z: number, tx: number, tz: number): number => Math.atan2(tz - z, tx - x);
@@ -128,6 +200,10 @@ export function crewScene(input: CrewInput): CrewScene {
   const working = !!stop && step >= stop.service;
   const back = gone < 0 ? 0 : ease(gone / 0.45);
   const posts: Post[] = [];
+
+  const swap = stop?.nose ?? null;
+  // przód do wymiany: przy aucie zostaje miejsce dla dwóch osób z nosami. Gdy wymiany nie będzie, wszyscy wracają
+  const nose = !input.wing && !swap ? 0 : stop && !swap ? 1 - ease((step - stop.at) / 30) : 1;
 
   WHEELS.forEach((w, i) => {
     const s = w.side;
@@ -168,10 +244,13 @@ export function crewScene(input: CrewInput): CrewScene {
       const t = !job || !working ? 1 : role === 'off' ? part(job.off, step) : 1 - part(job.on, step);
       const holds = role === 'off' ? !!job && step >= job.off[0] : !job || step < job.on[1];
       const at = wheelPath(i, along, holds ? t : 0, hubY);
+      const aligned = stop ? 1 - ease(t / 0.8) : 0;
       // bez koła w rękach: krok do piasty tuż przed zdjęciem i krok w tył zaraz po założeniu
       const off = holds ? 0 : !job ? 1 : ease((role === 'off' ? job.off[0] - step : step - job.on[1]) / 16);
-      const px = w.x + along * mix(0.92, 1.5, holds ? t : off * (role === 'on' ? 0.35 : 0.2));
-      const pz = s * (w.z + mix(0.72, 1.12, holds ? t : off * 0.6) + step1);
+      // przy wymianie przodu mechanik od przedniego koła schodzi z drogi ludziom z nosem
+      const aside = !holds && role === 'on' && w.front && swap ? ease((step - job!.on[1]) / 28) : 0;
+      const px = w.x + along * mix(mix(0.92, 1.5, holds ? t : off * (role === 'on' ? 0.35 : 0.2)), 0.42, aside);
+      const pz = s * (w.z + mix(mix(0.72, 1.12, holds ? t : off * 0.6), 1.85, aside) + step1);
       const held: V3 = [at[0], at[1], at[2] + s * step1];
       const face = toward(px, pz, held[0], held[2]);
       const idle: V3 = [px + Math.cos(face) * 0.42, 0.62, pz + Math.sin(face) * 0.42];
@@ -190,7 +269,9 @@ export function crewScene(input: CrewInput): CrewScene {
           [c[0] - across[0], c[1], c[2] - across[2]],
           [c[0] + across[0], c[1], c[2] + across[2]],
         ],
-        carry: holds ? { front: w.front, side: s, compound: fresh ? input.fresh : input.old, at: held } : null,
+        carry: holds
+          ? { front: w.front, side: s, compound: fresh ? input.fresh : input.old, at: held, wheel: i, aligned }
+          : null,
         tool: null,
         order: (fresh ? 0 : 0.2) + i * 0.05,
       });
@@ -201,9 +282,12 @@ export function crewScene(input: CrewInput): CrewScene {
   {
     // przedni podnośnik czeka na osi, a po opuszczeniu auta schodzi w stronę garażu
     const away = stop ? ease((step - stop.down[0] - 4) / 42) : 0;
-    const x = 4.15 + away * 0.25;
-    const z = g * away * 2.5;
-    const nose = mix(2.75, 3.1, away);
+    // spod kadłuba trzeba go najpierw wyciągnąć do przodu
+    const aside = nose ? ease((step - (stop?.down[0] ?? Infinity) - 24) / 46) : away;
+    const x = 4.15 + away * 0.25 + nose * 0.3;
+    const z = g * aside * Math.min(2.5, input.garage - 0.9);
+    const reach = mix(2.75, 1.72, nose * (1 - away));
+    const handle = 3.72 + away * 0.25 + nose * 0.3;
     posts.push({
       role: 'front',
       x,
@@ -212,14 +296,14 @@ export function crewScene(input: CrewInput): CrewScene {
       crouch: mix(0.2, 0.45, l.front),
       lean: mix(0.25, 0.6, l.front),
       hands: [
-        [3.72 + away * 0.25, mix(1.0, 0.62, l.front), z - 0.2],
-        [3.72 + away * 0.25, mix(1.0, 0.62, l.front), z + 0.2],
+        [handle, mix(1.0, 0.62, l.front), z - 0.2],
+        [handle, mix(1.0, 0.62, l.front), z + 0.2],
       ],
       carry: null,
       tool: {
-        kind: 'jack',
-        from: [nose, 0.1 + l.front * 0.1, z],
-        to: [3.72 + away * 0.25, mix(1.0, 0.62, l.front), z],
+        kind: nose > 0.5 ? 'lowJack' : 'jack',
+        from: [mix(reach, 3.1, away), 0.1 + l.front * 0.1, z],
+        to: [handle, mix(1.0, 0.62, l.front), z],
       },
       order: 0.05,
     });
@@ -267,22 +351,130 @@ export function crewScene(input: CrewInput): CrewScene {
   }
   {
     // kontroler patrzy na ruch w alei: ręka w górze znaczy stój, opuszczona do przodu znaczy jedź
-    const z = g * 3.45;
+    const z = g * mix(Math.min(3.45, input.garage - 0.55), 1.7, nose);
+    const x = mix(4.3, 7.7, nose);
     const go = gone >= 0 && gone < 1.2;
     posts.push({
       role: 'control',
-      x: 4.3,
+      x,
       z,
-      face: toward(4.3, z, 0.5, -g * 2.5),
+      face: toward(x, z, 0.5, -g * 2.5),
       crouch: 0,
       lean: 0.05,
-      hands: [go ? [4.9, 1.25, z - g * 0.35] : [4.15, 2.02, z - g * 0.25], [4.2, 0.95, z + g * 0.2]],
+      hands: [go ? [x + 0.6, 1.25, z - g * 0.35] : [x - 0.15, 2.02, z - g * 0.25], [x - 0.1, 0.95, z + g * 0.2]],
       carry: null,
       tool: null,
       order: 0.15,
     });
   }
+  if (input.wing || swap) posts.push(...nosePeople(input, close));
   return settle(posts, input, present, gone);
+}
+
+/** Dwie osoby od przodu: jedna zabiera stary nos do garażu, druga czeka z nowym i go zakłada. */
+function nosePeople(input: CrewInput, close: number): Post[] {
+  const { stop, step, side: g } = input;
+  const swap = stop?.nose ?? null;
+  const own = Math.atan2(-NOSE_MAN.side * g, -NOSE_MAN.ahead);
+  const out = (g * Math.PI) / 2;
+  const [x, z] = [NOSE[0] + NOSE_MAN.ahead, NOSE_MAN.side * g];
+  const calm = { carry: null, tool: null, order: 0.05 } as const;
+  const people: Post[] = [];
+
+  const wait: Step = { at: 0, x: 6.3, z: g * Math.min(2.9, input.garage - 1.1), face: Math.PI, up: CARRIED };
+  if (swap && step >= noseSet(swap)) {
+    // mocuje nos i ustawia klapy, a potem robi miejsce autu
+    const done = swap.on[1];
+    const back = march(
+      [
+        { at: done, x, z, face: own, up: 0 },
+        { at: done + 26, x: 4.3, z: g * 1.5, face: own, up: 0 },
+        { at: done + 62, x: 5.9, z: wait.z, face: own, up: 0 },
+      ],
+      step,
+    );
+    const { hands } = heldNose(true, { ...back, up: RAISED }, g);
+    const busy = step < done ? 1 : 0;
+    const free = ease((step - done) / 20);
+    // dłonie pracują przy mocowaniach: raz bliżej kadłuba, raz przy klapie skrzydła
+    const work = busy * 0.09 * Math.sin((step - noseSet(swap)) * 0.33);
+    const rest = (k: number): V3 => [
+      back.x + Math.cos(back.face) * 0.3 - Math.sin(back.face) * k,
+      0.95,
+      back.z + Math.sin(back.face) * 0.3 + Math.cos(back.face) * k,
+    ];
+    people.push({
+      ...{ role: 'newNose', x: back.x, z: back.z, face: back.face, ...calm },
+      ...{ crouch: mix(mix(0.55, 0.8, ease((step - noseSet(swap)) / 20)), 0.1, free), lean: mix(0.75, 0.1, free) },
+      hands: [
+        mix3([hands[0][0] - 0.25 + work, hands[0][1] + 0.05, hands[0][2]], rest(-g * 0.22), free),
+        mix3([hands[1][0], hands[1][1] + Math.abs(work), hands[1][2] - work], rest(g * 0.22), free),
+      ],
+      walked: back.walked,
+    });
+  } else {
+    const at = swap
+      ? march(
+          [
+            { ...wait, at: swap.on[0] + 4 },
+            { ...wait, at: swap.on[0] + 0.46 * (noseSet(swap) - swap.on[0]), x: 4.75, z: g * 1.25 },
+            { at: noseSet(swap) - 22, x: x + 0.5, z: z + g * 0.06, face: own, up: CARRIED * 0.8 },
+            { at: noseSet(swap), x, z, face: own, up: RAISED },
+          ],
+          step,
+        )
+      : { ...wait, walked: null };
+    const low = clamp((at.up - RAISED) / (CARRIED - RAISED));
+    people.push({
+      ...{ role: 'newNose', x: at.x, z: at.z, face: at.face, ...calm },
+      ...{ crouch: mix(0.55, 0.12, low), lean: mix(0.75, 0.3, low), walked: at.walked },
+      ...heldNose(true, at, g),
+    });
+  }
+
+  const loose = swap ? noseLoose(swap) : Infinity;
+  const door = g * (input.garage + 1.9);
+  const path: Step[] = [
+    { at: loose, x, z, face: own, up: RAISED },
+    { at: loose + 18, x: x + 0.5, z: z + g * 0.08, face: own, up: CARRIED * 0.7 },
+    { at: loose + 54, x: 4.15, z: g * 1.6, face: own, up: CARRIED },
+    { at: loose + 88, x: 4.0, z: g * 2.3, face: out, up: CARRIED },
+  ];
+  path.push({ at: loose + 88 + (Math.abs(door - path[3]!.z) / 2.4) * 60, x: 3.8, z: door, face: out, up: CARRIED });
+  // z nosem w garażu: dalej już go nie widać
+  if (step >= path.at(-1)!.at) return people;
+  if (step >= loose) {
+    const at = march(path, step);
+    const low = clamp((at.up - RAISED) / (CARRIED - RAISED));
+    people.push({
+      ...{ role: 'oldNose', x: at.x, z: at.z, face: at.face, ...calm },
+      ...{ crouch: mix(0.55, 0.12, low), lean: mix(0.75, 0.3, low), walked: at.walked },
+      ...heldNose(false, at, g),
+    });
+    return people;
+  }
+  // przed autem robi miejsce, a po zatrzymaniu od razu klęka przy mocowaniach
+  const away = 1 - close;
+  const spot = { x: x + 0.55 * away, z: z + g * 1.1 * away };
+  const kneel = swap ? ease((step - swap.off[0] + 14) / 14) : 0;
+  const back = 1 - kneel;
+  const at = { x: spot.x + 0.35 * back, z: spot.z + g * 0.55 * back, face: own };
+  const { hands } = heldNose(false, { at: 0, x, z, face: own, up: RAISED * lifts(stop, step).front }, g);
+  const work = kneel * 0.08 * Math.sin(step * 0.31);
+  const idle = (k: number): V3 => [
+    at.x + Math.cos(own) * 0.36 - Math.sin(own) * k,
+    0.8,
+    at.z + Math.sin(own) * 0.36 + Math.cos(own) * k,
+  ];
+  people.push({
+    ...{ role: 'oldNose', ...at, ...calm },
+    ...{ crouch: mix(0.3, 0.55, kneel), lean: mix(0.4, 0.75, kneel) },
+    hands: [
+      mix3(idle(-g * 0.2), [hands[0][0] - 0.2 + work, hands[0][1], hands[0][2]], kneel),
+      mix3(idle(g * 0.2), [hands[1][0], hands[1][1] + Math.abs(work), hands[1][2]], kneel),
+    ],
+  });
+  return people;
 }
 
 /** Dolicza bieg z garażu na miejsca i powrót po wypuszczeniu auta. */
@@ -290,6 +482,7 @@ function settle(posts: readonly Post[], input: CrewInput, present: number, gone:
   const figures: Figure[] = [];
   const wheels: LooseWheel[] = [];
   const tools: Tool[] = [];
+  const noses: LooseNose[] = [];
   for (const p of posts) {
     const door: readonly [number, number] = [p.x * 0.55, input.side * (input.garage + 1.6)];
     const far = Math.hypot(p.x - door[0], p.z - door[1]);
@@ -320,13 +513,17 @@ function settle(posts: readonly Post[], input: CrewInput, present: number, gone:
       face,
       crouch: mix(p.crouch, 0.08, settled),
       lean: mix(p.lean, 0.22, settled),
-      stride: moving ? eased * far * 2.6 : null,
+      stride: moving ? eased * far * 2.6 : p.walked == null ? null : p.walked * 2.6,
       hands: [place(p.hands[0]), place(p.hands[1])],
     });
     if (p.carry) wheels.push({ ...p.carry, at: place(p.carry.at) });
+    if (p.nose) {
+      const c = place([p.nose.at[0] + NOSE[0], p.nose.at[1], p.nose.at[2] + NOSE[2]]);
+      noses.push({ ...p.nose, at: [c[0] - NOSE[0], c[1], c[2] - NOSE[2]], turn: p.nose.turn + (face - p.face) });
+    }
     if (p.tool) tools.push({ ...p.tool, from: place(p.tool.from), to: place(p.tool.to) });
   }
-  return { figures, wheels, tools };
+  return { figures, wheels, tools, noses };
 }
 
 const turn = (from: number, to: number): number => {

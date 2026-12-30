@@ -10,7 +10,8 @@ import { skipToTrial, trial, TRIAL_LAP } from '../src/sim/pit/trials.ts';
 import { Race } from '../src/sim/race.ts';
 import { getTrack } from '../src/sim/track.ts';
 import { filmShot } from '../src/render/pit/film.ts';
-import { crewScene, fitted, lifts, type CrewInput } from '../src/render/pit/moves.ts';
+import { noseLoose, noseOn, noseSet } from '../src/render/pit/nose.ts';
+import { crewScene, fitted, lifts, NOSE, type CrewInput } from '../src/render/pit/moves.ts';
 
 const stop = planStop({ at: 1000, penalty: 0, key: 'obraz', crew: 'sure', forceRetry: 2 });
 const input = (step: number, more: Partial<CrewInput> = {}): CrewInput => ({
@@ -70,6 +71,68 @@ describe('ekipa na stanowisku', () => {
   it('koła schodzą dopiero z podniesionego auta, a auto rusza opuszczone', () => {
     for (const w of stop.wheels) expect(lifts(stop, w.off[0])).toEqual({ front: 1, rear: 1 });
     expect(lifts(stop, stop.ready)).toEqual({ front: 0, rear: 0 });
+  });
+});
+
+describe('wymiana przodu', () => {
+  const swap = planStop({ at: 1000, penalty: 0, key: 'nos', crew: 'sure', wing: true });
+  const end = { ...swap, release: swap.ready };
+  const at = (step: number, more: Partial<CrewInput> = {}): ReturnType<typeof crewScene> =>
+    crewScene(input(step, { stop: end, wing: true, ...more }));
+  const nose = swap.nose!;
+
+  it('stary nos odchodzi od auta, a nowy ląduje na jego miejscu, bez podwójnego nosa i bez skoku', () => {
+    const order: string[] = [];
+    for (let step = swap.at; step < swap.ready; step++) {
+      const on = noseOn(nose, step);
+      if (order.at(-1) !== on) order.push(on);
+      const held = at(step).noses.map((n) => n.fresh);
+      expect(held.includes(true)).toBe(on !== 'new');
+      if (on === 'old') expect(held.includes(false)).toBe(false);
+    }
+    expect(order).toEqual(['old', 'none', 'new']);
+    // nos w rękach zaczyna i kończy dokładnie tam, gdzie jest na podniesionym aucie
+    const seat = { at: [0, 0.1, 0], turn: 0 };
+    const off = at(noseLoose(nose)).noses.find((n) => !n.fresh)!;
+    const on = at(noseSet(nose) - 0.01).noses.find((n) => n.fresh)!;
+    for (const n of [off, on]) {
+      n.at.forEach((v, i) => expect(v).toBeCloseTo(seat.at[i]!, 2));
+      expect(n.turn).toBeCloseTo(0, 2);
+    }
+  });
+
+  it.each([1, -1] as const)(
+    'ludzie i nosy nie skaczą, nie wchodzą w siebie ani w ścianę garażu (strona %s)',
+    (side) => {
+      for (const garage of [3.2, 4.2]) {
+        let last = at(swap.at, { side, garage });
+        for (let step = swap.at + 0.5; step < swap.ready + 60; step += 0.5) {
+          const now = at(step, { side, garage });
+          for (const f of now.figures) {
+            const p = last.figures.find((x, i) => x.role === f.role && i === now.figures.indexOf(f));
+            if (p) expect(Math.hypot(f.x - p.x, f.z - p.z), `${f.role} ${step}`).toBeLessThan(0.05);
+            for (const o of now.figures)
+              if (o !== f && step < swap.ready)
+                expect(Math.hypot(o.x - f.x, o.z - f.z), `${f.role} i ${o.role}, krok ${step}`).toBeGreaterThan(0.4);
+          }
+          for (const n of now.noses) {
+            const p = last.noses.find((x) => x.fresh === n.fresh);
+            if (p) expect(Math.hypot(...n.at.map((v, i) => v - p.at[i]!))).toBeLessThan(0.07);
+            const [x, z] = [NOSE[0] + n.at[0], n.at[2]];
+            for (const f of now.figures)
+              expect(Math.hypot(f.x - x, f.z - z), `nos i ${f.role}, krok ${step}`).toBeGreaterThan(0.75);
+          }
+          last = now;
+        }
+      }
+    },
+  );
+
+  it('po odwołanej wymianie ekipa z nosem czeka obok, a bez uszkodzonego skrzydła w ogóle jej nie ma', () => {
+    const plain = crewScene(input(stop.at + 90, { wing: true }));
+    expect(plain.noses.map((n) => n.fresh)).toEqual([true]);
+    expect(plain.figures).toHaveLength(19);
+    expect(crewScene(input(stop.at + 90)).noses).toEqual([]);
   });
 });
 

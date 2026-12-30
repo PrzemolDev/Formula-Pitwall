@@ -52,6 +52,8 @@ import type { Compound, PitState } from '../sim/pit/state.ts';
 import { CrewModels, type CrewSpot } from './pit/crew.ts';
 import { filmShot, FILM_AFTER, type FilmShot } from './pit/film.ts';
 import { crewScene, fitted, lifts } from './pit/moves.ts';
+import { noseOn } from './pit/nose.ts';
+import { crewInput, served } from './pit/plan.ts';
 import { inLane, type Spot } from './pit/where.ts';
 import type { Scene } from '../audio/sound.ts';
 
@@ -107,7 +109,7 @@ export interface CarPose {
   readonly tyres: Tyres;
   /** Auto w alei serwisowej: położenie i postój z symulacji oraz opony zdejmowane i zakładane. */
   readonly pit:
-    | (Pick<PitState, 'u' | 'w' | 'slope' | 'phase' | 'box' | 'stop' | 'holdFor'> & {
+    | (Pick<PitState, 'u' | 'w' | 'slope' | 'phase' | 'box' | 'stop' | 'holdFor' | 'wing'> & {
         readonly old: Compound;
         readonly fresh: Compound | null;
       })
@@ -695,42 +697,30 @@ export class RaceView {
   private placeCrews(poses: readonly CarPose[], c: CameraState): void {
     const { lane } = this;
     const spots: CrewSpot[] = [];
+    const holding = new Set<string>();
     // z bardzo daleka człowiek to mniej niż piksel
     if (lane && c.dist < 420) {
-      const rank = ({ pit, step }: CarPose): number => {
-        const stop = pit!.stop;
-        if (stop && stop.release === null) return 0;
-        const gone = stop ? (step - stop.release!) / STEPS_PER_SECOND : Infinity;
-        if (gone < 1.4) return 1;
-        return pit!.phase === 'out' ? (gone < 9 ? 4 : 9) : pit!.phase === 'queue' ? 2 : 3;
-      };
-      const chosen = new Map<number, CarPose>();
-      for (const p of poses) {
-        if (!p.pit || rank(p) === 9 || (!p.pit.fresh && !p.pit.stop)) continue;
-        const now = chosen.get(p.pit.box);
-        if (!now || rank(p) < rank(now)) chosen.set(p.pit.box, p);
-      }
-      for (const [box, { id, pit, step }] of chosen) {
+      for (const [box, pose] of served(poses)) {
         const u = lane.stalls[box]!;
         const at = inLane(this.path, lane, u, PIT.stall);
         const matrix = new THREE.Matrix4()
           .makeRotationY(Math.atan2(-at.tz, at.tx))
           .setPosition(at.x, at.y + 0.02, at.z);
-        const runFrom = Math.min(150, u - lane.enter - 5);
-        const scene = crewScene({
-          toStall: pit!.phase === 'out' ? 0 : u - pit!.u,
-          runFrom,
-          runTo: runFrom * 0.42,
-          side: lane.garages,
-          garage: this.crews.garage,
-          stop: pit!.stop,
-          step,
-          old: pit!.old,
-          fresh: pit!.fresh ?? pit!.old,
-        });
-        spots.push({ driverId: id, matrix, scene, go: pit!.stop?.release != null });
+        const scene = crewScene(crewInput(pose, lane, this.crews.doors(box)));
+        const { model, wheels } = this.cars.get(pose.id)!;
+        // auto stoi równo w poprzek, a przy ludziach z boku liczy się już sama nawierzchnia
+        const ground = (ahead: number, right: number): number => {
+          const straight = inLane(this.path, lane, u + ahead, PIT.stall).y;
+          const here = inLane(this.path, lane, u + ahead, PIT.stall + right * lane.garages).y;
+          return straight + (here - straight) * smooth(0.85, 1.5, Math.abs(right)) - at.y;
+        };
+        model.holdNoses(scene.noses, matrix, ground);
+        holding.add(pose.id);
+        const go = pose.pit!.stop?.release != null;
+        spots.push({ ...{ driverId: pose.id, matrix, scene, go, ground }, spin: wheels.angle });
       }
     }
+    for (const [id, { model }] of this.cars) if (!holding.has(id)) model.holdNoses([], null);
     this.crews.draw(spots);
   }
 
@@ -865,7 +855,8 @@ export class RaceView {
   private wreck({ damage, pit, step }: CarPose): Wreck {
     const wreck = wreckOf(damage);
     const nose = pit?.stop?.nose;
-    if (!nose || step < nose.off[1] || step >= nose.on[1]) return wreck;
+    const front = noseOn(nose ?? null, step);
+    if (!nose || front === 'old' || step >= nose.on[1]) return wreck;
     let swap = this.swaps.get(wreck);
     if (!swap)
       this.swaps.set(
@@ -875,7 +866,7 @@ export class RaceView {
           { ...wreck, front: [0, 0] },
         ]),
       );
-    return step < nose.on[0] ? swap[0] : swap[1];
+    return front === 'none' ? swap[0] : swap[1];
   }
   /** Ten sam bolid bez nosa i z już przyłożonym nowym. */
   private readonly swaps = new WeakMap<Wreck, readonly [without: Wreck, fresh: Wreck]>();
@@ -1186,6 +1177,7 @@ export class RaceView {
       if (!car) continue;
       car.pose = pose;
       if (car.model.g.parent !== this.scene) this.scene.add(car.model.g);
+      if (car.model.noses.parent !== this.scene) this.scene.add(car.model.noses);
       const p = this.where(pose);
       const { pit } = pose;
       const slope = pit ? pit.slope * this.lane!.garages : pose.slope;
