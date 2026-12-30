@@ -2206,8 +2206,8 @@ const suites = {
         );
         await g.driveTo(700);
         // duży HUD ma godło w barwach zespołu, a mały pasek w tym kolorze
-        const color = await page.$eval('#tower .me :is(.emb, i)', (e) => {
-          const style = getComputedStyle(e);
+        const color = await page.$eval('#tower .me', (me) => {
+          const style = getComputedStyle(me.querySelector('.emb') ?? me.querySelector('i'));
           return style.getPropertyValue('--tc') || style.backgroundColor;
         });
         check(`${name}: tabela kolejności ma mój kolor`, ['#1144cc', 'rgb(17, 68, 204)'].includes(color), color);

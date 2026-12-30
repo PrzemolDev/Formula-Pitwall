@@ -1798,18 +1798,20 @@ export class Game {
 
   private defenceState(): Defence {
     const { race } = this.session;
-    const { defendUntil, guarding } = race.car(this.me);
+    const { defendUntil, guarding, burst } = race.car(this.me);
     const advice = race.defenceAdvice(this.me);
     return {
       left: defendUntil === null || !guarding ? null : Math.max(0, defendUntil - race.time),
       waiting: defendUntil !== null && !guarding,
       blocked: race.car(this.me).pit
         ? 'nie działa w alei'
-        : !advice
-          ? 'działa w trakcie wyścigu'
-          : advice.allowed
-            ? null
-            : advice.reason,
+        : burst
+          ? 'pęknięta opona'
+          : !advice
+            ? 'działa w trakcie wyścigu'
+            : advice.allowed
+              ? null
+              : advice.reason,
     };
   }
 
