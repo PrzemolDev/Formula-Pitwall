@@ -48,7 +48,17 @@ const NOWY: (track: Track) => TrackPlan = (track) => ({
 });
 ```
 
-Pole `automatic: true` zostaje, dopóki strony i odstępy ma dobierać program. Przy planie ułożonym w całości ręcznie wpisz `automatic: false`: wtedy obiekty stoją dokładnie tam, gdzie podano.
+Pole `automatic: true` zostaje, dopóki strony i odstępy ma dobierać program. Przy planie ułożonym w całości ręcznie wpisz `automatic: false`: wtedy obiekty stoją dokładnie tam, gdzie podano, chyba że wypadają w budynku.
+
+## Domy tuż przy torze
+
+Tor uliczny z danymi o budynkach wpisz w `src/render/scene/city/houses.js`. Program ustawia wtedy znaki sam:
+
+- tablica i panel wiszące na bandzie stają przed ścianą, a gdy między ścianą a jezdnią jest za ciasno, są mniejsze,
+- panel w tunelu wisi wyżej, nad samym skrajem jezdni, tak że auto mieści się pod nim,
+- budka sędziów, kamera albo wóz za bandą przesuwa się do najbliższej luki, najdalej o 30 m.
+
+Czego nie da się tak ustawić, kontrola pokazuje jako `[ściana]`.
 
 ## Poprawka jednego obiektu
 
@@ -70,7 +80,7 @@ Spis obiektów (`objects.ts`) jest jedynym źródłem położeń. Korzystają z 
 
 ## Sprawdzenie
 
-1. `npm run otoczenie -- <tor>`: ile czego stoi, co pominięto i dlaczego, co wystaje nad jezdnię, co wisi bez bandy, co stoi za ciasno i czego kamera prawie nie widzi. Uwagi z podanymi metrami to miejsca do ręcznego obejrzenia. Trwa sekundę i nie potrzebuje przeglądarki.
+1. `npm run otoczenie -- <tor>`: ile czego stoi, co pominięto i dlaczego, co wystaje nad jezdnię, co wisi bez bandy, co wchodzi w ścianę budynku, co stoi za ciasno i czego kamera prawie nie widzi. Uwagi z podanymi metrami to miejsca do ręcznego obejrzenia. Trwa sekundę i nie potrzebuje przeglądarki.
 2. `npm run build:plik`, potem `npm run bariery` i `npm run czysty-tor -- <tor>`: narysowana scena, czyli budynki, drzewa i teren nad jezdnią.
 3. `node --experimental-strip-types tools/obraz/czytelnosc.ts dist-plik/index.html <tor> <folder> dzien-sucho`: z ilu metrów każdy znak da się odczytać ze zwykłej kamery i czy coś go zasłania. Drugi zestaw warunków to `noc-ulewa`.
 4. Gra z dopiskiem `?obraz` w adresie: suwak „Nazwy i metry obiektów przy torze” podpisuje każdy obiekt. Czerwony podpis to uwaga z kontroli, a żółte koło to wolne miejsce wokół obiektu.

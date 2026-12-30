@@ -4,7 +4,10 @@ import { peopleFrom } from '../src/app/people.ts';
 import { pageOf } from '../src/render/trackside/screens.ts';
 import { zonesOf } from '../src/render/scene/boards.ts';
 import { GREEN_TIME, NO_FLAGS, signalsAt, type FlagFacts } from '../src/render/trackside/signals.ts';
-import { clearings, objectsOf } from '../src/render/trackside/objects.ts';
+import { problems } from '../src/render/trackside/check.ts';
+import { houseAt } from '../src/render/trackside/houses.ts';
+import { besideHouse, clearings, objectsOf } from '../src/render/trackside/objects.ts';
+import { scenePath } from '../src/render/scene/path.ts';
 import { automaticPlan, planFor } from '../src/render/trackside/places.ts';
 import { GAME } from '../src/rules/fia2025.ts';
 import type { Race } from '../src/sim/race.ts';
@@ -113,6 +116,50 @@ describe('panele i flagi pokazują stan wyścigu', () => {
       lights.forEach((p, i) => expect(mod(lights[(i + 1) % lights.length]!.s - p.s, track.length)).toBeLessThan(270));
     });
   }
+});
+
+describe('znaki w mieście stoją przed domami, a nie w nich', () => {
+  const track = getTrack('monaco');
+  const { list, spots } = buildTrackside(track).trackside;
+  const outer = ({ s, side, face }: (typeof spots)[number]): number => {
+    const i = Math.round(s / track.ds) % track.n;
+    const [x, z, tx, tz] = [track.x[i]!, track.z[i]!, track.tx[i]!, track.tz[i]!];
+    return Math.max(...face.map(([u, , v]) => ((v - z) * tx - (u - x) * tz) * side));
+  };
+
+  it('tablice przed Sainte-Dévote i Mirabeau mieszczą się między ścianą a jezdnią, z zachowaną wielkością liczb', () => {
+    for (const id of ['tablica-50-sainte-devote', 'tablica-100-mirabeau', 'tablica-50-mirabeau']) {
+      const spot = spots.find((x) => x.id === id)!;
+      const house = houseAt(track, spot.s, spot.side);
+      expect(house, `${id}: dom stoi tuż za bandą`).toBeLessThan(10);
+      expect(outer(spot), id).toBeLessThan(house);
+      const [a, b] = [spot.face[0]!, spot.face[1]!];
+      expect(Math.hypot(a[0] - b[0], a[2] - b[2]), id).toBeGreaterThan(2.3);
+    }
+  });
+
+  it('budki, kamery i wozy za bandą mają wolne miejsce albo przesunęły się do najbliższej luki', () => {
+    const plan = planFor(track);
+    const moved = list.objects
+      .filter((o) => o.kind === 'posterunek')
+      .map((o) => {
+        const was = plan.fix[o.id]?.s ?? plan.posts.find((p) => o.id === `posterunek-${p.name}`)!.s;
+        const d = mod(o.s - was, track.length);
+        return Math.min(d, track.length - d);
+      });
+    expect(Math.max(...moved)).toBeGreaterThan(0);
+    expect(Math.max(...moved)).toBeLessThanOrEqual(30);
+    for (const o of list.objects) expect(besideHouse(track, o, o.s), o.id).toBe(true);
+  });
+
+  it('kontrola widzi znak w ścianie: bez odsunięcia tablica 100 przed Mirabeau wchodziła w dom', () => {
+    const path = scenePath(track);
+    const spot = spots.find((x) => x.id === 'tablica-100-mirabeau')!;
+    const p = path.at(spot.s);
+    const face = spot.face.map(([x, y, z]) => [x - p.tz * spot.side, y, z + p.tx * spot.side] as const);
+    const notes = problems(track, path, { ...list, objects: [] }, [{ ...spot, face }]);
+    expect(notes.map((n) => n.kind)).toContain('ściana');
+  });
 });
 
 describe('telebimy opowiadają ten sam wyścig', () => {

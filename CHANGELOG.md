@@ -21,6 +21,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Telebimy pokazują jedną dużą informację naraz. Czerwona flaga, samochód bezpieczeństwa i żółta flaga zajmują cały ekran i mają pierwszeństwo.
 - Bandy mają spoiny, opony, uchwyty i słupy siatek, a tarki żebra, spoiny i wytartą farbę.
 - W Monako i na Spielbergu znaki i ekrany, które chowały się za budynkiem, budką albo poza kadrem, stoją w widocznych miejscach.
+- W Monako tablice i panele przy samych domach nie wchodzą już w ściany, między innymi przed Sainte-Dévote i Mirabeau, a budki sędziów stoją w lukach między budynkami.
 
 ## 0.4.8, 29 grudnia 2026
 

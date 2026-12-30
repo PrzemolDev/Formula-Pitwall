@@ -4,7 +4,8 @@
  */
 import { mod, openAt, wallFace, type Track } from '../../sim/track.ts';
 import type { ScenePath } from '../scene/path.ts';
-import { crowded, type Kind, type ObjectList } from './objects.ts';
+import { houseAt } from './houses.ts';
+import { besideHouse, crowded, type Kind, type ObjectList } from './objects.ts';
 import { seenFrom } from './sight.ts';
 import type { Spot } from './signs.ts';
 
@@ -12,7 +13,7 @@ export interface Problem {
   readonly id: string;
   /** Metry od linii startu; null, gdy uwaga nie dotyczy jednego miejsca. */
   readonly s: number | null;
-  readonly kind: 'poprawka' | 'przeszkoda' | 'podpora' | 'tłok' | 'widok';
+  readonly kind: 'poprawka' | 'przeszkoda' | 'ściana' | 'podpora' | 'tłok' | 'widok';
   readonly text: string;
 }
 
@@ -39,8 +40,11 @@ export function problems(track: Track, path: ScenePath, list: ObjectList, spots:
     const nearest = Math.min(...face.map(([x, , z]) => path.near(x, z)[0]));
     if (low < HEADROOM && nearest < track.halfWidth)
       note('przeszkoda', `wystaje ${(track.halfWidth - nearest).toFixed(1)} m nad jezdnię`);
-    const [cx, cz] = [0, 2].map((k) => face.reduce((a, p) => a + p[k]!, 0) / face.length) as [number, number];
     const here = path.at(s);
+    const outer = Math.max(...face.map(([x, , z]) => ((z - here.z) * here.tx - (x - here.x) * here.tz) * side));
+    const house = houseAt(track, s, side);
+    if (outer > house) note('ściana', `wchodzi ${(outer - house).toFixed(1)} m w ścianę budynku`);
+    const [cx, cz] = [0, 2].map((k) => face.reduce((a, p) => a + p[k]!, 0) / face.length) as [number, number];
     const lateral = (cz - here.z) * here.tx - (cx - here.x) * here.tz;
     const kind = at.get(id)?.kind;
     const screen = kind === 'telebim' || kind === 'wieza';
@@ -52,6 +56,9 @@ export function problems(track: Track, path: ScenePath, list: ObjectList, spots:
     if (kind !== 'wieza' && seen < (screen ? SHORT_SCREEN : SHORT_VIEW))
       note('widok', `kamera wyścigu obejmuje całość dopiero z ${seen} m`);
   }
+  for (const o of list.objects)
+    if (!besideHouse(track, o, o.s))
+      out.push({ id: o.id, s: o.s, kind: 'ściana', text: 'stoi za bandą w budynku, a w pobliżu nie ma luki' });
   for (const [a, b, apart] of crowded(track, list.objects)) {
     // dwie budki obok siebie nic nie psują: liczy się to, czy coś zasłania znak, panel albo ekran
     if (!READ.has(a.kind) && !READ.has(b.kind)) continue;

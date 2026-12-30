@@ -15,6 +15,8 @@ const STEEL = '#3a3e45';
 const RIM = '#6d737c';
 /** Wielkość świecącej części (m); w ulicach panel jest mniejszy. */
 const PANEL = { width: 2.7, height: 1.7, foot: 2 };
+/** Panel nad skrajem jezdni wisi na takiej wysokości (m), że auto mieści się pod nim z zapasem. */
+const OVER_ROAD = 3.5;
 /** W nocy ten sam sygnał wystarczy ciemniejszy, żeby poświata nie zalewała drogi i auta z przodu. */
 const GAIN = { day: 1.12, night: 0.82 };
 /** Liczba diod w poziomie i w pionie. */
@@ -121,10 +123,21 @@ export class LightPanels {
     const halos: THREE.Matrix4[] = [];
     for (const place of this.places) {
       const stand = ground.board(place, PANEL.width);
-      const k = stand.wall ? 0.82 : 1;
+      const usual = stand.wall ? 0.82 : 1;
+      const yaw = TURN + ground.turn(place.s) * 0.7;
+      const at = (away: number): Frame => ground.frame(place.s, place.side * away, { yaw });
+      const half = (PANEL.width * usual) / 2 + 0.2;
+      const outline = at(stand.away)
+        .tilted(0, 0, 0, TILT * 0.92)
+        .corners([-half, half], [-0.14, PANEL.height * usual + 0.2], 0);
+      // w tunelu między ścianą a jezdnią nie ma miejsca, więc panel wisi wyżej, nad samym skrajem jezdni
+      const low = ground.beforeHouse(stand, place, outline);
+      const hung = low.scale < 0.75;
+      const { away, scale } = hung ? ground.beforeHouse(stand, place, outline, 1) : low;
+      const k = usual * scale;
       const [w, h] = [(PANEL.width * k) / 2, PANEL.height * k];
-      const foot = (stand.wall ? WALL_MOUNT + 0.5 : PANEL.foot) + (place.up ?? 0);
-      const base = ground.frame(place.s, place.side * stand.away, { yaw: TURN + ground.turn(place.s) * 0.7 });
+      const foot = (hung ? OVER_ROAD : stand.wall ? WALL_MOUNT + 0.5 : PANEL.foot) + (place.up ?? 0);
+      const base = at(away);
       const face = base.tilted(0, foot, 0, TILT * 0.92);
       // skrzynka z jaśniejszą ramą, daszkiem i żebrami chłodzenia; ramę widać także wtedy, gdy panel nie świeci
       solids.box(face, [-w - 0.14, w + 0.14], [-0.14, h + 0.14], [0.02, 0.34], HOUSING);
@@ -137,7 +150,9 @@ export class LightPanels {
         const u = h * (0.12 + 0.19 * q);
         solids.box(face, [-w * 0.8, w * 0.8], [u, u + 0.05], [0.34, 0.42], STEEL);
       }
-      this.stand(solids, base, face, stand.wall, foot, h);
+      // gdzie w układzie panelu jest banda, bo przy domu panel wisi trochę obok niej
+      const clamp = stand.wall ? place.side * (ground.barrier(place.s, place.side) + 0.25 - away) : null;
+      this.stand(solids, base, face, clamp, foot, h);
       faces.push(face.matrix(w * 2, h, 0, h / 2, -0.005));
       const corners = face.corners([-w, w], [0, h], -0.005);
       kit.spots.push({ id: place.id, s: place.s, side: place.side, face: corners, glyph: 0.6 });
@@ -200,14 +215,20 @@ export class LightPanels {
     this.group.add(...this.parts);
   }
 
-  private stand(solids: Kit['solids'], base: Frame, face: Frame, wall: boolean, foot: number, h: number): void {
+  private stand(solids: Kit['solids'], base: Frame, face: Frame, clamp: number | null, foot: number, h: number): void {
     const middle = h * 0.5;
     const f = middle * Math.sin(TILT * 0.92) + 0.3;
+    if (clamp !== null) {
+      // słupek zaciśnięty na bandzie i ramiona do skrzynki, więc nic nie wystaje nad jezdnię niżej niż sam panel
+      const top = foot + middle * Math.cos(TILT * 0.92);
+      solids.rod(base.at(clamp, WALL_MOUNT - 0.6, f), base.at(clamp, top, f), 0.08, STEEL);
+      for (const r of [-0.5, 0.5]) solids.rod(base.at(clamp, top - 0.1, f), face.at(r, middle, 0.3), 0.06, STEEL, 4);
+      return;
+    }
     for (const r of [-0.5, 0.5]) {
-      solids.rod(base.at(r, wall ? WALL_MOUNT - 0.3 : 0, f), face.at(r, middle, 0.3), 0.07, STEEL);
+      solids.rod(base.at(r, 0, f), face.at(r, middle, 0.3), 0.07, STEEL);
       solids.rod(base.at(r, foot * 0.7, f), face.at(r, h * 0.05, 0.3), 0.05, STEEL, 4);
     }
-    if (wall) return;
     solids.box(base, [-0.8, 0.8], [0, 0.18], [f - 0.35, f + 0.35], '#8b8f95');
     solids.rod(base.at(-0.5, 0.5, f), base.at(0.5, foot * 0.8, f), 0.035, STEEL, 4);
   }

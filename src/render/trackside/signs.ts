@@ -231,17 +231,23 @@ interface Built {
  */
 export function board(kit: Kit, place: Place & { readonly id?: string }, cell: string, look: BoardLook): Built {
   const { sharp, signs, ground } = kit;
-  const stand = look.low ? ground.onBarrier(place) : ground.board(place, look.width);
-  // na ulicy nie ma pobocza, więc tablica jest mniejsza i nie wystaje nad jezdnię
-  const k = stand.wall && !look.low ? 0.72 : 1;
-  const [w, h] = [(look.width * k) / 2, look.height * k];
-  const foot = (stand.wall ? WALL_MOUNT : (look.foot ?? 0.55)) + (place.up ?? 0);
-  const base = ground.frame(place.s, place.side * stand.away, {
-    yaw: (look.turn ?? TURN) + ground.turn(place.s) * 0.7,
-  });
-  const tilt = look.tilt ?? TILT;
-  const face = base.tilted(0, foot, 0, tilt);
   const beam = 0.13;
+  const stand = look.low ? ground.onBarrier(place) : ground.board(place, look.width);
+  // na ulicy nie ma pobocza, więc tablica jest mniejsza i nie wystaje nad jezdnię, a przy domu staje przed ścianą
+  const usual = stand.wall && !look.low ? 0.72 : 1;
+  const foot = (stand.wall ? WALL_MOUNT : (look.foot ?? 0.55)) + (place.up ?? 0);
+  const yaw = (look.turn ?? TURN) + ground.turn(place.s) * 0.7;
+  const tilt = look.tilt ?? TILT;
+  const at = (away: number): Frame => ground.frame(place.s, place.side * away, { yaw });
+  const half = (look.width * usual) / 2 + beam;
+  const corners = at(stand.away)
+    .tilted(0, foot, 0, tilt)
+    .corners([-half, half], [-beam, look.height * usual + beam], 0);
+  const { away, scale } = ground.beforeHouse(stand, place, corners);
+  const k = usual * scale;
+  const [w, h] = [(look.width * k) / 2, look.height * k];
+  const base = at(away);
+  const face = base.tilted(0, foot, 0, tilt);
   // płyta i cztery belki ramy; górna krawędź łapie światło, więc zarys widać także na ciemnym tle
   sharp.box(face, [-w, w], [0, h], [0.01, 0.07], BACK);
   sharp.box(face, [-w - beam, w + beam], [-beam, 0], [-0.07, 0.12], FRAME, EDGE);
@@ -259,7 +265,7 @@ export function board(kit: Kit, place: Place & { readonly id?: string }, cell: s
   const rise = (u: number): number => h * u * Math.sin(tilt) + 0.17 * Math.cos(tilt);
   if (stand.wall) {
     // miejsce bandy w układzie tablicy: tam jest zacisk, a tablica może stać trochę obok
-    const at = place.side * (ground.barrier(place.s, place.side) + 0.25 - stand.away);
+    const at = place.side * (ground.barrier(place.s, place.side) + 0.25 - away);
     for (const u of [0.18, 0.72]) {
       const f = rise(u);
       sharp.box(base, [at - 0.3, at + 0.3], [WALL_MOUNT - 0.62, WALL_MOUNT - 0.05], [f - 0.12, f + 0.12], STEEL, EDGE);

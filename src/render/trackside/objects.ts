@@ -8,6 +8,7 @@ import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { GRID } from '../../sim/params.ts';
 import { mod, wallFace, type Track } from '../../sim/track.ts';
 import { distanceBoards, heavyZones } from '../scene/boards.ts';
+import { houseAt } from './houses.ts';
 import { planFor, type Place, type Side, type TrackPlan } from './places.ts';
 import { seenFrom } from './sight.ts';
 
@@ -131,7 +132,21 @@ const ROOM: Readonly<Partial<Record<Kind, number>>> = {
   woz: 5,
   fotograf: 3,
 };
+/** Ile metrów za bandą potrzebuje obiekt, który tam stoi. Znaki i panele wiszą na bandzie, więc mieszczą się przed nią. */
+const BEHIND: Readonly<Partial<Record<Kind, number>>> = {
+  posterunek: 3.4,
+  telebim: 3,
+  kamera: 2.6,
+  woz: 4.2,
+  fotograf: 1.7,
+};
 const FIXED: ReadonlySet<Kind> = new Set(['tablica', 'drs-strefa', 'drs-pomiar', 'meta', 'sektor', 'wjazd-do-alei']);
+
+/** Czy obiekt stojący za bandą nie wchodzi w ścianę budynku. */
+export const besideHouse = (track: Track, { kind, side, away }: TrackObject, s: number): boolean => {
+  const need = BEHIND[kind];
+  return need === undefined || away !== undefined || houseAt(track, s, side) - wallFace(track, s, side) >= need;
+};
 
 /** Wszystkie obiekty toru po poprawkach. zones: strefy DRS tego wyścigu; pusta lista to wyścig bez DRS. */
 export function objectsOf(
@@ -216,7 +231,24 @@ export function objectsOf(
 
   for (const id of [...Object.keys(plan.fix), ...plan.off])
     if (!known.has(id) && !/^(droga|siatka|limit)-/.test(id)) wrong.push(`${id}: nie ma takiego obiektu`);
-  return { objects: plan.automatic ? spread(track, lane, all, omitted) : all, omitted, wrong };
+  return { objects: plan.automatic ? spread(track, lane, all, omitted) : outOfHouses(track, all), omitted, wrong };
+}
+
+/** Na mapie toru budka bywa narysowana na domu, bo naprawdę stoi w przejściu. Tu przesuwa się do najbliższej luki. */
+function outOfHouses(track: Track, all: readonly TrackObject[]): TrackObject[] {
+  const fits = (o: TrackObject, s: number): boolean =>
+    besideHouse(track, o, s) &&
+    clearOfTrack(track, s, o.side * wallFace(track, s, o.side), 3) &&
+    all.every((p) => p === o || p.side !== o.side || !ROOM[p.kind] || Math.abs(p.s - s) >= 7);
+  return all.map((o) => {
+    if (besideHouse(track, o, o.s)) return o;
+    for (let d = 1; d <= 30; d++)
+      for (const by of [d, -d]) {
+        const s = mod(o.s + by, track.length);
+        if (fits(o, s)) return { ...o, s };
+      }
+    return o;
+  });
 }
 
 /** O ile metrów wzdłuż toru wolno przesunąć obiekt, który nie ma własnego punktu pomiaru. */
@@ -239,6 +271,7 @@ function spread(
     if (room === undefined) return true;
     if (!clearOfTrack(track, s, sideways(track, s, o.side), 3)) return false;
     if (besideLane(lane, track, s, o.side) && !FIXED.has(o.kind)) return false;
+    if (!besideHouse(track, o, s)) return false;
     return kept.every((k) => k.side !== o.side || !ROOM[k.kind] || gap(k.s, s) >= room + ROOM[k.kind]!);
   };
   const order = Object.keys(ROOM);

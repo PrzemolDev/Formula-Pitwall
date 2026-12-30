@@ -248,18 +248,12 @@ const MONACO: TrackPlan = {
     'tablica-150-nouvelle-chicane': { side: -1 },
     'tablica-100-nouvelle-chicane': { side: -1 },
     'tablica-50-nouvelle-chicane': { side: -1 },
-    // tuż za bandą stoi dom, którego ściana przecinała tablice
-    'tablica-50-sainte-devote': { inset: 0.55 },
-    'tablica-100-mirabeau': { inset: 1 },
-    'tablica-50-mirabeau': { inset: 0.25 },
     // budki sędziów stały dokładnie przed tablicami i zasłaniały pierwszą cyfrę
     'posterunek-21C': { s: 156 },
     'posterunek-9D': { s: 2026 },
     'posterunek-11C': { s: 2173 },
     // w tym miejscu z mapy kończy się w grze wyjazd z alei
     'posterunek-1B': { s: 278 },
-    // panel na ścianie tunelu, w łuku: bez odsunięcia rogiem wystawał nad jezdnię
-    'panel-12': { inset: -0.45 },
     // przed Tabac po prawej biegnie wyżej położona droga, która zasłaniała ostatnią tablicę
     'tablica-150-tabac': { side: -1 },
     'tablica-100-tabac': { side: -1 },
