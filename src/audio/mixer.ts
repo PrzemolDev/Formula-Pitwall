@@ -226,6 +226,9 @@ export class Mixer {
   /** Mechanicy cichną pod głosem mniej niż reszta świata. */
   private readonly stall: GainNode;
   private readonly loops = new Map<string, GainNode>();
+  /** Podsłuch samego radia, do fali głosu na ekranie. */
+  private readonly meter: AnalyserNode;
+  private readonly samples: Float32Array<ArrayBuffer>;
   /** Dźwięki ulewy powstają dopiero w pierwszym deszczowym wyścigu. */
   private wet: Readonly<Record<keyof WaterSound, GainNode>> | null = null;
 
@@ -253,6 +256,10 @@ export class Mixer {
       ambient: this.gain(1, world),
       radio: this.gain(1, this.master),
     };
+    this.meter = ctx.createAnalyser();
+    this.meter.fftSize = 1024;
+    this.samples = new Float32Array(this.meter.fftSize);
+    this.buses.radio.connect(this.meter);
     const { engines, rivals, effects } = this.buses;
     this.buffers = {
       noise: this.buffer(noiseLoop(3, 5)),
@@ -580,6 +587,14 @@ export class Mixer {
   /** Odbicia od trybun i muru, 0..1. */
   walls(level: number): void {
     this.ease(this.echo.gain, 0.28 * level, 0.25);
+  }
+
+  /** Głośność radia w tej chwili, 0..1. Mierzy to, co naprawdę słychać, więc w przerwach między słowami opada. */
+  get voiceLevel(): number {
+    this.meter.getFloatTimeDomainData(this.samples);
+    let sum = 0;
+    for (const v of this.samples) sum += v * v;
+    return Math.min(1, Math.sqrt(sum / this.samples.length) * 4.5);
   }
 
   /** Przerywa kwestię, gdy pilniejsza wiadomość nie może czekać. */

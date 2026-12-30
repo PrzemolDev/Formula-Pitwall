@@ -13,7 +13,7 @@ import type { NetClient, NetStatus } from '../net/client.ts';
 import type { RemoteSession, OrderKey } from '../net/session.ts';
 import type { RoomState } from '../net/protocol.ts';
 import { FixedLoop } from '../sim/loop.ts';
-import { STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
+import { CAR, STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
 import type { Retired } from '../sim/burst.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../sim/race.ts';
 import { record as recordRace, refusal } from '../sim/replay.ts';
@@ -67,11 +67,13 @@ import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
 import { cardFor, FOR_ALL, messageFor, nextMessage, type Message, type StewardCard } from './messages.ts';
-import { Radio, type Caption, type RadioFacts } from '../audio/radio.ts';
+import { Drive } from '../audio/drive.ts';
+import { Radio, type Caption, type RadioFacts, type RadioNote } from '../audio/radio.ts';
 import { GameSound, type SoundSettings } from '../audio/sound.ts';
 import { peopleFrom, type Looks, type People } from './people.ts';
 import { radioFacts } from './radio-facts.ts';
 import { strategyTip, type Tip } from './tip.ts';
+import { gapTrends, type Trends } from './trend.ts';
 import { tyreView, type TyreView } from './tyres.ts';
 import { addLivery, readLiveries, readNick, removeLivery, saveLiveries, saveNick, type Livery } from './garage.ts';
 import { addRecord, readHistory, recordOf, saveHistory, type RaceRecord, type RecordContext } from './history.ts';
@@ -180,6 +182,23 @@ export interface Decision {
   readonly seconds: number;
   readonly reason: string;
   readonly rule: string;
+}
+
+/** Odpowiedź wyścigu na ostatnie polecenie gracza, widoczna przez chwilę na przycisku. */
+export interface Answer {
+  readonly key: OrderKey;
+  readonly ok: boolean;
+}
+
+/**
+ * Wskazania z kokpitu. Prędkość i hamowanie pochodzą z symulacji, a bieg, obroty i gaz są z nich odtworzone tą samą
+ * skrzynią biegów, którą słychać w silniku.
+ */
+export interface Telemetry {
+  readonly gear: number;
+  readonly rpm: number;
+  readonly throttle: number;
+  readonly brake: number;
 }
 
 /** Stan przycisku obrony. */
@@ -298,6 +317,10 @@ export interface Snapshot {
   readonly card: StewardCard | null;
   readonly decisions: readonly Decision[];
   readonly defence: Defence;
+  readonly answer: Answer | null;
+  readonly telemetry: Telemetry;
+  /** Czy i jak szybko zmienia się odstęp do sąsiadów. */
+  readonly trends: Trends;
   /** Boksy albo null, gdy tor nie ma alei. */
   readonly pit: PitView | null;
   /** Włączone filmowe ujęcia postoju. */
@@ -308,6 +331,9 @@ export interface Snapshot {
   readonly message: Message | null;
   /** Napis tego, co właśnie słychać przez radio. */
   readonly radio: Caption | null;
+  /** Ostatnie wiadomości z radia, od najnowszej, i czy najnowszą można jeszcze powtórzyć. */
+  readonly radioLog: readonly RadioNote[];
+  readonly radioAgain: boolean;
   readonly time: number;
   readonly lights: number;
   /** Sekundy od zgaśnięcia świateł, do krótkiego napisu „Start”. */
@@ -406,6 +432,16 @@ const readFilm = (): boolean => {
 };
 /** Tyle sekund czeka na potwierdzenie wezwanie, które zdąży dopiero na następne okrążenie. */
 const ASK_TIME = 5;
+/** Ile ms przycisk pokazuje, że polecenie zostało przyjęte albo odrzucone. */
+const ANSWER_SHOWN = { yes: 1300, no: 2600 } as const;
+/** Odmowa z wyścigu dotyczy ostatniego polecenia gracza, jeśli przyszła najwyżej tyle ms po nim. */
+const ANSWER_WAIT = 5000;
+const REFUSED: Readonly<Partial<Record<EventKind, OrderKey>>> = {
+  refused: 'defend',
+  'boost-refused': 'boost',
+  'drs-refused': 'drs',
+  'pit-refused': 'pit',
+};
 /**
  * Gracz może wyjść po wypadku na początku długiego wyścigu, a reszcie zostaje ponad godzina jazdy. Najpierw gra liczy
  * ją od razu, a gdy to nie wystarczy, dalej po kawałku w tle, żeby menu nie stanęło (ms).
@@ -516,6 +552,10 @@ export class Game {
   private readonly sectorLog = new SectorLog();
   private trial: TrialId | null = null;
   private pitFilm = readFilm();
+  private asked: { key: OrderKey; at: number } | null = null;
+  private answered: (Answer & { at: number }) | null = null;
+  /** Skrzynia biegów do telemetrii: osobna od dźwięku, który bywa wyłączony i zależy od kamery. */
+  private cockpit = new Drive();
   private ask: { lap: number; compound: Compound; until: number } | null = null;
   private drsMode = readDrsMode();
   private message: Message | null = null;
@@ -1158,13 +1198,20 @@ export class Game {
   }
   /**
    * BOX. Bez podanych opon bierze zalecane. Gdy na to okrążenie jest już za późno, najpierw mówi, na które zdąży,
-   * i czeka na drugie naciśnięcie. Przy przyjętym wezwaniu zmienia opony.
+   * i czeka na drugie naciśnięcie. Przy przyjętym wezwaniu zmienia opony. Podane okrążenie gracz wybrał w panelu
+   * strategii, więc nie trzeba o nie pytać.
    */
-  box(compound?: Compound): void {
+  box(compound?: Compound, onLap?: number): void {
     if (this.screen !== 'race') return;
     const view = pitView(this.session.race, this.me, null, this.tyres(), this.wing);
     if (!view?.forecast) return;
     if (view.blocked) return this.refuse(`Bez zjazdu: ${view.blocked}`);
+    if (compound && onLap !== undefined) {
+      const { order } = view;
+      this.ask = null;
+      if (order?.compound === compound && order.lap === onLap && !order.penalty) return;
+      return this.sendOrder({ type: 'pit', compound, lap: Math.max(onLap, view.earliest), ...this.wingOrder() });
+    }
     const tyre = compound ?? view.suggestion;
     const { lap, toDecide, pass } = view.forecast;
     // bez wskazania opon przycisk prowadzi najpierw po karę, jeśli jakaś czeka
@@ -1258,7 +1305,21 @@ export class Game {
     const result = this.session.order(LOCAL_CLIENT, this.me, order);
     this.sound.cue(result.ok ? 'tap' : 'refused');
     if (!result.ok && this.net) this.say(result.reason);
+    const key = order.type === 'tempo' ? order.tempo : order.type;
+    this.asked = { key, at: performance.now() };
+    this.answered = null;
+    // sam wyścig wykona polecenie w następnym kroku, a w sieci potwierdza je dopiero serwer
+    if (!result.ok || !this.net) this.answerTo(key, result.ok);
     this.publish();
+  }
+  private answerTo(key: OrderKey, ok: boolean): void {
+    this.answered = { key, ok, at: performance.now() };
+  }
+  private answerNow(): Answer | null {
+    const { answered } = this;
+    if (!answered) return null;
+    if (performance.now() - answered.at > ANSWER_SHOWN[answered.ok ? 'yes' : 'no']) return (this.answered = null);
+    return { key: answered.key, ok: answered.ok };
   }
   private say(text: string, tone: Message['tone'] = 'bad'): void {
     this.message = { text, tone, time: this.session.race.time };
@@ -1458,6 +1519,15 @@ export class Game {
   }
   toggleHud(): void {
     this.hud = !this.hud;
+    this.publish();
+  }
+  /** Prosty albo zaawansowany HUD. Zmienia tylko to, co widać: poleceń, zjazdu ani kamery nie rusza. */
+  toggleDetail(): void {
+    this.setPrefs({ advanced: !this.prefs.advanced });
+  }
+  /** Jeszcze raz ostatnia wiadomość z radia, dopóki jest prawdziwa. */
+  repeatRadio(): void {
+    this.radio.repeat();
     this.publish();
   }
   toggleDiagnostics(): void {
@@ -1787,6 +1857,8 @@ export class Game {
     this.eventsRead = 0;
     this.passes.clear();
     this.radio.reset();
+    this.cockpit = new Drive();
+    this.asked = this.answered = null;
     this.hud = true;
     this.setShot(this.prefs.shot);
     this.showDrs();
@@ -1841,7 +1913,11 @@ export class Game {
     this.blackBox.look(this.session.race);
     this.sectorLog.read(this.session.race.car(this.me), `${this.net?.session?.info.race ?? 'solo'}`);
     this.readEvents();
-    if (!waiting) this.radio.update(this.radioNow(), Math.min(seconds, 0.25));
+    if (!waiting) {
+      this.radio.update(this.radioNow(), Math.min(seconds, 0.25));
+      const { speed, acceleration } = this.session.race.car(this.me);
+      this.cockpit.update(speed, acceleration, dt * this.rate, this.beforeStart().revs);
+    }
     this.showEnding();
     this.keepResult();
     if (replay) return this.playReplay(replay, seconds, dt);
@@ -1981,6 +2057,10 @@ export class Game {
       const quiet = BATTLE_NEWS.has(e.kind) && race.car(this.me).pit !== null;
       if (!quiet) this.message = nextMessage(this.message, e, messageFor(e, this.me, code, this.positionOf(this.me)));
       this.card = cardFor(e, this.me, code) ?? this.card;
+      const refused = e.driverId === this.me ? REFUSED[e.kind] : undefined;
+      const { asked } = this;
+      if (refused && asked && performance.now() - asked.at < ANSWER_WAIT && race.time - e.time < 1)
+        if (asked.key === refused || (refused === 'pit' && asked.key === 'serve')) this.answerTo(asked.key, false);
       if ((e.driverId === this.me || e.rivalId === this.me || FOR_ALL.has(e.kind)) && race.time - e.time < 1)
         this.radio.event(e, this.radioNow());
       // po powrocie do gry rejestr zaczyna się od początku, a stare zderzenia nie mają już iskrzyć
@@ -2081,19 +2161,30 @@ export class Game {
 
   private defenceState(): Defence {
     const { race } = this.session;
-    const { defendUntil, guarding } = race.car(this.me);
+    const { defendUntil, guarding, burst } = race.car(this.me);
     const advice = race.defenceAdvice(this.me);
     return {
       left: defendUntil === null || !guarding ? null : Math.max(0, defendUntil - race.time),
       waiting: defendUntil !== null && !guarding,
       blocked: race.car(this.me).pit
         ? 'nie działa w alei'
-        : !advice
-          ? 'działa w trakcie wyścigu'
-          : advice.allowed
-            ? null
-            : advice.reason,
+        : burst
+          ? 'pęknięta opona'
+          : !advice
+            ? 'działa w trakcie wyścigu'
+            : advice.allowed
+              ? null
+              : advice.reason,
     };
+  }
+
+  /** Hamulec to część siły, jaką auto ma przy tej prędkości, bez samego oporu powietrza. */
+  private telemetry(): Telemetry {
+    const { gear, rpm, throttle, braking } = this.cockpit;
+    const { speed, acceleration } = this.session.race.car(this.me);
+    const slowing = -acceleration - CAR.drag * speed * speed - CAR.rolling;
+    const full = CAR.brake + CAR.brakeAero * speed * speed;
+    return { gear, rpm, throttle, brake: braking && speed > 0 ? Math.min(1, Math.max(0, slowing / full)) : 0 };
   }
 
   private pitNow(): PitView | null {
@@ -2113,8 +2204,14 @@ export class Game {
     const players = room?.players ?? [];
     // samo pytanie o polecenie w drodze wykrywa brak odpowiedzi, więc musi być przed odmową
     const pending = session?.pending ?? null;
+    if (session?.confirmed) {
+      // odmowa z przepisów wyścigu przychodzi razem z wykonaniem i jest ważniejsza
+      if (this.answered?.key !== session.confirmed) this.answerTo(session.confirmed, true);
+      session.confirmed = null;
+    }
     if (session?.refusal && this.screen === 'race') {
       this.say(session.refusal);
+      if (this.asked) this.answerTo(this.asked.key, false);
       session.refusal = null;
     }
     return {
@@ -2221,11 +2318,16 @@ export class Game {
       card: this.card,
       decisions: this.decisions(),
       defence: this.defenceState(),
+      answer: this.answerNow(),
+      telemetry: this.telemetry(),
+      trends: gapTrends(race, this.me),
       pit,
       pitFilm: this.pitFilm,
       trial: this.trial,
       message: this.message,
       radio: this.radio.caption,
+      radioLog: this.radio.log,
+      radioAgain: this.radio.repeatable,
       time: race.time,
       lights: this.screen === 'race' ? race.lights : 0,
       sinceStart: race.step < LIGHTS_OUT_STEP ? -1 : race.time,
@@ -2371,6 +2473,7 @@ export class Game {
     else if (action === 'keep') this.toggleKeep();
     else if (action === 'shot') this.toggleShot();
     else if (action === 'hud') this.toggleHud();
+    else if (action === 'detail') this.toggleDetail();
     else if (action === 'camera') this.nextAngle();
     else if (action === 'director') this.setDirector(!this.directing);
   }

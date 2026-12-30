@@ -119,6 +119,19 @@ export interface Caption {
   readonly who: 'engineer' | 'driver';
   readonly text: string;
 }
+/** Wpis w historii radia: now jeszcze słychać, cut przerwała pilniejsza wiadomość, missed przepadło, zanim padło. */
+export interface RadioNote {
+  readonly id: number;
+  readonly who: Caption['who'];
+  readonly text: string;
+  readonly lap: number;
+  /** Pilne ostrzeżenie i rada, na którą odpowiada się w panelu strategii. */
+  readonly urgent: boolean;
+  readonly plan: boolean;
+  /** Ile sekund napis zostaje na ekranie. */
+  readonly seconds: number;
+  readonly state: 'now' | 'heard' | 'cut' | 'missed';
+}
 
 /** Ważność: wiadomości o rywalu, polecenia i decyzje, zagrożenie. Nastrój to odpowiedzi kierowcy i tryb pełnych rozmów. */
 const RIVAL = 1;
@@ -187,12 +200,25 @@ const OPENING = 0.16;
 const LINGER = 1.4;
 /** Zdarzenia starsze niż tyle sekund to zaległości, na przykład po ponownym połączeniu. */
 const FRESH = 1;
+/** Tyle wpisów pamięta historia. */
+const KEPT = 12;
+/** Ostatnią wiadomość można powtórzyć przez tyle sekund wyścigu, o ile nadal jest prawdziwa. */
+const REPEATABLE = 60;
+/** Rady o zjeździe do boksu, przy których panel radia prowadzi do strategii. */
+const PLANS: ReadonlySet<LineId> = new Set([
+  ...(['zjedz-teraz', 'zjedz-albo-zwolnij', 'nie-dotrwaja', 'korek', 'pusty-tor', 'lider-zjechal'] as const),
+  ...(['rywal-zjechal', 'tani-postoj', 'opony-20', 'opony-10', 'skrzydlo-ciezkie'] as const),
+]);
 /** Większy skok czasu wyścigu to powrót do gry, a nie zwykła klatka. */
 const JUMP = 2;
 
 export class Radio {
   mode: RadioMode = 'standard';
   caption: Caption | null = null;
+  /** Ostatnie wiadomości, od najnowszej. */
+  log: readonly RadioNote[] = [];
+  private notes = 0;
+  private spoken: { id: LineId; item: Item; time: number } | null = null;
   /** Próbę radia słychać raz, a nie przed każdym rewanżem. */
   private checked = false;
   private readonly speaker: Speaker;
@@ -234,8 +260,9 @@ export class Radio {
   /** Nowy wyścig, rewanż albo powrót do pokoju: nic starego nie może się już odezwać. */
   reset(): void {
     if (this.current) this.speaker.hush();
-    this.current = this.answer = this.caption = this.last = null;
+    this.current = this.answer = this.caption = this.last = this.spoken = null;
     this.queue = [];
+    this.log = [];
     this.pause = this.linger = this.battles = 0;
     this.quiet = REST;
     this.topics.clear();
@@ -266,7 +293,10 @@ export class Radio {
           this.attackers.set(rival, e.time);
           this.warn(e.inside);
         } else if (e.reason.split('|')[1])
-          this.add(this.next('utknal-1', 'utknal-2'), { valid: behind, topic: 'utknal', rest: 25 });
+          this.add(this.next('utknal-1', 'utknal-2'), {
+            ...{ topic: 'utknal', rest: 25 },
+            valid: (g) => behind(g) && clear(g),
+          });
         else this.attacks(rival, e);
         return;
       case 'chance':
@@ -575,6 +605,13 @@ export class Radio {
     const call = callOf(box);
     if (inPit || (pit.call === call && !(now && pit.early))) return;
     const same: Item['valid'] = (g) => !!g.box && callOf(g.box) === call && !g.inPit;
+    // o dalszym planie inżynier przypomni okrążenie wcześniej, a teraz kierowca tylko go przyjmuje
+    if (box.lap > f.lap + 1) {
+      const far = `${call} później`;
+      if (pit.call !== far) this.add('k-przyjalem', { rank: ORDER, wait: 8, topic: 'zjazd', valid: same });
+      this.pit = { ...pit, call: far, early: false };
+      return;
+    }
     const byName = personal('box', f.names[f.me]);
     // opony zmienione przed zjazdem trzeba nazwać od nowa, a samo przypomnienie wystarczy po imieniu
     const id: LineId = box.penalty
@@ -773,7 +810,7 @@ export class Radio {
     const id: LineId =
       f.behind !== null && f.behind < 1
         ? 'ostatnie-za'
-        : f.ahead !== null && f.ahead < 1
+        : f.ahead !== null && f.ahead < 1 && clear(f)
           ? 'ostatnie-przed'
           : 'ostatnie';
     // linia mety może wypaść w alei, wtedy wiadomość czeka na powrót na tor
@@ -803,7 +840,7 @@ export class Radio {
     near.chased = ahead !== null && ahead < 1 ? near.chased + step : 0;
     if (!near.ahead && near.chased > 1.5) {
       near.ahead = true;
-      this.add('doganiasz', { valid: (g) => (g.ahead ?? 9) < 1.2, topic: 'doganiasz', rest: 40 });
+      this.add('doganiasz', { valid: (g) => clear(g) && (g.ahead ?? 9) < 1.2, topic: 'doganiasz', rest: 40 });
     } else if (near.ahead && (ahead === null || ahead > 2.2)) near.ahead = false;
   }
 
@@ -864,12 +901,17 @@ export class Radio {
   }
 
   private talk(f: RadioFacts, dt: number): void {
-    this.queue = this.queue.filter((i) => f.time <= i.until);
+    this.queue = this.queue.filter((i) => {
+      if (f.time <= i.until) return true;
+      // ważna wiadomość, na którą zabrakło miejsca, zostaje chociaż w historii
+      if (i.rank >= ORDER && !i.cut) this.note(i.id, i.rank, 'missed');
+      return false;
+    });
     const urgent = this.queue.find((i) => i.rank === DANGER && i.valid(f));
     const cut = this.queue.find((i) => i.cut && i.valid(f));
     if (cut) {
       this.queue = this.queue.filter((i) => i !== cut);
-      if (this.current) this.speaker.hush();
+      if (this.current) this.interrupt();
       this.answer = null;
       return this.speak(cut.id, cut, false);
     }
@@ -882,13 +924,18 @@ export class Radio {
     }
     if (current) {
       current.left -= dt;
-      if (urgent && current.item.rank < ORDER && current.left > 0.4) {
-        this.speaker.hush();
-        this.current = null;
+      const { item, replying } = current;
+      // porada inżyniera też ustępuje ostrzeżeniu, a zachęta do ataku milknie, gdy pojawia się flaga
+      const advice = item.rank < ORDER || (item.rank < DANGER && item.tip !== null) || item.id === 'ostatnie-przed';
+      const stale = (f.yellow || f.neutral) && item.rank < ORDER && !replying && !item.valid(f);
+      if (current.left > 0.4 && ((urgent && advice) || stale)) {
+        this.interrupt();
+        this.caption = null;
         this.pause = 0;
       } else if (current.left > 0) return;
       else {
         this.current = null;
+        this.mark('heard');
         const { reply } = current.item;
         if (reply && !current.replying && !urgent && current.item.valid(f)) {
           this.answer = { id: reply, item: current.item, left: BEFORE_REPLY };
@@ -911,7 +958,40 @@ export class Radio {
         return this.speak(ready.id, ready, false);
       }
     }
-    if (this.linger <= 0) this.caption = null;
+    // zachęta sprzed chwili nie może zostać na ekranie obok żółtej flagi
+    const old = this.spoken?.item;
+    const stale = (f.yellow || f.neutral) && !!old && old.rank < ORDER && !old.valid(f);
+    if (this.linger <= 0 || stale) this.caption = null;
+  }
+
+  /** Czy ostatnia wiadomość jest nadal prawdziwa, więc wolno ją odtworzyć jeszcze raz. */
+  get repeatable(): boolean {
+    const { spoken, last, current, answer } = this;
+    return !!spoken && !!last && !current && !answer && last.time - spoken.time < REPEATABLE && spoken.item.valid(last);
+  }
+  /** Powtarza ostatnią wiadomość na życzenie gracza. Nieaktualna porada nie wraca. */
+  repeat(): void {
+    if (!this.repeatable) return;
+    const { id, item } = this.spoken!;
+    this.log = this.log.slice(1);
+    this.speak(id, item, true);
+  }
+
+  private note(id: LineId, rank: number, state: RadioNote['state']): void {
+    const { who, text, seconds } = lineOf(id);
+    const note: RadioNote = {
+      ...{ id: ++this.notes, who: who as Caption['who'], text, lap: Math.max(1, this.last?.lap ?? 1), state },
+      ...{ urgent: rank === DANGER, plan: PLANS.has(id), seconds: seconds + OPENING + LINGER },
+    };
+    this.log = [note, ...this.log].slice(0, KEPT);
+  }
+  private mark(state: RadioNote['state']): void {
+    this.log = this.log.map((n) => (n.state === 'now' ? { ...n, state } : n));
+  }
+  private interrupt(): void {
+    this.speaker.hush();
+    this.current = null;
+    this.mark('cut');
   }
 
   private speak(id: LineId, item: Item, replying: boolean): void {
@@ -920,6 +1000,8 @@ export class Radio {
     if (item.tip !== null) this.tip.said.add(item.tip);
     if (ANNOUNCED.has(id)) this.story = { rival: this.last?.intent?.rivalId ?? '', time: this.time };
     this.current = { item, left: seconds + OPENING, replying };
+    this.spoken = { id, item, time: this.time };
+    this.note(id, item.rank, 'now');
     this.caption = { who: who as Caption['who'], text };
     if (id === 'czekaj' || id === 'kolo' || id === 'kara-stoimy') this.pit.held = true;
     if (this.mode !== 'captions') this.speaker.say(id);

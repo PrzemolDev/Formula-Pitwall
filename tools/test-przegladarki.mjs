@@ -3,12 +3,13 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { layoutFaults } from './uklad-hud.mjs';
 
 const load = () => {
   for (const base of [import.meta.url, '/opt/node22/lib/node_modules/'])
@@ -43,6 +44,8 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
     ? await chromium.launchPersistentContext(folder, { args, ...window_ })
     : await chromium.launch({ args });
   const page = folder ? (browser.pages()[0] ?? (await browser.newPage())) : await browser.newPage(window_);
+  // bez karty graficznej budowanie sceny po kliknięciu startu potrafi zająć stronie ponad 30 s
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -69,7 +72,7 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
   await page.goto(PAGE);
   await page.waitForFunction(() => window.pitwall?.view || document.querySelector('#problem'), null, {
     polling: 100,
-    timeout: 40000,
+    timeout: 90000,
   });
   /** Dojeżdża autem gracza do podanej drogi (m) bez rysowania po drodze. */
   const driveTo = (metres) =>
@@ -122,7 +125,7 @@ async function race(page, ...choices) {
   await page.click('.go');
   await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
     polling: 50,
-    timeout: 40000,
+    timeout: 90000,
   });
 }
 /** Próba z ekranu toru. */
@@ -130,7 +133,7 @@ async function trial(page, id) {
   await tab(page, 'gp');
   await page.click('.trials summary');
   await page.click(`#t-${id}`);
-  await page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 40000 });
+  await page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
 }
 
 /** Próba uruchomiona bez klikania, gdy sprawdzane jest coś innego niż menu. */
@@ -138,14 +141,25 @@ async function direct(page, id) {
   await page.evaluate((id) => window.pitwall.startTrial(id), id);
   await built(page);
 }
-const built = (page) => page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 40000 });
+const built = (page) => page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
+
+/** Napis panelu z tej chwili. Brak panelu to też odpowiedź, więc na niego się nie czeka. */
+const words = (page, css) => page.evaluate((css) => document.querySelector(css)?.innerText ?? '', css);
+
+const settle = (page) =>
+  page.evaluate(async () => {
+    await new Promise((done) => setTimeout(done, 30));
+    for (const a of document.getAnimations()) if (a.effect?.getTiming().iterations === 1) a.finish();
+  });
 
 /** Prostokąty paneli, ucięte napisy i położenie auta gracza. */
-const inspect = (page) =>
-  page.evaluate(() => {
+const inspect = async (page) => {
+  // jednorazowe animacje wejścia przesuwają panele, a mierzy się ich miejsce docelowe
+  await settle(page);
+  const seen = await page.evaluate(() => {
     const box = (e) => {
       const r = e.getBoundingClientRect();
-      return { x: r.left, y: r.top, r: r.right, b: r.bottom, name: e.id || e.className };
+      return { x: r.left, y: r.top, r: r.right, b: r.bottom, name: e.id || e.className, e };
     };
     const hit = (a, b, m = 0) => a.x < b.r - m && b.x < a.r - m && a.y < b.b - m && b.y < a.b - m;
     const panels = [
@@ -167,16 +181,28 @@ const inspect = (page) =>
       .filter(Boolean)
       .map(box);
     const overlaps = [];
-    panels.forEach((a, i) => panels.slice(i + 1).forEach((b) => hit(a, b) && overlaps.push(`${a.name}/${b.name}`)));
+    panels.forEach((a, i) =>
+      panels
+        .slice(i + 1)
+        .forEach((b) => hit(a, b) && !a.e.contains(b.e) && !b.e.contains(a.e) && overlaps.push(`${a.name}/${b.name}`)),
+    );
     const outside = panels
       .filter((p) => p.x < 0 || p.y < 0 || p.r > innerWidth + 0.5 || p.b > innerHeight + 0.5)
       .map((p) => p.name);
     const cut = [
       ...document.querySelectorAll(
-        '.tile, .tile *, .cmd, .cmd *, #battle, #battle b, #yellow, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
+        '.tile, .tile *, .cmd, .cmd *, .cb *, #battle, #battle b, #yellow, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
       ),
     ]
-      .filter((e) => e.clientWidth > 0 && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1)
+      .filter(
+        (e) =>
+          e.clientWidth > 0 &&
+          // skośne tło kafelka wystaje poza jego prostokąt; same napisy mierzy layoutFaults
+          !e.classList.contains('cb') &&
+          !e.querySelector(':scope > .cb') &&
+          getComputedStyle(e).display !== 'inline' &&
+          e.scrollWidth > e.clientWidth + 1,
+      )
       .map((e) => `${e.className || e.tagName}: ${e.textContent}`);
     const tags = [...document.querySelectorAll('.tag')].filter((e) => !e.hidden);
     const marks = tags.map((e) => ({
@@ -193,16 +219,21 @@ const inspect = (page) =>
       cut,
       tagHits,
       covered,
-      gaps: [...document.querySelectorAll('.tile')].map((t) => t.innerText.replace(/\s+/g, ' ')),
+      gaps: [...document.querySelectorAll('.tile, .cb')].map((t) => t.innerText.replace(/\s+/g, ' ')),
+      full: !!document.querySelector('.vc'),
     };
   });
+  // duży HUD ma skośne kafelki, więc mierzy go osobna, dokładniejsza funkcja
+  if (seen.full) seen.cut.push(...(await page.evaluate(layoutFaults)));
+  return seen;
+};
 
 /** Rozmiary okna można podać osobno, np. ROZMIAR=1366x768. */
 const sizesOf = (all) => (process.env.ROZMIAR ?? all).split(',').map((s) => s.split('x').map(Number));
 
 /** Mniejszy obraz 3D przyspiesza test, a układ paneli od niego nie zależy. */
 const small = async (page) => {
-  await page.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 40000 });
+  await page.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 90000 });
   await page.evaluate(() => {
     const { view } = window.pitwall;
     Object.defineProperty(view.fluency, 'scale', { value: 0.6, configurable: true });
@@ -257,7 +288,7 @@ const suites = {
         await g.page.keyboard.press('m');
         await g.frames(8);
         const back = await g.page.$('#mini');
-        await g.page.click('#tower button:not(.me) >> nth=0');
+        await g.page.click('#tower li button:not(.me, .exp) >> nth=0');
         await g.frames(8);
         const watch = await inspect(g.page);
         check(
@@ -277,6 +308,219 @@ const suites = {
     );
   },
 
+  /**
+   * Duży HUD: układ w czterech rozdzielczościach i obu trybach, cała ścieżka boksów prawdziwymi kliknięciami i zmiana
+   * trybu w trakcie wyścigu. Pilnuje błędu z prototypu: „Zmień” zasłaniało numer okrążenia i napis „potwierdzony”.
+   */
+  async hud() {
+    const one = async ([width, height]) => {
+      const name = `${width}×${height}`;
+      const g = await open({ width, height });
+      const { page } = g;
+      await small(page);
+      await page.evaluate(() => window.pitwall.start({ laps: 60 }));
+      await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
+        polling: 50,
+        timeout: 90000,
+      });
+      const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
+      const box = () => page.evaluate(() => window.pitwall.session.race.car('prz').box);
+      const problems = [];
+      let looks = 0;
+      const advanced = (on) => page.evaluate((on) => window.pitwall.setPrefs({ advanced: on }), on);
+      /** Układ w obu trybach. Animacje wejścia muszą się skończyć, bo przesuwają panele. */
+      const look = async (where) => {
+        for (const on of [false, true]) {
+          await advanced(on);
+          await page.evaluate(() => window.pitwall.publish());
+          await settle(page);
+          const found = await page.evaluate(layoutFaults);
+          looks++;
+          if (found.length) problems.push(`${where}${on ? ', zaawansowany' : ''}: ${found.join('; ')}`);
+          await g.shot(`hud-${where.replaceAll(' ', '-')}-${on ? 'pelny' : 'prosty'}-${width}x${height}`);
+        }
+        await advanced(false);
+      };
+      /** Przycisk naprawdę odbiera kliknięcie w środek: nic na nim nie leży. */
+      const reachable = (css) =>
+        page.evaluate(
+          (css) =>
+            [...document.querySelectorAll(css)].every((b) => {
+              const r = b.getBoundingClientRect();
+              return b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+            }),
+          css,
+        );
+
+      await g.frames(2, 1 / 60);
+      await look('start');
+      await g.driveTo(900);
+      await look('jazda');
+      check(
+        `${name}: środek obrazu nie jest zasłonięty niewidzialnym panelem`,
+        await page.evaluate(() =>
+          [
+            [0.5, 0.4],
+            [0.5, 0.6],
+            [0.35, 0.3],
+            [0.62, 0.35],
+          ].every(([x, y]) => document.elementFromPoint(innerWidth * x, innerHeight * y)?.tagName === 'CANVAS'),
+        ),
+      );
+
+      // ---- strategia: okrążenie o dwucyfrowym numerze i wybrane opony
+      await page.click('#pit .more');
+      await g.frames(1, 1 / 60);
+      await look('strategia');
+      await page.click('#strategy .choice button:has-text("Pośrednie")');
+      await page.click('#strategy [aria-label="Okrążenie 57"]');
+      await g.frames(1, 1 / 60);
+      const plan = await page.evaluate(() => ({
+        label: document.querySelector('#strategy .now-t em').getBoundingClientRect().width,
+        text: document.querySelector('#strategy').innerText.replace(/\s+/g, ' '),
+      }));
+      check(
+        `${name}: przy późnym zjeździe opony starczą do mety, a podpis nie zasłania paska`,
+        !/nie dojadą/.test(plan.text) && plan.label < 200,
+        JSON.stringify(plan),
+      );
+      await page.click('#strategy .yes');
+      await g.frames(2, 1 / 60);
+      const first = await box();
+      const said = await text('#pit');
+      check(
+        `${name}: plan z panelu: okrążenie 57, pośrednie, a kafelek mówi to całym zdaniem`,
+        first?.lap === 57 && first.compound === 'M' && /^M Zjazd, okr\. 57 .*Zmień Odwołaj$/.test(said),
+        `${JSON.stringify(first)} ${said}`,
+      );
+      await page.waitForTimeout(1200);
+      await g.frames(20);
+      check(`${name}: potem stoi „potwierdzony”`, /potwierdzony/.test(await text('#pit')), await text('#pit'));
+      await look('zjazd potwierdzony');
+      check(`${name}: „Zmień” i „Odwołaj” odbierają kliknięcia`, await reachable('#pit .change'));
+
+      // miernik musi widzieć błąd z prototypu, inaczej jego cisza nic nie znaczy
+      const seen = await page.evaluate((measure) => {
+        const old = document.createElement('style');
+        old.textContent =
+          '.vc .pit.set{display:flex}.vc .pit.set .go{flex:1 1 0;width:0}.vc .pit .two{display:flex}.vc .pit .two .sm{padding:0 13px;height:var(--tile)}';
+        document.head.append(old);
+        const found = new Function(`return (${measure})()`)();
+        old.remove();
+        return found;
+      }, layoutFaults.toString());
+      check(
+        `${name}: miernik wykrywa dawne nachodzenie „Zmień” na napis`,
+        seen.some((x) => /change/.test(x) && /nachodzi/.test(x)),
+        seen.join('; ').slice(0, 300),
+      );
+
+      // ---- zmiana, tryb w trakcie, odwołanie, ponowne wezwanie i podwójne kliknięcie
+      await page.click('#pit .change >> nth=0');
+      await g.frames(1, 1 / 60);
+      check(
+        `${name}: „Zmień” otwiera strategię i nie rusza planu`,
+        (await box())?.lap === 57 && !!(await page.$('#strategy')),
+      );
+      await look('zmiana planu');
+      const before = await page.evaluate(() => {
+        const p = window.pitwall;
+        p.watch(p.getSnapshot().rows.find((r) => r.id !== 'prz').id);
+        const { follow, rows } = p.getSnapshot();
+        return JSON.stringify([follow, rows.map((r) => r.tempo), p.session.race.car('prz').box]);
+      });
+      await page.keyboard.press('z');
+      await g.frames(1, 1 / 60);
+      const after = await page.evaluate(() => {
+        const p = window.pitwall;
+        const { follow, rows, prefs } = p.getSnapshot();
+        const kept = JSON.stringify([follow, rows.map((r) => r.tempo), p.session.race.car('prz').box]);
+        return { kept, on: prefs.advanced, seen: !!document.querySelector('.vc.adv .tele') };
+      });
+      check(
+        `${name}: klawisz Z włącza tryb zaawansowany, a postój, tempo i oglądany rywal zostają`,
+        after.kept === before && after.on && after.seen && !!(await page.$('#strategy')),
+        after.kept,
+      );
+      await page.click('#detail [role=radio] >> nth=0');
+      check(`${name}: przełącznik pod mapą wraca do prostego`, !(await page.$('.vc.adv')));
+      await look('oglądany rywal');
+      await page.click('#watching .primary');
+      await page.click('#strategy .choice button:has-text("Twarde")');
+      await page.click('#strategy [aria-label="Zjazd okrążenie wcześniej"]');
+      await page.click('#strategy .yes');
+      await g.frames(2, 1 / 60);
+      const second = await box();
+      check(`${name}: zmiana planu działa`, second?.lap === 56 && second.compound === 'H', JSON.stringify(second));
+      await page.click('#pit .change >> nth=1');
+      await g.frames(2, 1 / 60);
+      const none = await box();
+      await page.waitForTimeout(400);
+      await page.dblclick('#c-box');
+      await g.frames(2, 1 / 60);
+      const again = await box();
+      check(
+        `${name}: „Odwołaj” odwołuje, a szybkie podwójne kliknięcie „Boksy” zamawia zjazd raz i go nie zmienia`,
+        none === null && again?.lap === 1 && !(await page.$('#strategy')),
+        JSON.stringify([none, again]),
+      );
+      const ride = (ready) =>
+        page.evaluate((ready) => {
+          const p = window.pitwall;
+          const { view } = p;
+          const done = new Function('c', 's', `return ${ready}`);
+          p.view = null;
+          let n = 0;
+          do {
+            p.update(1 / 60);
+            if (n % 6 === 0) p.publish();
+          } while (!done(p.session.race.car('prz'), p.getSnapshot()) && n++ < 60 * 150);
+          p.view = view;
+          p.snapCamera = true;
+          p.update(1 / 60);
+          p.publish();
+          return n < 60 * 150;
+        }, ready);
+      check(`${name}: auto dojeżdża do chwili, w której planu nie da się zmienić`, await ride('s.pit?.committed'));
+      check(
+        `${name}: po decyzji kafelek mówi „już nie zmienisz” i nie ma przycisków`,
+        /już nie zmienisz/.test(await text('#pit')) && !(await page.$('#pit .change')),
+        await text('#pit'),
+      );
+      await look('decyzja zablokowana');
+      await ride("c.pit && c.pit.phase === 'stop' && c.pit.stop");
+      await g.frames(5);
+      check(`${name}: przy kołach jest tablica postoju`, !!(await page.$('.stop .wheels')), await text('.stop'));
+      await look('obsługa');
+      await ride('!c.pit');
+      check(`${name}: po wyjeździe znowu można wezwać`, /^B Boksy/.test(await text('#pit')), await text('#pit'));
+      await look('po wyjeździe');
+
+      // ---- najdłuższe napisy naraz: wiadomość radia, komunikat, flaga, kary
+      await page.evaluate(() => {
+        const p = window.pitwall;
+        const r = p.session.race;
+        r.officials.state.yellow[r.officials.sectorOf(r.car('prz').distance)] = r.time + 8;
+        for (const c of r.cars) c.penalty = 15;
+        p.say('Kontakt z VAR: masz uszkodzone przednie skrzydło, inżynier liczy stratę');
+        const note = {
+          ...{ id: 999, who: 'engineer', lap: 12, urgent: true, plan: true, seconds: 5, state: 'now' },
+          text: 'Miękkie nie dotrwają do mety. Zjedź na koniec tego okrążenia albo zwolnij i oszczędzaj opony.',
+        };
+        p.radio.log = [note, ...p.radio.log];
+        p.radio.caption = { who: 'engineer', text: note.text };
+        p.publish();
+      });
+      await look('długie napisy');
+      check(`${name}: układ bez błędów (${looks} pomiarów)`, !problems.length, problems.join(' || '));
+      check(`${name}: bez błędów strony`, !g.errors.length, g.errors.join(' | '));
+      await g.browser.close();
+    };
+    const sizes = sizesOf('1280x720,1366x768,1920x1080,2560x1440');
+    // po dwa okna naraz, żeby wolny komputer nie przekroczył czasu
+    for (let i = 0; i < sizes.length; i += 2) await Promise.all(sizes.slice(i, i + 2).map(one));
+  },
+
   /** Menu: każda zakładka, formularz, zapis, anulowanie i powrót, myszą, klawiaturą i dotykiem. */
   async menu() {
     await Promise.all(
@@ -288,7 +532,7 @@ const suites = {
         await small(page);
         const press = (css) => (phone ? page.tap(css) : page.click(css));
         const route = () => page.evaluate(() => [window.pitwall.getSnapshot().route, location.hash].join());
-        const text = async (css) => (await page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
         const stored = (key) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
         const people = () => page.evaluate(() => window.pitwall.getSnapshot().people.prz);
 
@@ -304,7 +548,7 @@ const suites = {
           }, 5);
         });
         await early.goto(PAGE);
-        await early.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 40000 });
+        await early.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 90000 });
         const quick = await early.evaluate(() => {
           const s = window.pitwall.getSnapshot();
           return [window.early, s.route, s.showroom].join();
@@ -521,7 +765,7 @@ const suites = {
         await press('.go');
         await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
           polling: 50,
-          timeout: 40000,
+          timeout: 90000,
         });
         await g.frames(2, 1 / 60);
         const live = await page.evaluate(() => {
@@ -600,7 +844,7 @@ const suites = {
         await press('.go');
         await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
           polling: 50,
-          timeout: 40000,
+          timeout: 90000,
         });
         await g.driveTo(5793 * 3);
         await g.finishRace();
@@ -638,7 +882,7 @@ const suites = {
       await g.page.click('.nx .go');
       await g.page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
         polling: 50,
-        timeout: 40000,
+        timeout: 90000,
       });
       await g.driveTo(1);
       const { length } = await g.page.evaluate(() => window.pitwall.session.race.track);
@@ -656,7 +900,7 @@ const suites = {
     const first = await points();
     check('runda 1 daje punkty każdemu', /^\[\[(\d+,){3}\d+\],null\]$/.test(first) && first.includes('25'), first);
     await g.page.reload();
-    await g.page.waitForSelector('#start', { timeout: 40000 });
+    await g.page.waitForSelector('#start', { timeout: 90000 });
     check(
       'odświeżenie strony nie dodaje punktów',
       (await points()) === first && (await g.page.evaluate(() => window.pitwall.getSnapshot().history.length)) === 1,
@@ -829,7 +1073,7 @@ const suites = {
     const others = (t) => [t.fer, t.lem, t.var].join();
     const tempos = async () => Object.fromEntries((await g.state()).auta.map((a) => [a.kierowca, a.tempo]));
     const before3 = others(await tempos());
-    await page.click('#tower button:not(.me) >> nth=0');
+    await page.click('#tower li button:not(.me, .exp) >> nth=0');
     await page.keyboard.press('3');
     await g.frames(3);
     let t = await tempos();
@@ -846,7 +1090,7 @@ const suites = {
     );
     await page.click('#watching .primary');
     check('Wróć do mnie działa od razu', (await page.evaluate(() => window.pitwall.getSnapshot().follow)) === 'prz');
-    await page.click('#tower button:not(.me) >> nth=0');
+    await page.click('#tower li button:not(.me, .exp) >> nth=0');
     await page.keyboard.press('m');
     await page.keyboard.press('m');
     const back = await page.evaluate(() => [window.pitwall.getSnapshot().follow, window.pitwall.getSnapshot().shot]);
@@ -992,13 +1236,13 @@ const suites = {
       // prośba może czekać na miejsce, a tu chodzi o obronę, która już trwa
       pressed =
         (await page.getAttribute('#c-defend', 'aria-pressed')) === 'true' &&
-        /jeszcze \d+ s/.test(await page.innerText('#c-defend'));
+        /(jeszcze|broni) \d+ s/.test(await page.innerText('#c-defend'));
     }
-    const message = (await page.innerText('#battle').catch(() => '')).trim();
+    const message = (await words(page, '#battle')).trim();
     const text = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     check(
       'klawisz Q włącza obronę, przycisk pokazuje czas, a na ekranie jest komunikat',
-      pressed && /jeszcze \d+ s/.test(text) && /Bronisz|Trzymasz/.test(message),
+      pressed && /(jeszcze|broni) \d+ s/.test(text) && /Bronisz|Trzymasz/.test(message),
       `${waiting} / ${text} / ${message}`,
     );
     await g.shot('obrona-1366x768');
@@ -1079,7 +1323,7 @@ const suites = {
         const name = `${width}×${height}`;
         const g = await open({ width, height });
         const { page } = g;
-        const text = async (id) => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const inRace = (body) => page.evaluate(`{ const p = window.pitwall, r = p.session.race; ${body} }`);
         const tidy = async (what) => {
           const r = await inspect(page);
@@ -1090,7 +1334,7 @@ const suites = {
         await race(page);
         await page.mouse.click(5, height / 2);
         await g.driveTo(300);
-        check(`${name}: na 1. okrążeniu DRS jest zablokowany`, (await text('#drs')) === 'DRS Od 2. okr.');
+        check(`${name}: na 1. okrążeniu DRS jest zablokowany`, /DRS od 2\. okr\.$/i.test(await text('#drs')));
 
         // obrót rywala: flaga, komunikat i mapa
         await inRace(
@@ -1139,7 +1383,7 @@ const suites = {
         check(`${name}: karta decyzji ma sekundy, powód i miejsce`, /Kara dla Ciebie: \+\d+ s .+, \S/.test(card), card);
         await tidy('karta decyzji');
         const badge = await text('#tower .me strong');
-        check(`${name}: kara jest widoczna w tabeli kolejności`, /^\+\d+/.test(badge), badge);
+        check(`${name}: kara jest widoczna w tabeli kolejności`, /^(kara )?\+\d+/.test(badge), badge);
 
         // DRS w obu trybach
         const zone = await page.evaluate(() => {
@@ -1158,7 +1402,7 @@ const suites = {
         const open_ = await text('#drs');
         check(
           `${name}: DRS otwiera się sam najwcześniej na 2. okrążeniu, a klapa na modelu jest podniesiona`,
-          zone.lap >= 2 && /^DRS Otwarty 0,\d{3} s$/.test(open_) && zone.open > 0.9,
+          zone.lap >= 2 && /DRS otwarty( 0,\d{3} s)?$/i.test(open_) && zone.open > 0.9,
           `okrążenie ${zone.lap}, ${open_}, klapa ${zone.open.toFixed(2)}`,
         );
         await tidy('DRS otwarty');
@@ -1211,13 +1455,13 @@ const suites = {
         const signs = () =>
           page.evaluate(() => {
             const { drs, group } = window.pitwall.view.trackside;
-            const own = Object.values(drs).reduce((sum, part) => sum + part.children.length, 0);
-            return { drs: own, all: group.children.length };
+            const marks = Object.values(drs).reduce((sum, part) => sum + part.children.length, 0);
+            return { drs: marks, all: group.children.length };
           });
         const without = await signs();
         check(
           `${name}: wybór zasad działa`,
-          config.drs === 'off' && config.contacts === 'light' && /Wyłączony w tym wyścigu/.test(await text('#drs')),
+          config.drs === 'off' && config.contacts === 'light' && /wyłączony/i.test(await text('#drs')),
           await text('#drs'),
         );
         await tidy('Wyłączony DRS');
@@ -1630,7 +1874,7 @@ const suites = {
       await built(page);
       await g.frames(4);
       await page.waitForTimeout(150);
-      check(`${name}: inżynier sprawdza radio, a jego słowa widać pod światłami`, (await line()).includes('jak mnie'));
+      check(`${name}: inżynier sprawdza radio, a jego słowa widać pod światłami`, /jak mnie/i.test(await line()));
       check(`${name}: nagranie naprawdę gra`, (await spoken()).length === 1);
       const early = await inspect(page);
       check(`${name}: napis radia niczego nie zasłania przed startem`, !early.overlaps.length, early.overlaps.join());
@@ -1639,7 +1883,7 @@ const suites = {
       // rewanż w połowie zdania: stare zdanie znika, a próba radia się nie powtarza
       await page.evaluate(() => window.pitwall.restart());
       await g.frames(3);
-      check(`${name}: po rewanżu nie ma drugiej próby radia`, !(await line()).includes('jak mnie'), await line());
+      check(`${name}: po rewanżu nie ma drugiej próby radia`, !/jak mnie/i.test(await line()), await line());
 
       await g.driveTo(900);
       await page.evaluate(() => {
@@ -1775,7 +2019,7 @@ const suites = {
     // a przy następnym odświeżeniu te same dane wracają. Opis i pomiary są w raporcie 0.4.5.
     await page.waitForTimeout(3000);
     await page.reload();
-    await page.waitForFunction(() => document.querySelector('#start'), null, { polling: 200, timeout: 40000 });
+    await page.waitForFunction(() => document.querySelector('#start'), null, { polling: 200, timeout: 90000 });
     const kept = await page.evaluate(() => window.pitwall.sound.settings);
     const stored = await page.evaluate(() => localStorage.getItem('pitwall-dzwiek'));
     check(
@@ -1989,7 +2233,7 @@ const suites = {
         );
         // osobna karta bez skryptów testu: Chromium gubi zapis pliku z dysku, gdy skrypt testu dotknie go przy wczytaniu
         const clean = await g.browser.newPage({ viewport: { width: 320, height: 240 } });
-        const ready = () => clean.waitForFunction(() => window.pitwall?.view, null, { polling: 200, timeout: 40000 });
+        const ready = () => clean.waitForFunction(() => window.pitwall?.view, null, { polling: 200, timeout: 90000 });
         await clean.goto(PAGE);
         await ready();
         await clean.evaluate((look) => window.pitwall.setLook(look), await saved());
@@ -2003,8 +2247,12 @@ const suites = {
           back.prz.look.c1 === '#1144cc' && !!back.prz.look.sponsors.pokrywa?.image && back.lem.look.c1 !== '#1144cc',
         );
         await g.driveTo(700);
-        const color = await page.$eval('#tower .me i', (e) => getComputedStyle(e).backgroundColor);
-        check(`${name}: tabela kolejności ma mój kolor`, color === 'rgb(17, 68, 204)', color);
+        // duży HUD ma godło w barwach zespołu, a mały pasek w tym kolorze
+        const color = await page.$eval('#tower .me', (me) => {
+          const style = getComputedStyle(me.querySelector('.emb') ?? me.querySelector('i'));
+          return style.getPropertyValue('--tc') || style.backgroundColor;
+        });
+        check(`${name}: tabela kolejności ma mój kolor`, ['#1144cc', 'rgb(17, 68, 204)'].includes(color), color);
         await g.shot(`wyglad-jazda-${width}x${height}`);
 
         // lekki model z daleka, pełny z bliska, bez mrugania na granicy
@@ -2065,7 +2313,7 @@ const suites = {
         await small(page);
         const view = (body) => page.evaluate(`(() => { const p = window.pitwall, v = p.view; ${body} })()`);
         const built = () =>
-          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 30000 });
+          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
         const memory = () => view('return { ...v.renderer.info.memory }');
 
         // ---- wybór toru w menu
@@ -2311,12 +2559,20 @@ const suites = {
       };
       await race(page);
       await g.frames(3);
-      check(`${name}: przed startem przycisk mówi, dlaczego czeka`, (await text()) === 'czekaj na start', await text());
+      check(
+        `${name}: przed startem przycisk mówi, dlaczego czeka`,
+        /^(czekaj na start|po starcie)$/.test(await text()),
+        await text(),
+      );
       await push();
       await ride('c.speed > 20');
       check(`${name}: naciśnięcie przed startem nie rusza samo później`, (await facts()).boosts === 0);
       await ride('v.allowed && c.speed > 40');
-      check(`${name}: na prostej jest gotowy i liczy impulsy`, /^gotowy, \d raz/.test(await text()), await text());
+      check(
+        `${name}: na prostej jest gotowy i liczy impulsy`,
+        /^gotowy(, \d raz| ×\d)/.test(await text()),
+        await text(),
+      );
       const before = await facts();
       await push();
       await g.frames(2, 1 / 60);
@@ -2339,7 +2595,7 @@ const suites = {
       await g.frames(2, 1 / 60);
       check(
         `${name}: przed zakrętem odmawia i podaje powód`,
-        (await facts()).boosts === 1 && /zakręt|hamowanie/.test(await text()),
+        (await facts()).boosts === 1 && /zakrę|ham/.test(await text()),
         await text(),
       );
       await clean('z powodem odmowy');
@@ -2381,7 +2637,7 @@ const suites = {
       const phone = width !== 1366;
       // telefon w poziomie nie ma miejsca na dopiski: stronę pokazuje tam sylwetka auta, a wybór znak ✓ albo –
       const low = height < 500;
-      const text = async (css) => (await page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
+      const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
       const drawn = (half) =>
         page.evaluate(
           (half) =>
@@ -2446,8 +2702,8 @@ const suites = {
       );
       check(
         `${name}: rada przy BOX podaje cenę wymiany`,
-        /skrzydło/i.test(await text('#pit')) && /\+\d+,\d s/.test(await text('#pit')),
-        await text('#pit'),
+        /skrzydło/i.test(await text('#mid, #pit')) && /\+\d+,\d s/.test(await text('#mid, #pit')),
+        await text('#mid, #pit'),
       );
       await tidy('ikona i rada');
       await page.click('#pit .more');
@@ -2462,7 +2718,7 @@ const suites = {
       check(
         `${name}: jedno dotknięcie zostawia stare skrzydło`,
         (await page.getAttribute('#c-wing', 'aria-pressed')) === 'false' &&
-          (low ? /–/ : /zostaje stare/).test(await text('#c-wing')),
+          (low ? /–/ : /zostaje stare|skrzydło nie$/).test(await text('#c-wing')),
         await text('#c-wing'),
       );
       await page.click('#pit .more');
@@ -2482,7 +2738,7 @@ const suites = {
         fixed.wing === 0 && fixed.stood > kept.stood + 2 && fixed.late === 0 && !(await text('#damage')),
         JSON.stringify(fixed),
       );
-      const sum = await text('#pit');
+      const sum = await text('#mid, #pit');
       check(`${name}: podsumowanie postoju wymienia skrzydło`, /skrzydło/i.test(sum), sum);
       await tidy('podsumowanie');
 
@@ -2495,8 +2751,8 @@ const suites = {
       );
       check(
         `${name}: gra mówi, że tego w boksie nie naprawią, i nie proponuje skrzydła`,
-        /nie naprawią/.test(await text('#pit')) && !(await page.$('#c-wing')),
-        await text('#pit'),
+        /nie naprawią/.test(await text('#mid, #pit')) && !(await page.$('#c-wing')),
+        await text('#mid, #pit'),
       );
       await tidy('bok');
       await box();
@@ -2521,12 +2777,17 @@ const suites = {
           race.time,
         );
         race.events.push(...race.found.splice(0));
+        // cztery sekundy bez rysowania, bo sprawdzany jest komunikat i radio, a nie obraz
+        const { renderer } = p.view;
+        const draw = renderer.render;
+        renderer.render = () => undefined;
         for (let k = 0; k < 240; k++) {
           p.update(1 / 60);
           if (p.radio.caption) said.add(p.radio.caption.text);
           p.publish();
           message = p.getSnapshot().message?.text ?? message;
         }
+        renderer.render = draw;
         return { events: race.events.filter((e) => e.kind === 'damage').length, message, said: [...said].join(' ') };
       });
       await g.frames(1, 1 / 60);
@@ -2554,7 +2815,7 @@ const suites = {
       ]) {
         await direct(page, id);
         await g.frames(4, 1 / 60);
-        const card = (await page.innerText('#pit')).replace(/\s+/g, ' ');
+        const card = (await page.innerText('#mid, #pit')).replace(/\s+/g, ' ');
         check(
           `${name}: karta mówi KARA i jaka (${id})`,
           /KARA/i.test(card) && card.toLowerCase().includes(title),
@@ -2622,7 +2883,7 @@ const suites = {
         const { page } = g;
         await small(page);
         const run = (body) => page.evaluate(`(() => { const p = window.pitwall, r = p.session.race; ${body} })()`);
-        const text = async (id = '#mini') => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id = '#mini') => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const seen = (css) =>
           page.evaluate(
             (css) => [...document.querySelectorAll(`#mini ${css}`)].filter((e) => e.getClientRects().length).length,
@@ -2649,7 +2910,7 @@ const suites = {
         await look('start');
         check(
           `${name}: na starcie jest własny grot, a rywale ${phone ? 'dopiero po dotknięciu' : 'od razu'}`,
-          (await seen('.trackmap .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 3),
+          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 3),
         );
         await g.driveTo(5793 + 1700);
         await look('jazda');
@@ -2700,7 +2961,7 @@ const suites = {
         check(
           `${name}: flaga jest na mapie i w napisie, a strefa DRS przygasa`,
           (await seen('.flag')) === 1 &&
-            /Żółta · S2$/.test(await text()) &&
+            /Żółta · S2(?!,)/.test(await text()) &&
             (await page.$$('#mini .zone.shut')).length === 1,
           await text(),
         );
@@ -2723,7 +2984,7 @@ const suites = {
         const L = await run('return r.track.length');
         const place = async () =>
           /translate\(([-\d.]+) ([-\d.]+)\)/
-            .exec(await page.getAttribute('#mini .trackmap .me', 'transform'))
+            .exec(await page.getAttribute('#mini :is(.trackmap, .tmap) .me', 'transform'))
             .slice(1)
             .map(Number);
         await g.driveTo(L - 40);
@@ -2731,7 +2992,14 @@ const suites = {
         await g.driveTo(L + 40);
         const after = await place();
         const jump = Math.hypot(after[0] - before[0], after[1] - before[1]);
-        check(`${name}: przejazd przez metę jest płynny`, jump > 2 && jump < 25, `${jump.toFixed(1)} px na 80 m`);
+        // mapa rośnie z oknem, więc próg wynika z jej skali: tyle powinno mieć 80 m drogi na mapie
+        const scale = await page.$eval('#mini :is(.trackmap, .tmap) .edge', (e) => e.getTotalLength());
+        const expected = (80 * scale) / L;
+        check(
+          `${name}: przejazd przez metę jest płynny`,
+          jump > 0.6 * expected && jump < 1.1 * expected,
+          `${jump.toFixed(1)} px na 80 m, z długości toru wychodzi ${expected.toFixed(1)}`,
+        );
         await look('monako', true);
 
         // ---- wyścig bez DRS
@@ -2778,7 +3046,7 @@ const suites = {
           car.tyres = { ...car.tyres, wear: 1e-9 };
         });
         check(`${name}: opona pęka przy zerze`, await until('c.burst'));
-        const text = async (id) => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         check(`${name}: gra mówi o pękniętej oponie`, /pękła opona/i.test(await text('body')));
         check(
           `${name}: opony pokazują zero i pęknięcie`,
@@ -2802,7 +3070,7 @@ const suites = {
         );
         check(
           `${name}: tabela i tabliczka mówią o końcu jazdy`,
-          /odpada/.test(await text('#tower')) && /Rozbite/.test(await text('#board')),
+          /odpada/.test(await text('#tower')) && /rozbite/i.test(await text('#root')),
         );
         check(
           `${name}: polecenia są wyłączone`,
@@ -2831,7 +3099,8 @@ const suites = {
         const g = await open({ width, height });
         const { page } = g;
         await small(page);
-        const text = async (id = '#pit') => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        // duży HUD ma tablicę postoju i rady obok kafelka boksów, a prosty wszystko w jednym panelu
+        const text = async (id = '#mid, #pit') => (await words(page, id)).replace(/\s+/g, ' ').trim();
         /** Jedzie bez rysowania, aż zajdzie warunek; w warunku: p gra, r wyścig, c auto gracza. */
         const until = (ready) =>
           page.evaluate((ready) => {
@@ -2864,12 +3133,18 @@ const suites = {
         // ---- zwykły ekran startowy ma próby, a próba oddaje sterowanie przed zjazdem
         await trial(page, 'ruch');
         await g.frames(2, 1 / 60);
+        // duży HUD trzyma prognozę w panelu strategii, prosty od razu na przycisku
+        const full = !!(await page.$('.vc'));
+        if (full) await page.click('#pit .more');
+        await g.frames(1, 1 / 60);
         const idle = await text();
         check(
           `${name}: BOX pokazuje opony, okrążenie i prognozę straty`,
-          /BOX/.test(idle) && /\d+,\d s/.test(idle),
+          (full ? /Boksy po .*Potwierdź zjazd, okr\. \d/ : /BOX/).test(idle) && /\d+,\d s/.test(idle),
           idle,
         );
+        if (full) await page.click('#pit .more');
+        await g.frames(1, 1 / 60);
         await look('przed');
 
         // ---- wezwanie, zmiana opon, odwołanie i ponowne wezwanie
@@ -2881,17 +3156,22 @@ const suites = {
         await page.click('#pit .change >> nth=0');
         await g.frames(1, 1 / 60);
         await look('opony');
-        await page.click('#pit .choice button:has-text("S")');
+        // zatwierdzić da się tylko inny plan, więc gdy zalecane są miękkie, test wybiera twarde
+        const swap = full && first?.compound === 'S' ? 'H' : 'S';
+        await page.click(`#pit .choice button:has-text("${full ? { S: 'Miękkie', H: 'Twarde' }[swap] : swap}")`);
+        if (full) await page.click('#strategy .yes');
         await g.frames(2, 1 / 60);
         const changed = await order();
         await page.click('#pit .change >> nth=1');
         await g.frames(2, 1 / 60);
         const cancelled = await order();
+        // drugie kliknięcie z podwójnego kafelek celowo pomija, więc następne musi być osobne
+        if (full) await page.waitForTimeout(400);
         await page.click('#c-box');
         await g.frames(2, 1 / 60);
         check(
           `${name}: klawisz B wzywa, Zmień zmienia opony, Odwołaj odwołuje, przycisk wzywa znowu`,
-          !!first && changed?.compound === 'S' && cancelled === null && !!(await order()),
+          !!first && changed?.compound === swap && cancelled === null && !!(await order()),
           JSON.stringify([first, changed, cancelled, await order()]),
         );
 
@@ -2939,7 +3219,7 @@ const suites = {
         // ---- podgląd rywala w alei: moje przyciski zostają moje
         await start('kolejka');
         await until("r.car('lem').pit && r.car('lem').pit.phase === 'stop'");
-        await page.click(`#tower button:has-text("${RIVAL}")`);
+        await page.click(`#tower button:is(:has-text("${RIVAL}"), [title="Obserwuj: ${RIVAL}"])`);
         await g.frames(8);
         const other = await text('#watching');
         check(
@@ -2984,7 +3264,7 @@ const suites = {
         const g = await open({ width, height });
         const { page } = g;
         await small(page);
-        const text = async (id) => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         /** Jedzie bez rysowania, aż zajdzie warunek; w warunku: p gra, r wyścig, k stan neutralizacji. */
         const until = async (ready) => {
           const reached = await page.evaluate((ready) => {
@@ -3015,7 +3295,7 @@ const suites = {
         };
         const start = async (id) => {
           await direct(page, id);
-          await page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 30000 });
+          await page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
           await g.frames(2, 1 / 60);
         };
 
@@ -3060,7 +3340,8 @@ const suites = {
         check(`${name}: pasek mówi o Safety Carze`, /safety car/i.test(sc) && banned(sc), sc);
         check(
           `${name}: tabela i mapa pokazują Safety Car`,
-          (await page.locator('#tower .safety').count()) === 1 && (await page.locator('.trackmap .safety').count()) > 0,
+          (await page.locator('#tower .safety').count()) === 1 &&
+            (await page.locator(':is(.trackmap, .tmap) .safety').count()) > 0,
         );
         await look('sc');
         await page.evaluate(() => window.pitwall.watch('#sc'));
@@ -3104,7 +3385,7 @@ const suites = {
         const g = await open({ width, height });
         const { page } = g;
         await small(page);
-        const text = async (id) => (await page.innerText(id).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const problems = [];
         const look = async (where) => {
           const r = await inspect(page);
@@ -3128,7 +3409,7 @@ const suites = {
             return n < 60 * 400;
           }, ready);
         const built = () =>
-          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 40000 });
+          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
         const scene = () =>
           page.evaluate(() => {
             const { view, session } = window.pitwall;
@@ -3272,7 +3553,7 @@ const suites = {
           await page.click('.go');
           await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
             polling: 50,
-            timeout: 40000,
+            timeout: 90000,
           });
         };
         check(
