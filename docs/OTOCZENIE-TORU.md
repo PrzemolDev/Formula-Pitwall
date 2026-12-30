@@ -29,8 +29,8 @@ Wymagane, w `src/sim/track.ts`: nitka, długość, szerokość jezdni, końce se
 
 Opcjonalne:
 
-- ustawienia w `SETTINGS` (`src/render/scene/path.ts`): trybuny, miasto, zbocza. Bez nich tor ma zwykłe pobocza i nie ma trybun.
-- wysokości w `HILLS` w tym samym pliku,
+- ustawienia w `SETTINGS` (`src/render/scene/path.ts`): trybuny, miasto, tor stały (`open`), zbocza. Bez nich tor ma zwykłe pobocza i nie ma trybun.
+- wysokości w `MEASURED` w tym samym pliku; robi je `npm run tor -- buduj` (`docs/NOWY-TOR.md`),
 - własny plan w `PLANS` (`src/render/trackside/places.ts`), gdy znamy prawdziwe miejsca z mapy toru.
 
 Najkrótszy własny plan bierze automatyczny i zmienia tylko to, co znamy:
@@ -52,7 +52,7 @@ Pole `automatic: true` zostaje, dopóki strony i odstępy ma dobierać program. 
 
 ## Domy tuż przy torze
 
-Tor uliczny z danymi o budynkach wpisz w `src/render/scene/city/houses.js`. Program ustawia wtedy znaki sam:
+Tor uliczny z danymi o budynkach dopisz w `tools/tory/sciany.mjs` i uruchom `npm run tor -- sciany`. Program ustawia wtedy znaki sam:
 
 - tablica i panel wiszące na bandzie stają przed ścianą, a gdy między ścianą a jezdnią jest za ciasno, są mniejsze,
 - panel w tunelu wisi wyżej, nad samym skrajem jezdni, tak że auto mieści się pod nim,

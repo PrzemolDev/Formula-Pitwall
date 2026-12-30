@@ -435,35 +435,3 @@ export function underpass(list, { solid, dark, ground }) {
     solid.quad(at(-0.5, -h - 0.4, y1), at(-0.5, h + 0.4, y1), at(-0.5, h + 0.4, y2), at(-0.5, -h - 0.4, y2), '#aaa79e');
   }
 }
-
-/* ---------- flagi na tyłach trybun ---------- */
-/* Płótno to osobna siatka z uv.x od masztu (0) do końca (1), żeby można je było poruszyć wiatrem. */
-export function standFlags(stands, { solid, cloth }) {
-  const C = ['#e5402a', '#f2cf2e', '#1f6fb5', '#f4f1ea', '#0f7f7a'];
-  let n = 0;
-  for (const { rows, face } of stands) {
-    if (rows.length < 6) continue;
-    const top = Math.max(...rows.map((r) => r.a[1])),
-      last = rows.filter((r) => r.a[1] > top - 0.4),
-      len = (r) => Math.hypot(r.b[0] - r.a[0], r.b[2] - r.a[2]);
-    for (const r of last) {
-      const many = Math.floor(len(r) / 18);
-      for (let k = 0; k < many; k++) {
-        const t = (k + 0.5) / many,
-          x = lerp(r.a[0], r.b[0], t) - face[0] * 1.4,
-          z = lerp(r.a[2], r.b[2], t) - face[1] * 1.4,
-          y = r.a[1] + 6.6,
-          dx = (r.b[0] - r.a[0]) / len(r),
-          dz = (r.b[2] - r.a[2]) / len(r);
-        solid.tube([x, r.a[1] - 2, z], [x, y + 1.7, z], 0.07, '#e6e6e6', 4);
-        cloth.quad(
-          [x, y, z],
-          [x + dx * 2.6, y - 0.15, z + dz * 2.6],
-          [x + dx * 2.6, y + 1.45, z + dz * 2.6],
-          [x, y + 1.6, z],
-          C[n++ % 5],
-        );
-      }
-    }
-  }
-}

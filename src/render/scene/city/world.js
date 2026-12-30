@@ -16,17 +16,7 @@ import { openVerge } from '../verge.ts';
 import { landmarks } from './land.js';
 import { MONACO_META } from './monaco.js';
 import { MONZA_META } from './monza.js';
-import {
-  drawOval,
-  footbridges,
-  lanePath,
-  openBarriers,
-  openPit,
-  ovalShape,
-  paddock,
-  standFlags,
-  underpass,
-} from './open.js';
+import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, paddock, underpass } from './open.js';
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
 import { SPIELBERG_META } from './spielberg.js';
@@ -1839,10 +1829,16 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
     } catch (e) {}
     tr.forEach((t) => crowd.i.push(k + t[0], k + t[2], k + t[1]));
     seats.push(seatsOf(corners, tr, big && Hh > 8, name));
+    /* ściana stoi krok przed pierwszym stopniem: w jednej płaszczyźnie migałyby na zmianę */
+    const mid = ring.reduce((m, [x, z]) => [m[0] + x / ring.length, m[1] + z / ring.length], [0, 0]),
+      wall = ring.map(([x, z]) => {
+        const l = Math.hypot(x - mid[0], z - mid[1]) || 1;
+        return [x + ((x - mid[0]) / l) * 0.12, z + ((z - mid[1]) / l) * 0.12];
+      });
     for (let j = 0; j < ring.length; j++) {
       const q = (j + 1) % ring.length,
-        a = ring[j],
-        b = ring[q];
+        a = wall[j],
+        b = wall[q];
       solid.quad(
         [a[0], hB(...a) - 1, a[1]],
         [b[0], hB(...b) - 1, b[1]],
@@ -2287,18 +2283,15 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
     add(up(g), mk(TERRAIN, 0));
   }
   const signs = new Geo(),
-    cloth = new Geo(),
     dark = new Geo();
   footbridges(D.walk ?? [], { P, solid, signs, surf });
   underpass((D.dip ?? []).slice(0, DIPS), { solid, dark, ground: surf });
-  if (M.open) standFlags(P.stands, { solid, cloth });
   const litM = inject(
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: T.DoubleSide }),
     `gEmi=vColor.rgb*${lit0 ? '1.15' : '.06'};gRough=.35;`,
     { reveal: true },
   );
   add(solid.build(), vm(), { cast: true, cull: false });
-  if (cloth.p.length) P.flags = add(cloth.build(), vm(), { cast: true });
   if (dark.p.length) add(dark.build(), vm(), { recv: false });
   if (lit.p.length) add(lit.build(), litM, { cull: false });
   if (roofs.p.length) add(roofs.build(), vm(), { cast: true });
