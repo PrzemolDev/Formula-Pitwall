@@ -246,6 +246,8 @@ export interface CarState {
   out: Retired | null;
   /** Zakończone przejazdy przez aleję. */
   pits: readonly PitRecord[];
+  /** Rywal prowadzony przez grę: zjazdy, które ma jeszcze przed sobą po zmianie opon. Null, dopóki jedzie plan sprzed startu. */
+  stops: readonly BoxOrder[] | null;
 }
 
 /**

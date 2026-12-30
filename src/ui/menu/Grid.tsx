@@ -90,13 +90,14 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
             </div>
             <h2>{plans.length > 1 ? 'Sensowne plany' : 'Plan'}</h2>
             <div className="plans">
-              {plans.map(({ parts }) => (
+              {plans.map(({ parts, behind }) => (
                 <div key={parts[0]![0]} className={parts[0]![0] === chosen ? 'on' : ''}>
                   <p>
                     <b>{planName(parts.map(([c]) => compoundName(c)))}</b>
                     <small>{compoundNote(parts[0]![0])}</small>
                     <em>
                       {parts.length === 1 ? 'bez postoju' : count(parts.length - 1, 'postój', 'postoje', 'postojów')}
+                      {behind >= 0.5 && Number.isFinite(behind) && `, +${Math.round(behind)} s`}
                     </em>
                   </p>
                   <i>

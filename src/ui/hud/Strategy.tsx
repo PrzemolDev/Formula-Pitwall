@@ -1,11 +1,11 @@
 /** Panel strategii: na końcu którego okrążenia zjechać, po jakie opony i ile to będzie kosztować. */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Game } from '../../app/game.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import { TEMPO_NAME } from '../format.ts';
 import { press } from '../press.ts';
 import { Icon, Sign, TyreIcon } from './icons.tsx';
-import { lasts, pl, tooShort, type PlanModel } from './model.ts';
+import { lasts, pl, planLine, tooShort, type PlanModel } from './model.ts';
 import { quiet } from './quiet.ts';
 
 /** Tyle numerów okrążeń mieści się na osi. */
@@ -17,7 +17,7 @@ const limit = (v: number, low: number, high: number): number => Math.max(low, Ma
 
 export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game; m: PlanModel; close: () => void }) {
   const [tyre, pick] = useState<Compound>(m.tyre);
-  const [wanted, setLap] = useState(m.order?.lap ?? m.earliest);
+  const [wanted, setLap] = useState(m.lap);
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[role=radio][aria-checked=true]')?.focus({ preventScroll: true });
@@ -50,7 +50,11 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
   const tight = rest / n < 0.24;
   /** Uwaga o mecie dotyczy wybranego okrążenia i opon, a nie najbliższego zjazdu, który zna prognoza. */
   const chosen = m.tyres.find((t) => t.id === tyre);
-  const short = chosen && !lasts(chosen.laps, rest);
+  // m.from: plan liczy się od nowa na każdym okrążeniu, a nie w każdej klatce
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => game.outlookFor(tyre, lap), [game, tyre, lap, m.from, m.now.tyre]);
+  const line = plan && planLine(m.now.tyre, plan);
+  const short = chosen && !plan && !lasts(chosen.laps, rest);
   const notes: PlanModel['notes'] = [
     ...(short ? [{ text: tooShort(chosen.name), tone: 'bad' as const }] : []),
     ...m.notes,
@@ -150,6 +154,11 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
         </div>
         <i className="cut" />
       </div>
+      {line && (
+        <p className="way" role="status">
+          <b>{line.title}</b> {line.why}
+        </p>
+      )}
       {notes.slice(0, NOTES).map((x) => (
         <p key={x.text} className={`tip ${x.tone}`}>
           <Icon n={x.tone === 'bad' ? 'warn' : 'tyre'} s={16} />

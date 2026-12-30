@@ -10,7 +10,7 @@ import { GAME, FIA } from '../../rules/fia2025.ts';
 import { defenceVerdict, leadNeeded, moveVerdict, roomVerdict, type DefenceFacts } from '../../rules/racecraft.ts';
 import type { Verdict } from '../../rules/types.ts';
 import { zoneAhead, type ZoneAhead } from '../corners.ts';
-import { braking, clamp, lessDrag, limits, press } from '../motion.ts';
+import { braking, clamp, lessDrag, limits, press, slipstream } from '../motion.ts';
 import { downforce, type Handling } from '../damage.ts';
 import { energyUse, support, type EnergyOrder } from '../energy.ts';
 import {
@@ -2957,12 +2957,7 @@ export class BattleDriver {
 
   private tow(others: readonly Neighbour[]): number {
     let best = 0;
-    for (const { ahead, gap, side } of others) {
-      if (!ahead || gap > BATTLE.towEnd) continue;
-      const along = gap < BATTLE.towFull ? 1 : (BATTLE.towEnd - gap) / (BATTLE.towEnd - BATTLE.towFull);
-      const across = clamp((2.4 - Math.abs(side)) / 1.4, 0, 1);
-      best = Math.max(best, along * across);
-    }
+    for (const { ahead, gap, side } of others) if (ahead) best = Math.max(best, slipstream(gap, side));
     return best * BATTLE.tow;
   }
 

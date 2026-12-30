@@ -5,7 +5,7 @@
  * wyścig, tylko rzadszym krokiem, i niczego nie zmienia.
  */
 import { BATTLE, CAR, type TempoParams } from '../params.ts';
-import { lessDrag, limits } from '../motion.ts';
+import { lessDrag, limits, slipstream } from '../motion.ts';
 import { gripProfile, profileSpeed, type SpeedProfile } from '../profile.ts';
 import { sample, type Lane, type LaneId, type Track } from '../track.ts';
 import { arcsOf } from './arcs.ts';
@@ -167,11 +167,8 @@ export function rollout(
         const gap = o.x - c.x;
         const side = o.lat - c.lat;
         const apart = side < 0 ? -side : side;
-        if (gap > 0 && gap < BATTLE.towEnd && apart < 2.4) {
-          const along = gap < BATTLE.towFull ? 1 : (BATTLE.towEnd - gap) / (BATTLE.towEnd - BATTLE.towFull);
-          const cross = apart < 1 ? 1 : (2.4 - apart) / 1.4;
-          if (along * cross > tow) tow = along * cross;
-        }
+        const behind = slipstream(gap, side);
+        if (behind > tow) tow = behind;
         if (gap < BESIDE && gap > -BESIDE && apart > 1.5) outer = side > 0 ? 1 : -1;
       }
       const { accel } = limits(

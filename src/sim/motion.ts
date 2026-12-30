@@ -1,5 +1,5 @@
 /** Ruch auta wzdłuż toru: ile może przyspieszyć i zahamować oraz jak szybko działa pedał. Wspólne dla każdego stylu jazdy. */
-import { CAR, DT, type TempoParams } from './params.ts';
+import { BATTLE, CAR, DT, type TempoParams } from './params.ts';
 import { brakeLimit, gripLeft, resistance } from './profile.ts';
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -36,6 +36,16 @@ export function press(
   const a = acceleration + change;
   const next = speed + a * DT;
   return next < 0 ? { speed: 0, acceleration: 0 } : { speed: next, acceleration: a };
+}
+
+/**
+ * Jaka część cienia działa za jednym autem: gap to metry od środka do środka wzdłuż toru, side odstęp w bok. Liczy się
+ * najbliższy cień, a nie suma kilku.
+ */
+export function slipstream(gap: number, side: number): number {
+  if (gap <= 0 || gap >= BATTLE.towEnd) return 0;
+  const along = gap < BATTLE.towFull ? 1 : (BATTLE.towEnd - gap) / (BATTLE.towEnd - BATTLE.towFull);
+  return along * clamp((BATTLE.towAside - Math.abs(side)) / (BATTLE.towAside - BATTLE.towBehind), 0, 1);
 }
 
 /** Łączny spadek oporu z cienia i otwartego skrzydła: skrzydło działa na to, co zostało po cieniu. */

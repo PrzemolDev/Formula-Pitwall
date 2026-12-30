@@ -13,7 +13,7 @@ import { TEAM_LOOKS } from '../src/render/teams.ts';
 import { lapsAt } from '../src/sim/forecast.ts';
 import { Race } from '../src/sim/race.ts';
 import { DEFAULT_SETUP, lapsOn, setupConfig, withPlayers, withTyres } from '../src/sim/setup.ts';
-import { getTrack, TRACKS } from '../src/sim/track.ts';
+import { getTrack, TRACKS, tyreStretch } from '../src/sim/track.ts';
 import { freshTyres } from '../src/sim/tyres.ts';
 import { plansFor } from '../src/ui/menu/plans.ts';
 import { lapsWord, minutes } from '../src/ui/menu/words.ts';
@@ -162,17 +162,36 @@ describe('dowolna liczba okrążeń', () => {
       lapsOn('monza', 17),
     ]).toEqual([53, 78, 1, 1, 17]);
   });
-  it('do dziesięciu okrążeń tor jest dokładnie ten sam, a dalej zmienia się tylko zużycie opon', () => {
+  it('krótki wyścig ma dokładnie ten sam tor, a w dłuższym zmienia się tylko zużycie opon', () => {
     const base = getTrack('monza');
-    for (const laps of [1, 3, 10]) expect(getTrack('monza', false, laps)).toBe(base);
+    for (const laps of [0, 1, 3, 5]) expect(getTrack('monza', false, laps)).toBe(base);
     const long = getTrack('monza', false, 53);
     const { asphalt, stretch, ...rest } = long;
     const { asphalt: before, stretch: one, ...same } = base;
     expect(rest).toEqual(same);
     expect(long.x).toBe(base.x);
-    expect([one, stretch, asphalt.heat]).toEqual([1, 5.3, before.heat]);
-    expect(asphalt.wear * 5.3).toBeCloseTo(before.wear, 10);
+    expect([one, asphalt.heat]).toEqual([1, before.heat]);
+    expect(asphalt.wear * stretch).toBeCloseTo(before.wear, 10);
     expect(getTrack('monza', false, 53)).toBe(long);
+  });
+  it('przelicznik dystansu rośnie bez skoków od najkrótszego wyścigu do pełnego Grand Prix, także na torze bez profilu', () => {
+    for (const info of [...TRACKS, { laps: 60 }]) {
+      const all = Array.from({ length: info.laps }, (_, k) => tyreStretch(info, k + 1));
+      expect(all.slice(0, 5)).toEqual([1, 1, 1, 1, 1]);
+      for (let k = 1; k < all.length; k++) {
+        expect(all[k]!).toBeGreaterThanOrEqual(all[k - 1]!);
+        expect(all[k]! - all[k - 1]!).toBeLessThan(0.13);
+      }
+      // pełny dystans: profil toru mówi, jaką jego część przejeżdża komplet pośrednich
+      expect((all.at(-1)! * 7.1) / info.laps).toBeCloseTo(('medium' in info ? info.medium : undefined) ?? 0.65, 6);
+    }
+  });
+  it('krótki wyścig po długim i znowu długi: każdy ma swoje opony, a tor nie pamięta poprzedniego dystansu', () => {
+    const wear = (laps: number): number => getTrack('spielberg', false, laps).asphalt.wear;
+    const [short, full] = [wear(5), wear(71)];
+    expect(full).toBeLessThan(short / 5);
+    expect([wear(5), wear(71), wear(5)]).toEqual([short, full, short]);
+    expect(getTrack('spielberg', true, 71).stretch).toBe(getTrack('spielberg', false, 71).stretch);
   });
   it('w długim wyścigu opony starczają na odpowiednio więcej, a szybka prognoza zgadza się z dokładną', () => {
     for (const id of ['monza', 'monaco'])
@@ -180,9 +199,10 @@ describe('dowolna liczba okrążeń', () => {
         for (const wear of [1, 0.7, 0.45, 0.2]) {
           const car = { tyres: { ...freshTyres(compound, 0, 0), wear, temperature: 90 }, distance: 1234 };
           const short = lapsAt(getTrack(id), car, 'normal');
-          const long = lapsAt(getTrack(id, false, 50), car, 'normal');
+          const track = getTrack(id, false, 50);
+          const long = lapsAt(track, car, 'normal');
           // na zużytej oponie liczy się też, w których zakrętach się kończy, stąd ułamek okrążenia zapasu
-          const off = Math.abs(long / 5 - short);
+          const off = Math.abs(long / track.stretch - short);
           expect(off, `${id} ${compound} ${wear}: ${short} i ${long}`).toBeLessThan(0.02 * short + 0.15);
         }
   });

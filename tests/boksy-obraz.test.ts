@@ -287,7 +287,7 @@ describe('stan dla przycisków', () => {
     expect(pitView(race, 'prz', null, tyreView(race, 'prz', null))!.summary).toBe(race.car('prz').pits[0]);
   });
 
-  it('przed punktem decyzji uprzedza o ostatnim bezpiecznym zjeździe, a gdy H nie wystarczą, mówi to wprost', () => {
+  it('przed punktem decyzji uprzedza o ostatnim bezpiecznym zjeździe, a plan mówi, jak dojechać do mety', () => {
     const seen = (tempo: 'normal' | 'attack', laps: number, wear: number, lap: number) => {
       const grid = [{ driverId: 'prz', slot: 0, pace: 1, tempo, box: 0 }];
       const race = new Race({ trackId: 'monza', laps, grid });
@@ -302,8 +302,10 @@ describe('stan dla przycisków', () => {
     expect(seen('normal', 10, 0.15, 5)).toMatchObject({ lastSafe: true, short: false });
     const wear = 0.26;
     expect([seen('normal', 10, wear, 5).lastSafe, seen('attack', 10, wear, 5).lastSafe]).toEqual([false, true]);
-    // zjazd na początku długiego wyścigu: nawet twarde nie dojadą do mety w tym tempie
-    expect(seen('attack', 10, 0.15, 2)).toMatchObject({ lastSafe: true, short: true });
+    // zjazd już na drugim okrążeniu: twarde z planu dojadą w tempie Normalnie do mety
+    const early = seen('attack', 10, 0.15, 2);
+    expect(early).toMatchObject({ lastSafe: true, short: false });
+    expect(early.plan!.stops).toMatchObject([{ lap: 2, compound: 'H' }]);
   });
 
   it('na ostatnim okrążeniu mówi, że zjazdu już nie ma', () => {

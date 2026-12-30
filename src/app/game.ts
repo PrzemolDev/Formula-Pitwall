@@ -27,6 +27,7 @@ import {
   PLAYER_ID,
   setupConfig,
   withPlace,
+  startTyre,
   withTyres,
   type RaceSetup,
 } from '../sim/setup.ts';
@@ -65,6 +66,7 @@ import { controlView, type ControlView } from './control-view.ts';
 import { Motion } from './poses.ts';
 import { mapView, SectorLog, type MapView } from './map-view.ts';
 import { pitLive, pitView, type PitView } from './pit-view.ts';
+import { outlook, type Outlook } from '../sim/pit/plan.ts';
 import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
@@ -516,7 +518,8 @@ export class Game {
   private history = readHistory();
   private career = readCareer();
   private round: number | null = null;
-  private startTyre: Compound = 'M';
+  /** Null: opony podpowiedziane do toru i dystansu. */
+  private startTyre: Compound | null = null;
   private startPlace = PLAYER_PLACE;
   /** Identyfikator bieżącego wyścigu solo i jego zapis, gdy trafił już do historii. */
   private raceId = '';
@@ -776,7 +779,7 @@ export class Game {
     this.net = net;
     this.round = null;
     if (this.nick) net.setName(this.nick);
-    if (this.startTyre !== 'M') net.setTyres(this.startTyre);
+    if (this.startTyre) net.setTyres(this.startTyre);
     net.onRace = (session, fresh) => this.enterRace(session, fresh);
     net.onLobby = () => this.backToMenu('lobby');
     net.setLook(this.look);
@@ -1242,6 +1245,13 @@ export class Game {
     // powtórzone naciśnięcie niczego nie zmienia
     if (view.order?.compound === wanted && !view.order.penalty) return;
     this.sendOrder({ type: 'pit', compound: wanted, lap, ...this.wingOrder() });
+  }
+  /** Co stanie się z resztą wyścigu, gdyby zjechać na końcu tego okrążenia po te opony. Tylko podgląd w panelu strategii. */
+  outlookFor(compound: Compound, lap: number): Outlook | null {
+    const { race } = this.session;
+    const { tyres, distance, lap: now } = race.car(this.me);
+    const car = { tyres, distance: Math.max(0, distance), lap: now };
+    return outlook(race.track, race.config.laps, car, { compound, lap });
   }
   /** Wybór gracza, czy mechanicy mają wymienić przednie skrzydło. Bez wyboru decyduje rachunek: co odda więcej do mety. */
   private wing: boolean | null = null;
@@ -1837,7 +1847,7 @@ export class Game {
 
   // ---- pętla ----
   private newSession(): void {
-    const chosen: Readonly<Record<string, Compound>> = this.startTyre === 'M' ? {} : { [PLAYER_ID]: this.startTyre };
+    const chosen = { [PLAYER_ID]: this.startTyre ?? startTyre(this.plan) };
     const grid = withPlace(setupConfig(this.plan, newSeed()), PLAYER_ID, this.startPlace);
     const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
@@ -2300,7 +2310,7 @@ export class Game {
       career: this.career,
       plan: this.net ? this.setup : this.plan,
       round: this.round,
-      startTyre: this.startTyre,
+      startTyre: this.startTyre ?? startTyre(net?.room ?? this.plan),
       startPlace: this.startPlace,
       record:
         this.screen === 'race'

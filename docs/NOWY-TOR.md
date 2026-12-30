@@ -135,7 +135,7 @@ Obejrzyj `profil.svg`. Cienkie linie to surowe odczyty, gruba to jezdnia w grze,
 
 Tor, który dopiero powstaje, nie potrzebuje tych kroków: `buduj`, `podglad` i `sprawdz` działają od razu. Gotowy tor dopisz w tych miejscach:
 
-1. `src/sim/track.ts`: nitka, długość, zakręty, sektory, DRS.
+1. `src/sim/track.ts`: nitka, długość, zakręty, sektory, DRS. We wpisie `TRACKS` dwie liczby do planu postojów: `stop` (ile sekund kosztuje przejazd przez aleję z wymianą, zmierzone przez `npm run dystans -- plany --tor <tor>` jako różnica czasu z postojem i bez) i `traffic` (ile przeciętnie zabiera ruch po wyjeździe). `medium`, czyli część pełnego Grand Prix na jednym komplecie pośrednich, wpisz tylko wtedy, gdy masz dane z prawdziwego wyścigu. Bez niej działa wspólny profil. Sprawdź zasięgi przez `npm run dystans -- zasieg --tor <tor>`.
 2. `src/render/scene/path.ts`: ustawienia w `SETTINGS`. Tor stały z szerokimi poboczami ma `open: true`, a tor uliczny `city: true`. Wysokości trafiają do `MEASURED`.
 3. `src/render/scene/city/world.js`: wpis w `TRACKS` z importem na żądanie i plik wyglądu (`city/<tor>.js`): barwy tarek, udział drzew iglastych, światło.
 4. Aleja serwisowa: `docs/BOKSY.md`.
