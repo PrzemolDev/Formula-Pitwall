@@ -28,12 +28,13 @@ Skalę, wersję zwartą (`compact`, laptop) i szeroką (`wide`, 2560) liczy `lay
 
 Boksy mają w pasku stałą szerokość (`--pit`). Potwierdzony zjazd to trzy kolumny: opona, napis, a na końcu „Zmień” nad „Odwołaj”. Dłuższy napis musi się zmieścić w swojej kolumnie, nie wolno ratować się ucięciem.
 
-Powody blokady poleceń skraca `SHORT` w `model.ts` do najwyżej 11 znaków. Nowy powód w przepisach dopisz tam; pilnuje tego `tests/hud.test.ts`.
+Powody blokady poleceń skraca `SHORT` w `model.ts` do najwyżej 11 znaków. Nowy powód w przepisach dopisz tam; pilnuje tego `tests/hud.test.ts`. Powód, którego nie ma na liście, zastępuje „niedostępne”, a cały stoi w podpowiedzi. Tak samo `keyCap` skraca nazwy klawiszy (Spacja, Enter, klawiatura numeryczna).
 
 ## Testy
 
 - `npx vitest run tests/hud.test.ts tests/radio.test.ts tests/menu.test.ts`: modele, układ, trendy, klawisze i historia radia,
-- `node tools/test-przegladarki.mjs hud`: cztery rozdzielczości, oba tryby, cała ścieżka boksów prawdziwymi kliknięciami. `tools/uklad-hud.mjs` mierzy, czy litery mieszczą się w skośnych kafelkach i czy nic na siebie nie nachodzi. Test sprawdza też, że miernik wykrywa dawny błąd kafelka boksów.
+- `node tools/test-przegladarki.mjs hud`: cztery rozdzielczości, oba tryby, cała ścieżka boksów prawdziwymi kliknięciami. `tools/uklad-hud.mjs` mierzy, czy litery mieszczą się w skośnych kafelkach i czy nic na siebie nie nachodzi. Test sprawdza też, że miernik wykrywa dawny błąd kafelka boksów,
+- `node tools/test-sieci.mjs hud`: gospodarz i gość z opóźnieniem 400 ms. Polecenie jest najpierw wysłane, potem przyjęte, a bez łącza odrzucone; odświeżenie strony zachowuje tryb i plan.
 
 ## Co przeszło skąd
 

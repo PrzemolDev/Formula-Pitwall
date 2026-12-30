@@ -1832,7 +1832,7 @@ const suites = {
       await built(page);
       await g.frames(4);
       await page.waitForTimeout(150);
-      check(`${name}: inżynier sprawdza radio, a jego słowa widać pod światłami`, (await line()).includes('jak mnie'));
+      check(`${name}: inżynier sprawdza radio, a jego słowa widać pod światłami`, /jak mnie/i.test(await line()));
       check(`${name}: nagranie naprawdę gra`, (await spoken()).length === 1);
       const early = await inspect(page);
       check(`${name}: napis radia niczego nie zasłania przed startem`, !early.overlaps.length, early.overlaps.join());
@@ -1841,7 +1841,7 @@ const suites = {
       // rewanż w połowie zdania: stare zdanie znika, a próba radia się nie powtarza
       await page.evaluate(() => window.pitwall.restart());
       await g.frames(3);
-      check(`${name}: po rewanżu nie ma drugiej próby radia`, !(await line()).includes('jak mnie'), await line());
+      check(`${name}: po rewanżu nie ma drugiej próby radia`, !/jak mnie/i.test(await line()), await line());
 
       await g.driveTo(900);
       await page.evaluate(() => {
@@ -2205,8 +2205,12 @@ const suites = {
           back.prz.look.c1 === '#1144cc' && !!back.prz.look.sponsors.pokrywa?.image && back.lem.look.c1 !== '#1144cc',
         );
         await g.driveTo(700);
-        const color = await page.$eval('#tower .me i', (e) => getComputedStyle(e).backgroundColor);
-        check(`${name}: tabela kolejności ma mój kolor`, color === 'rgb(17, 68, 204)', color);
+        // duży HUD ma godło w barwach zespołu, a mały pasek w tym kolorze
+        const color = await page.$eval('#tower .me :is(.emb, i)', (e) => {
+          const style = getComputedStyle(e);
+          return style.getPropertyValue('--tc') || style.backgroundColor;
+        });
+        check(`${name}: tabela kolejności ma mój kolor`, ['#1144cc', 'rgb(17, 68, 204)'].includes(color), color);
         await g.shot(`wyglad-jazda-${width}x${height}`);
 
         // lekki model z daleka, pełny z bliska, bez mrugania na granicy
