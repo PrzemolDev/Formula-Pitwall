@@ -46,7 +46,7 @@ const GRASS = `
   #include <roughnessmap_fragment>`;
 
 /** Dokłada ruch na wietrze do gotowego materiału, nie zmieniając reszty jego wyglądu. */
-export function sway(material: THREE.MeshStandardMaterial, kind: Swaying): void {
+export function sway(material: THREE.MeshStandardMaterial | THREE.MeshDepthMaterial, kind: Swaying): void {
   if (material.userData['wiatr']) return;
   material.userData['wiatr'] = kind;
   const before = material.onBeforeCompile.bind(material);

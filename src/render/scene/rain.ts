@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { FLOODS, MOOD } from './mood.ts';
 
-const MOST = 7000;
+const MOST = 9000;
 /** Prędkość spadania i znoszenie wiatrem (m/s). */
 const FALL = new THREE.Vector3(1.7, -13.5, 0.9);
 /** Koła (x, z, promień), nad którymi jest dach, więc deszcz tam nie dociera. */

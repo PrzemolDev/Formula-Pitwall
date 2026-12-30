@@ -45,6 +45,17 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.
 - Gdy zjazd się nie uda, gra podaje prawdziwy powód: rywal zajął drogę, auto nie zmieściło się we wjeździe albo wypadło z toru. Jeśli opony mogą nie dotrwać do następnej próby, dopisuje krótkie ostrzeżenie. O tempie nadal decydujesz Ty.
+- W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
+- Woda za autami ma postać rwących się kłębów spod kół zamiast gładkiej białej smugi, więc auto jadące w niej lepiej widać.
+- Bolidy mają połysk lakieru, a karbon z bliska skośny splot.
+- Drzewo, które zasłania jezdnię przy Twoim aucie, znika w całości, a nie tylko od góry.
+- W szczegółach grafiki jest nowy wybór „Faktury i połysk”, a profil Ultra ma gęstszy deszcz i mgłę wodną. Profil Niska nie używa nowych faktur.
+- Asfalt ma ziarno, łaty, spękania i ciemny ślad gumy na linii jazdy, a pobocza koszoną trawę, przetarte krawędzie i żwir z kamyków. Wzór nie powtarza się w widoczny sposób i nie migocze w oddali.
+- Drzewa mają liście i igły, przez które przechodzi światło, zamiast gładkich brył. W profilu Niska zostają prostsze drzewa.
+- Budynki przy torze mają wnęki okien, balkony, okiennice, attyki i dachy z dachówki.
+- Woda w porcie Monako ma fale i płytszy pas przy nabrzeżu. Gdy budynek odsłania jezdnię, zamiast czarnej dziury widać pod nim bruk.
+- W ulewie lampy odbijają się w mokrym asfalcie smugami pociętymi przez wodę, a kółka od kropel mają prawdziwą wielkość i widać je tylko z bliska.
+- Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Obrona (Q) nie każe już hamować na środku prostej ani w szybkim łuku. Kierowca czeka na miejsce, w którym zjedzie bez straty prędkości.
 - Zjazd Safety Cara jest zapowiadany na ostatniej ćwiartce okrążenia przed aleją, a nie prawie całe okrążenie wcześniej. Sam zjazd wypada w tej samej chwili co dotąd.
 - Model jazdy ma numer 19. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.

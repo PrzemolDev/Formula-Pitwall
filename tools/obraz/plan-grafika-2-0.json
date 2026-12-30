@@ -1,0 +1,55 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": { "a": null },
+  "races": [
+    {
+      "setup": { "track": "monza", "laps": 3, "timeOfDay": "day", "weather": "dry" },
+      "shots": [
+        { "id": "monza-szykana", "at": { "lap": 2, "s": 560 }, "drawn": 2 },
+        { "id": "monza-lesmo", "at": { "lap": 2, "s": 2250 }, "drawn": 2 }
+      ]
+    },
+    {
+      "setup": { "track": "monza", "laps": 3, "timeOfDay": "day", "weather": "rain" },
+      "shots": [{ "id": "monza-ulewa", "at": { "lap": 2, "s": 300 }, "drawn": 3 }]
+    },
+    {
+      "setup": { "track": "monza", "laps": 3, "timeOfDay": "night", "weather": "rain" },
+      "shots": [{ "id": "monza-noc-ulewa", "at": { "lap": 2, "s": 560 }, "drawn": 3 }]
+    },
+    {
+      "setup": { "track": "monaco", "laps": 3, "timeOfDay": "day", "weather": "dry" },
+      "shots": [
+        { "id": "monaco-casino", "at": { "lap": 2, "s": 860 }, "drawn": 2 },
+        { "id": "monaco-nawrot", "at": { "lap": 2, "s": 1200 }, "drawn": 2 }
+      ]
+    },
+    {
+      "setup": { "track": "monaco", "laps": 3, "timeOfDay": "night", "weather": "dry" },
+      "shots": [{ "id": "monaco-noc", "at": { "lap": 2, "s": 1100 }, "drawn": 2 }]
+    },
+    {
+      "setup": { "track": "monaco", "laps": 3, "timeOfDay": "night", "weather": "rain" },
+      "shots": [
+        { "id": "monaco-noc-ulewa", "at": { "lap": 2, "s": 1100 }, "drawn": 3 },
+        { "id": "monaco-tunel", "at": { "lap": 2, "s": 1642 }, "drawn": 3 }
+      ]
+    },
+    {
+      "setup": { "track": "spielberg", "laps": 3, "timeOfDay": "day", "weather": "dry" },
+      "shots": [
+        { "id": "spielberg-t1", "at": { "lap": 2, "s": 300 }, "drawn": 2 },
+        { "id": "spielberg-t4", "at": { "lap": 2, "s": 2050 }, "drawn": 2 }
+      ]
+    },
+    {
+      "setup": { "track": "spielberg", "laps": 3, "timeOfDay": "day", "weather": "rain" },
+      "shots": [{ "id": "spielberg-ulewa", "at": { "lap": 2, "s": 1150 }, "drawn": 3 }]
+    },
+    {
+      "setup": { "track": "spielberg", "laps": 3, "timeOfDay": "night", "weather": "dry" },
+      "shots": [{ "id": "spielberg-noc", "at": { "lap": 2, "s": 1250 }, "drawn": 2 }]
+    }
+  ]
+}

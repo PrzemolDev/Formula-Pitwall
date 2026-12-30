@@ -9,7 +9,8 @@ const LEVELS: ReadonlyArray<readonly [Level, string, readonly string[]]> = [
   ['world', 'Otoczenie', ['Mniej drzew i domów', 'Większość', 'Wszystko']],
   ['crowd', 'Kibice', ['Tylko malowani', 'Ruchomi blisko', 'Ruchomi wszędzie']],
   ['shine', 'Odbicia lamp', ['Wyłączone', 'Na mokrym torze']],
-  ['weather', 'Krople i mgła', ['Mniej', 'Średnio', 'Najwięcej']],
+  ['weather', 'Krople i mgła', ['Mniej', 'Średnio', 'Dużo', 'Najwięcej']],
+  ['surface', 'Faktury i połysk', ['Proste', 'Dokładne']],
   ['models', 'Bolid z bliska', ['Prostszy', 'Dokładny']],
 ];
 export const QUALITY_LIST: ReadonlyArray<readonly [Quality, string]> = [...PRESET_NAMES, ['own', 'Własna']];
