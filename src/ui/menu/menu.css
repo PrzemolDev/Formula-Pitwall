@@ -1774,6 +1774,33 @@
   .rg input[type='range'] {
     width: 100%;
   }
+  .grafika {
+    margin-bottom: 0.3em;
+  }
+  .grafika summary {
+    cursor: pointer;
+    min-height: 2.3em;
+    align-content: center;
+  }
+  .grafika small,
+  .proba small {
+    display: block;
+    color: var(--mut);
+  }
+  .proba {
+    margin-bottom: 0.5em;
+  }
+  .proba ul {
+    margin: 0.3em 0;
+    padding: 0;
+    list-style: none;
+  }
+  .proba li {
+    padding: 0.2em 0;
+  }
+  .proba p {
+    margin: 0.4em 0;
+  }
 
   /* wyniki */
   .duel .drv i {

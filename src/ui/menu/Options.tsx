@@ -6,8 +6,9 @@ import { SCALE, type Prefs } from '../../app/prefs.ts';
 import type { ProfileId } from '../../audio/engines.ts';
 import type { RadioMode } from '../../audio/radio.ts';
 import type { Slider } from '../../audio/sound.ts';
-import type { Quality } from '../../render/view.ts';
 import type { DrsMode } from '../../sim/types.ts';
+import { Check, Choose, Range } from './fields.tsx';
+import { GraphicsFields } from './Graphics.tsx';
 import { Foot, Screen } from './parts.tsx';
 import picture from './img/spa.jpg';
 
@@ -21,64 +22,6 @@ const SLIDERS: ReadonlyArray<readonly [Slider, string]> = [
   ['radio', 'Radio'],
 ];
 
-function Choose<T extends string>(p: {
-  id: string;
-  name: string;
-  value: T;
-  list: ReadonlyArray<readonly [T, string]>;
-  set: (v: T) => void;
-}) {
-  return (
-    <label htmlFor={p.id} className="rg">
-      {p.name}
-      <select id={p.id} value={p.value} onChange={(e) => p.set(e.target.value as T)}>
-        {p.list.map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-function Range(p: {
-  id: string;
-  name: string;
-  value: number;
-  min?: number;
-  max?: number;
-  disabled?: boolean;
-  set: (v: number) => void;
-}) {
-  return (
-    <label htmlFor={p.id} className="rg">
-      {p.name}
-      <input
-        id={p.id}
-        type="range"
-        min={p.min ?? 0}
-        max={p.max ?? 100}
-        step={SCALE.step}
-        value={p.value}
-        disabled={p.disabled}
-        onChange={(e) => p.set(Number(e.target.value))}
-      />
-      <output htmlFor={p.id}>{p.value}%</output>
-    </label>
-  );
-}
-function Check(p: { id: string; name: string; note?: string; on: boolean; set: (on: boolean) => void }) {
-  return (
-    <label htmlFor={p.id} className="ck2">
-      <span>
-        {p.name}
-        {p.note && <small>{p.note}</small>}
-      </span>
-      <input id={p.id} type="checkbox" checked={p.on} onChange={(e) => p.set(e.target.checked)} />
-    </label>
-  );
-}
-
 export function OptionsBody({ game, s }: { game: Game; s: Snapshot }) {
   const { prefs, sound } = s;
   const set = (part: Partial<Prefs>): void => game.setPrefs(part);
@@ -88,14 +31,7 @@ export function OptionsBody({ game, s }: { game: Game; s: Snapshot }) {
       <div className="cols c3">
         <section className="card">
           <h2>Obraz</h2>
-          <Choose<Quality>
-            {...{ id: 'gq', name: 'Grafika', value: s.quality, set: (q) => game.setQuality(q) }}
-            list={[
-              ['high', 'Wysoka'],
-              ['medium', 'Średnia'],
-              ['low', 'Niska, bez cieni'],
-            ]}
-          />
+          <GraphicsFields game={game} s={s} />
           <Range
             {...{ id: 'sk', name: 'Skala interfejsu', value: prefs.scale, min: SCALE.min, max: SCALE.max }}
             set={(scale) => set({ scale })}
@@ -116,8 +52,12 @@ export function OptionsBody({ game, s }: { game: Game; s: Snapshot }) {
               name: 'Rozmycie ruchu',
               note: 'Smugi otoczenia przy dużej prędkości, bolidy zostają ostre',
             }}
-            on={prefs.blur}
-            set={(blur) => set({ blur })}
+            on={prefs.blur && s.graphics.blur > 0}
+            set={(blur) => {
+              set({ blur });
+              // profil Niski nie ma rozmycia, więc włączenie go tworzy profil własny
+              if (blur && !s.graphics.blur) game.setGraphics({ blur: 1 });
+            }}
           />
           <h2 className="next">Jazda i kamera</h2>
           <Choose<DrsMode>

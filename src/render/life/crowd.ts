@@ -37,6 +37,8 @@ export interface CrowdFrame {
   readonly calm: boolean;
   /** Piksele na radian: z nich wynika, ile miejsca na ekranie zajmuje człowiek. */
   readonly pixels: number;
+  /** Część zwykłej odległości, z której widać ruchomych kibiców; 0 zostawia samą malowaną widownię. */
+  readonly part: number;
   readonly eye: THREE.Vector3;
 }
 
@@ -277,7 +279,7 @@ export class Crowd {
   }
 
   update(frame: CrowdFrame): void {
-    const on = FX.crowd.value;
+    const on = FX.crowd.value * frame.part;
     const u = this.uniforms;
     // z tak daleka człowiek ma już tylko kilka pikseli i wystarcza malowana widownia
     const reach = (frame.pixels / SHOWN) * on;

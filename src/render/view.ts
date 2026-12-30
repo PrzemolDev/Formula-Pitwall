@@ -43,6 +43,7 @@ import { planFor } from './trackside/places.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { FloorContact } from './floor.ts';
 import { Fluency } from './fluency.ts';
+import { CROWD_REACH, density, DROPS, rebuilds, SHADOW_SIZE, SPRAY, type Graphics } from './graphics.ts';
 import { Skids, type Slide } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
 import { Suspension } from './suspension.ts';
@@ -65,25 +66,8 @@ import { crewScene, fitted, lifts } from './pit/moves.ts';
 import { inLane, type Spot } from './pit/where.ts';
 import type { Scene } from '../audio/sound.ts';
 
-export type Quality = 'high' | 'medium' | 'low';
-interface QualitySettings {
-  readonly trees: number;
-  /** Rozdzielczość mapy cieni; 0 wyłącza cienie. */
-  readonly shadow: number;
-  readonly pixelRatio: number;
-  /** Co ile sekund odświeżać telebimy. */
-  readonly screens: number;
-  /** Ile smug deszczu i cząstek wody spod kół najwyżej naraz. */
-  readonly drops: number;
-  readonly spray: number;
-  /** Rozmycie otoczenia przy dużej prędkości. */
-  readonly blur: boolean;
-}
-export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
-  high: { trees: 4600, shadow: 2048, pixelRatio: 2, screens: 0.25, drops: 7000, spray: 2600, blur: true },
-  medium: { trees: 2100, shadow: 1024, pixelRatio: 1.25, screens: 0.25, drops: 5000, spray: 1600, blur: true },
-  low: { trees: 700, shadow: 0, pixelRatio: 1, screens: 0.5, drops: 4200, spray: 800, blur: false },
-};
+/** Przy braku płynności ruchomi kibice zostają tylko w tej części zwykłej odległości. */
+const FEWER_FANS = 0.35;
 
 /** Położenie auta do narysowania, już wygładzone między krokami symulacji. */
 export interface CarPose {
@@ -193,7 +177,7 @@ export class RaceView {
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
   /** Rozdzielczość i rozmycie dopasowane do tego, na ile komputer nadąża. */
   readonly fluency = new Fluency();
-  quality: Quality;
+  graphics: Graphics;
   /** Czy pokazywać filmowe ujęcia postoju zamiast widoku z góry. */
   film = true;
   private lane: PitLane | null = null;
@@ -285,13 +269,13 @@ export class RaceView {
     tags: HTMLElement,
     drivers: readonly Driver[],
     playerId: string,
-    quality: Quality,
+    graphics: Graphics,
     assets: CarAssets,
     safetyCar: SafetyCarAssets,
   ) {
     this.assets = assets;
     this.playerId = playerId;
-    this.quality = quality;
+    this.graphics = graphics;
     this.tags = tags;
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -314,7 +298,7 @@ export class RaceView {
     this.camera.layers.enable(OVER_BLUR);
     this.renderer.info.autoReset = false;
     for (const d of drivers) this.addCar(d);
-    this.safetyCar = new SafetyCar(safetyCar, quality === 'low' ? 1024 : 2048);
+    this.safetyCar = new SafetyCar(safetyCar, graphics.models ? 2048 : 1024);
     this.safetyCar.g.rotation.order = 'YZX';
     this.safetyCar.g.visible = false;
     keepSharp(this.safetyCar.g);
@@ -375,6 +359,20 @@ export class RaceView {
     return true;
   }
 
+  /** Zapomina tor, więc następny wyścig zbuduje swój od nowa. Po teście komputera, który zostawia po sobie obcy tor. */
+  forget(): void {
+    this.clearTrack();
+    if (this.world) this.scene.remove(this.world.G);
+    this.world?.dispose();
+    this.world = null;
+    (this as unknown as { track: Track | undefined }).track = undefined;
+  }
+  /** Czeka, aż karta skończy narysowaną klatkę. Tylko do pomiarów, bo zwykła gra nigdy na kartę nie czeka. */
+  finish(): void {
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
   private clearTrack(): void {
     if (!this.track) return;
     if (this.trackside) this.scene.remove(this.trackside.group);
@@ -402,12 +400,15 @@ export class RaceView {
     return { calls, triangles, pixelRatio: this.renderer.getPixelRatio() };
   }
 
-  setQuality(q: Quality): void {
-    if (q === this.quality) return;
-    this.quality = q;
+  /** Nowe ustawienia grafiki. Tor buduje się od nowa tylko wtedy, gdy zmieniły się cienie albo otoczenie. */
+  setGraphics(g: Graphics): void {
+    const before = this.graphics;
+    this.graphics = g;
     this.fluency.reset();
-    if (!this.track) return;
-    this.buildScene();
+    if (this.track) {
+      if (rebuilds(before, g)) this.buildScene();
+      else if (before.weather !== g.weather) this.setDrops();
+    }
     this.resize(this.size.w, this.size.h);
   }
 
@@ -421,15 +422,14 @@ export class RaceView {
 
   resize(w: number, h: number): void {
     this.size = { w, h };
-    this.renderer.setPixelRatio(
-      Math.max(0.6, Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio) * this.fluency.scale),
-    );
+    this.renderer.setPixelRatio(density(this.graphics, window.devicePixelRatio, this.fluency.scale));
     this.renderer.setSize(w, h, false);
   }
 
   /** Dopasowuje rozdzielczość obrazu 3D (nie paneli) do płynności: w dół, gdy jej brakuje, i z powrotem, gdy wraca. */
   adapt(frameMs: number): void {
-    if (this.fluency.frame(frameMs, this.streak > 0)) this.resize(this.size.w, this.size.h);
+    const { crowd, shine } = this.graphics;
+    if (this.fluency.frame(frameMs, this.streak > 0, crowd > 0 || shine > 0)) this.resize(this.size.w, this.size.h);
   }
 
   /** dt: czas obrazu, raceDt: czas, który w tej klatce minął w wyścigu (dym płynie z wyścigiem). */
@@ -450,6 +450,7 @@ export class RaceView {
     if (!world || !followed) return;
     this.clock += dt;
     MOOD.uRainT.value = this.clock % 1800;
+    MOOD.uShine.value = this.graphics.shine && this.fluency.decor ? 1 : 0;
     if (snap) {
       this.smoke.clear();
       this.sparks.clear();
@@ -487,7 +488,7 @@ export class RaceView {
       time,
       cars,
       calm: this.still,
-      screenEvery: QUALITY[this.quality].screens,
+      screenEvery: this.graphics.world ? 0.25 : 0.5,
     });
     this.enliven(time, cars);
     this.air.update(time, this.camera);
@@ -529,6 +530,7 @@ export class RaceView {
       calm: this.still,
       eye: this.camera.position,
       pixels: (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360),
+      part: CROWD_REACH[this.graphics.crowd] * (this.fluency.decor ? 1 : FEWER_FANS),
     });
   }
 
@@ -560,7 +562,7 @@ export class RaceView {
 
   /** Czy obraz może się teraz rozmywać: jakość, wybór gracza, zapas mocy i prośba systemu o spokojny obraz. */
   private get blurs(): boolean {
-    return QUALITY[this.quality].blur && this.blurOn && this.fluency.blur && !this.quiet?.matches;
+    return this.graphics.blur > 0 && this.blurOn && this.fluency.blur && !this.quiet?.matches;
   }
 
   /** Rysuje klatkę. Otoczenie rozmywa się tylko wtedy, gdy kamera jedzie z autem i nikt nie prosił o spokojny obraz. */
@@ -573,7 +575,7 @@ export class RaceView {
     const { y, tx, tz } = this.where(followed);
     this.mirror.update(this.renderer, this.scene, this.camera, y);
     const { night, rain } = this.mood;
-    const heat = able && !night && !rain ? FX.heat.value * lowShot(this.camera) : 0;
+    const heat = able && this.fluency.decor && !night && !rain ? FX.heat.value * lowShot(this.camera) : 0;
     if (!able || (this.streak < 0.03 && heat < 0.01)) this.renderer.render(this.scene, this.camera);
     else {
       const motion = { y, tx, tz, metres: this.streak, heat: [heat, time % 600] as const };
@@ -839,7 +841,7 @@ export class RaceView {
   }
 
   private get closeUps(): boolean {
-    return this.quality !== 'low' && FX.close.value >= 0.5;
+    return this.graphics.models > 0 && FX.close.value >= 0.5;
   }
 
   private showCloseUp(id: string): void {
@@ -1056,9 +1058,16 @@ export class RaceView {
       this.scene.remove(this.world.G);
       this.world.dispose();
     }
-    const q = QUALITY[this.quality];
-    this.renderer.shadowMap.enabled = q.shadow > 0;
-    const world = buildVenue(this.path, this.track, q, this.renderer, this.images, this.mood);
+    const shadow = SHADOW_SIZE[this.graphics.shadows];
+    this.renderer.shadowMap.enabled = shadow > 0;
+    const world = buildVenue(
+      this.path,
+      this.track,
+      { shadow, world: this.graphics.world },
+      this.renderer,
+      this.images,
+      this.mood,
+    );
     this.world = world;
     this.scene.add(world.G);
     this.endLife();
@@ -1090,12 +1099,12 @@ export class RaceView {
 
   private setDrops(): void {
     const { night, rain } = this.mood;
-    const q = QUALITY[this.quality];
+    const { weather } = this.graphics;
     const part = rain ? (this.sparing ? SPARING : 1) : 0;
-    this.rain.setup(Math.round(q.drops * part), night);
-    this.patter.setup(Math.round(q.drops * part * 0.31), night);
+    this.rain.setup(Math.round(DROPS[weather] * part), night);
+    this.patter.setup(Math.round(DROPS[weather] * part * 0.31), night);
     this.smoke.setTone(night ? 'rgb(62%, 63%, 69%)' : rain ? 'rgb(80%, 82%, 84%)' : 'rgb(94%, 94%, 93%)');
-    this.spray.setup(Math.round(q.spray * part), night);
+    this.spray.setup(Math.round(SPRAY[weather] * part), night);
     // dym ma zasłaniać cień pod autem, więc na sucho rysuje się po rozmyciu, za cieniem (w ulewie cień leży pod mgłą)
     this.smoke.points.layers.set(rain ? 0 : OVER_BLUR);
   }

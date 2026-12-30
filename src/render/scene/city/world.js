@@ -509,9 +509,12 @@ const fenceTex = () =>
     { repeat: true },
   );
 
+/** Ile drzew najwyżej na poziomach otoczenia: mało, większość, wszystkie. */
+const TREES = [3000, 6000, 1e9];
+
 /* ---------- cały świat toru ---------- */
 /* Obrazy podłoża muszą być odczytane wcześniej (loadGround), dlatego samo budowanie nie czeka już na nic. */
-export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, path }) {
+export function buildCity(id, renderer, { detail, shadow, ground, guide, clear = [], mood, path }) {
   shared();
   const D = TRACKS[id].data,
     M = TRACKS[id].meta,
@@ -1649,7 +1652,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
       if (d < half[i] || back <= 0 || s < face.s0 - 25 || s > face.s1 + 25 || q > 40) return [x, z];
       return [x - P.TZ[i] * ps * back, z + P.TX[i] * ps * back];
     };
-    const list = hi ? D.b : D.b.slice(0, 1500);
+    const list = detail ? D.b : D.b.slice(0, 1500);
     for (const [h, mh, hex, rr, holes] of list) {
       let ring = ringOf(rr);
       if (ring.length < 3) continue;
@@ -2393,7 +2396,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
           [0, 4.6, 0, 3.5],
           [1.6, 3.7, 1.2, 2.3],
         ]
-          .slice(0, hi ? 2 : 1)
+          .slice(0, detail ? 2 : 1)
           .forEach(([x, y, z, R0]) => {
             const s = new T.IcosahedronGeometry(R0, 1),
               p = s.attributes.position,
@@ -2414,7 +2417,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
         return g.build();
       };
     const tr = dec(D.tr, Int16Array),
-      n = Math.min(tr.length / 2, hi ? 1e9 : 3000),
+      n = Math.min(tr.length / 2, TREES[detail]),
       CH = 6,
       ch = {},
       pr = M.palm ? (M.desert ? 0.8 : 0.45) : 0,
@@ -2484,7 +2487,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
   const sun = new T.DirectionalLight(th.sun, th.sunI),
     hemi = new T.HemisphereLight(...th.hemi);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
+  sun.shadow.mapSize.setScalar(shadow || 1024);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.08;
   // siła cienia, patrz mood.ts

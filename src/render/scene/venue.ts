@@ -36,7 +36,9 @@ export interface World {
 }
 
 export interface VenueQuality {
-  readonly trees: number;
+  /** Drzewa i budynki: 0 mało, 1 większość, 2 wszystkie. */
+  readonly world: number;
+  /** Bok mapy cieni w pikselach. */
   readonly shadow: number;
 }
 
@@ -61,7 +63,8 @@ export function buildVenue(
   let points: { x: ArrayLike<number>; z: ArrayLike<number> } = { x: path.X, z: path.Z };
   const verge = path.cfg.open ? openVerge(path).BD : null;
   const city = buildCity(path.id, renderer, {
-    hi: quality.trees > 1000,
+    detail: quality.world,
+    shadow: quality.shadow,
     ground: images,
     mood,
     path,
