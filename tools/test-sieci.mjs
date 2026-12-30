@@ -196,6 +196,15 @@ async function setup(port, delays, extra = '') {
           const { me, follow, screen, net, step, results, building } = window.pitwall.getSnapshot();
           return { me, follow, screen, net, step, results, building };
         }),
+      /** Kolejność na podium albo null, gdy go nie widać. */
+      podium: () =>
+        g(
+          () =>
+            window.pitwall
+              .getSnapshot()
+              .podium?.rows.map((r) => r.id)
+              .join() ?? null,
+        ),
       table: () => g(() => document.querySelector('#results tbody')?.innerText.replace(/\s+/g, ' ') ?? ''),
     };
   };
@@ -272,6 +281,10 @@ const suites = {
       for (const key of ['', 'z', 'z']) {
         if (key) await p.page.keyboard.press(key);
         await wait(700);
+        // panel radia wjeżdża z boku, a mierzy się jego miejsce docelowe, tak jak w tools/test-przegladarki.mjs
+        await p.page.evaluate(() => {
+          for (const a of document.getAnimations()) if (a.effect?.getTiming().iterations === 1) a.finish();
+        });
         const found = await p.page.evaluate(layoutFaults);
         if (found.length) faults.push(`${who}: ${found.join('; ')}`);
       }
@@ -654,6 +667,14 @@ const suites = {
       (await Promise.all(all.map((p) => p.snapshot()))).every((s) => s.results),
     );
     check('DRS otwierały tylko auta ze zgodą, a nie cała stawka', someOpen > 0, `${someOpen} takich chwil`);
+    // po ostatecznych wynikach każdy ogląda podium i sam je zamyka, a pod nim czeka tabela
+    let steps = [];
+    await until('podium u wszystkich', async () => {
+      steps = await Promise.all(all.map((p) => p.podium()));
+      return steps.every(Boolean);
+    });
+    check('na podium stoi u wszystkich ta sama trójka', new Set(steps).size === 1, steps[0]);
+    for (const p of all) await p.page.click('#oprawa button');
     const tables = await Promise.all(all.map((p) => p.table()));
     check('wszyscy widzą te same pozycje, czasy i wyprzedzenia', !!tables[0] && new Set(tables).size === 1, tables[0]);
     await all[1].shot('wyniki-w-sieci');
