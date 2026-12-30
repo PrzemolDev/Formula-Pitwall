@@ -6,6 +6,7 @@
  *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,9 +24,17 @@ const load = () => {
 };
 const { chromium } = load();
 /** GRA: ścieżka do innego pliku gry, na przykład z rozpakowanej paczki dla graczy. */
-const PAGE = process.env.GRA
-  ? pathToFileURL(process.env.GRA).href
-  : new URL('../dist-plik/index.html', import.meta.url).href;
+const FILE = process.env.GRA ? pathToFileURL(process.env.GRA) : new URL('../dist-plik/index.html', import.meta.url);
+/**
+ * Grę podaje mały serwer na tym komputerze, tak jak START.cmd u gracza. Otwarta prosto z dysku (file://) czasem
+ * dostaje po odświeżeniu puste localStorage: robi to Chromium, a nie gra, i próba sezonu przerywała się wtedy losowo.
+ */
+const server = createServer((request, response) => {
+  if (new URL(request.url, 'http://gra').pathname !== '/') return void response.writeHead(404).end();
+  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(readFileSync(FILE));
+});
+await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+const PAGE = `http://127.0.0.1:${server.address().port}/`;
 /** Wszystkie kwestie radia, żeby mierzyć panele z najdłuższymi zdaniami. */
 const LINES = JSON.parse(readFileSync(new URL('../src/audio/glosy/kwestie.json', import.meta.url), 'utf8'));
 const SHOTS = process.env.SHOTS;
@@ -43,9 +52,18 @@ const check = (name, ok, detail = '') => {
 };
 
 /** manual: klatki rysujemy ręcznie, żeby test na wolnym komputerze nie czekał na wyścig w czasie rzeczywistym. */
-async function open({ width, height, manual = true, args = GL, quality = 'low', folder = null, touch = false }) {
+async function open({
+  width,
+  height,
+  manual = true,
+  args = GL,
+  quality = 'low',
+  folder = null,
+  touch = false,
+  disk = false,
+}) {
   const window_ = { viewport: { width, height }, hasTouch: touch, isMobile: touch };
-  // folder: profil przeglądarki na dysku, żeby zapisy przetrwały zamknięcie gry
+  // folder: profil przeglądarki na dysku, żeby zapisy przetrwały zamknięcie gry; disk: gra otwarta prosto z pliku
   const browser = folder
     ? await chromium.launchPersistentContext(folder, { args, ...window_ })
     : await chromium.launch({ args });
@@ -75,7 +93,7 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
     },
     [manual, quality],
   );
-  await page.goto(PAGE);
+  await page.goto(disk ? FILE.href : PAGE);
   await page.waitForFunction(() => window.pitwall?.view || document.querySelector('#problem'), null, {
     polling: 100,
     timeout: 90000,
@@ -587,7 +605,8 @@ const suites = {
       sizesOf('1920x1080,1366x768,390x844,844x390').map(async ([width, height]) => {
         const name = `${width}×${height}`;
         const phone = Math.min(width, height) < 500;
-        const g = await open({ width, height, touch: phone });
+        // z pliku na dysku, bo tylko wtedy sam kod pokoju nie wystarczy do dołączenia
+        const g = await open({ width, height, touch: phone, disk: true });
         const { page } = g;
         await small(page);
         const press = (css) => (phone ? page.tap(css) : page.click(css));
@@ -2090,8 +2109,6 @@ const suites = {
     await page.evaluate(() => window.pitwall.setSound({ on: true }));
 
     await page.evaluate(() => window.pitwall.setSound({ volume: 0.25, engines: 0.4 }));
-    // Uwaga: testowa przeglądarka czasem po odświeżeniu pokazuje pustą pamięć, także bez kluczy, których gra nie dotyka,
-    // a przy następnym odświeżeniu te same dane wracają. Opis i pomiary są w raporcie 0.4.5.
     await page.waitForTimeout(3000);
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#start'), null, { polling: 200, timeout: 90000 });

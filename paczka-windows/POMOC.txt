@@ -20,6 +20,11 @@ Na telefonie te same polecenia są na przyciskach na dole ekranu. Boost działa 
 Przy złamanym przednim skrzydle lista opon ma dodatkowy wybór "Nowe skrzydło".
 
 
+GRĘ OTWIERAJ TYLKO PRZEZ START.CMD
+Nie otwieraj pliku program\gra.html dwuklikiem. Przeglądarka prowadzi dla niego osobny zapis i czasem go nie
+wczytuje, więc sezon i historia mogą wyglądać na puste.
+
+
 PIERWSZA PRÓBA
 1. Pięć okrążeń (liczbę wybiera gospodarz w pokoju). Gospodarz jedzie Normalnie, a gość wybiera Atakuj.
 2. Na drugim okrążeniu gość odświeża stronę klawiszem F5 i sprawdza, czy wrócił do swojego bolidu.
