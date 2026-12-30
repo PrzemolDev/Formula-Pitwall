@@ -62,6 +62,14 @@ interface Passing {
   soil: number;
 }
 
+/** Zapamiętana mapa śladów, do powrotu w powtórce. */
+export interface WearState {
+  readonly rubber: Float32Array;
+  readonly crumbs: Float32Array;
+  readonly soil: Float32Array;
+  readonly cars: ReadonlyArray<readonly [string, Readonly<Passing>]>;
+}
+
 const bell = (d: number, width: number): number => Math.exp(-(d * d) / (width * width));
 /** Ile zostaje z wartości, gdy to samo n razy zabiera jej część k. */
 const left = (k: number, n: number): number => (n === 1 ? 1 - k : (1 - k) ** n);
@@ -90,6 +98,23 @@ export class Wear {
     this.crumbs.fill(0);
     this.soil.fill(0);
     this.cars.clear();
+    this.dirty = true;
+    this.wait = 0;
+  }
+
+  save(): WearState {
+    const { rubber, crumbs, soil, cars } = this;
+    return {
+      ...{ rubber: rubber.slice(), crumbs: crumbs.slice(), soil: soil.slice() },
+      cars: [...cars].map(([id, car]) => [id, { ...car }] as const),
+    };
+  }
+  load({ rubber, crumbs, soil, cars }: WearState): void {
+    this.rubber.set(rubber);
+    this.crumbs.set(crumbs);
+    this.soil.set(soil);
+    this.cars.clear();
+    for (const [id, car] of cars) this.cars.set(id, { ...car });
     this.dirty = true;
     this.wait = 0;
   }

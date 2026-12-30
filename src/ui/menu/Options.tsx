@@ -60,6 +60,15 @@ export function OptionsBody({ game, s }: { game: Game; s: Snapshot }) {
             }}
           />
           <h2 className="next">Jazda i kamera</h2>
+          <Check
+            {...{
+              id: 'show',
+              name: 'Prezentacja i podium',
+              note: 'Krótki przegląd toru przed wyścigiem i podium po mecie. Każde można pominąć.',
+            }}
+            on={prefs.show}
+            set={(show) => set({ show })}
+          />
           <Choose<DrsMode>
             {...{ id: 'pick-drs-mode', name: 'DRS otwiera', value: s.drsMode, set: (m) => game.setDrsMode(m) }}
             list={[

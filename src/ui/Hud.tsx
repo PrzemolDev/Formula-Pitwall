@@ -7,6 +7,8 @@ import { FIA } from '../rules/fia2025.ts';
 import type { Tempo } from '../sim/params.ts';
 import { SAFETY_CAR_ID } from '../sim/seen.ts';
 import { clock, DASH, FEEL_NAME, gapText, kmh, lapsText, TEMPO_NAME } from './format.ts';
+import { CameraBar } from './broadcast/CameraBar.tsx';
+import './broadcast/broadcast.css';
 import { Icon } from './Icon.tsx';
 import { Pit, TyreMark, rivalStop } from './Pit.tsx';
 import { press } from './press.ts';
@@ -483,6 +485,7 @@ function Tools({ game, s }: { game: Game; s: Snapshot }) {
           <Icon name="pause" />
         </button>
       </div>
+      <CameraBar game={game} s={s} />
       {menu && (
         <div id="menu">
           <Volume game={game} s={s} />

@@ -22,7 +22,7 @@ import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
 import { Sparks } from './scene/sparks.ts';
 import { Debris, noseSwap, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
-import { Wear } from './scene/wear.ts';
+import { Wear, type WearState } from './scene/wear.ts';
 import { scenePath, type ScenePath } from './scene/path.ts';
 import { peoplePlaces, type PeoplePlace } from './scene/people-places.ts';
 import type { CrowdStand } from './scene/seats.ts';
@@ -44,12 +44,18 @@ import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { FloorContact } from './floor.ts';
 import { Fluency } from './fluency.ts';
 import { CROWD_REACH, density, DROPS, rebuilds, SHADOW_SIZE, SPRAY, type Graphics } from './graphics.ts';
-import { Skids, type Slide } from './trackside/skids.ts';
+import { Skids } from './trackside/skids.ts';
 import { TEAM_LOOKS } from './teams.ts';
 import { Suspension } from './suspension.ts';
 import { WHEELS, WheelMotion } from './wheels.ts';
 import type { Damage } from '../sim/damage.ts';
 import type { Torn } from '../sim/burst.ts';
+import { Broadcast, ON_BOARD, type Angle, type Shot as BroadcastShot } from './broadcast/angles.ts';
+import { gridShot, trackShot, type IntroStage } from './broadcast/intro.ts';
+import { Podium, type Winner } from './podium.ts';
+import { CAMERAS } from './broadcast/cameras.data.ts';
+import { RecordedMarks, type RecordedTrail } from './recorded-marks.ts';
+import { slidesOf } from './slides.ts';
 import { crashShot, SAFETY_FILM } from './accident-film.ts';
 import { clearOfWall } from './clear-wall.ts';
 import { LooseWheel, wheelSpot } from './scene/loose-wheel.ts';
@@ -184,6 +190,17 @@ export class RaceView {
   graphics: Graphics;
   /** Czy pokazywać filmowe ujęcia postoju zamiast widoku z góry. */
   film = true;
+  /** Kamera transmisyjna wybrana przez gracza albo reżysera. Gdy nie ma dobrego widoku, zostaje śmigłowiec. */
+  angle: Angle = 'heli';
+  /** Kamera, z której naprawdę pochodzi ostatni obraz. */
+  shown: Angle = 'heli';
+  private broadcast!: Broadcast;
+  /** Trwająca prezentacja przed startem i pole startowe, które właśnie widać (licząc od 0). */
+  intro: IntroStage | null = null;
+  introCar = 0;
+  private podium: Podium | null = null;
+  /** Ślady z taśmy powtórki albo null, gdy na ekranie jest trwający wyścig, i jego własne ślady na ten czas. */
+  private recorded: { readonly marks: RecordedMarks; readonly live: WearState } | null = null;
   private lane: PitLane | null = null;
   /** Czy ten wyścig ma scenariusz z wypadkiem i jego ujęciami. */
   staged = false;
@@ -346,6 +363,7 @@ export class RaceView {
     this.rig = new CameraRig(path);
     this.rig.setShot(shot);
     if (zoom) Object.assign(this.rig.zoom, zoom);
+    this.broadcast = new Broadcast(path.len, CAMERAS[track.id]);
     this.wear.setTrack(path, track.halfWidth);
     this.buildScene();
     this.garages.setLane(path, this.lane, this.world!.G);
@@ -470,23 +488,36 @@ export class RaceView {
     this.safetyOut = !safetyCar || safetyCar.parked ? null : (this.safetyOut ?? 0) + raceDt;
     const accident = this.accident(poses, safetyCar, followed);
     this.safetyFilmed = accident !== null && accident === safetyCar;
-    this.placeCars(poses, dt, raceDt, accident !== null, snap);
+    const { intro } = this;
+    const film = !intro && this.rig.shot === 'own' && followed !== safetyCar;
+    const filmed = !film || accident ? null : this.filmed(poses, followed);
+    const angle = accident || filmed || !film || (followed.pit && this.angle !== 'board') ? 'heli' : this.angle;
+    this.placeCars(
+      poses,
+      dt,
+      raceDt,
+      accident !== null || intro?.stage === 'grid' || angle === 'side' || angle === 'board',
+      snap,
+    );
     this.placeSafetyCar(safetyCar, dt, snap);
     if (this.cold) this.prepare(world, followed);
     const target = this.cameraTarget(poses, followed, dt, snap);
     let c = this.rig.update(target, this.free, this.size, dt, snap);
     this.ring.visible = true;
-    // w mieście budynki rozstępują się tam, gdzie zasłaniałyby walkę
-    const { x, y, z } = this.where(followed);
-    world.uncover?.(x, y + 0.6, z, this.uncovered(c.dist));
     world.animate?.(dt);
-    const film = this.rig.shot === 'own' && followed !== safetyCar;
-    const filmed = !film ? null : this.filmed(poses, followed);
     this.ear = null;
+    this.shown = 'heli';
+    const { x, y, z } = this.where(followed);
     if (accident) c = this.applyAccident(accident);
     else if (filmed) c = this.applyFilm(filmed, followed);
-    else this.applyCamera(c);
-    if (filmed || accident) this.ring.visible = false;
+    else if (intro) c = this.applyIntro(intro, racing);
+    else c = this.applyAngle(angle, c, poses, followed, dt, snap);
+    // w mieście budynki rozstępują się tam, gdzie zasłaniałyby walkę; kamera przy ziemi ma je widzieć w całości
+    const shown = this.shown as Angle;
+    const low = shown === 'side' || shown === 'board';
+    world.uncover?.(x, y + 0.6, z, low ? 0 : this.uncovered(c.dist) * (shown === 'air' ? 0.6 : 1));
+    const plain = low || intro !== null;
+    if (filmed || accident || plain) this.ring.visible = false;
     this.placeCrews(poses, c);
     this.showBoard(followed);
     this.chooseDetail(c, followed);
@@ -505,7 +536,9 @@ export class RaceView {
     const under = followed.pit ? 0 : underRoof(this.track, followed.distance);
     this.open = this.eye.update(under, this.mood, dt, snap, FX.eye.value);
     this.lightAndLine(c, world);
-    const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
+    // w przybliżeniu z pobocza kłęby dymu i iskry są większe tak samo jak auta
+    const wide = low ? this.camera.fov : FOV;
+    const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((wide * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
     const ratio = this.renderer.getPixelRatio();
     this.sparks.update(raceDt, pixels, this.size.w * ratio, this.size.h * ratio);
@@ -513,9 +546,9 @@ export class RaceView {
     this.wear.update(raceDt);
     this.weather(c, world, raceDt, pixels, followed);
     this.renderer.info.reset();
-    this.draw(followed, accident !== null, dt, snap, time);
-    this.tags.classList.toggle('off', !!filmed || !!accident);
-    if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
+    this.draw(followed, accident !== null || intro !== null || this.shown !== 'heli', dt, snap, time);
+    this.tags.classList.toggle('off', !!filmed || !!accident || plain);
+    if (!filmed && !accident && !plain) this.drawTags(poses, followId, c, dt);
   }
 
   /** Auta widziane z trybun i zza band, bez zabranych z toru. */
@@ -580,7 +613,7 @@ export class RaceView {
     const able = this.blurs;
     const rides = able && !still && !followed.pit && this.rig.shot === 'own';
     const wanted = rides ? streak(followed.speed) : 0;
-    this.streak += (wanted - this.streak) * (snap ? 1 : 1 - Math.exp(-6 * dt));
+    this.streak += (wanted - this.streak) * (snap || this.shown !== 'heli' ? 1 : 1 - Math.exp(-6 * dt));
     const { y, tx, tz } = this.where(followed);
     this.mirror.update(this.renderer, this.scene, this.camera, y);
     const { night, rain } = this.mood;
@@ -733,6 +766,126 @@ export class RaceView {
     cam.far = 1400;
     this.project();
     return { ...this.rig.state, x: base.x, y: base.y, z: base.z, dist: 40 };
+  }
+
+  /** Ustawia kamerę transmisyjną. Bez dobrego widoku zostaje śmigłowiec, więc obraz nigdy nie znika za ścianą. */
+  private applyAngle(
+    angle: Angle,
+    heli: CameraState,
+    poses: readonly CarPose[],
+    followed: CarPose,
+    dt: number,
+    snap: boolean,
+  ): CameraState {
+    const at = (p: CarPose) => ({ ...this.where(p), s: p.distance });
+    if (angle === 'air') {
+      const c = this.broadcast.air(heli, followed.distance, dt, snap);
+      if (c) {
+        this.shown = 'air';
+        this.applyCamera(c);
+        return c;
+      }
+    }
+    let shot: BroadcastShot | null = null;
+    if (angle === 'side') {
+      const others = poses.filter((p) => p !== followed && !p.pit && !p.cleared).map(at);
+      shot = this.broadcast.side(at(followed), others, this.free.w / this.size.h, dt, snap);
+    } else if (angle === 'board') shot = this.onBoard(followed.id);
+    if (!shot) {
+      this.applyCamera(heli);
+      return heli;
+    }
+    this.shown = angle;
+    // w wąskim kadrze telefonu z kokpitu widać tor dopiero przy większym kącie
+    const narrow = angle === 'board' ? clamp((1.5 * this.size.h) / this.size.w, 1, 1.4) : 1;
+    const [eye, look] = [new THREE.Vector3(...shot.eye), new THREE.Vector3(...shot.look)];
+    const c = this.aimAt(eye, look, Math.min(78, shot.fov * narrow), shot.near, followed);
+    if (angle === 'board') this.ear!.dist = 3;
+    return c;
+  }
+  /** Kamera nad głową kierowcy jedzie razem z bolidem, także w obrocie i na stromym podjeździe. */
+  private onBoard(id: string): BroadcastShot | null {
+    const car = this.cars.get(id);
+    if (!car?.model.g.visible) return null;
+    const point = ([ahead, up]: readonly [number, number]): readonly [number, number, number] => {
+      const p = car.model.g.localToWorld(new THREE.Vector3(ahead, up, 0));
+      return [p.x, p.y, p.z];
+    };
+    return { eye: point(ON_BOARD.eye), look: point(ON_BOARD.look), fov: ON_BOARD.fov, near: ON_BOARD.near };
+  }
+
+  /** Prezentacja: cały tor ze śmigłowca, a potem przejazd wzdłuż aut na polach. */
+  private applyIntro({ stage, k }: IntroStage, cars: readonly CarPose[]): CameraState {
+    if (stage === 'track') {
+      const c = trackShot(this.rig.whole({ x: 0, y: 0, ...this.size }, this.size), k);
+      this.applyCamera(c);
+      return c;
+    }
+    const order = [...cars].sort((a, b) => b.distance - a.distance);
+    const { length, halfWidth } = this.track;
+    const shot = gridShot(
+      order.map((p) => p.distance),
+      halfWidth,
+      length,
+      k,
+    );
+    this.introCar = shot.car;
+    const at = ([s, lateral, up]: readonly [number, number, number]): THREE.Vector3 => {
+      const p = this.path.at(s, lateral);
+      return new THREE.Vector3(p.x, p.y + up, p.z);
+    };
+    this.shown = 'side';
+    // na wąskim ekranie kadr jest wyższy, żeby auta nadal mieściły się na szerokość
+    const wide = Math.max(1, 1.3 / (this.size.w / this.size.h));
+    const fov = Math.min(78, (Math.atan(Math.tan((shot.fov * Math.PI) / 360) * wide) * 360) / Math.PI);
+    return this.aimAt(at(shot.eye), at(shot.look), fov, 0.3, order[shot.car] ?? cars[0]!);
+  }
+  /** Kamera przy ziemi. Zwraca jej odpowiednik z góry: od niego zależą cienie, wybór modeli i szczegóły przy torze. */
+  private aimAt(from: THREE.Vector3, to: THREE.Vector3, fov: number, near: number, car: CarPose): CameraState {
+    const cam = this.camera;
+    cam.up.set(0, 1, 0);
+    cam.position.copy(from);
+    cam.lookAt(to);
+    cam.fov = fov;
+    cam.near = near;
+    cam.far = 5000;
+    this.project();
+    const away = from.distanceTo(to);
+    this.ear = { dist: away, head: Math.atan2(to.z - from.z, to.x - from.x) };
+    const same = (away * Math.tan((fov * Math.PI) / 360)) / Math.tan((FOV * Math.PI) / 360);
+    return { ...this.rig.state, x: to.x, y: this.where(car).y, z: to.z, dist: Math.max(70, same) };
+  }
+
+  /** Podium w osobnej scenie; winners null zamyka je i zwalnia pamięć. */
+  setPodium(winners: readonly Winner[] | null, title = ''): void {
+    this.podium?.dispose();
+    this.podium = winners && new Podium(this.renderer, winners, title);
+    this.tags.classList.toggle('off', winners !== null);
+  }
+  renderPodium(dt: number): void {
+    this.podium?.render(this.size, dt, this.still);
+  }
+
+  /** Czy ta kamera pokazałaby teraz to auto. Pyta o to reżyser, zanim zmieni ujęcie. */
+  sees(angle: Angle, { distance, pit }: { readonly distance: number; readonly pit: unknown }): boolean {
+    if (angle === 'heli' || angle === 'board') return true;
+    return !pit && !!this.broadcast?.sees(angle, distance);
+  }
+
+  /** Przybliżenie tej kamery, z której gracz teraz patrzy. */
+  zoomBy(factor: number): void {
+    if (this.shown === 'side' || this.shown === 'air') this.broadcast.zoomBy(factor);
+    else this.rig?.zoomBy(factor);
+  }
+
+  /**
+   * Powtórka: ślady na jezdni pochodzą z taśmy, a te z trwającego wyścigu czekają i wracają po jej zamknięciu. null
+   * kończy powtórkę.
+   */
+  playTrail(trail: RecordedTrail | null, lastStep = 0): void {
+    if (this.recorded) this.wear.load(this.recorded.live);
+    this.recorded = trail && { marks: new RecordedMarks(trail, lastStep), live: this.wear.save() };
+    this.skids.clear();
   }
 
   /** Kogo pokazać w scenariuszu z wypadkiem: rozbijający się bolid albo ruszający Safety Car. Null: zwykły widok. */
@@ -1042,6 +1195,7 @@ export class RaceView {
     this.clearTrack();
     this.world?.dispose();
     this.hall?.dispose();
+    this.podium?.dispose();
     this.smoke.dispose();
     this.sparks.dispose();
     this.debris.dispose();
@@ -1280,6 +1434,14 @@ export class RaceView {
     const spots = rain ? poses.map((p) => this.where(p)) : [];
     let index = -1;
     this.loose.hide();
+    if (this.recorded && poses[0]) {
+      const { skids, wear, path } = this;
+      const dry = (s: number): boolean => !rain || soaked(this.track, s) <= 0.2;
+      this.recorded.marks.show(Math.floor(poses[0].step) + 1, snap, {
+        ...{ skids, wear, path, dry },
+        halfWidth: this.track.halfWidth,
+      });
+    }
     for (const pose of poses) {
       const car = this.cars.get(pose.id);
       index++;
@@ -1336,8 +1498,10 @@ export class RaceView {
       this.ride(car, pose, scale, raceDt, snap);
       this.floor(car, pose, p, raceDt, snap, water);
       if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
-      if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
-      this.slide(pose, p, g, water);
+      if (!this.recorded) {
+        if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
+        this.slide(pose, p, g, water);
+      }
       // na mokrym opona paruje, a nie dymi
       if (water > 0.2) {
         this.follow(pose, p, g);
@@ -1366,23 +1530,10 @@ export class RaceView {
   /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */
   private slide(pose: CarPose, p: Spot, g: THREE.Group, water: number): void {
     const paved = water <= 0.2 && !pose.pit && !pose.cleared;
-    const turn = Math.atan(pose.slope) + pose.yaw;
-    const sideways = (w: (typeof WHEELS)[number]): number =>
-      pose.lateral + (w.x * Math.sin(turn) + w.side * w.z * Math.cos(turn)) * g.scale.x;
-    const loaded = pose.slipping === 0 ? -1 : WHEELS.findIndex((w, i) => i > 1 && w.side === pose.slipping);
+    const how = paved ? slidesOf(pose, pose.torn?.wheel ?? null, this.track.halfWidth, g.scale.x) : [];
     WHEELS.forEach((w, i) => {
-      const how: Slide | null =
-        i === pose.torn?.wheel || !paved || Math.abs(sideways(w)) > this.track.halfWidth
-          ? null
-          : pose.spinning && pose.speed > 3
-            ? 'spin'
-            : i === pose.locked
-              ? 'lock'
-              : i === loaded
-                ? 'slip'
-                : null;
-      const at = how && g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z));
-      this.skids.mark(`${pose.id}${i}`, at && [at.x, p.y + 0.045, at.z], how ?? 'lock');
+      const at = how[i] ? g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z)) : null;
+      this.skids.mark(`${pose.id}${i}`, at && [at.x, p.y + 0.045, at.z], how[i] ?? 'lock');
     });
   }
 
