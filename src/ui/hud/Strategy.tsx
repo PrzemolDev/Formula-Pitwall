@@ -5,7 +5,7 @@ import type { Compound } from '../../sim/pit/state.ts';
 import { TEMPO_NAME } from '../format.ts';
 import { press } from '../press.ts';
 import { Icon, Sign, TyreIcon } from './icons.tsx';
-import { lasts, pl, type PlanModel } from './model.ts';
+import { lasts, pl, tooShort, type PlanModel } from './model.ts';
 import { quiet } from './quiet.ts';
 
 /** Tyle numerów okrążeń mieści się na osi. */
@@ -45,9 +45,16 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
   const late = end < cut;
   /** Podpis obok miejsca na osi: przy prawym brzegu staje po lewej stronie, bo dalej by się nie zmieścił. */
   const at = (laps: number) =>
-    laps / n > 0.55 ? { className: 'in', style: { right: X(n - laps) } } : { style: { left: X(laps) } };
+    laps / n > (late ? 0.6 : 0.7) ? { className: 'back', style: { right: X(n - laps) } } : { style: { left: X(laps) } };
   /** Na krótkim pasku za zjazdem nie ma miejsca na napis. */
   const tight = rest / n < 0.24;
+  /** Uwaga o mecie dotyczy wybranego okrążenia i opon, a nie najbliższego zjazdu, który zna prognoza. */
+  const chosen = m.tyres.find((t) => t.id === tyre);
+  const short = chosen && !lasts(chosen.laps, rest);
+  const notes: PlanModel['notes'] = [
+    ...(short ? [{ text: tooShort(chosen.name), tone: 'bad' as const }] : []),
+    ...m.notes,
+  ];
   const step = Math.ceil(n / NUMBERS);
   const changed = !m.order || m.order.pass || m.order.lap !== lap || m.order.tyre !== tyre;
   const send = (): void => {
@@ -143,7 +150,7 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
         </div>
         <i className="cut" />
       </div>
-      {m.notes.slice(0, NOTES).map((x) => (
+      {notes.slice(0, NOTES).map((x) => (
         <p key={x.text} className={`tip ${x.tone}`}>
           <Icon n={x.tone === 'bad' ? 'warn' : 'tyre'} s={16} />
           {x.text}

@@ -625,7 +625,7 @@ export function planOf(s: Snapshot): PlanModel | null {
     order: order && { lap: order.lap, tyre: order.compound, pass: !!order.penalty },
     window: pit.window,
     cost: { lap: f.lap, loss: pl(f.loss), place: placeText(f), cheap: f.cheap },
-    notes: pitNotes(s).filter((n) => !n.live),
+    notes: pitNotes(s).filter((n) => !n.live && !n.finish),
     wing: s.damage?.wing ? { on: s.damage.wing.planned, seconds: pl(s.damage.wing.seconds) } : null,
     mark: markOf(s, 'pit', 'serve'),
   };
@@ -649,13 +649,20 @@ function repairNote({ advice, wing, perLap, part, grade }: DamageView): Note | n
     : null;
 }
 
-/** Wszystko, co warto wiedzieć o zjeździe, od najważniejszego. live: odliczanie, które widać tylko nad paskiem. */
-export function pitNotes(s: Snapshot): ReadonlyArray<Note & { readonly live?: true }> {
+export const tooShort = (tyres: string): string => `${tyres} nie dojadą do mety: zwolnij albo stań jeszcze raz`;
+interface PitNote extends Note {
+  /** Odliczanie, które widać tylko nad paskiem. */
+  readonly live?: true;
+  /** Zasięg nowych opon przy najbliższym zjeździe. Panel strategii liczy go sam dla wybranego okrążenia. */
+  readonly finish?: true;
+}
+/** Wszystko, co warto wiedzieć o zjeździe, od najważniejszego. */
+export function pitNotes(s: Snapshot): readonly PitNote[] {
   const { pit } = s;
   const f = pit?.forecast;
   if (!pit || !f || pit.blocked || pit.live?.driverId === s.me || s.phase === 'countdown') return [];
   const { order, owed, window } = pit;
-  const out: Array<Note & { live?: true }> = [];
+  const out: PitNote[] = [];
   const bad = (text: string): void => void out.push({ text, tone: 'bad' });
   if (owed)
     bad(
@@ -677,7 +684,7 @@ export function pitNotes(s: Snapshot): ReadonlyArray<Note & { readonly live?: tr
     out.push({ text: `Opony każą zjechać: koniec okr. ${windowText(window)}`, tone: 'plain' });
   if (f.cheap && !order) out.push({ text: 'Teraz postój kosztuje mniej', tone: 'good' });
   if (pit.short && !pit.committed)
-    bad(`${pit.choices.at(-1) === 'W' ? 'Deszczowe' : 'Twarde'} nie dojadą do mety: zwolnij albo stań jeszcze raz`);
+    out.push({ text: tooShort(pit.choices.at(-1) === 'W' ? 'Deszczowe' : 'Twarde'), tone: 'bad', finish: true });
   if (f.penalty > 0) out.push({ text: `W postoju odbędziesz karę ${f.penalty} s`, tone: 'plain' });
   if (f.queue > 0.3) bad(`Kolejka za kolegą z zespołu: ${pl(f.queue)} s`);
   if (f.near) out.push({ text: `Na wyjeździe blisko ${codeOf(s, f.near.driverId)}`, tone: 'plain' });

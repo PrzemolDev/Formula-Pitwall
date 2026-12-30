@@ -2306,7 +2306,8 @@
         font-size: 13.5px;
         color: #dfe3e8;
         white-space: nowrap;
-        &.in {
+        &.back {
+          z-index: 1;
           top: 50%;
           height: auto;
           margin-right: 6px;

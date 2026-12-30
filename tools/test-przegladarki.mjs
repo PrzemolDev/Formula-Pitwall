@@ -368,6 +368,16 @@ const suites = {
       await look('strategia');
       await page.click('#strategy .choice button:has-text("Pośrednie")');
       await page.click('#strategy [aria-label="Okrążenie 57"]');
+      await g.frames(1, 1 / 60);
+      const plan = await page.evaluate(() => ({
+        label: document.querySelector('#strategy .now-t em').getBoundingClientRect().width,
+        text: document.querySelector('#strategy').innerText.replace(/\s+/g, ' '),
+      }));
+      check(
+        `${name}: przy późnym zjeździe opony starczą do mety, a podpis nie zasłania paska`,
+        !/nie dojadą/.test(plan.text) && plan.label < 200,
+        JSON.stringify(plan),
+      );
       await page.click('#strategy .yes');
       await g.frames(2, 1 / 60);
       const first = await box();
