@@ -5,7 +5,7 @@ import { along, pitLane } from '../../../sim/pit/lane.ts';
 import { PIT } from '../../../sim/pit/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
-import { FX } from '../../effects.ts';
+import { DEMO, FX } from '../../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
@@ -61,6 +61,25 @@ export const loadGround = (id) =>
     throw e;
   }));
 
+/* pokazowe światło tylko dla narzędzi graficznych: niskie słońce o wschodzie i o zachodzie */
+const DEMOS = {
+  wschod: {
+    sun: '#ffcf9c',
+    sunI: 2.9,
+    dir: [-0.82, 0.3, 0.42],
+    hemi: ['#c3d2f2', '#7a7a62', 1.05],
+    fog: '#d9ccc6',
+    sky: ['#6d94d2', '#f5d6b6', '#857f6c'],
+  },
+  zachod: {
+    sun: '#ffa463',
+    sunI: 2.9,
+    dir: [0.8, 0.26, -0.42],
+    hemi: ['#c6c0d2', '#7a6d5c', 1.12],
+    fog: '#d3aa95',
+    sky: ['#4a5fa6', '#f7a873', '#6f5f58'],
+  },
+};
 const THEMES = {
   day: {
     sun: '#fff0d2',
@@ -168,6 +187,16 @@ export const REVEAL_GLSL = `
       if(bayer()<k*1.01)discard;
     }
   `;
+/** To samo dla poświaty lampy, która jest szeroka: liczy się też jezdnia 9 m od jej środka. */
+export const HALO = `
+  uniform vec4 uCar,uOB; uniform sampler2D uWay; varying float vHalo;
+  float way(vec2 p){ return texture2D(uWay,(p-uOB.xy)/uOB.zw).r; }
+  float over(vec3 lamp){
+    if(uCar.w<=0.)return 0.; vec3 v=lamp-cameraPosition; if(v.y>=0.)return 0.;
+    vec2 g=cameraPosition.xz+v.xz*((uCar.y-cameraPosition.y)/v.y);
+    float road=max(way(g),max(max(way(g+vec2(9.,0.)),way(g-vec2(9.,0.))),max(way(g+vec2(0.,9.)),way(g-vec2(0.,9.)))));
+    return smoothstep(uCar.w,uCar.w*.7,length(g-uCar.xz))*smoothstep(.15,.5,road);
+  }`;
 const GLSL = `
     uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
@@ -486,7 +515,10 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
   shared();
   const D = TRACKS[id].data,
     M = TRACKS[id].meta,
-    th = THEMES[mood.night ? (mood.rain ? 'nightrain' : 'night') : mood.rain ? 'rain' : M.theme],
+    th = {
+      ...THEMES[mood.night ? (mood.rain ? 'nightrain' : 'night') : mood.rain ? 'rain' : M.theme],
+      ...(mood.night || mood.rain ? {} : DEMOS[DEMO.light]),
+    },
     /* reflektory i światła garaży: z nich biorą się odbicia w wodzie i światło na lakierze */
     floods = [],
     P = makePath(D, M, guide, D.own ? path : null),
@@ -2215,20 +2247,31 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
     }
     const pg = track(new T.BufferGeometry());
     pg.setAttribute('position', new T.Float32BufferAttribute(gl, 3));
-    const pp = new T.Points(
-      pg,
-      track(
-        new T.PointsMaterial({
-          map: track(glowTex()),
-          size: 22,
-          transparent: true,
-          depthWrite: false,
-          blending: T.AdditiveBlending,
-          color: '#c6d6ff',
-          opacity: 0.55 + 0.25 * night,
-        }),
-      ),
+    const halo = track(
+      new T.PointsMaterial({
+        map: track(glowTex()),
+        size: 22,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        color: '#c6d6ff',
+        opacity: 0.55 + 0.25 * night,
+      }),
     );
+    // poświata lampy, która z kamery wypadałaby na jezdni przy bolidzie, gaśnie tak jak sam reflektor
+    halo.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, REVEAL);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${HALO}`).replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vHalo=1.-over(transformed);`,
+      );
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vHalo;')
+        .replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vHalo;');
+    };
+    halo.customProgramCacheKey = () => 'poswiata';
+    const pp = new T.Points(pg, halo);
     pp.renderOrder = 30;
     G.add(pp);
   }
