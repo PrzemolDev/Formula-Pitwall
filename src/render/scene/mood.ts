@@ -141,6 +141,9 @@ export function litByLamps<M extends THREE.MeshStandardMaterial>(m: M): M {
   return m;
 }
 
+/** Odstęp masztów (m): około 52, ale na okrążeniu mieści się ich pełna liczba, więc na mecie plama światła się nie urywa. */
+export const mastGap = (length: number): number => length / Math.max(1, Math.round(length / 52));
+
 /** Światło stojące przy torze: miejsce, kolor, siła odbicia w wodzie i zasięg na lakierze. */
 export interface Flood {
   readonly x: number;

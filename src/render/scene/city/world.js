@@ -7,7 +7,7 @@ import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { DEMO, FX } from '../../effects.ts';
 import { crownGeometry, LEAF, LEAF_GLSL, leafShadow, prepareLeaves } from '../foliage.ts';
-import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
+import { mastGap, MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { bakeSurfaces, SURFACE, SURFACE_GLSL, TARMAC_TILE, TURF_TILE } from '../surface.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
@@ -155,6 +155,8 @@ const U = {
   uOff: { value: 0 },
   uTime: { value: 0 },
   uPool: { value: 0 },
+  /** Odstęp masztów (m): okrążenie to pełna ich liczba, więc plamy światła schodzą się na linii mety. */
+  uMast: { value: 52 },
   uStreet: { value: 0 },
   /** Tor stały: pobocze przechodzi w łąkę bez bandy, więc mokra trawa jaśnieje stopniowo, a nie na krawędzi siatki. */
   uOpen: { value: 0 },
@@ -182,7 +184,8 @@ export const REVEAL_GLSL = `
        uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
     float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
     float gHide=0.;
-    void reveal(){
+    /* maska: czerwony to jezdnia z bandami, zielony to miejsca znaków; signs=0: znaki się nie liczą */
+    void reveal(float signs){
       if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
       if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
       else{
@@ -195,15 +198,17 @@ export const REVEAL_GLSL = `
         #endif
         if(v.y>-.02*length(v.xz)||vW.y-uCar.y<low)return;
         vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
-        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
+        vec2 way=texture2D(uWay,(g-uOB.xy)/uOB.zw).rg;
+        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,max(way.r,way.g*signs));
       }
       gHide=k; if(bayer()<k*1.01)discard;
     }
+    void reveal(){ reveal(1.); }
   `;
 /** To samo dla poświaty lampy, która jest szeroka: liczy się też jezdnia 9 m od jej środka. */
 export const HALO = `
   uniform vec4 uCar,uOB; uniform sampler2D uWay; varying float vHalo;
-  float way(vec2 p){ return texture2D(uWay,(p-uOB.xy)/uOB.zw).r; }
+  float way(vec2 p){ vec2 w=texture2D(uWay,(p-uOB.xy)/uOB.zw).rg; return max(w.r,w.g); }
   float over(vec3 lamp){
     if(uCar.w<=0.)return 0.; vec3 v=lamp-cameraPosition; if(v.y>=0.)return 0.;
     vec2 g=cameraPosition.xz+v.xz*((uCar.y-cameraPosition.y)/v.y);
@@ -239,7 +244,7 @@ const LAND = `
       return c;
     }`;
 const GLSL = `
-    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
+    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uMast,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
     ${MOOD_GLSL} ${WEAR_GLSL} ${SURFACE_GLSL} ${LAND}
@@ -273,7 +278,7 @@ const GLSL = `
       float k=smoothstep(uTun.x-4.,uTun.x+14.,s)*(1.-smoothstep(uTun.y-55.,uTun.y+4.,s)),a=(fract(s/12.)-.5)*12./3.4,b=(abs(lat)-4.2)/2.6;
       return mix(vec3(1.),mix(vec3(.40,.41,.44)+vec3(.62,.52,.36)*exp(-a*a-b*b),vec3(.92,.88,.80)+vec3(.55,.44,.28)*exp(-a*a-b*b),uNight),k);
     }
-    float pool(float s,float lat){float p=abs(fract(s/52.)-.5)*2.;float q=max(abs(lat)-6.,0.);return mix(1.,(.80+.95*smoothstep(1.,.05,p))*exp(-q*q/300.)+.14,uPool);}
+    float pool(float s,float lat){float p=abs(fract(s/uMast)-.5)*2.;float q=max(abs(lat)-6.,0.);return mix(1.,(.80+.95*smoothstep(1.,.05,p))*exp(-q*q/300.)+.14,uPool);}
     ${REVEAL_GLSL}
   `;
 const VS = [
@@ -293,7 +298,10 @@ function inject(mat, body, o = {}) {
     );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GLSL + (o.head || ''))
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.reveal ? 'reveal();' : ''}${body}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>\n${o.reveal ? `reveal(${o.reveal === 'road' ? '0.' : '1.'});` : ''}${body}`,
+      )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEmi;')
       .replace(
@@ -303,7 +311,7 @@ function inject(mat, body, o = {}) {
         ${o.normal || ''}`,
       );
   };
-  mat.customProgramCacheKey = () => body + (o.head || '') + (o.normal || '') + (o.reveal ? 1 : 0);
+  mat.customProgramCacheKey = () => body + (o.head || '') + (o.normal || '') + (o.reveal || '');
   return mat;
 }
 
@@ -603,6 +611,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   U.uOpen.value = M.open ? 1 : 0;
   U.cWater.value.set(M.water || '#2c5a63');
   U.uLen.value = len;
+  U.uMast.value = mastGap(len);
   U.uOff.value = M.off || 0;
   const bend = (n) => D.cor.find((e) => e[0] === String(n))?.[1] ?? 0,
     tun = M.tunnel;
@@ -647,7 +656,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       (x, w) => {
         x.fillStyle = '#000';
         x.fillRect(0, 0, w, w);
-        x.strokeStyle = '#fff';
+        x.globalCompositeOperation = 'lighter';
+        x.strokeStyle = '#f00';
         x.lineJoin = 'round';
         x.lineWidth = ((half[0] + 4.5) * 2 * w) / os;
         x.beginPath();
@@ -655,7 +665,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         x.closePath();
         x.stroke();
         /* budynki nie zasłaniają też znaków, paneli i ekranów */
-        x.fillStyle = '#fff';
+        x.fillStyle = '#0f0';
         for (const [cx, cz, r] of clear) {
           x.beginPath();
           x.arc(((cx - ob[0]) / os) * w, ((cz - ob[1]) / os) * w, (r * w) / os, 0, 7);
@@ -2269,7 +2279,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   const mastPos = [];
   if (lit0) {
     const gl = [],
-      stepM = 52;
+      stepM = U.uMast.value,
+      masts = new Geo();
     for (let s = stepM / 2, k = 0; s < len - stepM / 3; s += stepM, k++) {
       const i = P.idx(s)[0],
         bend = P.KS[i];
@@ -2287,8 +2298,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         y = hAt(a.x, a.z),
         an = ang(a);
       if (lane) continue;
-      solid.tube([a.x, y, a.z], [a.x, y + H, a.z], 0.2, '#9ba1ab', 6, 0.12);
-      solid.tube([a.x, y + H, a.z], [b.x, y + H + 0.4, b.z], 0.1, '#9ba1ab', 5);
+      masts.tube([a.x, y, a.z], [a.x, y + H, a.z], 0.2, '#9ba1ab', 6, 0.12);
+      masts.tube([a.x, y + H, a.z], [b.x, y + H + 0.4, b.z], 0.1, '#9ba1ab', 5);
       for (let q = -1; q <= 1; q++) {
         const c = P.at(s + q * 1.5, d - side * 3.2);
         lit.box(c.x, y + H, c.z, 1.2, 0.4, 0.9, an, '#ffffff');
@@ -2296,6 +2307,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       gl.push(b.x, y + H + 0.4, b.z);
       floods.push({ x: b.x, y: y + H, z: b.z, color: [0.88, 0.94, 1], power: 1, reach: 21 });
     }
+    // cienki maszt nie zasłania znaków, a z dziurą w środku wyglądałby na złamany
+    add(masts.build(), vm({}, { reveal: 'road' }), { cast: true, cull: false });
     const pg = track(new T.BufferGeometry());
     pg.setAttribute('position', new T.Float32BufferAttribute(gl, 3));
     const halo = track(
