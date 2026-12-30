@@ -1,39 +1,24 @@
-/** Posterunki sędziów z numerami, sędziowie w kombinezonach, fotografowie i flagi powiewające zgodnie z panelami. */
+/** Posterunki sędziów z numerami, miejsca ludzi zza band i flagi pokazywane zgodnie z panelami. */
 import * as THREE from 'three';
-import { Geo } from '../scene/geo.ts';
+import { Beat } from '../life/pace.ts';
+import type { SeenCar } from '../life/pulse.ts';
+import { cameraStand, crewSpots } from './props.ts';
 import type { Frame } from './kit.ts';
 import type { Place } from './places.ts';
 import { SIGNALS, type Signal } from './signals.ts';
 import type { Cells, Kit } from './signs.ts';
+import { HAND, Staff, type Worker } from './staff.ts';
 
 const ORANGE = '#f0691c';
 const STEEL = '#3a3e45';
-
-/** Człowiek o wzroście 1,8 m: stoi w początku układu i patrzy w stronę -f, czyli na nadjeżdżające auta. */
-function person(suit: string, legs: string, cap: string, hold: 'flag' | 'camera'): THREE.BufferGeometry {
-  const g = new Geo();
-  const head = new THREE.IcosahedronGeometry(0.15, 1);
-  for (const x of [-0.12, 0.12]) g.tube([x, 0, 0], [x * 0.8, 0.88, 0], 0.1, legs, 6);
-  g.tube([0, 0.82, 0], [0, 1.45, 0], 0.21, suit, 7, 0.24);
-  g.box(0, 1.02, 0, 0.47, 0.09, 0.43, 0, '#e9ecdf');
-  g.add(head, '#d9a784', new THREE.Matrix4().makeTranslation(0, 1.64, 0));
-  g.add(new THREE.SphereGeometry(0.17, 8, 5, 0, 7, 0, 1.5), cap, new THREE.Matrix4().makeTranslation(0, 1.68, 0));
-  // przód postaci to +z miejscowej siatki, tak jak przód każdej tablicy
-  if (hold === 'flag') {
-    g.tube([0.22, 1.38, 0], [0.42, 1.22, 0.3], 0.065, suit, 5);
-    g.tube([-0.22, 1.38, 0], [-0.33, 0.95, 0.05], 0.065, suit, 5);
-  } else {
-    for (const x of [-0.22, 0.22]) g.tube([x, 1.38, 0], [x * 0.3, 1.5, 0.3], 0.065, suit, 5);
-    g.box(0, 1.46, 0.3, 0.2, 0.15, 0.14, 0, '#17181b');
-    g.tube([0, 1.53, 0.35], [0, 1.53, 0.8], 0.08, '#d9dadb', 7);
-  }
-  return g.build();
-}
+/** Ile sekund trwa podniesienie flagi i jej opuszczenie. Kolor jest ważny od razu, zanim ręka dojdzie do góry. */
+const RAISE = 0.35;
+const LOWER = 0.8;
 
 /** Chorągiewka na drzewcu. Materiał przesuwa wierzchołki, więc wszystkie flagi razem to jedno polecenie rysowania. */
 function flagShape(): THREE.BufferGeometry {
   const cloth = new THREE.PlaneGeometry(1.7, 1.15, 10, 5).translate(0.88, 1.25, 0);
-  const pole = new THREE.PlaneGeometry(0.06, 1.9, 1, 1).translate(0, 0.9, 0);
+  const pole = new THREE.PlaneGeometry(0.06, 1.9, 1, 1).translate(0, 0.86, 0);
   const g = new THREE.BufferGeometry();
   const merge = (key: 'position' | 'uv', size: number): void => {
     const [a, b] = [cloth.attributes[key]!.array, pole.attributes[key]!.array];
@@ -61,11 +46,14 @@ export class Posts {
   readonly places: Place[] = [];
   private readonly flags: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly states: THREE.InstancedBufferAttribute;
-  private readonly people: THREE.InstancedMesh[];
+  readonly staff: Staff;
+  private readonly raised: THREE.InstancedBufferAttribute;
+  private readonly beat = new Beat();
+  private any = false;
 
   constructor(kit: Kit, cells: Cells) {
     const { ground, solids, faces } = kit;
-    const marshals: THREE.Matrix4[] = [];
+    const workers: Worker[] = [];
     const flags: THREE.Matrix4[] = [];
     for (const at of [...kit.of('posterunek')].sort((a, b) => a.s - b.s)) {
       this.places.push(at);
@@ -79,53 +67,65 @@ export class Posts {
       faces.face(plate, [-0.68, 0.68], [0, 0.6], -0.02, cells.post(at.text));
       // pierwszy sędzia stoi przy bandzie z flagą, drugi pod daszkiem
       const front = -at.side * 1.05;
-      marshals.push(base.matrix(1, 1, front, 0.35, -1.5), base.matrix(1, 1, -front * 0.3, 0.35, 0.2));
-      flags.push(base.matrix(1, 1, front + 0.42, 1.45, -1.85));
+      const marshal = base.matrix(1, 1, front, 0.35, -1.5);
+      workers.push({ role: 'flaga', s: at.s, at: marshal });
+      workers.push({ role: 'pomocnik', s: at.s, at: base.matrix(1, 1, -front * 0.3, 0.35, 0.2) });
+      flags.push(marshal);
     }
-    const photographers = kit.of('fotograf').flatMap((at) => {
+    for (const at of kit.of('fotograf')) {
       const wall = ground.barrier(at.s, at.side) + 1.1;
-      return [0, 1.3].map((along) => {
+      for (const along of [0, 1.3]) {
         const f = ground.frame(at.s + along, at.side * wall, { yaw: at.side * 0.35 });
         solids.box(f, [-0.5, 0.5], [0, 0.4], [-0.45, 0.45], '#8b8f95');
-        return f.matrix(1, 1, 0, 0.4, 0);
-      });
-    });
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    this.people = [
-      many(person(ORANGE, ORANGE, '#f4f1ea', 'flag'), marshals, material),
-      many(person('#2f6f8f', '#33363c', '#17181b', 'camera'), photographers, material),
-    ];
-    for (const p of this.people) p.castShadow = true;
+        workers.push({ role: 'fotograf', s: at.s, at: f.matrix(1, 1, 0, 0.4, 0) });
+      }
+    }
+    for (const at of kit.of('kamera')) {
+      const { b, height } = cameraStand(ground, at);
+      workers.push({ role: 'operator', s: at.s, at: b.matrix(1, 1, 0, height, -0.1) });
+    }
+    for (const at of kit.of('woz'))
+      for (const spot of crewSpots(ground, at)) workers.push({ role: 'ekipa', s: at.s, at: spot.matrix(1, 1) });
+    this.staff = new Staff(workers, ground.path.len, !!ground.path.cfg.city);
 
     const shape = flagShape();
     this.states = new THREE.InstancedBufferAttribute(new Float32Array(flags.length), 1).setUsage(
       THREE.DynamicDrawUsage,
     );
     shape.setAttribute('state', this.states);
+    this.raised = new THREE.InstancedBufferAttribute(new Float32Array(flags.length), 1).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    shape.setAttribute('raise', this.raised);
     this.flags = many(
       shape,
       flags,
       new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        uniforms: { uTime: { value: 0 }, uWave: { value: 1 } },
-        vertexShader: `attribute float state; attribute float cloth; uniform float uTime; uniform float uWave;
-          varying vec3 vColor; varying float vShade; varying vec2 vUv; varying float vState;
+        uniforms: { uTime: { value: 0 }, uWave: { value: 1 }, uRest: { value: 1 } },
+        vertexShader: `attribute float state; attribute float cloth; attribute float raise;
+          uniform float uTime; uniform float uWave; uniform float uRest;
+          varying vec3 vColor; varying float vShade; 
+          ${HAND}
           void main() {
             vec3 p = position;
             float phase = float(gl_InstanceID) * 1.7, t = uTime * uWave;
+            // bez sygnału płótno jest zwinięte na drzewcu i nie ma koloru
+            bool furled = state < 0.5;
+            if (furled && cloth > 0.5) p.x = 0.02 + (p.x - 0.03) * 0.045;
             float swell = cloth * p.x;
-            float wave = sin(p.x * 3.6 - t * 9.0 + phase);
+            float wave = furled ? 0.0 : sin(p.x * 3.6 - t * 9.0 + phase);
             p.z += swell * 0.2 * wave;
             p.y += swell * 0.09 * cos(p.x * 2.6 - t * 7.0 + phase) - swell * swell * 0.04;
             // sędzia macha całą flagą na boki i jest ona pochylona ku górze, żeby było ją widać z helikoptera
-            float a = 0.35 + sin(t * 4.2 + phase) * 0.55;
+            float swing = uWave * sin(t * 4.2 + phase), up = raise * raise * (3.0 - 2.0 * raise);
+            float a = mix(-0.12, 0.35 + swing * 0.55, up), b = mix(-0.1, 0.9, up);
             p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
-            p.yz = mat2(0.62, -0.78, 0.78, 0.62) * p.yz;
-            vState = state;
+            p.yz = mat2(cos(b), -sin(b), sin(b), cos(b)) * p.yz;
+            p += hand(raise, swing);
             vShade = cloth > 0.5 ? 0.86 + 0.2 * wave * min(1.0, p.x) : 0.35;
-            vColor = cloth < 0.5 ? vec3(0.75) : state < 1.5 || (state > 3.5 && state < 5.5) ? vec3(1.0, 0.68, 0.0) : state < 2.5 ? vec3(0.0, 0.55, 0.16) : state < 3.5 ? vec3(0.85, 0.03, 0.02) : vec3(0.02, 0.16, 0.8);
-            vUv = uv;
-            gl_Position = state < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+            vColor = cloth < 0.5 || furled ? vec3(0.75) : state < 1.5 || (state > 3.5 && state < 5.5) ? vec3(1.0, 0.68, 0.0) : state < 2.5 ? vec3(0.0, 0.55, 0.16) : state < 3.5 ? vec3(0.85, 0.03, 0.02) : vec3(0.02, 0.16, 0.8);
+            gl_Position = furled && uRest < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
           }`,
         fragmentShader: `varying vec3 vColor; varying float vShade;
           void main() { gl_FragColor = vec4(vColor * vShade, 1.0);
@@ -133,7 +133,7 @@ export class Posts {
           }`,
       }),
     );
-    this.group.add(...this.people, this.flags);
+    this.group.add(...this.staff.meshes, this.flags);
   }
 
   /** Podest z daszkiem, barierką i skrzynką gaśnicy. */
@@ -150,32 +150,52 @@ export class Posts {
     solids.box(b, [r - 0.09, r + 0.09], [0.35, 0.95], [-0.24, -0.2], '#d5281c');
   }
 
-  /** seconds: czas obrazu; still: przy ograniczonych efektach flaga jest wystawiona, ale nieruchoma. */
-  set(signals: readonly Signal[], seconds: number, still: boolean): void {
-    const { states, flags } = this;
+  /**
+   * time: zegar sceny. calm: przy ograniczonych efektach flaga jest od razu wystawiona i nieruchoma.
+   * level: 0 to ludzie bez ruchu i flagi widoczne tylko przy sygnale.
+   */
+  set(signals: readonly Signal[], cars: readonly SeenCar[], time: number, calm: boolean, level: number): void {
+    const { states, flags, raised } = this;
+    const beat = this.beat.next(time);
     let any = false;
     signals.forEach((signal, i) => {
       const v = SIGNALS.indexOf(signal);
       any ||= v > 0;
-      if (states.getX(i) === v) return;
-      states.setX(i, v);
-      states.needsUpdate = true;
+      if (states.getX(i) !== v) {
+        states.setX(i, v);
+        states.needsUpdate = true;
+      }
+      const before = raised.getX(i);
+      const goal = v > 0 ? 1 : 0;
+      const step = (beat?.dt ?? 0) / (goal ? RAISE : LOWER);
+      const now = calm || !level || beat?.fresh ? goal : before + Math.min(step, Math.max(-step, goal - before));
+      if (now === before) return;
+      raised.setX(i, now);
+      raised.needsUpdate = true;
     });
-    flags.visible = any;
-    flags.material.uniforms['uTime']!.value = seconds % 1000;
-    flags.material.uniforms['uWave']!.value = still ? 0 : 1;
+    this.any = any;
+    this.staff.update(time, cars, raised.array as Float32Array, calm, level);
+    const { uTime, uWave, uRest } = flags.material.uniforms as Record<string, THREE.IUniform<number>>;
+    uTime!.value = time % 3600;
+    uWave!.value = calm ? 0 : 1;
+    uRest!.value = level > 0 ? 1 : 0;
   }
 
-  /** Z bardzo daleka człowiek ma mniej niż piksel. */
+  /** Co widać na posterunku: kolor płótna i jak wysoko jest ręka z drzewcem (0..1). */
+  shown(i: number): { readonly signal: Signal; readonly raised: number } {
+    return { signal: SIGNALS[this.states.getX(i)]!, raised: this.raised.getX(i) };
+  }
+
+  /** Z bardzo daleka człowiek ma mniej niż piksel, a zwinięta flaga tym bardziej. Sygnał widać zawsze. */
   near(yes: boolean): void {
-    for (const p of this.people) p.visible = yes;
+    this.staff.near(yes);
+    this.flags.visible = this.any || yes;
   }
 
   dispose(): void {
-    for (const p of [...this.people, this.flags]) {
-      p.geometry.dispose();
-      (p.material as THREE.Material).dispose();
-      p.dispose();
-    }
+    this.staff.dispose();
+    this.flags.geometry.dispose();
+    this.flags.material.dispose();
+    this.flags.dispose();
   }
 }

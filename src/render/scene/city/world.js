@@ -7,8 +7,10 @@ import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { FX } from '../../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
+import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { KERB_GLSL, Kerbs } from '../kerbs.ts';
+import { sway } from '../../life/wind.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
@@ -136,6 +138,22 @@ const U = {
   uFoot: FX.walls,
   ...WEAR,
 };
+/** Znikanie tego, co zasłania jezdnię; korzystają z niego też kibice na trybunach (src/render/life). Potrzebuje vW. */
+export const REVEAL_GLSL = `
+    /* Odsłanianie jezdni: znika tylko to, co zasłaniałoby kamerze pas toru w pobliżu bolidu, a reszta budynku zostaje.
+       uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
+    float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
+    void reveal(){
+      if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
+      if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
+      else{
+        vec2 o=vW.xz-uCar.xz; if(v.y>-.02*length(v.xz)||vW.y-uCar.y<1.7+.1*length(o))return;
+        vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
+        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
+      }
+      if(bayer()<k*1.01)discard;
+    }
+  `;
 const GLSL = `
     uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
@@ -168,19 +186,7 @@ const GLSL = `
       return mix(vec3(1.),mix(vec3(.40,.41,.44)+vec3(.62,.52,.36)*exp(-a*a-b*b),vec3(.92,.88,.80)+vec3(.55,.44,.28)*exp(-a*a-b*b),uNight),k);
     }
     float pool(float s,float lat){float p=abs(fract(s/52.)-.5)*2.;float q=max(abs(lat)-6.,0.);return mix(1.,(.80+.95*smoothstep(1.,.05,p))*exp(-q*q/300.)+.14,uPool);}
-    /* Odsłanianie jezdni: znika tylko to, co zasłaniałoby kamerze pas toru w pobliżu bolidu, a reszta budynku zostaje.
-       uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
-    float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
-    void reveal(){
-      if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
-      if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
-      else{
-        vec2 o=vW.xz-uCar.xz; if(v.y>-.02*length(v.xz)||vW.y-uCar.y<1.7+.1*length(o))return;
-        vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
-        k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
-      }
-      if(bayer()<k*1.01)discard;
-    }
+    ${REVEAL_GLSL}
   `;
 const VS = [
   '#include <common>\nattribute vec4 aR;attribute vec4 aQ;attribute vec2 aV;varying vec3 vW;varying vec4 vR;varying vec4 vQ;varying vec2 vV;',
@@ -1676,8 +1682,39 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
 
   /* prawdziwe trybuny: rzut z mapy, spadek w stronę toru */
   const crowd = { p: [], n: [], c: [], r: [], i: [] },
+    seats = [],
+    /* rzędy i przejścia w tych samych miejscach, w których maluje je shader CROWD */
+    PITCH = 0.82,
+    AISLE = { every: 11, width: 0.99 },
     seatC = ['#5f7fa3', '#8a8d92', '#a7503f', '#5b7a68', '#a08a5a'];
-  D.st.forEach(([h, rr, big], si) => {
+  /* trybuna w spisie: odcinek toru i strona wynikają z położenia narożników */
+  const seatsOf = (corners, triangles, roof, name) => {
+    const at = corners.map(({ at: [x, , z] }) => near(x, z, 240)[1]),
+      n = corners.length,
+      cx = corners.reduce((a, c) => a + c.at[0], 0) / n,
+      cz = corners.reduce((a, c) => a + c.at[2], 0) / n,
+      [away, i] = near(cx, cz, 240),
+      side = (cx - P.X[i]) * -P.TZ[i] + (cz - P.Z[i]) * P.TX[i] < 0 ? -1 : 1,
+      rel = at.map((k) => mod((k - i) * ds + len / 2, len) - len / 2),
+      s = [mod(i * ds + Math.min(...rel), len), mod(i * ds + Math.max(...rel), len)],
+      rows = rowsOnSlope(corners, triangles, PITCH, AISLE),
+      l = Math.hypot(P.X[i] - cx, P.Z[i] - cz) || 1;
+    /* widzowie patrzą prostopadle do rzędów, w stronę toru */
+    let [fx, fz] = [0, 0];
+    for (const { a, b } of rows) {
+      const [dx, dz] = [b[0] - a[0], b[2] - a[2]],
+        toTrack = dz * (P.X[i] - cx) - dx * (P.Z[i] - cz) < 0 ? -1 : 1;
+      fx += dz * toTrack;
+      fz -= dx * toTrack;
+    }
+    const f = Math.hypot(fx, fz);
+    return {
+      id: name ? `trybuna-${name}` : standId(...s, side, len),
+      ...{ side, s, rows, roof, away },
+      face: f > 1 ? [fx / f, fz / f] : [(P.X[i] - cx) / l, (P.Z[i] - cz) / l],
+    };
+  };
+  D.st.forEach(([h, rr, big, name], si) => {
     const ring = ringOf(rr);
     if (ring.length < 3) return;
     const inf = ring.map(([x, z]) => near(x, z, 240));
@@ -1734,6 +1771,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       });
       dep = Math.max(5, b1 - b0);
     }
+    const corners = [];
     const hv = inf.map(([d]) => gy + 1.8 + (Hh - 1.8) * clamp((d - dm) / dep));
     let s0 = inf[0][1] * ds;
     ring.forEach(([x, z], j) => {
@@ -1746,6 +1784,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       crowd.c.push(sc.r, sc.g, sc.b);
       const e = ax && ax([x, z]);
       crowd.r.push(e ? e[0] : s + t, d - dm, 0, 0);
+      corners.push({ at: [x, hv[j], z], depth: d - dm, along: e ? e[0] : s + t });
     });
     let tr = [];
     try {
@@ -1755,6 +1794,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       );
     } catch (e) {}
     tr.forEach((t) => crowd.i.push(k + t[0], k + t[2], k + t[1]));
+    seats.push(seatsOf(corners, tr, big && Hh > 8, name));
     for (let j = 0; j < ring.length; j++) {
       const q = (j + 1) % ring.length,
         a = ring[j],
@@ -1802,6 +1842,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       L = P.lims[sdQ(side)],
       dep = rows * 1.05,
       sc = new T.Color(seatC[(si + 1) % 5]);
+    const block = [];
     let base = 0;
     for (let k = 0; k <= n; k++) base = Math.max(base, BD[sdQ(side)][P.idx(lerp(s0, s1, k / n))[0]] + 3.5);
     for (let k = 0; k < n; k++) {
@@ -1839,6 +1880,21 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         crowd.r.push(s, d - base, 0, 0);
       });
       crowd.i.push(kk, kk + 1, kk + 2, kk, kk + 2, kk + 3);
+      block.push(
+        ...rowsOnSlope(
+          [0, 1, 2, 3].map((j) => ({
+            at: crowd.p.slice((kk + j) * 3, (kk + j) * 3 + 3),
+            depth: j < 2 ? 0 : dep,
+            along: j % 3 ? b : a,
+          })),
+          [
+            [0, 1, 2],
+            [0, 2, 3],
+          ],
+          PITCH,
+          AISLE,
+        ),
+      );
       solid.quad(q(a, D1, y0 - 2), q(b, D1, y0 - 2), q(b, D1, HH + 0.9), q(a, D1, HH + 0.9), '#b9bcc0');
       solid.quad(
         q(a, base, y0 - 2),
@@ -1862,14 +1918,26 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         solid.tube(p, [p[0], t, p[2]], 0.2, '#7c8087', 5);
       }
     }
+    if (block.length) {
+      const m = P.at((s0 + s1) / 2);
+      seats.push({
+        id: standId(s0, s1, side, len),
+        ...{ side, s: [s0, s1], rows: block, roof: rows > 9, away: base },
+        face: [m.tz * side, -m.tx * side],
+      });
+    }
   });
+  P.stands = uniqueIds(
+    seats.filter((e) => e.rows.length),
+    (e) => e.away,
+  ).map(({ away, ...e }) => e);
   if (crowd.p.length) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(crowd.p, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(crowd.c, 3));
     g.setAttribute('aR', new T.Float32BufferAttribute(crowd.r, 4));
     g.setIndex(crowd.i);
-    add(
+    P.crowd = add(
       up(g),
       inject(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }), CROWD, { reveal: true }),
       { cast: true },
@@ -2306,6 +2374,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       'vec3 lf=texture2D(uN,(vW.xz+vW.y*.6)*.13).rgb;diffuseColor.rgb*=(.45+1.1*lf.g*(.6+.8*lf.r))*mix(1.,.5,uNight);gRough=1.;',
       { reveal: true },
     );
+    sway(tm, 'tree');
     track(tm);
     const cr = (
         M.crown ||
@@ -2381,4 +2450,5 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
 }
 
 export const reveal = U.uCar.value;
+export const REVEAL = { uCar: U.uCar, uWay: U.uWay, uOB: U.uOB };
 export const clock = U.uTime;

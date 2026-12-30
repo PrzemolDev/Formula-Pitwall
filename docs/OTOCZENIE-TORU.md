@@ -98,6 +98,28 @@ Spis obiektów (`objects.ts`) jest jedynym źródłem położeń. Korzystają z 
 - Są dwa poziomy szczegółów. Pręty, siatki i słupy znikają przy oddaleniu, a wracają trochę bliżej, żeby na granicy nic nie migało.
 - Komunikat o bezpieczeństwie zajmuje cały telebim i ma pierwszeństwo przed wynikami.
 
+## Ludzie, flagi i wiatr
+
+Żywe otoczenie (`src/render/life`, `src/render/trackside/staff.ts`) bierze miejsca z tego samego spisu co reszta wyposażenia, więc nowy tor dostaje je bez pracy:
+
+| Kto albo co                     | Skąd bierze miejsce                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| kibice                          | rzędy narysowanych trybun (`path.stands`), z przejściami i dachem                  |
+| maszty z flagami, transparenty  | tył i przód tych samych trybun                                                     |
+| sędzia z flagą i pomocnik       | posterunki; kolor flagi z `signalsAt`, tak jak panel LED                           |
+| fotografowie, operatorzy, ekipy | obiekty `fotograf`, `kamera` i `woz`; znikają razem z nimi po wpisie w `off`       |
+| drzewa i trawa na wietrze       | materiał koron (`sway(material, 'tree')`) i ziemia, której kolor liczy `groundCol` |
+
+- Tor bez trybun nie ma publiczności. `npm run miejsca -- <tor>` podaje, ilu jest widzów, i powód przy każdej pustej trybunie. Dopisek `--wszystko` wypisuje wszystkie trybuny.
+- Pojedynczą trybunę opróżnia albo przerzedza pole `crowd` w planie toru, na przykład `crowd: { 'trybuna-0004P': 0.4 }`. Zero to pusta trybuna. Literówkę w nazwie zgłasza `npm run miejsca`.
+- Wszystko porusza się w czasie symulacji i z własnym ziarnem obrazu. Pauza zatrzymuje cały obraz naraz, a po powrocie do gry i przewinięciu nie ma dawnych owacji. Procesor nie dotyka pojedynczych kibiców: ruch liczy karta graficzna.
+- Owację wywołuje tylko zapisane wyprzedzenie na torze albo meta (`src/app/crowd-facts.ts`). Zmiana pozycji w boksach, dublowanie, kara i neutralizacja jej nie wywołują. Przy samej walce koło w koło część widzów wstaje.
+- Ludzie zza band śledzą auta wzdłuż toru do 150 m, a między domami do 85 m, więc nikt nie patrzy przez mur na drugą nitkę.
+- Flagi ozdobne nie mogą być jednolicie żółte, czerwone, zielone ani niebieskie, bo to barwy sygnałów.
+- Suwaki `?obraz`: „Ruchomi kibice na trybunach”, „Wiatr”, „Ruch ludzi zza band” i „Śmigłowiec transmisji”. Śmigłowiec jest wyłączony: ze zwykłej kamery go nie widać, a gdy raz wszedł w kadr, zasłonił auta.
+
+Sprawdza to `npx vitest run tests/zywe-otoczenie.test.ts tests/miejsca.test.ts`.
+
 ## Obraz z toru na telebimach
 
 To próba, domyślnie wyłączona. Włącza ją suwak „Obraz z toru na telebimach” w trybie `?obraz`. Jedna klatka 512×288 powstaje najwyżej 10 razy na sekundę i tylko wtedy, gdy któryś ekran jest w kadrze i ma co najmniej 90 pikseli szerokości. Kosztuje około 80 do 100 dodatkowych wywołań rysowania w tej jednej klatce. Pełna realizacja transmisji to osobny etap.

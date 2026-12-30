@@ -65,6 +65,11 @@ export interface TrackPlan {
    * nie wolno przesuwać wzdłuż toru, bo zostałaby przy niej nieprawdziwa liczba: takie `s` jest pomijane i zgłaszane.
    */
   readonly fix: Readonly<Record<string, Partial<Place>>>;
+  /**
+   * Widownia pojedynczych trybun po nazwie: 0 to pusta, 1 to pełna. Nazwy wypisuje `npm run miejsca -- <tor>`.
+   * Bez wpisu trybuna jest prawie pełna.
+   */
+  readonly crowd?: Readonly<Record<string, number>>;
   /** Plan ułożony z samych danych toru: strony i odstępy dobiera program, a nie człowiek. */
   readonly automatic?: boolean;
 }

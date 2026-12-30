@@ -57,4 +57,19 @@ describe('strażnik prywatności', () => {
     const page = `<img src="data:model/gltf-binary;base64,${file.toString('base64')}">`;
     expect(why('index.html', page, own)).toEqual(['kopia prywatnego pliku (zaszyty w stronie)']);
   });
+  it('nie bierze szumu w pikselach za adres e-mail, ale sprawdza opisy obrazu i to, co jest za nim', () => {
+    const mail = glue('ktos', '@', 'poczta.pl');
+    const chunk = (kind: string, body: string): Buffer => {
+      const size = Buffer.alloc(4);
+      size.writeUInt32BE(body.length);
+      return Buffer.concat([size, Buffer.from(kind + body, 'latin1'), Buffer.alloc(4)]);
+    };
+    const picture = (...parts: Buffer[]): string[] =>
+      check('a.png', Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), ...parts])).map((p) => p.why);
+    const end = chunk('IEND', '');
+    expect(picture(chunk('IDAT', ` ${mail} `), end)).toEqual([]);
+    expect(picture(chunk('tEXt', ` ${mail} `), end)).toEqual(['adres e-mail']);
+    expect(picture(end, Buffer.from(` ${mail} `))).toEqual(['adres e-mail']);
+    expect(picture(chunk('IDAT', glue(' ghp', '_', 'A1'.repeat(18))), end)).toEqual(['token GitHub']);
+  });
 });
