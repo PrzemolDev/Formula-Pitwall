@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.5.2, Playtest 1, 30 grudnia 2026
+
 ### Dodane
 
 - Kierowcy czasem się mylą, tak samo Twój i rywale. Mała pomyłka blokuje koło i kosztuje ułamek sekundy, większa kończy się szerokim wyjazdem, a największa obrotem. Ryzyko rośnie przy długiej presji z tyłu, długiej jeździe na „Atakuj”, walce koło w koło, w wodzie za innym autem, na mokrym torze i na zużytych oponach. „Oszczędzaj” je zmniejsza. Komunikat podaje powód.
