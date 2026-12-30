@@ -279,7 +279,8 @@ export const WEATHER_CHOICES: ReadonlyArray<RaceSetup['weather']> = ['dry', 'rai
 export const SCENARIO_CHOICES: ReadonlyArray<RaceSetup['scenario']> = ['none', 'crash'];
 export const CHARACTER_CHOICES: ReadonlyArray<RaceSetup['characters']> = ['equal', 'varied'];
 export const CAR_PACE_CHOICES: ReadonlyArray<RaceSetup['carPace']> = ['equal', 'near', 'varied'];
-export const HELP_CHOICES: ReadonlyArray<RaceSetup['help']> = ['off', 'light', 'friendly'];
+/** Bez 'light': w pomiarach nic nie zmieniało, więc nie udaje w menu działającego wyboru. */
+export const HELP_CHOICES: ReadonlyArray<RaceSetup['help']> = ['off', 'friendly'];
 export const DEFAULT_SETUP: RaceSetup = {
   track: 'monza',
   laps: 3,

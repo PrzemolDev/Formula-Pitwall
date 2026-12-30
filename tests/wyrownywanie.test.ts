@@ -5,7 +5,7 @@ import { rivalTempo, timeAhead } from '../src/sim/battle/rivals.ts';
 import { slipstream } from '../src/sim/motion.ts';
 import { BATTLE, HELP, TYRES } from '../src/sim/params.ts';
 import { Race } from '../src/sim/race.ts';
-import { DEFAULT_SETUP, setupConfig, setupOf, withPlayers, type RaceSetup } from '../src/sim/setup.ts';
+import { DEFAULT_SETUP, HELP_CHOICES, setupConfig, setupOf, withPlayers, type RaceSetup } from '../src/sim/setup.ts';
 import { getTrack } from '../src/sim/track.ts';
 import { ageTyres } from '../src/sim/tyres.ts';
 import { inMotion } from '../tools/poscig.ts';
@@ -18,9 +18,11 @@ describe('osiągi bolidów', () => {
   it('nowy wyścig ma równe bolidy i żadnej pomocy, a oba wybory są w ustawieniach wyścigu', () => {
     expect(DEFAULT_SETUP).toMatchObject({ carPace: 'equal', help: 'off' });
     expect(new Set(paces('equal'))).toEqual(new Set([1]));
-    const chosen = setupOf({ ...DEFAULT_SETUP, carPace: 'near', help: 'light' });
-    expect(chosen).toMatchObject({ carPace: 'near', help: 'light' });
-    expect(setupConfig(chosen)).toMatchObject({ carPace: 'near', help: 'light' });
+    const chosen = setupOf({ ...DEFAULT_SETUP, carPace: 'near', help: 'friendly' });
+    expect(chosen).toMatchObject({ carPace: 'near', help: 'friendly' });
+    expect(setupConfig(chosen)).toMatchObject({ carPace: 'near', help: 'friendly' });
+    // lekkie wyrównywanie nic mierzalnie nie zmieniało, więc menu i pokój go nie proponują
+    expect(HELP_CHOICES).toEqual(['off', 'friendly']);
   });
 
   it('zbliżone to dokładnie połowa pełnych różnic', () => {

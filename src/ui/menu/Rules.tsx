@@ -1,6 +1,6 @@
 /** Zasady wyścigu w wyglądzie prototypu. Te same wybory ma gracz solo i gospodarz pokoju. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BATTLE, HELP } from '../../sim/params.ts';
+import { HELP } from '../../sim/params.ts';
 import { PIT_DATA } from '../../sim/pit/data.ts';
 import {
   CHARACTER_CHOICES,
@@ -67,11 +67,11 @@ export const HELPS: Names<'help'> = {
   off: ['Wyłączone', 'Nikt nie dostaje pomocy za miejsce ani stratę.'],
   light: [
     'Lekkie',
-    `Na prostej cień za najbliższym rywalem sięga ${HELP.light.reach} m zamiast ${BATTLE.towEnd} m, ale daleko jest słaby. Z bliska nie zmienia się nic.`,
+    `Tylko do pomiarów: na prostej cień za najbliższym rywalem sięga ${HELP.light.reach} m, ale daleko jest słaby.`,
   ],
   friendly: [
     'Towarzyskie',
-    `Na prostej słaby cień za najbliższym rywalem sięga ${HELP.friendly.reach} m, żeby łatwiej było odzyskać kontakt. Z bliska nie zmienia się nic.`,
+    `Na prostej, do ${HELP.friendly.reach} m za najbliższym rywalem, działa co najmniej połowa pełnego cienia, czyli około 7 km/h na końcu długiej prostej. Dalej pomocy nie ma. Tak samo dla ludzi i komputera. Z bliska nie zmienia się nic, a lider nie zwalnia. Nie działa w zakrętach, pod flagami, z karą ani po innej liczbie postojów niż rywal.`,
   ],
 };
 const first = <T extends string>(all: Readonly<Record<T, readonly [string, string]>>): Record<T, string> =>

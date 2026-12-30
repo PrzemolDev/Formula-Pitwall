@@ -530,10 +530,13 @@ export const HAZARD = {
 /**
  * Wyrównywanie rywalizacji (src/sim/battle/help.ts). part: jaką część zwykłego cienia daje jego słaby koniec, hold: do
  * ilu metrów za rywalem trzyma się bez zmian, reach: gdzie znika. Na prostej i od prędkości from (m/s).
+ * light nie zmienia mierzalnie odstępów (90 par wyścigów), dlatego nie ma go w menu: służy tylko pomiarom w `npm run luki`.
+ * Kierowca widzi rywali do 160 m, więc dalej pomoc i tak nie sięga.
+ * friendly na 180 parach skraca stratę P2 o 0,4 s, a P5 o 0,9 s, bez dodatkowych kontaktów.
  */
 export const HELP = {
   light: { part: 0.2, hold: 60, reach: 100 },
-  friendly: { part: 0.4, hold: 90, reach: 160 },
+  friendly: { part: 0.5, hold: 160, reach: 160 },
   from: 45,
   straight: 0.002,
 } as const;
