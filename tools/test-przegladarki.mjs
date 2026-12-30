@@ -2748,12 +2748,17 @@ const suites = {
           race.time,
         );
         race.events.push(...race.found.splice(0));
+        // cztery sekundy bez rysowania, bo sprawdzany jest komunikat i radio, a nie obraz
+        const { renderer } = p.view;
+        const draw = renderer.render;
+        renderer.render = () => undefined;
         for (let k = 0; k < 240; k++) {
           p.update(1 / 60);
           if (p.radio.caption) said.add(p.radio.caption.text);
           p.publish();
           message = p.getSnapshot().message?.text ?? message;
         }
+        renderer.render = draw;
         return { events: race.events.filter((e) => e.kind === 'damage').length, message, said: [...said].join(' ') };
       });
       await g.frames(1, 1 / 60);
