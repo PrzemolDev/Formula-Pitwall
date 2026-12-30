@@ -196,6 +196,15 @@ async function setup(port, delays, extra = '') {
           const { me, follow, screen, net, step, results, building } = window.pitwall.getSnapshot();
           return { me, follow, screen, net, step, results, building };
         }),
+      /** Kolejność na podium albo null, gdy go nie widać. */
+      podium: () =>
+        g(
+          () =>
+            window.pitwall
+              .getSnapshot()
+              .podium?.rows.map((r) => r.id)
+              .join() ?? null,
+        ),
       table: () => g(() => document.querySelector('#results tbody')?.innerText.replace(/\s+/g, ' ') ?? ''),
     };
   };
@@ -659,10 +668,11 @@ const suites = {
     );
     check('DRS otwierały tylko auta ze zgodą, a nie cała stawka', someOpen > 0, `${someOpen} takich chwil`);
     // po ostatecznych wynikach każdy ogląda podium i sam je zamyka, a pod nim czeka tabela
-    await until('podium u wszystkich', async () =>
-      (await Promise.all(all.map((p) => p.snapshot()))).every((s) => s.podium),
-    );
-    const steps = (await Promise.all(all.map((p) => p.snapshot()))).map((s) => s.podium.rows.map((r) => r.id).join());
+    let steps = [];
+    await until('podium u wszystkich', async () => {
+      steps = await Promise.all(all.map((p) => p.podium()));
+      return steps.every(Boolean);
+    });
     check('na podium stoi u wszystkich ta sama trójka', new Set(steps).size === 1, steps[0]);
     for (const p of all) await p.page.click('#oprawa button');
     const tables = await Promise.all(all.map((p) => p.table()));
