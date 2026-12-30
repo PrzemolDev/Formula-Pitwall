@@ -7,7 +7,7 @@
   "seed": 5,
   "expect": {
     "finished": {
-      "eq": 4
+      "eq": 5
     },
     "pits": {
       "min": 1

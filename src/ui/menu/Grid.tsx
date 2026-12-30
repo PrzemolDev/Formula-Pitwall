@@ -1,7 +1,7 @@
 import type { Game, Snapshot } from '../../app/game.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName, compoundNote } from '../../sim/pit/names.ts';
-import { DRIVERS } from '../../sim/setup.ts';
+import { DRIVERS, startOrder } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
 import { lapsText } from '../format.ts';
 import { CarTop, Foot, Screen, Ty } from './parts.tsx';
@@ -17,6 +17,8 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
   const tyres = compoundsOn(track);
   const chosen = plan.weather === 'rain' ? 'W' : s.startTyre;
   const plans = plansFor(track, plan.laps);
+  const order = s.net ? DRIVERS.map((d) => d.id) : startOrder(s.me, s.startPlace);
+  const choice = [!s.net && 'pole startowe', tyres.length > 1 && 'pierwsze opony'].filter(Boolean).join(' i ');
   const season = s.round === null ? null : s.career.season;
   return (
     <Screen name="start" scale={s.prefs.scale} picture={picture}>
@@ -26,8 +28,8 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
             <h1>Pola startowe</h1>
             <p className="lead">
               {season && `Runda ${s.round! + 1} z ${season.rounds.length}. `}
-              {trackInfo(plan.track).name}, {lapsWord(plan.laps)}, {moodText(plan)}.{' '}
-              {tyres.length > 1 ? 'Wybierz pierwsze opony. Potem pięć świateł i ruszacie.' : 'Pięć świateł i ruszacie.'}
+              {trackInfo(plan.track).name}, {lapsWord(plan.laps)}, {moodText(plan)}. {choice && `Wybierz ${choice}. `}
+              {choice ? 'Potem pięć' : 'Pięć'} świateł i ruszacie.
             </p>
           </div>
           <div className="lights" aria-hidden="true">
@@ -38,14 +40,31 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
         </header>
         <div className="cols st">
           <section className="card gridc">
+            {!s.net && (
+              <fieldset className="pick place">
+                <legend>Twoje pole startowe</legend>
+                {order.map((id, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    data-place={i + 1}
+                    className={id === s.me ? 'on' : ''}
+                    aria-pressed={id === s.me}
+                    onClick={() => game.choosePlace(i + 1)}
+                  >
+                    <b>P{i + 1}</b>
+                  </button>
+                ))}
+              </fieldset>
+            )}
             <ol aria-label="Ustawienie na starcie">
-              {DRIVERS.map((d, i) => (
-                <li key={d.id} className={d.id === s.me ? 'me' : ''}>
+              {order.map((id, i) => (
+                <li key={id} className={id === s.me ? 'me' : ''}>
                   <b>{i + 1}</b>
-                  <CarTop game={game} id={d.id} person={s.people[d.id]!} width={9.5} />
+                  <CarTop game={game} id={id} person={s.people[id]!} width={9.5} />
                   <span>
-                    {s.people[d.id]!.name}
-                    <Character of={characterOf(d.id, plan)} />
+                    {s.people[id]!.name}
+                    <Character of={characterOf(id, plan)} />
                   </span>
                 </li>
               ))}

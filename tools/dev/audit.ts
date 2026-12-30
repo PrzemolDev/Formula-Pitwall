@@ -237,7 +237,7 @@ export function allTasks(): Task[] {
       args: ['scenariusz', ...WEATHER, '--track', track],
     })),
     ...TRACKS.flatMap((t) => WEATHER.map((w) => picture(t, w, false))),
-    part('karta', 'płynność na karcie graficznej, 4 i próbnie 22 auta', 1, 60, { alone: true }),
+    part('karta', 'płynność na karcie graficznej, 5 i próbnie 22 auta', 1, 60, { alone: true }),
   ];
 }
 export const chosen = (tasks: readonly Task[], wanted: string | undefined): Task[] => {
@@ -394,8 +394,8 @@ export function laptopResult(data: ReportData | null, sha: string): { cases: rea
   if (data.code.git?.changed.some((f) => !own.test(f)))
     return { cases: [], why: 'źródła gry na laptopie miały zmienione pliki' };
   const cases = data.cases.filter((c) => /^(karta|płynność)/.test(c.id));
-  if (cases.some((c) => c.status === 'SKIP') || ![/, 4 auta/, /22 auta/].every((r) => cases.some((c) => r.test(c.id))))
-    return { cases: [], why: 'w raporcie nie ma pomiaru karty z 4 i 22 autami' };
+  if (cases.some((c) => c.status === 'SKIP') || ![/, 5 aut/, /22 auta/].every((r) => cases.some((c) => r.test(c.id))))
+    return { cases: [], why: 'w raporcie nie ma pomiaru karty z 5 i 22 autami' };
   return { cases, why: '' };
 }
 

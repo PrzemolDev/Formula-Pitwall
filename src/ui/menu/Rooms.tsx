@@ -191,7 +191,7 @@ export function RoomSetup({ game, s }: { game: Game; s: Snapshot }) {
               <li>Pokój otworzy się sam w przeglądarce. Wybierz zasady i wyślij znajomym link.</li>
             </ol>
             <p className="cap">
-              <b>{DRIVERS.length}</b> miejsca, każdy na siebie. Wolnymi bolidami pojedzie komputer.
+              <b>{DRIVERS.length}</b> miejsc, każdy na siebie. Wolnymi bolidami pojedzie komputer.
             </p>
           </section>
         </div>
@@ -230,7 +230,7 @@ function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
               </details>
             )}
             <p className="cap">
-              <b>{DRIVERS.length}</b> miejsca, każdy na siebie
+              <b>{DRIVERS.length}</b> miejsc, każdy na siebie
             </p>
           </section>
         </div>

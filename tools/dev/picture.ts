@@ -200,7 +200,7 @@ export class GameWindow {
     );
   }
 
-  /** Dokłada do bieżącego wyścigu próbne auta. Tylko do pomiaru: gra ma na razie cztery bolidy. */
+  /** Dokłada do bieżącego wyścigu próbne auta. Tylko do pomiaru: gra ma na razie pięć bolidów. */
   async crowd(more: readonly GridEntry[]): Promise<number> {
     return this.browser.run(async (more) => {
       const g = window.pitwall;

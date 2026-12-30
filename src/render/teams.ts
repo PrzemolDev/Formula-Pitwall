@@ -30,6 +30,7 @@ const HELMETS: Readonly<Record<string, readonly [string, string]>> = {
   lem: ['#f5d327', '#1a1b1c'],
   fer: ['#efeaf9', '#6d49c9'],
   var: ['#c98d5a', '#1d1e22'],
+  sor: ['#f3b43f', '#0f9a8f'],
 };
 
 /** Fabryczny wygląd bolidu: barwy jego drużyny i jej nazwa w miejscach dla sponsorów. */

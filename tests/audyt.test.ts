@@ -246,7 +246,7 @@ describe('zadania', () => {
     const data = (commit: string, status = 'PASS', changed = ['M tools/dev/auto.ts', '?? scenariusze/x.json']) =>
       ({
         code: { git: { commit, changed } },
-        cases: ['suchy dzień, 4 auta', 'nocna ulewa, próbnie 22 auta'].map((id) => ({ id: `płynność: ${id}`, status })),
+        cases: ['suchy dzień, 5 aut', 'nocna ulewa, próbnie 22 auta'].map((id) => ({ id: `płynność: ${id}`, status })),
       }) as unknown as ReportData;
     expect(laptopResult(data(SHA), SHA).cases).toHaveLength(2);
     expect(laptopResult(data(SHA, 'PASS', [' M src/sim/race.ts']), SHA).why).toContain('zmienione pliki');

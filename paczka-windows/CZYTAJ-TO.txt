@@ -2,7 +2,7 @@ FORMULA PITWALL, WYŚCIG ZE ZNAJOMYMI (gra 0.4.8)
 
 Grę uruchamia jedna osoba, gospodarz. Znajomi otwierają link w przeglądarce i niczego nie instalują.
 Potrzebny jest działający tunel WireGuard między Wami.
-Mogą jechać 2, 3 albo 4 osoby. Wszyscy dostają ten sam link, a każdy bierze inny bolid.
+Może jechać od 2 do 5 osób. Wszyscy dostają ten sam link, a każdy bierze inny bolid.
 Każda osoba musi mieć własny profil WireGuard do tunelu gospodarza. Ten sam profil na dwóch komputerach naraz
 zrywa połączenie.
 

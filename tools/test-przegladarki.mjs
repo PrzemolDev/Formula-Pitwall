@@ -817,6 +817,19 @@ const suites = {
           await text('.plans'),
         );
         await press('[data-tyre=S]');
+        const line = () => page.$$eval('.gridc li', (all) => all.map((e) => e.classList.contains('me')).indexOf(true));
+        const stood = await line();
+        await press('[data-place="5"]');
+        check(
+          `${name}: gracz wybiera pole startowe, domyślnie P3, a lista od razu pokazuje nową kolejność`,
+          stood === 2 && (await line()) === 4,
+          `pole ${stood + 1}, potem ${(await line()) + 1}`,
+        );
+        const over = await page.$eval('.gridc', (card) => {
+          const end = card.getBoundingClientRect().bottom;
+          return Math.max(...[...card.querySelectorAll('li')].map((e) => e.getBoundingClientRect().bottom - end));
+        });
+        check(`${name}: wszystkie pola mieszczą się na swojej karcie`, over <= 0, `${over.toFixed(0)} px`);
         await g.shot(`menu-start-${width}x${height}`);
         await press('.go');
         await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
@@ -831,6 +844,7 @@ const suites = {
           return {
             tyre: race.car('prz').tyres.compound,
             laps: race.config.laps,
+            place: s.rows.findIndex((r) => r.id === 'prz') + 1,
             shot: s.shot,
             drs: s.drsMode,
             quality: s.quality,
@@ -839,9 +853,10 @@ const suites = {
           };
         });
         check(
-          `${name}: opony, dystans, widok, DRS, grafika, numer i skala działają w wyścigu`,
+          `${name}: opony, dystans, pole startowe, widok, DRS, grafika, numer i skala działają w wyścigu`,
           live.tyre === 'S' &&
             live.laps === 5 &&
+            live.place === 5 &&
             live.shot === 'full' &&
             live.drs === 'manual' &&
             live.quality === 'medium' &&
@@ -1024,7 +1039,7 @@ const suites = {
     );
     check(
       'runda ma wynik wszystkich, a rozbity gracz nie ma punktów',
-      rest.laps !== 0 && rest.result?.length === 4 && rest.result.find((r) => r.id === 'prz').points === 0,
+      rest.laps !== 0 && rest.result?.length === 5 && rest.result.find((r) => r.id === 'prz').points === 0,
       JSON.stringify(rest.result?.map((r) => [r.id, r.points])),
     );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
@@ -1628,8 +1643,8 @@ const suites = {
     );
     check(
       'nie przybywa aut ani podpisów',
-      // cztery auta i zawsze jeden, zwykle ukryty podpis Safety Cara
-      runs.every((r) => r.tags === 5),
+      // pięć aut i zawsze jeden, zwykle ukryty podpis Safety Cara
+      runs.every((r) => r.tags === 6),
     );
     // wykonujemy kilka klatek tak jak przeglądarka: druga pętla dałaby dwa wywołania na klatkę
     const loops = await page.evaluate(() => {
@@ -1700,7 +1715,7 @@ const suites = {
               lower.every((r) => /\+\d+ s/.test(r) || gap(r) - gap(whole[place - 1]) < 0.5) &&
               /Wszyscy na mecie/.test(bar) &&
               soon < 3 &&
-              whole.length === 4 &&
+              whole.length === 5 &&
               !whole.some((r) => /jedzie/.test(r)),
             `${bar}, po ${soon.toFixed(1)} s, niżej: ${lower.join(' | ') || 'nikt'}`,
           );
@@ -1719,10 +1734,10 @@ const suites = {
         const partial = await table();
         check(
           `${laps} okrążeń: tabelę można otworzyć od razu, a jadący kierowca ma napis „jedzie”`,
-          partial.length === 4 &&
+          partial.length === 5 &&
             partial.filter((r) => /jedzie/.test(r)).length === racing &&
-            /jedzie/.test(partial[3]),
-          partial[3],
+            /jedzie/.test(partial[4]),
+          partial[4],
         );
         await page.click('text=Obserwuj końcówkę');
         const last = (await g.state()).auta.filter((a) => a.meta === null).map((a) => a.kierowca);
@@ -1737,12 +1752,12 @@ const suites = {
           `po ${waited.toFixed(1)} s`,
         );
         check(
-          `${laps} okrążeń: czterech na mecie, cztery różne miejsca, każdy dokładnie ${laps} okrążeń`,
-          rows.length === 4 &&
-            places === '1234' &&
+          `${laps} okrążeń: pięciu na mecie, pięć różnych miejsc, każdy dokładnie ${laps} okrążeń`,
+          rows.length === 5 &&
+            places === '12345' &&
             !rows.some((r) => /jedzie/.test(r)) &&
             final.auta.every((a) => a.meta !== null && a.czasy.length === laps) &&
-            new Set(final.auta.map((a) => a.meta)).size === 4,
+            new Set(final.auta.map((a) => a.meta)).size === 5,
           rows.join(' | '),
         );
         await page.evaluate(() => {
@@ -3730,7 +3745,7 @@ const suites = {
     const past = JSON.parse(readFileSync(join(folder, 'historia.json'), 'utf8'));
     check(
       'raport ma stan aut, sprzęt, płynność i komunikaty',
-      facts.auta.length === 4 && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
+      facts.auta.length === 5 && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
     );
     check('obraz ma widok 3D i panele', facts.obrazZPanelami === true);
     const span = (past.at(-1).krok - past[0].krok) / 60;

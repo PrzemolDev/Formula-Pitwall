@@ -43,31 +43,31 @@ describe('zajęte miejsce prowadzi tylko człowiek', () => {
     }
     expect(s.race.events.some((e) => e.driverId === 'lem' && e.kind === 'defend')).toBe(false);
     // wolne auta nadal jadą według planu
-    expect(s.race.config.grid.filter((g) => g.rival).map((g) => g.driverId)).toEqual(['fer', 'var']);
+    expect(s.race.config.grid.filter((g) => g.rival).map((g) => g.driverId)).toEqual(['fer', 'var', 'sor']);
   });
 });
 
 describe('pokój', () => {
-  it('gospodarz dostaje #17, goście kolejne auta, piąta osoba nie wchodzi', () => {
+  it('gospodarz dostaje #17, goście kolejne auta, szósta osoba nie wchodzi', () => {
     w = world();
     const early = w.join();
     w.run(1);
     const host = w.join(new Wire(), true);
     w.run(1);
-    const others = [w.join(), w.join()];
+    const others = [w.join(), w.join(), w.join()];
     w.run(1);
     expect(host.client.driverId).toBe('prz');
     expect(early.client.driverId).toBe('lem');
-    expect(others.map((p) => p.client.driverId)).toEqual(['fer', 'var']);
-    const fifth = w.join();
+    expect(others.map((p) => p.client.driverId)).toEqual(['fer', 'var', 'sor']);
+    const sixth = w.join();
     w.run(1);
-    expect(fifth.client.status).toBe('lost');
-    expect(fifth.client.problem).toMatch(/pełny/);
-    // miejsce się zwalnia: piąta osoba wchodzi sama, bez odświeżania strony
+    expect(sixth.client.status).toBe('lost');
+    expect(sixth.client.problem).toMatch(/pełny/);
+    // miejsce się zwalnia: szósta osoba wchodzi sama, bez odświeżania strony
     host.client.freeSeat('fer');
     w.run(3);
-    expect(fifth.client.status).toBe('online');
-    expect(fifth.client.driverId).toBe('fer');
+    expect(sixth.client.status).toBe('online');
+    expect(sixth.client.driverId).toBe('fer');
   });
 
   it('zgubiona pierwsza odpowiedź serwera nie zajmuje drugiego miejsca', () => {
