@@ -79,6 +79,8 @@ export function buildVenue(
   const onPath = ([l, r]: readonly [Float32Array, Float32Array]) =>
     [Float32Array.from(matched, (i) => l[i]!), Float32Array.from(matched, (i) => r[i]!)] as const;
   path.rails = city.P.rails;
+  path.stands = city.P.stands ?? [];
+  path.crowd = city.P.crowd ?? null;
   path.BD = onPath(city.P.BD);
   path.BG = onPath(city.P.BG);
   if (path.cfg.slopes) path.GY = city.P.ground;

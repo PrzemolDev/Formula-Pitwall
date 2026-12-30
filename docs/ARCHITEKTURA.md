@@ -220,6 +220,10 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 
 Panele leżą w `src/ui/hud`, a telefon i małe okno mają osobny `src/ui/HudMaly.tsx`. `model.ts` zamienia migawkę na proste modele, a komponenty rysują się od nowa tylko po zmianie swojego modelu. Skąd są dane, jak liczy się układ i co przeszło ze starego HUD-u: `docs/HUD.md`.
 
+## Żywe otoczenie
+
+Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside/staff.ts`, `watchers.ts`) tylko czytają wyścig. Zegar sceny to krok symulacji w sekundach (`life/pace.ts`), a losowość ma własne ziarno z nazwy trybuny, więc nic z obrazu nie wraca do symulacji. `src/app/crowd-facts.ts` zamienia zapis zdarzeń na owacje i ciszę. Zasady dla nowego toru są w `docs/OTOCZENIE-TORU.md`.
+
 ## Scenariusz z wypadkiem
 
 `src/sim/scenario.ts` wybiera miejsce w środkowym okrążeniu z ziarna wyścigu, a potem najbliższe odpowiednie auto prowadzone przez grę. Auto gracza nigdy nie jest wybierane. Dalej działają zwykłe mechanizmy: poślizg, uderzenie w bandę, uszkodzenia, żółta flaga i Safety Car. Dodatkowo odpada koło (`Retired.torn`), którego tor lotu jest gotowym wzorem w `loose-wheel.ts`, więc u każdego leży w tym samym miejscu. Ujęcia kamery są w `accident-film.ts`.

@@ -6,6 +6,9 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
+- Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
+- Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 - Nowy HUD wyścigu na komputerze: kolejność ze znakami drużyn, mapa z sektorami i strefami DRS, radio z falą głosu i historią, skośny pasek poleceń i panel bolidu. Środek obrazu zostaje wolny. Telefon i małe okno zachowują prosty HUD.
 - Dwa tryby HUD-u, uproszczony i zaawansowany. Zmienia je klawisz Z, przełącznik pod mapą albo ustawienia, także w trakcie wyścigu, a gra pamięta wybór. Zaawansowany pokazuje telemetrię, zasięg opon dla każdego tempa oraz to, jak szybko maleje odstęp do rywala.

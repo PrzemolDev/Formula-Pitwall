@@ -2,6 +2,7 @@
  * Nitka toru w postaci wygodnej dla sceny 3D. Cała geometria pochodzi z toru symulacji,
  * więc auta na ekranie jadą dokładnie po tym, po czym liczy je symulacja.
  */
+import type * as THREE from 'three';
 import { MONACO_X, MONACO_Y, MONACO_Z } from '../../sim/monacoLine.ts';
 import { TEMPO } from '../../sim/params.ts';
 import { pitLane } from '../../sim/pit/lane.ts';
@@ -9,6 +10,7 @@ import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.t
 import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
 import { clearings } from '../trackside/objects.ts';
+import type { CrowdStand } from './seats.ts';
 
 /** Połowa szerokości jezdni na Monzy; ta sama wartość jest w danych toru. */
 export const HALF = 6.6;
@@ -62,6 +64,10 @@ export interface ScenePath {
   BG?: readonly [Float32Array, Float32Array];
   /** Wysokość ziemi w dowolnym punkcie obok toru, tylko na torze na zboczu; bez niej znaki stoją na poziomie jezdni. */
   GY?: (x: number, z: number) => number;
+  /** Narysowane trybuny z rzędami siedzisk; wpisuje je budowanie otoczenia. */
+  stands?: readonly CrowdStand[];
+  /** Malowana widownia na stopniach trybun: osobna siatka, którą można przygasić tam, gdzie siedzą postacie. */
+  crowd?: THREE.Mesh | null;
   /** Wysokość alei co metr na osi, na stanowiskach i przy garażach; bez niej aleja leży na poziomie toru. */
   LY?: readonly [Float32Array, Float32Array, Float32Array];
   readonly box: { x0: number; x1: number; z0: number; z1: number };

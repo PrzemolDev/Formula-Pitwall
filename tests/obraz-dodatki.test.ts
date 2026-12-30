@@ -3,13 +3,13 @@ import { EFFECT_NAMES, FX, levels, setLevels } from '../src/render/effects.ts';
 import { DAY, shadowOf, shadowWidth } from '../src/render/scene/mood.ts';
 import { toneOf } from '../src/render/scene/tone.ts';
 
-const player = { ...Object.fromEntries(EFFECT_NAMES.map((e) => [e, 1])), live: 0, labels: 0 };
+const player = { ...Object.fromEntries(EFFECT_NAMES.map((e) => [e, 1])), live: 0, labels: 0, helicopter: 0 };
 
 describe('suwaki dodatków graficznych', () => {
   afterEach(() => setLevels(player));
 
   it('gracz dostaje pełny efekt, a suwak nie wychodzi poza 0..1 i nie rusza pozostałych', () => {
-    // próba obrazu na telebimach i podgląd nazw są tylko dla autora toru
+    // próby (obraz na telebimach, śmigłowiec) i podgląd nazw są tylko dla autora toru
     expect(levels()).toEqual(player);
     setLevels({ contact: 7 });
     expect(FX.contact.value).toBe(1);
