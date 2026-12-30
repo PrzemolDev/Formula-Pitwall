@@ -42,6 +42,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Asfalt ma ziarno, łaty, spękania i ciemny ślad gumy na linii jazdy, a pobocza koszoną trawę, przetarte krawędzie i żwir z kamyków. Wzór nie powtarza się w widoczny sposób i nie migocze w oddali.
 - Drzewa mają liście i igły, przez które przechodzi światło, zamiast gładkich brył. W profilu Niska zostają prostsze drzewa.
 - Budynki przy torze mają wnęki okien, balkony, okiennice, attyki i dachy z dachówki.
+- Woda w porcie Monako ma fale i płytszy pas przy nabrzeżu. Gdy budynek odsłania jezdnię, zamiast czarnej dziury widać pod nim bruk.
 - W ulewie lampy odbijają się w mokrym asfalcie smugami pociętymi przez wodę, a kółka od kropel mają prawdziwą wielkość i widać je tylko z bliska.
 - Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.

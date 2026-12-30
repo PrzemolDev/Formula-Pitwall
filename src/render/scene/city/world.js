@@ -251,11 +251,13 @@ const GLSL = `
       float k=smoothstep(uTun.x-1.,uTun.x+9.,s)*(1.-smoothstep(uTun.y-9.,uTun.y+1.,s));
       return uSoak*max(1.-k,k*.6*exp(-max(s-uTun.x,0.)/55.));
     }
-    vec3 mapB(vec2 p,float b){ vec2 a=(p-uIB.xy)/uIB.zw; return pow(texture2D(uGI,clamp(a,.002,.998),b).rgb,vec3(1.18))*.68; }
+    /* w mieście pod domami zdjęcie z góry jest prawie czarne i po odsłonięciu jezdni wyglądało jak dziura: leży tam bruk */
+    vec3 paved(vec3 c){ return mix(c,vec3(.40,.39,.37),uSurfK*uStreet*(1.-smoothstep(.05,.20,dot(c,vec3(.3,.55,.15))))*(1.-smoothstep(.0,.02,c.g-max(c.r*1.04,c.b)))); }
+    vec3 mapB(vec2 p,float b){ vec2 a=(p-uIB.xy)/uIB.zw; return pow(paved(texture2D(uGI,clamp(a,.002,.998),b).rgb),vec3(1.18))*.68; }
     vec3 mapCol(vec2 p){
       vec2 a=(p-uIB.xy)/uIB.zw,b=clamp((p-uOB.xy)/uOB.zw,.002,.998);
       vec2 e=min(a,1.-a); float k=smoothstep(0.,.02,min(e.x,e.y));
-      return mix(texture2D(uGO,b).rgb,texture2D(uGI,a).rgb,k);
+      return paved(mix(texture2D(uGO,b).rgb,texture2D(uGI,a).rgb,k));
     }
     vec3 groundCol(vec2 p){
       vec3 c=mapCol(p); vec2 b=clamp((p-uOB.xy)/uOB.zw,.002,.998); vec3 m=texture2D(uMA,b).rgb;
@@ -351,7 +353,9 @@ const VERGE = `dips();
     float gap=abs(ad-bd); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=tunnel(s,ad); diffuseColor.rgb=c;`;
 const WCOL =
-  'vec3 a=texture2D(uN,vW.xz*.011+uTime*.004).rgb,b=texture2D(uN,vW.xz*.0021).rgb; vec2 mb=clamp((vW.xz-uOB.xy)/uOB.zw,.002,.998); vec4 mk=texture2D(uMA,mb); vec3 wc=cWater*(.78+.44*b.b)*(.9+.2*a.g)*mix(1.,.6,uNight);';
+  'vec3 a=texture2D(uN,vW.xz*.011+uTime*.004).rgb,b=texture2D(uN,vW.xz*.0021).rgb; vec2 mb=clamp((vW.xz-uOB.xy)/uOB.zw,.002,.998); vec4 mk=texture2D(uMA,mb); vec3 wc=cWater*(.78+.44*b.b)*(.9+.2*a.g)*mix(1.,.6,uNight);' +
+  /* fale: grzbiety jaśniejsze, doliny ciemniejsze, a przy nabrzeżu płycej i jaśniej; z daleka zostaje sama barwa */
+  'float wpx=length(fwidth(vW.xz)); vec2 wp=vW.xz+(a.rg-.5)*9.; float swell=texture2D(uN,wp*vec2(.021,.034)+uTime*vec2(.006,.004)).g,chop=texture2D(uN,wp*vec2(.11,.16)-uTime*vec2(.013,.021)).r; float crest=smoothstep(.42,.72,swell*.55+chop*.45); if(uSurfK>0.)wc=mix(wc,mix(wc*.74,wc*1.3+vec3(.006,.016,.018)*(1.-uNight),crest)*mix(1.18,1.,smoothstep(.55,.95,mk.r)),uSurfK*(1.-smoothstep(.5,2.5,wpx)));';
 const TERRAIN =
   'dips();' +
   WCOL +
@@ -364,9 +368,11 @@ const CROWD = `
     vec3 col=mix(seat,pc,body*e); col=mix(col,mix(vec3(.62,.38,.24),vec3(.12,.07,.05),step(.6,fract(b*13.))),hd*e);
     vec3 av=mix(seat,vec3(.33,.28,.24),.72)*(.75+.5*texture2D(uN,vW.xz*.31).r); col=mix(col,av,smoothstep(.35,.9,aw));
     float ais=step(fract(vR.x/11.),.09); col=mix(col,vec3(.42),ais); gRough=.95; diffuseColor.rgb=col*mix(1.,.62,uNight);`;
-const WATER = WCOL + 'diffuseColor.rgb=wc; gEmi=vec3(1.,.72,.42)*mk.g*.22*uNight; gRough=.5;';
+const WATER =
+  WCOL +
+  'diffuseColor.rgb=wc; gEmi=vec3(1.,.72,.42)*mk.g*.22*uNight*mix(1.,.45+1.1*crest,uSurfK); gRough=mix(.5,mix(.24,.5,uNight),uSurfK);';
 const WATERN =
-  'vec3 rn=texture2D(uN,vW.xz*.045+vec2(uTime*.012,uTime*.009)).rgb+texture2D(uN,vW.xz*.17-uTime*.02).rgb-1.;normal=normalize(normal+(viewMatrix*vec4(rn.x,0.,rn.y,0.)).xyz*.05*smoothstep(1600.,500.,length(vViewPosition)));';
+  'vec3 rn=texture2D(uN,vW.xz*.045+vec2(uTime*.012,uTime*.009)).rgb+texture2D(uN,vW.xz*.17-uTime*.02).rgb-1.;float rl=length(vViewPosition); if(uSurfK>0.){ vec3 rf=texture2D(uN,vW.xz*vec2(.31,.43)+uTime*vec2(-.03,.024)).rgb-.5; rn.xy+=rf.xy*1.3*smoothstep(260.,60.,rl); } normal=normalize(normal+(viewMatrix*vec4(rn.x,0.,rn.y,0.)).xyz*mix(.05,.05+.17*smoothstep(500.,60.,rl)*(1.-.75*uNight),uSurfK)*smoothstep(1600.,500.,rl));';
 const PLAIN = 'reveal();diffuseColor.rgb*=mix(1.,.78,uNight);gRough=.8;';
 
 const mk = (body, po, o = {}, i = {}) =>

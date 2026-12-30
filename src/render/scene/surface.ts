@@ -93,10 +93,6 @@ export function bakeSurfaces(renderer: THREE.WebGLRenderer): { dispose(): void }
   };
 }
 
-/**
- * Próbka kafla z dwóch obróconych względem siebie położeń. Łagodny szum wybiera, które widać, więc wzór nie powtarza się
- * co kilkanaście metrów.
- */
 /** Siła połysku lakieru, wspólna dla wszystkich bolidów. */
 export const COAT = { value: 1 };
 /** Włącza fakturę nawierzchni i połysk lakieru; działa od następnej klatki. */
@@ -105,6 +101,10 @@ export function dress(on: boolean): void {
   COAT.value = on ? FX.paint.value : 0;
 }
 
+/**
+ * Próbka kafla z dwóch obróconych względem siebie położeń. Łagodny szum wybiera, które widać, więc wzór nie powtarza się
+ * co kilkanaście metrów.
+ */
 export const SURFACE_GLSL = `
   uniform sampler2D uTarmac,uTurf;
   vec4 loose(sampler2D t,vec2 p,float tile,float pick){
