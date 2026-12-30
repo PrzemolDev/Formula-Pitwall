@@ -24,12 +24,19 @@ import { Sparks } from './scene/sparks.ts';
 import { Debris, noseSwap, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
 import { Wear } from './scene/wear.ts';
 import { scenePath, type ScenePath } from './scene/path.ts';
+import { peoplePlaces, type PeoplePlace } from './scene/people-places.ts';
+import type { CrowdStand } from './scene/seats.ts';
 import { buildVenue, loadVenue, type VenueImages, type World } from './scene/venue.ts';
 import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safety-car.ts';
 import { SafetyCarWheels } from './safety-car/wheels.ts';
 import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
+import type { Audience } from './life/fans.ts';
+import { Life } from './life/index.ts';
+import { Pace } from './life/pace.ts';
+import type { SeenCar } from './life/pulse.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
+import { planFor } from './trackside/places.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { FloorContact } from './floor.ts';
 import { Fluency } from './fluency.ts';
@@ -230,6 +237,9 @@ export class RaceView {
   private readonly skids = new Skids();
   private readonly wear = new Wear();
   private trackside: Trackside | null = null;
+  /** Kibice, wiatr i ludzie przy torze. Powstaje razem z otoczeniem, bo siada na jego trybunach. */
+  private life: Life | null = null;
+  private readonly pace = new Pace();
   private facts: TracksideFacts = NO_FACTS;
   /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
   private readonly quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -241,7 +251,7 @@ export class RaceView {
   private readonly links: SVGSVGElement;
   private cornerTags: Array<{ el: HTMLElement; s: number }> = [];
   private track!: Track;
-  private images: VenueImages = null;
+  private images!: VenueImages;
   private marks: readonly DrsMarks[] = [];
   private playerId: string;
   private cars = new Map<string, CarObject>();
@@ -369,6 +379,7 @@ export class RaceView {
     if (this.trackside) this.scene.remove(this.trackside.group);
     this.trackside?.dispose();
     this.trackside = null;
+    this.endLife();
     this.facts = NO_FACTS;
     for (const { el } of this.cornerTags) el.remove();
     this.smoke.clear();
@@ -377,6 +388,12 @@ export class RaceView {
     this.skids.clear();
     this.wear.clear();
     this.spray.clear();
+  }
+
+  /** Ludzie przy torze po zbudowaniu otoczenia, razem z rzędami trybun: do narzędzi i żywego otoczenia. */
+  people(): { places: PeoplePlace[]; stands: readonly CrowdStand[]; audience: readonly Audience[] } {
+    const { track, path, life } = this;
+    return { places: peoplePlaces(track, path), stands: path.stands ?? [], audience: life?.crowd.audience ?? [] };
   }
 
   get stats(): { calls: number; triangles: number; pixelRatio: number } {
@@ -463,10 +480,16 @@ export class RaceView {
     this.placeCrews(poses, c);
     this.showBoard(followed);
     this.chooseDetail(c, followed);
+    // ludzie, flagi i wiatr żyją czasem symulacji, więc pauza zatrzymuje wszystko naraz
+    const time = this.pace.now(followed.step / STEPS_PER_SECOND, dt, this.facts.phase === 'finished');
+    const cars = this.seenCars(poses);
     this.trackside?.update(this.facts, c, dt, {
+      time,
+      cars,
       calm: this.still,
       screenEvery: QUALITY[this.quality].screens,
     });
+    this.enliven(time, cars);
     this.lightAndLine(c, world);
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
@@ -479,6 +502,30 @@ export class RaceView {
     this.draw(followed, accident !== null, dt, snap);
     this.tags.classList.toggle('off', !!filmed || !!accident);
     if (!filmed && !accident) this.drawTags(poses, followId, c, dt);
+  }
+
+  /** Auta widziane z trybun i zza band, bez zabranych z toru. */
+  private seenCars(poses: readonly CarPose[]): SeenCar[] {
+    const over = new Set(this.facts.order.filter((e) => e.finished).map((e) => e.id));
+    return poses
+      .filter((p) => !p.cleared && p.id !== SAFETY_CAR_ID)
+      .map((p) => {
+        const { x, z } = this.where(p);
+        const racing = !p.pit && !p.spinning && p.crash === null && !over.has(p.id);
+        return { id: p.id, x, z, distance: p.distance, racing, onTrack: !p.pit };
+      });
+  }
+
+  /** Publiczność, wiatr i ludzie przy torze: z położeń aut na obrazie, faktów o wyścigu i czasu symulacji. */
+  private enliven(time: number, cars: readonly SeenCar[]): void {
+    this.life?.update({
+      time,
+      cars,
+      facts: this.facts.crowd,
+      calm: this.still,
+      eye: this.camera.position,
+      pixels: (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360),
+    });
   }
 
   /**
@@ -522,7 +569,8 @@ export class RaceView {
     if (!able || this.streak < 0.03) this.renderer.render(this.scene, this.camera);
     else {
       const { y, tx, tz } = this.where(followed);
-      this.blur.render(this.renderer, this.scene, this.camera, { y, tx, tz, metres: this.streak });
+      const motion = { y, tx, tz, metres: this.streak };
+      this.blur.render(this.renderer, this.scene, this.camera, motion, this.life?.crowd.veil);
     }
   }
 
@@ -1005,6 +1053,9 @@ export class RaceView {
     const world = buildVenue(this.path, this.track, q, this.renderer, this.images, this.mood);
     this.world = world;
     this.scene.add(world.G);
+    this.endLife();
+    this.life = new Life(this.path, this.mood, world.G, planFor(this.track).crowd);
+    this.scene.add(this.life.group);
     // światła jednakowe w każdym przebiegu, inaczej karta składałaby materiały od nowa co klatkę
     world.G.traverse((o) => {
       if (o instanceof THREE.Light) o.layers.enableAll();
@@ -1019,6 +1070,12 @@ export class RaceView {
     this.floods = night ? [...world.floods, ...this.garageLights()] : [];
     this.light(this.scene.children);
     this.cold = true;
+  }
+
+  private endLife(): void {
+    if (this.life) this.scene.remove(this.life.group);
+    this.life?.dispose();
+    this.life = null;
   }
 
   private setDrops(): void {

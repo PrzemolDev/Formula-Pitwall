@@ -8,6 +8,7 @@ import { mod, type Track } from '../../sim/track.ts';
 import { inLane } from '../pit/where.ts';
 import { KEPT_SHARP } from '../scene/motion-blur.ts';
 import { FX } from '../effects.ts';
+import type { SeenCar } from '../life/pulse.ts';
 import type { ScenePath } from '../scene/path.ts';
 import type { TracksideFacts } from './facts.ts';
 import { Barriers } from './barriers.ts';
@@ -57,6 +58,9 @@ interface Eye {
 }
 
 export interface TracksideOptions {
+  /** Zegar sceny (s) i auta, za którymi patrzą ludzie zza band. */
+  readonly time: number;
+  readonly cars: readonly SeenCar[];
   /** Stałe symbole bez migania i machania. */
   readonly calm: boolean;
   /** Co ile sekund odświeżać telebimy. */
@@ -81,7 +85,8 @@ export class Trackside {
   private readonly face: THREE.MeshStandardMaterial;
   private readonly paint: THREE.MeshStandardMaterial;
   private readonly panels: LightPanels;
-  private readonly posts: Posts;
+  /** Sędziowie i reszta ludzi zza band: czytają ich testy i narzędzia. */
+  readonly posts: Posts;
   private readonly lamps: Lamps;
   private readonly barriers: Barriers;
   private readonly fine = new THREE.Group();
@@ -254,7 +259,8 @@ export class Trackside {
   }
 
   /** eye: punkt, na który patrzy kamera, i odległość od niego (m). */
-  update(facts: TracksideFacts, eye: Eye, dt: number, { calm, screenEvery }: TracksideOptions): void {
+  update(facts: TracksideFacts, eye: Eye, dt: number, options: TracksideOptions): void {
+    const { calm, screenEvery, time, cars } = options;
     this.clock += dt;
     this.level(eye.dist);
     const { near } = this;
@@ -264,7 +270,7 @@ export class Trackside {
     this.drs.open.visible = !facts.drsClosed;
     this.drs.closed.visible = facts.drsClosed;
     this.panels.set(signalsAt(this.panels.places, flags), !calm && mod(this.clock, BLINK) > BLINK / 2);
-    this.posts.set(signalsAt(this.posts.places, flags), this.clock, calm);
+    this.posts.set(signalsAt(this.posts.places, flags), cars, time, calm, FX.staff.value);
     this.posts.near(near.people);
     this.fine.visible = near.fine;
     this.barriers.update(eye.x, eye.z, near.fine);

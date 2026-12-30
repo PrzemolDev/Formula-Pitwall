@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { mod } from '../../sim/track.ts';
 import { rng } from '../scene/geo.ts';
-import type { V3 } from './kit.ts';
-import type { EscapeRoad } from './places.ts';
+import type { CrowdStand } from '../scene/seats.ts';
+import type { Ground } from './ground.ts';
+import type { Frame, V3 } from './kit.ts';
+import type { EscapeRoad, Place } from './places.ts';
 import { TILT, TURN, type Cells, type Kit } from './signs.ts';
 
 const STEEL = '#3a3e45';
@@ -163,26 +165,34 @@ export function fences(kit: Kit): THREE.Mesh | null {
   return mesh;
 }
 
+/** Podest kamery: układ na ziemi, skręcony ku torowi, i wysokość pomostu (m). */
+export function cameraStand(ground: Ground, at: Place): { readonly b: Frame; readonly height: number } {
+  const { city } = ground.path.cfg;
+  const wall = ground.barrier(at.s, at.side);
+  const lateral = at.side * (at.away ?? wall + (city ? 1.8 : 2.6));
+  return { b: ground.frame(at.s, lateral, { yaw: at.side * 0.5, up: at.up ?? 0 }), height: city ? 2.2 : 4.6 };
+}
+
+const vanAway = (ground: Ground, at: Place): number => at.away ?? ground.barrier(at.s, at.side) + 3.4;
+
+/** Dwie osoby między bandą a wozem technicznym. Wóz stoi, a one tylko patrzą na tor. */
+export function crewSpots(ground: Ground, at: Place): Frame[] {
+  const lateral = at.side * (vanAway(ground, at) - 1.75);
+  return [-1.3, 0.2].map((along) =>
+    ground.frame(at.s + along, lateral, { yaw: at.side * (along < 0 ? 0.35 : 0.8), up: at.up ?? 0 }),
+  );
+}
+
 /** Rusztowanie z kamerą telewizyjną; na ulicy niski podest za bandą. */
 export function cameras({ ground, solids, of }: Kit): void {
   for (const at of of('kamera')) {
-    const city = ground.path.cfg.city;
-    const wall = ground.barrier(at.s, at.side);
-    const H = city ? 2.2 : 4.6;
-    const b = ground.frame(at.s, at.side * (at.away ?? wall + (city ? 1.8 : 2.6)), {
-      yaw: at.side * 0.5,
-      up: at.up ?? 0,
-    });
+    const { b, height: H } = cameraStand(ground, at);
     solids.truss(b, [0, 0, 0], [0, H, 0], 1.7, '#9aa0a8');
     solids.box(b, [-1.05, 1.05], [H, H + 0.12], [-1.05, 1.05], '#8b8f95');
     for (const r of [-1, 1]) solids.rod(b.at(r, H + 1.05, -1), b.at(r, H + 1.05, 1), 0.035, '#d9dadb', 4);
     solids.rod(b.at(-1, H + 1.05, 1), b.at(1, H + 1.05, 1), 0.035, '#d9dadb', 4);
-    // statyw, kamera z długim obiektywem i operator
-    solids.rod(b.at(0, H, -0.35), b.at(0, H + 1.2, -0.35), 0.07, STEEL);
-    solids.box(b, [-0.22, 0.22], [H + 1.2, H + 1.62], [-0.65, 0.25], '#1b1c20');
-    solids.rod(b.at(0, H + 1.42, -0.65), b.at(0, H + 1.36, -1.3), 0.17, '#2b2f36', 8);
-    solids.rod(b.at(0, H + 0.1, 0.62), b.at(0, H + 1.45, 0.55), 0.22, '#33363c', 7);
-    solids.box(b, [-0.13, 0.13], [H + 1.5, H + 1.78], [0.42, 0.68], '#d9a784', '#1d3f66');
+    // sam statyw: kamera i operator się obracają, więc rysuje ich staff.ts
+    solids.rod(b.at(0, H, -0.1), b.at(0, H + 1.2, -0.1), 0.07, STEEL);
   }
 }
 
@@ -191,8 +201,7 @@ export function equipment(kit: Kit): void {
   const { ground, solids, faces, atlas } = kit;
   const city = ground.path.cfg.city;
   for (const at of kit.of('woz')) {
-    const wall = ground.barrier(at.s, at.side);
-    const b = ground.frame(at.s, at.side * (at.away ?? wall + 3.4), { up: at.up ?? 0 });
+    const b = ground.frame(at.s, at.side * vanAway(ground, at), { up: at.up ?? 0 });
     solids.box(b, [-1.1, 1.1], [0.55, 1.3], [-2.4, 2.4], '#f2b21c', '#f7c43a');
     solids.box(b, [-0.95, 0.1], [1.3, 2.5], [-0.6, 0.9], '#26292e', '#f2b21c');
     solids.rod(b.at(0.55, 1.6, 2), b.at(0.55, 3.2, -3.4), 0.17, '#3a3e45', 6);
@@ -250,14 +259,30 @@ export function equipment(kit: Kit): void {
   }
 }
 
-/** Numery trybun na ich przednich ścianach, od strony toru. */
+/** Tyle trybun ma własny numer: w atlasie znaków jest miejsce na kilkanaście, a małe trybuny i tak są w cieniu dużych. */
+const NUMBERED = 10;
+
+/** Numery największych trybun na ich przednich ścianach, od strony toru, w kolejności jazdy. */
 export function standNumbers({ ground, solids, faces }: Kit, c: Cells): void {
   const { path } = ground;
   if (path.cfg.city) return;
-  path.cfg.stands.forEach(([from, to, side], i) => {
+  const long = ({ s: [from, to] }: CrowdStand): number => mod(to - from, path.len);
+  const biggest = [...(path.stands ?? [])].sort((a, b) => long(b) - long(a)).slice(0, NUMBERED);
+  const numbered = biggest.sort((a, b) => a.s[0] - b.s[0]);
+  numbered.forEach((stand, i) => {
+    const { s: [from, to], side, rows } = stand; // prettier-ignore
+    const first = rows[0];
+    if (!first) return;
     const label = c.stand(`TRYBUNA ${i + 1}`);
-    for (const s of to - from > 160 ? [from + 30, to - 30] : [(from + to) / 2]) {
-      const lat = side * (Math.max(...[from, s, to].map((v) => path.BD![side > 0 ? 1 : 0][path.idx(v)[0]]!)) + 4.2);
+    const length = long(stand);
+    for (const s of length > 160 ? [from + 30, to - 30] : [from + length / 2]) {
+      // tablica wisi na przedniej ścianie, tuż przed pierwszym rzędem, ale nigdy bliżej niż za bandą
+      const p = path.at(s);
+      const lateral = ([x, , z]: readonly [number, number, number]): number => (z - p.z) * p.tx - (x - p.x) * p.tz;
+      const [u, v] = [first.a, first.b].map((q) => (q[0] - p.x) * p.tx + (q[2] - p.z) * p.tz) as [number, number];
+      const t = Math.min(1, Math.max(0, u === v ? 0.5 : u / (u - v)));
+      const front = lateral(first.a) + (lateral(first.b) - lateral(first.a)) * t;
+      const lat = side * Math.max(Math.abs(front) - 1, ground.barrier(s, side) + 1.6);
       const face = ground.frame(s, lat, { yaw: TURN }).tilted(0, 1.9, 0, TILT);
       solids.box(face, [-2.05, 2.05], [-0.05, 1.05], [0, 0.08], STEEL);
       faces.face(face, [-2, 2], [0, 1], -0.02, label);

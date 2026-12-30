@@ -5,6 +5,7 @@ import { resumed } from './control-view.ts';
 
 import { mod } from '../sim/track.ts';
 import type { CarState } from '../sim/types.ts';
+import { crowdFacts } from './crowd-facts.ts';
 import type { People } from './people.ts';
 
 /** Odstęp, od którego auta walczą, oraz czas pokazywania zmiany pozycji i komunikatu dyrekcji (s). */
@@ -52,6 +53,7 @@ export function tracksideFacts(race: Race, people: People, follow: string, waiti
     result: cars[0]!.finishTime === null ? null : { provisional: phase !== 'finished' || pending(race) },
     exitOpen: phase !== 'countdown' && !race.pits?.closedTo,
     drsClosed: !race.drs.state.enabled || race.drs.state.neutral,
+    crowd: crowdFacts(race),
   };
 }
 

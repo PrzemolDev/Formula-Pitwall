@@ -93,8 +93,17 @@ export class MotionBlur {
     this.scene.add(this.pass);
   }
 
-  /** Rysuje scenę z rozmyciem. Wszystko z warstwy OVER_BLUR trafia na wierzch, już ostre. */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, motion: Motion): void {
+  /**
+   * Rysuje scenę z rozmyciem. Wszystko z warstwy OVER_BLUR trafia na wierzch, już ostre. half: zasłona nad miejscami,
+   * w których ostry obraz ma przebijać spod smugi; jej kolor mówi, jak mocno.
+   */
+  render(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    motion: Motion,
+    half: THREE.Mesh | null = null,
+  ): void {
     const { width, height } = renderer.getDrawingBufferSize(this.size);
     if (this.picture?.image.width !== width || this.picture.image.height !== height) {
       this.picture?.dispose();
@@ -116,6 +125,11 @@ export class MotionBlur {
     camera.layers.set(KEPT_SHARP);
     scene.overrideMaterial = this.white;
     renderer.setRenderTarget(this.mask);
+    if (half) {
+      half.layers.enable(KEPT_SHARP);
+      renderer.render(half, camera);
+      renderer.autoClear = false;
+    }
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     scene.overrideMaterial = overrideMaterial;
