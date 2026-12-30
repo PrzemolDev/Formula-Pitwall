@@ -2,7 +2,7 @@
  * Tryb deweloperski: suwaki siły dodatków graficznych. Pokazuje się tylko wtedy, gdy adres gry ma dopisek ?obraz,
  * więc gracz go nie widzi, a w wyścigu nie ma nowych przycisków. Nic nie jest zapamiętywane.
  */
-import { EFFECT_NAMES, EFFECTS, FX, levels, setLevels, usual, type Effect } from '../render/effects.ts';
+import { DEMO, EFFECT_NAMES, EFFECTS, FX, levels, setLevels, usual, type Effect } from '../render/effects.ts';
 
 declare global {
   interface Window {
@@ -13,7 +13,10 @@ declare global {
 
 export function effectsPanel(): void {
   window.pitwallObraz = { levels, setLevels };
-  if (!new URLSearchParams(location.search).has('obraz')) return;
+  const asked = new URLSearchParams(location.search);
+  if (!asked.has('obraz')) return;
+  const light = asked.get('swiatlo');
+  if (light === 'wschod' || light === 'zachod') DEMO.light = light;
   const box = document.createElement('div');
   box.style.cssText =
     'position:fixed;left:8px;bottom:8px;z-index:9999;padding:8px 10px;background:#000c;color:#fff;font:12px/1.5 sans-serif;border-radius:6px';

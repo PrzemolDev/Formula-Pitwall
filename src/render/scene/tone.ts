@@ -19,6 +19,24 @@ export function toneOf(exposure: number, { night, rain }: Mood, level: number): 
   return strength ? exposure + STEP * (Number(night) + 2 * Number(rain)) + LEVEL * strength : exposure;
 }
 
+/** O ile jaśniej widać w tunelu w dzień i ile sekund oczy przyzwyczajają się do cienia i do słońca. */
+const OPEN = 0.16;
+const INTO = 0.5;
+const OUT = 0.9;
+/**
+ * Oko w tunelu: obraz rozjaśnia się łagodnie po wjeździe, a po wyjeździe światło dzienne przez chwilę razi. Tablice
+ * i światła zmieniają się tak samo jak reszta obrazu, więc nic nie ginie. Nocą tunel jest jaśniejszy od toru i oko śpi.
+ */
+export class Eye {
+  private open = 0;
+  /** under: jak głęboko pod dachem jest oglądane auto (0..1). Zwraca mnożnik ekspozycji. */
+  update(under: number, { night }: Mood, dt: number, snap: boolean, level: number): number {
+    const wanted = night ? 0 : under;
+    this.open += (wanted - this.open) * (snap ? 1 : 1 - Math.exp(-dt / (wanted > this.open ? INTO : OUT)));
+    return 1 + OPEN * this.open * level;
+  }
+}
+
 const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
 const aces = /vec3 ACESFilmicToneMapping\([\s\S]*?\n}/
   .exec(chunk)![0]

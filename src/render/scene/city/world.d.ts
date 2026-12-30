@@ -31,6 +31,8 @@ export interface City {
     readonly fog: string;
     readonly dir: [number, number, number];
     readonly envI: number;
+    readonly sky: [string, string, string];
+    readonly sun: string;
   };
   readonly line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly sun: THREE.DirectionalLight;
@@ -58,6 +60,8 @@ export function buildCity(
 export const reveal: THREE.Vector4;
 /** To samo znikanie dla innych materiałów stojących w mieście: kod shadera i jego liczby. */
 export const REVEAL_GLSL: string;
+/** Zanikanie poświaty i smug światła nad jezdnią przy bolidzie: kod shadera wierzchołków. */
+export const HALO: string;
 export const REVEAL: Readonly<Record<'uCar' | 'uWay' | 'uOB', { value: unknown }>>;
 /** Zegar wody (s). */
 export const clock: { value: number };
