@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { checkup, CHECK_SCENES, fits, rowOf, type CheckState } from '../src/app/checkup.ts';
 import {
@@ -12,6 +13,7 @@ import {
   SPRAY,
   type Preset,
 } from '../src/render/graphics.ts';
+import { inSight } from '../src/render/trackside/screens.ts';
 
 describe('profile grafiki', () => {
   it('Wysoka rysuje dokładnie to, co przed profilami', () => {
@@ -110,4 +112,19 @@ describe('test komputera', () => {
     expect(fits('high', [row])).toBe(false);
     expect(fits('low', [row])).toBe(true);
   });
+});
+
+it('telebim maluje nowy obraz tylko wtedy, gdy widać go w kadrze', () => {
+  const eye = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 5000);
+  eye.position.set(0, 20, 0);
+  eye.lookAt(100, 20, 0);
+  eye.updateMatrixWorld();
+  const at = (x: number, z = 0): THREE.Sphere[] => [new THREE.Sphere(new THREE.Vector3(x, 20, z), 8)];
+  expect(inSight(at(100), eye)).toBe(true);
+  // brzeg ekranu wchodzi w kadr wcześniej niż jego środek
+  expect(inSight(at(100, 68), eye)).toBe(true);
+  expect(inSight(at(100, 200), eye)).toBe(false);
+  expect(inSight(at(-100), eye)).toBe(false);
+  expect(inSight(at(2000), eye)).toBe(false);
+  expect(inSight([...at(-100), ...at(50)], eye)).toBe(true);
 });

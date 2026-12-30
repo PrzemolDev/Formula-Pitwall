@@ -529,6 +529,7 @@ export class RaceView {
       cars,
       calm: this.still,
       screenEvery: this.graphics.world ? 0.25 : 0.5,
+      camera: this.camera,
     });
     this.enliven(time, cars);
     this.air.update(time, this.camera);

@@ -65,6 +65,8 @@ export interface TracksideOptions {
   readonly calm: boolean;
   /** Co ile sekund odświeżać telebimy. */
   readonly screenEvery: number;
+  /** Kamera tej klatki: telebim poza kadrem nie maluje nowego obrazu. */
+  readonly camera: THREE.Camera;
 }
 
 export class Trackside {
@@ -260,7 +262,7 @@ export class Trackside {
 
   /** eye: punkt, na który patrzy kamera, i odległość od niego (m). */
   update(facts: TracksideFacts, eye: Eye, dt: number, options: TracksideOptions): void {
-    const { calm, screenEvery, time, cars } = options;
+    const { calm, screenEvery, time, cars, camera } = options;
     this.clock += dt;
     this.level(eye.dist);
     const { near } = this;
@@ -277,7 +279,7 @@ export class Trackside {
     if (FX.labels.value > 0.5 !== !!this.preview) this.label(!this.preview);
     this.lamps.set(facts.phase === 'countdown' ? facts.lights : 0, facts.exitOpen);
     this.shot = this.aim(facts);
-    this.screens.update(facts, dt, screenEvery, this.shot !== null && this.live.frames > 0);
+    this.screens.update(facts, dt, screenEvery, this.shot !== null && this.live.frames > 0, camera);
   }
 
   /** Podgląd nazw i uwag dla autora toru, tylko w trybie deweloperskim. */
