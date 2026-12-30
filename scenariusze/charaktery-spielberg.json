@@ -1,7 +1,7 @@
 {
   "id": "charaktery-spielberg",
   "version": 1,
-  "about": "Cztery różne charaktery kierowców, te same auta",
+  "about": "Kierowcy o różnych charakterach, te same auta",
   "track": "spielberg",
   "laps": 5,
   "seed": 3,
@@ -10,7 +10,7 @@
   },
   "expect": {
     "finished": {
-      "eq": 4
+      "eq": 5
     }
   },
   "sets": ["standard"]

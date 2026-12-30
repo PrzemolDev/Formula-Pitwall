@@ -85,7 +85,7 @@ interface Running {
 }
 
 /** Kolejność, w jakiej goście dostają wolne auta. */
-const SEATS = [RIVAL_ID, 'fer', 'var', PLAYER_ID];
+const SEATS = [RIVAL_ID, 'fer', 'var', 'sor', PLAYER_ID];
 /** Po tylu ms bez połączenia miejsce w pokoju się zwalnia. W trakcie wyścigu czeka do końca. */
 const KEEP_SEAT = 60_000;
 /** Gdy komputer gospodarza zatnie się na dłużej, wyścig po prostu trwa dłużej, zamiast przeskoczyć do przodu. */
@@ -167,7 +167,7 @@ export class Room {
     if (!member) {
       this.dropGone(now);
       if (this.members.length >= MAX_PLAYERS)
-        return refuse('Pokój jest pełny: wszystkie cztery bolidy są zajęte. Próbuję dalej.', FULL);
+        return refuse('Pokój jest pełny: wszystkie bolidy są zajęte. Próbuję dalej.', FULL);
       const order = isHost ? [PLAYER_ID, ...SEATS] : SEATS;
       const free = (id: string): boolean =>
         this.members.every((x) => x.driverId !== id) &&

@@ -9,13 +9,17 @@ const codes = (names?: Record<string, string>): string =>
 
 describe('nazwy na panelach i podpisach aut', () => {
   it('auta komputera zachowują swoje nazwy, a zajęte mają nazwę gracza', () => {
-    expect(codes()).toBe('fer Ferrand FER, lem Lemar LEM, prz Gracz GRA, var Varga VAR');
-    expect(codes({ prz: 'Marta', lem: 'Olek' })).toBe('fer Ferrand FER, lem Olek OLE, prz Marta MAR, var Varga VAR');
+    expect(codes()).toBe('fer Ferrand FER, lem Lemar LEM, prz Gracz GRA, sor Sorel SOR, var Varga VAR');
+    expect(codes({ prz: 'Marta', lem: 'Olek' })).toBe(
+      'fer Ferrand FER, lem Olek OLE, prz Marta MAR, sor Sorel SOR, var Varga VAR',
+    );
   });
   it('żadne dwa auta nie mają tego samego skrótu', () => {
     expect(codes({ prz: 'Ania', lem: 'Aniela', var: 'Ż' })).toBe(
-      'fer Ferrand FER, lem Aniela ANI, prz Ania #17, var Ż #36',
+      'fer Ferrand FER, lem Aniela ANI, prz Ania #17, sor Sorel SOR, var Ż #36',
     );
-    expect(codes({ fer: 'Lemar' })).toBe('fer Lemar LEM, lem Komputer 24 #24, prz Gracz GRA, var Varga VAR');
+    expect(codes({ fer: 'Lemar' })).toBe(
+      'fer Lemar LEM, lem Komputer 24 #24, prz Gracz GRA, sor Sorel SOR, var Varga VAR',
+    );
   });
 });

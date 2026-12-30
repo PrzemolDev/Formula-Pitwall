@@ -32,7 +32,7 @@ npm run auto -- przegladarka boksy postoj --watki 3
 npm run auto -- siec krotki caly wypadek laczona ulewa scenariusz  # różne porty, więc idą naraz
 ```
 
-`karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 4 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie.
+`karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 5 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie.
 
 ## Wynik i kod wyjścia
 
@@ -73,12 +73,12 @@ Plik JSON w `scenariusze/`. Nazwy ustawień są takie jak w `RaceSetup`, więc n
   "seed": 5,
   "setup": { "timeOfDay": "night", "weather": "rain" },
   "tyresAlways": "W",
-  "expect": { "finished": { "eq": 4 }, "pits": { "min": 1 } },
+  "expect": { "finished": { "eq": 5 }, "pits": { "min": 1 } },
   "sets": ["pogoda", "standard"]
 }
 ```
 
-- `field`: `gra` (czwórka z gry i autopilot, który słucha inżyniera), `losowa`, `duza` (22 auta) albo `proba` z polem `trial` (gotowe próby z menu; podaj ich ziarno).
+- `field`: `gra` (piątka z gry i autopilot, który słucha inżyniera), `losowa`, `duza` (22 auta) albo `proba` z polem `trial` (gotowe próby z menu; podaj ich ziarno).
 - `expect`: `finished`, `retired`, `pits`, `penaltySeconds`, `raceTime`, `longestStanding`, `topSpeedKmh` oraz `events.<rodzaj zdarzenia>`.
 - Zmieniasz sens scenariusza: podnieś `version`.
 - Dopóki gra nie zna ustawienia, scenariusz jest pomijany z nazwą brakującej funkcji.

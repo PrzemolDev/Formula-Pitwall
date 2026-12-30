@@ -1202,6 +1202,13 @@
   #tower .code {
     display: inline;
   }
+  /* pięć wierszy musi się skończyć nad komunikatami i nad powiększoną mapą */
+  #tower button {
+    height: 30px;
+  }
+  #tower .me {
+    height: 32px;
+  }
   #right {
     width: 204px;
   }
@@ -1284,6 +1291,9 @@
   }
   #battle {
     font-size: 15px;
+    /* najdłuższe zdanie z trzyliterowym skrótem rywala zajmuje dwa wiersze */
+    white-space: normal;
+    text-align: center;
   }
   #lights {
     top: 220px;

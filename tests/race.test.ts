@@ -31,14 +31,14 @@ describe('pełny wyścig', () => {
   };
   const everyoneFinishes = (race: Race, laps: number): void => {
     const finishes = countFinishes(race);
-    expect([...finishes.values()]).toEqual([1, 1, 1, 1]);
+    expect([...finishes.values()]).toEqual([1, 1, 1, 1, 1]);
     for (const c of race.cars) {
       expect(c.lapTimes).toHaveLength(laps);
       expect(c.lapTimes.reduce((a, b) => a + b, 0)).toBeCloseTo(c.finishTime!, 6);
     }
     const times = race.order().map((c) => c.finishTime!);
     expect(times).toEqual([...times].sort((a, b) => a - b));
-    expect(race.order().map((c) => c.finishPlace)).toEqual([1, 2, 3, 4]);
+    expect(race.order().map((c) => c.finishPlace)).toEqual([1, 2, 3, 4, 5]);
   };
 
   it('3 okrążenia: każdy kończy dokładnie raz, z pełną liczbą okrążeń', () => everyoneFinishes(fullRace(3), 3));
@@ -100,14 +100,14 @@ describe('pełny wyścig', () => {
     for (let i = 0; i < 60 * 200; i++) race.advance();
     expect(JSON.stringify(race.order().map((c) => [c.finishTime, c.lapTimes, c.finishPlace]))).toBe(before);
     expect(race.over).toBe(true);
-    expect(race.cars.map((c) => c.speed)).toEqual([0, 0, 0, 0]);
+    expect(race.cars.map((c) => c.speed)).toEqual([0, 0, 0, 0, 0]);
     // zjazd po mecie trwa najwyżej kilkadziesiąt sekund, a auta stają jedno za drugim
     expect(race.time - race.order().at(-1)!.finishTime!).toBeLessThan(40);
     expect(bodies(race)).toBeGreaterThan(0.5);
     const step = race.step;
     race.advance();
     expect(race.step).toBe(step);
-    for (let i = 0; i < 4; i++) expect(race.timing.lastPoint(i)).toBeLessThan(3 * race.track.length + 60);
+    for (let i = 0; i < 5; i++) expect(race.timing.lastPoint(i)).toBeLessThan(3 * race.track.length + 60);
   });
 });
 
@@ -283,7 +283,7 @@ describe('czasy i różnice', () => {
     last.lapTimes.pop();
     finish(race);
     expect(last.lapTimes).toHaveLength(4);
-    expect(last.finishPlace).toBe(4);
+    expect(last.finishPlace).toBe(5);
     expect(race.timing.gap(race.cars, 0, 3)).toEqual({ kind: 'laps', laps: 1 });
   });
 

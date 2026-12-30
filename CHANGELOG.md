@@ -6,6 +6,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- W każdym wyścigu jedzie pięć bolidów. Piąty to Sorel z numerem 52 w turkusowych barwach zespołu Halcyon, z własnym stanowiskiem w boksach. Przez sieć może nim pojechać piąta osoba, a bez niej prowadzi go komputer.
+- W grze solo i w sezonie wybierasz pole startowe, od P1 do P5, na ekranie „Pola startowe”. Rywale zachowują swoją kolejność. Bez wyboru ruszasz jak dotąd z P3.
 - Jeden plik `START.cmd` do gry solo i ze znajomymi. Solo otwiera grę w przeglądarce bez WireGuarda, a „Ze znajomymi” podpowiada adres tunelu i pokazuje gotowy link. Gdy port jest zajęty, okno mówi, czy to gra uruchomiona drugi raz, czy inny program, i pozwala wpisać inny.
 - Numer wersji w menu głównym, w pokoju i w zgłoszeniu błędu.
 - Powtórka po wyścigu. W wynikach i w historii jest przycisk „Obejrzyj powtórkę”: lista najważniejszych chwil, pasek czasu, pauza, przewijanie, prędkości od 0,25× do 2× i wybór kamery. Gra pamięta sześć ostatnich wyścigów. Zapis z innej wersji gry nie otworzy się, a obok przycisku jest powód.

@@ -67,10 +67,10 @@ describe('Scenariusz: wypadek w połowie', () => {
 
   it('rozbija się tylko bolid komputera, a gdy jadą sami ludzie, nikt', () => {
     const base = config({ laps: 3 }, 8);
-    const one = new Race(withPlayers(base, new Set(['prz', 'fer', 'var'])));
+    const one = new Race(withPlayers(base, new Set(['prz', 'fer', 'var', 'sor'])));
     untilSafetyCar(one);
     expect(victims(one).map((c) => c.driverId)).toEqual(['lem']);
-    const none = new Race(withPlayers(base, new Set(['prz', 'fer', 'var', 'lem'])));
+    const none = new Race(withPlayers(base, new Set(['prz', 'fer', 'var', 'lem', 'sor'])));
     while (none.phase !== 'finished') none.advance();
     expect(victims(none)).toHaveLength(0);
   });

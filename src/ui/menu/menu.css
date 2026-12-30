@@ -1212,8 +1212,13 @@
   .tyr {
     margin-bottom: 0.7em;
   }
+  .gridc {
+    display: flex;
+    flex-direction: column;
+  }
   .gridc ol {
-    height: 100%;
+    flex: 1;
+    row-gap: 1.2em;
     grid-auto-rows: 1fr;
     align-items: center;
   }
@@ -1588,6 +1593,14 @@
   }
 
   /* pola startowe */
+  .pick.place,
+  &.L-port .pick.place {
+    grid-template-columns: repeat(5, 1fr);
+    flex: none;
+  }
+  .pick.place button {
+    text-align: center;
+  }
   .gridc .me {
     background: var(--paper);
     color: var(--ink);

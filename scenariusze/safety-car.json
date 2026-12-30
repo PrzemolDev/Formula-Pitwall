@@ -12,7 +12,7 @@
       "eq": 1
     },
     "finished": {
-      "eq": 3
+      "eq": 4
     },
     "events.sc": {
       "min": 1

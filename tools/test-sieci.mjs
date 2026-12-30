@@ -6,7 +6,7 @@
  *
  * hud: gospodarz i gość z dużym HUD-em, opóźnieniem 400 ms, odświeżeniem i przerwą (około minuty).
  * krotki: pokój, sterowanie, obca strona, odświeżenie, przerwa 10 s i rewanż (około 1,5 minuty).
- * caly: cztery osoby jadą 3 okrążenia w czasie rzeczywistym, potem porównanie wyników i rewanż (około 5 minut).
+ * caly: pięć osób jedzie 3 okrążenia w czasie rzeczywistym, potem porównanie wyników i rewanż (około 5 minut).
  * monako: to samo w Monako, które wybiera gospodarz (około 4,5 minuty).
  * laczona: cztery osoby, 5 okrążeń Monzy, w jednym wyścigu Boost, obrona, kontakt, szkoda, neutralizacja, wymiana skrzydła i odświeżenie (około 12 minut).
  * pokoj: menu gry ze znajomymi: zły kod, brak serwera, komplet graczy, odświeżenie i przerwa w pokoju, ustawienia jednej
@@ -599,9 +599,9 @@ const suites = {
   },
 
   async caly(track = 'monza') {
-    const w = await setup(6200, [25, 50, 100]);
+    const w = await setup(6200, [25, 50, 100, 75]);
     const all = [];
-    for (let i = 0; i < 4; i++) all.push(await w.open(i, { width: 700, height: 400 }));
+    for (let i = 0; i < 5; i++) all.push(await w.open(i, { width: 700, height: 400 }));
     if (track !== 'monza') await choose(all[0], `[data-track=${track}]`);
     const standing = () => Promise.all(all.map((p) => p.page.evaluate(() => window.pitwall.view.trackId)));
     await until('ten sam tor u wszystkich', async () => (await standing()).every((id) => id === track), 40000);
@@ -636,7 +636,7 @@ const suites = {
           return race.cars.filter((c) => race.drsView(c.driverId).open).length;
         })
         .catch(() => 0);
-    check('cztery osoby prowadzą cztery różne auta', ids.join() === 'prz,lem,fer,var', ids.join());
+    check('pięć osób prowadzi pięć różnych aut', ids.join() === 'prz,lem,fer,var,sor', ids.join());
     const keys = ['2', '3', 'q', '1', 'q', '3'];
     let refreshed = false;
     const end = Date.now() + 330000;
@@ -644,7 +644,7 @@ const suites = {
       for (let k = 0; k < 8; k++) {
         await wait(500);
         const open = await wings(all[0]);
-        if (open > 0 && open < 4) someOpen++;
+        if (open > 0 && open < 5) someOpen++;
       }
       await Promise.all(all.map((p, k) => p.page.keyboard.press(keys[(i + k) % keys.length])));
       const lap =
@@ -1241,24 +1241,24 @@ suites.scenariusz = async () => {
   await n.end();
 };
 
-/** Wszystko, co cztery osoby robią w menu przed wyścigiem, w jego trakcie i między wyścigami. */
+/** Wszystko, co pięć osób robi w menu przed wyścigiem, w jego trakcie i między wyścigami. */
 suites.pokoj = async () => {
-  const w = await setup(6700, [10, 25, 50]);
+  const w = await setup(6700, [10, 25, 50, 75]);
   const all = [];
   const big = { width: 1920, height: 1080 };
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 5; i++)
     all.push(await w.open(i, i === 2 ? { width: 390, height: 844, touch: true } : i ? {} : big));
-  const [host, a, phone, b] = all;
-  const names = ['Marta', 'Ola', 'Kuba_88', 'Olek'];
+  const [host, a, phone, b, c] = all;
+  const names = ['Marta', 'Ola', 'Kuba_88', 'Olek', 'Iga'];
   for (const [i, p] of all.entries()) {
     await p.page.fill('#myname', names[i]);
     await p.page.press('#myname', 'Enter');
   }
   const words = async (p, css = '.ekran') => (await p.page.innerText(css).catch(() => '')).replace(/\s+/g, ' ');
-  await until('cztery nazwy u każdego', async () =>
+  await until('pięć nazw u każdego', async () =>
     (await Promise.all(all.map((p) => words(p, '.osoby')))).every((t) => names.every((n) => t.includes(n))),
   );
-  check('cztery osoby widzą się nawzajem w pokoju', true, await words(phone, '.osoby'));
+  check('pięć osób widzi się nawzajem w pokoju', true, await words(phone, '.osoby'));
 
   // osoby, którym się nie uda: gra otwarta z pliku, zaproszenie wpisane w menu
   const other = await host.context.browser().newContext({ viewport: { width: 1366, height: 768 } });
@@ -1287,7 +1287,7 @@ suites.pokoj = async () => {
   );
   check('zły kod pokoju ma swój komunikat', /Nie można dołączyć/.test(wrong[1]), wrong[1].slice(0, 160));
   check(
-    'piąta osoba dowiaduje się, że pokój jest pełny',
+    'szósta osoba dowiaduje się, że pokój jest pełny',
     /Pokój jest pełny/.test(wrong[2]) && !/Zapora/.test(wrong[2]),
     wrong[2].slice(0, 160),
   );
@@ -1303,7 +1303,7 @@ suites.pokoj = async () => {
   await other.close();
 
   // gotowość przetrwa odświeżenie strony, a przerwa w pokoju nie zabiera miejsca
-  for (const p of [a, phone, b]) await p.page.click('.go');
+  for (const p of [a, phone, b, c]) await p.page.click('.go');
   await until('zgoda na start', async () => !(await host.page.isDisabled('.go')));
   await host.shot('lobby');
   await phone.shot('lobby-telefon');
@@ -1324,7 +1324,7 @@ suites.pokoj = async () => {
     async () => !/rozłączony/.test(await words(host, '.osoby')) && /Kuba_88/.test(await words(phone, '.osoby .me')),
     20000,
   );
-  for (const p of [a, phone, b]) if (/Jestem gotowy/.test(await words(p, '.nx'))) await p.page.click('.go');
+  for (const p of [a, phone, b, c]) if (/Jestem gotowy/.test(await words(p, '.nx'))) await p.page.click('.go');
   await until('znowu komplet gotowych', async () => !(await host.page.isDisabled('.go')));
   await host.page.click('.go');
   const racing = async (n) =>
@@ -1372,7 +1372,7 @@ suites.pokoj = async () => {
   await until('nowy tor i własną liczbę okrążeń widać u wszystkich', async () =>
     (await Promise.all(all.map((p) => words(p)))).every((t) => /Monako, 64 okrążenia/.test(t)),
   );
-  for (const p of [a, phone, b]) await p.page.click('.go');
+  for (const p of [a, phone, b, c]) await p.page.click('.go');
   await until('zgoda na drugi wyścig', async () => !(await host.page.isDisabled('.go')));
   await host.page.click('.go');
   await until('drugi wyścig', () => racing(2), 40000);

@@ -235,7 +235,7 @@ export class Mixer {
   constructor(ctx: BaseAudioContext, profile: ProfileId = 'v10') {
     this.ctx = ctx;
     this.profile = PROFILES[profile];
-    // ogranicznik: cztery silniki naraz nie mogą przesterować głośników
+    // ogranicznik: kilka silników naraz nie może przesterować głośników
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -12;
     limiter.knee.value = 10;
@@ -758,7 +758,7 @@ export class Mixer {
     tone.Q.value = 0.4;
     tone.connect(shelf);
     const shift = this.gain(1, tone);
-    // auta zaczynają pętlę w innym miejscu, inaczej cztery silniki brzmiałyby jak jeden. Pętle jednego auta
+    // auta zaczynają pętlę w innym miejscu, inaczej kilka silników brzmiałoby jak jeden. Pętle jednego auta
     // startują od tego samego kąta wału, więc przy przenikaniu nie znoszą się nawzajem
     const cycles = (number % 23) * 7;
     const loops = (road ? this.safety : this.banks).map((bank, i) => {

@@ -300,10 +300,10 @@ export async function menu(
 
 /** Sceny pomiaru płynności: ten sam tor i ziarno, więc różnicę robią tylko warunki i liczba aut. */
 const SCENES = [
-  { name: 'suchy dzień, 4 auta', setup: {}, more: 0 },
-  { name: 'nocna ulewa, 4 auta', setup: { timeOfDay: 'night', weather: 'rain' }, more: 0 },
-  { name: 'suchy dzień, próbnie 22 auta', setup: {}, more: 18 },
-  { name: 'nocna ulewa, próbnie 22 auta', setup: { timeOfDay: 'night', weather: 'rain' }, more: 18 },
+  { name: 'suchy dzień, 5 aut', setup: {}, more: 0 },
+  { name: 'nocna ulewa, 5 aut', setup: { timeOfDay: 'night', weather: 'rain' }, more: 0 },
+  { name: 'suchy dzień, próbnie 22 auta', setup: {}, more: 17 },
+  { name: 'nocna ulewa, próbnie 22 auta', setup: { timeOfDay: 'night', weather: 'rain' }, more: 17 },
 ] as const;
 
 export interface Smooth {

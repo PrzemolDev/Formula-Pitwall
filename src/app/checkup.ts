@@ -8,7 +8,7 @@ import { DEFAULT_SETUP, type RaceSetup } from '../sim/setup.ts';
 export interface CheckScene {
   readonly name: string;
   readonly setup: RaceSetup;
-  /** Krok wyścigu, od którego zaczyna się rysowanie: cztery bolidy blisko siebie. */
+  /** Krok wyścigu, od którego zaczyna się rysowanie: bolidy blisko siebie. */
   readonly step: number;
 }
 export const CHECK_SCENES: readonly CheckScene[] = [

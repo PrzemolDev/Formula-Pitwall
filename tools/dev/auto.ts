@@ -723,7 +723,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
   karta: {
     about:
-      'płynność na karcie graficznej: 4 i 22 auta, suchy dzień i nocna ulewa, z limitem ekranu i trzy razy bez; --ile 3',
+      'płynność na karcie graficznej: 5 i 22 auta, suchy dzień i nocna ulewa, z limitem ekranu i trzy razy bez; --ile 3',
     run: async (r, a) => {
       if (!PACKAGED) await suites.build(r);
       await visual.realGraphics(r, byId(['krotki-wyscig'])[0]!, { rounds: whole(a, 'ile', 3, 0) });
