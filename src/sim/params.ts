@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 20;
+export const MODEL_VERSION = 21;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -181,6 +181,8 @@ export const TYRES = {
   coolingAir: 0.00014,
   /** O ile mocniej grzeje się opona tuż za rywalem, w jego zawirowaniach. */
   dirtyHeat: 0.12,
+  /** Od tej prędkości (m/s) brudne powietrze działa w całości, a wolniej tym słabiej, im mniej jest docisku. */
+  dirtyFull: 70,
   /** Strata przyczepności na każdy °C poza oknem pracy i największa. */
   coldLoss: 0.0025,
   coldMost: 0.04,
@@ -525,6 +527,20 @@ export const HAZARD = {
   behindTime: 0.8,
 } as const;
 
+/**
+ * Wyrównywanie rywalizacji (src/sim/battle/help.ts). part: jaką część zwykłego cienia daje jego słaby koniec, hold: do
+ * ilu metrów za rywalem trzyma się bez zmian, reach: gdzie znika. Na prostej i od prędkości from (m/s).
+ * light nie zmienia mierzalnie odstępów (90 par wyścigów), dlatego nie ma go w menu: służy tylko pomiarom w `npm run luki`.
+ * Kierowca widzi rywali do 160 m, więc dalej pomoc i tak nie sięga.
+ * friendly na 180 parach skraca stratę P2 o 0,4 s, a P5 o 0,9 s, bez dodatkowych kontaktów.
+ */
+export const HELP = {
+  light: { part: 0.2, hold: 60, reach: 100 },
+  friendly: { part: 0.5, hold: 160, reach: 160 },
+  from: 45,
+  straight: 0.002,
+} as const;
+
 /** Jazda obok siebie, wyprzedzanie i obrona. To wybory gry, dobrane pomiarami, a nie przepisy. */
 export const BATTLE = {
   /** Zjechanie w bok przed stojącym autem: tyle metrów na sekundę i tyle sekund na sam początek ruchu. */
@@ -577,6 +593,16 @@ export const BATTLE = {
   roomFree: 0.1,
   roomExit: 0.2,
   roomLeast: 1,
+  /**
+   * Rywal zwalniający w łuku: od jakiego opóźnienia (m/s²), poniżej jakiej części spokojnej prędkości, gdzie droga jest krótsza niż taka część metrów osi toru
+   * i ile miejsca ma zostać między zderzakami (m).
+   */
+  stopsFrom: 8,
+  stopsBelow: 0.9,
+  stopsScale: 0.97,
+  stopsRoom: 0.5,
+  /** Tyle metrów auta mają jechać obok siebie na wejściu w zakręt, żeby atakujący nie przerwał ataku w czasie hamowania. */
+  overlapLeast: 1,
   /** Auto wolniejsze niż taka część jego spokojnego tempa w tym miejscu wlecze się, a przed atakiem widać je z tylu metrów. */
   crawls: 0.6,
   crawlsFrom: 160,
@@ -604,6 +630,8 @@ export const BATTLE = {
   /** Żółta flaga: udział zwykłej prędkości i najwyższa prędkość na prostej (m/s). */
   yellowPace: 0.85,
   yellowTop: 66,
+  /** Bliżej niż tyle sekund za autem kierowca nie oszczędza: straciłby jego cień i cały dotychczasowy pościg. */
+  contact: 1.5,
   /** Brudne powietrze: o ile wolniej tuż za rywalem w szybkim zakręcie. */
   dirtyAir: 0.02,
   /**

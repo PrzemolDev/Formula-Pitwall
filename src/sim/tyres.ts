@@ -98,7 +98,9 @@ export function ageTyres(
   const grip = tyreGrip(tyres);
   const over = temperature > hot ? 1 + (temperature - hot) * TYRES.hotWear : 1;
   const left = wear - TYRES.wearRate * asphalt.wear * wearing * fourth * grip * over * speed * dt;
-  const heat = TYRES.heatRate * asphalt.heat * sixth * grip * (1 + TYRES.dirtyHeat * dirty);
+  // zawirowania odbierają docisk, a ten rośnie z kwadratem prędkości: w wolnej szykanie prawie nie mają czego odebrać
+  const lost = dirty * Math.min(1, (speed * speed) / (TYRES.dirtyFull * TYRES.dirtyFull));
+  const heat = TYRES.heatRate * asphalt.heat * sixth * grip * (1 + TYRES.dirtyHeat * lost);
   const cooling = (temperature - TYRES.air) * (TYRES.cooling + TYRES.coolingAir * speed);
   return { ...tyres, wear: left > 0 ? left : 0, temperature: temperature + (heat - cooling) * dt };
 }

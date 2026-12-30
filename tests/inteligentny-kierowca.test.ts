@@ -87,7 +87,7 @@ describe('2. zwód', () => {
   it('w wyścigu na jedną strefę przypada najwyżej jeden zwód, a zapis w jego trakcie niczego nie zmienia', () => {
     let feints = 0;
     // zwód jest rzadki, mniej więcej jeden na dwa takie wyścigi: w tych ziarnach występuje na pewno
-    for (const seed of [8, 10, 11, 12]) {
+    for (const seed of [6, 16, 28, 32]) {
       const c = config({ seed, laps: 5, each: (i) => ({ tempo: i ? 'attack' : 'normal' }) });
       const race = new Race(c);
       const copies: Race[] = [];

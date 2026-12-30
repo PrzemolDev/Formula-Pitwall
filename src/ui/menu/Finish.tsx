@@ -15,6 +15,7 @@ import { PASS_NAME } from '../Pit.tsx';
 import { ruleText } from '../Stewards.tsx';
 import { CarTop, Drv, Foot, Screen, Ty } from './parts.tsx';
 import { duelText } from './Menu.tsx';
+import { HELPS, CAR_PACES } from './Rules.tsx';
 import { count, lapsWord, moodName, seconds, when, whereText } from './words.ts';
 import picture from './img/finish.jpg';
 
@@ -116,7 +117,11 @@ function Table({ record, points }: { record: RaceRecord; points: boolean }) {
           </tbody>
         </table>
       </div>
-      <p className="hint">★ najszybsze okrążenie wyścigu. Czasy są już z karami.</p>
+      <p className="hint">
+        ★ najszybsze okrążenie wyścigu. Czasy są już z karami.
+        {record.carPace && ` Osiągi bolidów: ${CAR_PACES[record.carPace][0].toLowerCase()}.`}
+        {record.help && ` Wyrównywanie rywalizacji: ${HELPS[record.help][0].toLowerCase()}.`}
+      </p>
     </>
   );
 }

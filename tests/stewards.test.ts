@@ -200,7 +200,7 @@ describe('sędziowie: w wyścigu', () => {
 
   it('kierowca sam oddaje pozycję zdobytą poza torem i nie dostaje kary', () => {
     // spóźnienie jest częścią sceny: czy kierowca sam się na nie zdecyduje, zależy od jego jazdy, a nie od sędziów
-    const { race, events } = lateChase(3.12, CUT);
+    const { race, events } = lateChase(3.12, { ...CUT, gap: 0.325 });
     const kinds = events.map((e) => e.kind);
     expect(kinds).toContain('wide');
     expect(kinds.indexOf('gaveback')).toBeGreaterThan(kinds.indexOf('giveback'));
@@ -225,7 +225,7 @@ describe('sędziowie: w wyścigu', () => {
 
   it('polecenie „Nie oddawaj” zatrzymuje pozycję i kosztuje 10 s, także gdy auto odjedzie rywalowi', () => {
     // spóźnienie należy do sceny, bo od 0.4.7 kierowca sam nie hamuje już tak późno, żeby ściąć szykanę
-    const { race, events } = lateChase(3.12, { ...CUT, keep: true, gap: 0.475, rival: 'normal', paceMe: 1.004 });
+    const { race, events } = lateChase(3.12, { ...CUT, keep: true, gap: 0.375, rival: 'normal', paceMe: 1.004 });
     while (race.officials.state.incidents.find((x) => x.kind === 'advantage')!.ruling === null) race.advance();
     expect(events.map((e) => e.kind)).toContain('giveback');
     expect(race.car('gracz').penalty).toBe(10);
@@ -236,6 +236,9 @@ describe('sędziowie: w wyścigu', () => {
   const busy = (): Race => finish(crashRace());
   // wyścigi, na których te próby działały wcześniej (67 i 74 miały po kilka kontaktów w 0.4.5); zostają jako regresja
   const earlier = (): Race[] => [51, 52, 67, 74].map((n) => finish(randomRace(10, n)));
+  /** Te same wyścigi przejechane raz i użyte w kilku próbach, bo każda z nich tylko je czyta. */
+  let driven: Race[] | null = null;
+  const all = (): Race[] => (driven ??= [busy(), ...earlier()]);
 
   it('scena z czterema zderzeniami ma mocne, średnie i lekkie najechanie oraz uderzenie bokiem', () => {
     const race = busy();
@@ -252,7 +255,7 @@ describe('sędziowie: w wyścigu', () => {
   });
 
   it('każdy incydent ma komplet dowodów, a decyzja policzona ponownie z zapisu jest taka sama', () => {
-    const races = [busy(), ...earlier()];
+    const races = all();
     const incidents = races.flatMap((r) => r.officials.state.incidents);
     const contacts = incidents.filter((x) => x.kind === 'contact');
     expect(contacts.length).toBeGreaterThan(2);
@@ -274,7 +277,7 @@ describe('sędziowie: w wyścigu', () => {
   });
 
   it('każda kara ma powód, przepis z artykułem i zapis incydentu, a suma zgadza się z wynikiem', () => {
-    for (const race of [busy(), ...earlier(), finish(randomRace(10, 30)), finish(randomRace(4, 30))]) {
+    for (const race of [...all(), finish(randomRace(10, 30)), finish(randomRace(4, 30))]) {
       for (const p of race.officials.state.penalties) {
         expect([5, 10]).toContain(p.seconds);
         expect(p.reason).not.toBe('');
@@ -308,7 +311,7 @@ describe('sędziowie: w wyścigu', () => {
 
   it('ta sama sytuacja zawsze daje te same decyzje', () => {
     const again = [busy(), ...earlier()];
-    [busy(), ...earlier()].forEach((a, i) => {
+    all().forEach((a, i) => {
       const b = again[i]!;
       expect(JSON.stringify(a.officials.state.incidents)).toBe(JSON.stringify(b.officials.state.incidents));
       expect(stateHash(a)).toBe(stateHash(b));

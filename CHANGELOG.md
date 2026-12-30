@@ -4,6 +4,17 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Dwa nowe wybory przed wyścigiem, solo i w pokoju. „Osiągi bolidów”: równe, zbliżone albo zróżnicowane. „Wyrównywanie rywalizacji”: wyłączone albo towarzyskie, czyli dłuższy, słabszy cień za najbliższym rywalem na prostej, taki sam dla ludzi i komputera. W pokoju wybiera gospodarz, wszyscy widzą oba ustawienia przed startem i w wynikach.
+
+### Zmienione
+
+- Lider rzadziej ucieka po pierwszej szykanie. Auta jadące za kimś nie przegrzewają już opon w wolnych zakrętach, a rywale nie zaczynają oszczędzać tuż za autem, które gonią. Dobry start i lepsza jazda nadal pozwalają odjechać.
+- W pierwszej szykanie po starcie jest mniej stłuczek: kierowca widzi, że auto przed nim prawie staje w zakręcie, i wcześniej odpuszcza atak, na który nie ma już miejsca. Trzy auta atakujące naraz na prostej nie wypychają się już poza tor.
+- Radio mówi to samo przy każdej liczbie klatek na sekundę. Wcześniej z dwóch prawie równoczesnych zdań mogło paść inne na wolniejszym komputerze.
+- Nowy wyścig zaczyna się z równymi osiągami bolidów. Dotąd jeden z rywali był odrobinę szybszy i z pierwszego pola wygrywał prawie zawsze.
+
 ## 0.5.0, Playtest 1, 30 grudnia 2026
 
 ### Dodane

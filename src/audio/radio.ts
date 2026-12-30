@@ -224,6 +224,9 @@ const JUMP = 2;
 
 const SLOW = { since: -1, queued: -1, heat: 0, warmed: -99, cold: false, ends: false, green: -99 };
 
+/** Numer chwili, w której radio ocenia sytuację. */
+const slotOf = (time: number): number => Math.floor(time * 30 + 1e-6);
+
 export class Radio {
   mode: RadioMode = 'standard';
   caption: Caption | null = null;
@@ -252,6 +255,8 @@ export class Radio {
   /** Rywal, o którego ataku kierowca sam powiedział, i kiedy. */
   private story = { rival: '', time: 0 };
   private last: RadioFacts | null = null;
+  /** Czas, który minął od ostatniej oceny sytuacji (s). */
+  private owed = 0;
   private battles = 0;
   private near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
   private told = { start: false, finish: false, waiting: false, rain: false };
@@ -277,7 +282,7 @@ export class Radio {
     this.current = this.answer = this.caption = this.last = this.spoken = null;
     this.queue = [];
     this.log = [];
-    this.pause = this.linger = this.battles = 0;
+    this.pause = this.linger = this.battles = this.owed = 0;
     this.quiet = REST;
     this.topics.clear();
     this.defences.clear();
@@ -844,11 +849,17 @@ export class Radio {
   /** Jedna klatka. dt w sekundach prawdziwego czasu, bo tyle trwa mówienie. */
   update(f: RadioFacts, dt: number): void {
     const { last } = this;
-    this.last = f;
     this.time = f.time;
+    this.owed += dt;
+    // radio ocenia sytuację najwyżej 30 razy na sekundę wyścigu, zawsze w tych samych chwilach, żeby liczba klatek nie
+    // rozstrzygała, które z dwóch prawie równoczesnych zdań padnie
+    if (last && f.time > last.time && slotOf(f.time) === slotOf(last.time)) return;
+    this.last = f;
+    const passed = this.owed;
+    this.owed = 0;
     if (last ? Math.abs(f.time - last.time) > JUMP : f.time > JUMP) this.catchUp(f);
     else this.watch(f, last ?? f, last ? Math.max(0, f.time - last.time) : 0);
-    this.talk(f, dt);
+    this.talk(f, passed);
   }
 
   // ---- co warto powiedzieć ----
