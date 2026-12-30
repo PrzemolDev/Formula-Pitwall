@@ -49,6 +49,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Lider rzadziej ucieka po pierwszej szykanie. Auta jadące za kimś nie przegrzewają już opon w wolnych zakrętach, a rywale nie zaczynają oszczędzać tuż za autem, które gonią. Dobry start i lepsza jazda nadal pozwalają odjechać.
 - W pierwszej szykanie po starcie jest mniej stłuczek: kierowca widzi, że auto przed nim prawie staje w zakręcie, i wcześniej odpuszcza atak, na który nie ma już miejsca. Trzy auta atakujące naraz na prostej nie wypychają się już poza tor.
+- Radio mówi to samo przy każdej liczbie klatek na sekundę. Wcześniej z dwóch prawie równoczesnych zdań mogło paść inne na wolniejszym komputerze.
 - Nowy wyścig zaczyna się z równymi osiągami bolidów. Dotąd jeden z rywali był odrobinę szybszy i z pierwszego pola wygrywał prawie zawsze.
 - Opony dopasowują się do wybranego dystansu i toru tak samo dla wszystkich. Jeden komplet pośrednich starcza na podobną część wyścigu co w prawdziwym Grand Prix, dlatego w długim wyścigu nie trzeba już zjeżdżać co kilka okrążeń, a krótkie wyścigi nie są rozciągane.
 - Miękkie opony zużywają się szybciej, a twarde wolniej niż dotąd, więc wybór mieszanki ma większe znaczenie.
