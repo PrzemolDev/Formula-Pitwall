@@ -104,7 +104,7 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
             </span>
           </span>
           <p>
-            <i className="was" style={{ left: X(m.driven), width: X(m.now.laps) }} />
+            <i className="was" style={{ left: X(m.driven), width: X(Math.min(m.now.laps, n - m.driven)) }} />
             <i className={late ? 'fill late' : 'fill'} style={{ left: X(m.driven), width: X(cut - m.driven) }} />
             <em {...at(late ? cut : Math.max(cut, end))}>
               {late ? 'mogą nie wytrzymać' : `na ok. ${pl(m.now.laps)} okr.`}

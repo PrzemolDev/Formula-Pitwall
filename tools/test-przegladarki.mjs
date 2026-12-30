@@ -3023,7 +3023,7 @@ const suites = {
         );
         check(
           `${name}: tabela i tabliczka mówią o końcu jazdy`,
-          /odpada/.test(await text('#tower')) && /Rozbite/i.test(await text('#board')),
+          /odpada/.test(await text('#tower')) && /rozbite/i.test(await text('#root')),
         );
         check(
           `${name}: polecenia są wyłączone`,
