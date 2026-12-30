@@ -623,7 +623,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     run: async (r, a) => {
       if (!a.words[1]) throw new Wrong('Podaj nazwę scenariusza. Lista: npm run auto -- lista');
       const track = a.values.get('track');
-      const list = byId(a.words.slice(1)).map((s) => (track ? { ...s, track } : s));
+      const list = byId(a.words.slice(1)).map((s) => ({
+        ...s,
+        track: track ?? s.track,
+        laps: whole(a, 'laps', s.laps, 1),
+      }));
       await races(
         r,
         list.map((s) => ({ scenario: s, seed: whole(a, 'seed', s.seed), expect: expectations(a) })),

@@ -1,9 +1,9 @@
 {
   "id": "strategia-monako",
   "version": 1,
-  "about": "10 okrążeń w Monako ze zjazdami",
+  "about": "15 okrążeń w Monako ze zjazdami (na 10 twarde opony starczają do mety)",
   "track": "monaco",
-  "laps": 10,
+  "laps": 15,
   "seed": 2,
   "expect": {
     "finished": {

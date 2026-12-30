@@ -234,7 +234,8 @@ export function allTasks(): Task[] {
         memory: 0.5,
         bench: 'narzedzia' as const,
       },
-      args: ['scenariusz', ...WEATHER, '--track', track],
+      // w Monako na 10 suchych okrążeń twarde opony starczają do mety i postój się nie opłaca, dopiero od 15 okrążeń
+      args: ['scenariusz', ...WEATHER, '--track', track, ...(track === 'monaco' ? ['--laps', '15'] : [])],
     })),
     ...TRACKS.flatMap((t) => WEATHER.map((w) => picture(t, w, false))),
     part('karta', 'płynność na karcie graficznej, 5 i próbnie 22 auta', 1, 60, { alone: true }),
