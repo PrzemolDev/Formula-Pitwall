@@ -21,11 +21,19 @@ export function along({ points }: EscapeRoad, s: number): number {
 
 export function escapes(kit: Kit, c: Cells): void {
   const { ground, paint, solids, atlas, plan } = kit;
-  const asphalt = atlas.cell('asfalt', 128, 128, '#6b6c6d', (x, w, h) => {
+  // odcień i plamy jak na jezdni, bo droga ucieczki leży tuż obok niej
+  const asphalt = atlas.cell('asfalt', 128, 128, '#716d68', (x, w, h) => {
     const r = rng(5);
-    for (let i = 0; i < 2600; i++) {
-      const v = 78 + r() * 60;
-      x.fillStyle = `rgba(${v},${v},${v + 2},.5)`;
+    for (let i = 0; i < 26; i++) {
+      const v = 92 + r() * 44;
+      x.fillStyle = `rgba(${v + 4},${v},${v - 5},.16)`;
+      x.beginPath();
+      x.arc(r() * w, r() * h, 6 + r() * 16, 0, 7);
+      x.fill();
+    }
+    for (let i = 0; i < 3200; i++) {
+      const v = 66 + r() * 80;
+      x.fillStyle = `rgba(${v + 3},${v},${v - 4},.5)`;
       x.fillRect(r() * w, r() * h, 2, 2);
     }
   });
