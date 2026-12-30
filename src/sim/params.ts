@@ -590,6 +590,16 @@ export const BATTLE = {
   roomFree: 0.1,
   roomExit: 0.2,
   roomLeast: 1,
+  /**
+   * Rywal zwalniający w łuku: od jakiego opóźnienia (m/s²), poniżej jakiej części spokojnej prędkości, gdzie droga jest krótsza niż taka część metrów osi toru
+   * i ile miejsca ma zostać między zderzakami (m).
+   */
+  stopsFrom: 8,
+  stopsBelow: 0.9,
+  stopsScale: 0.97,
+  stopsRoom: 0.5,
+  /** Tyle metrów auta mają jechać obok siebie na wejściu w zakręt, żeby atakujący nie przerwał ataku w czasie hamowania. */
+  overlapLeast: 1,
   /** Auto wolniejsze niż taka część jego spokojnego tempa w tym miejscu wlecze się, a przed atakiem widać je z tylu metrów. */
   crawls: 0.6,
   crawlsFrom: 160,

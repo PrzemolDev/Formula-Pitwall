@@ -782,8 +782,12 @@ export class BattleDriver {
     let next = now;
     if (now.brakes === null && his.turnIn > 0 && his.brake < car.speed && braking(car.speed, car.acceleration))
       next = { ...next, brakes: his.brake };
-    // kto dojechał do rywala dopiero przy jego skręcie, widzi już ruch do szczytu, a nie wybraną stronę
-    if (now.closed === null && his.turnIn > car.speed * 0.5 && his.brake < car.speed * 0.2) {
+    // kto dojechał do rywala dopiero w ostatniej części jego hamowania, widzi już ruch do szczytu, a nie wybraną stronę
+    if (
+      now.closed === null &&
+      his.turnIn > Math.max(car.speed * 0.5, -his.brake * 0.5) &&
+      his.brake < car.speed * 0.2
+    ) {
       const closed = [1, 2, 5].includes(car.lane * z.zone.inside);
       const weigh = 1 + this.traits.adaptation / 2;
       next = { ...next, closed };
@@ -1956,6 +1960,12 @@ export class BattleDriver {
       this.giveUp(rival, z, inside, 'za mało, by skręcić obok', null);
       return;
     }
+    // hamowanie trwa, a przy tej różnicy prędkości nos nie zdąży zrównać się z tyłem rywala przed skrętem: jedzie za nim
+    const left = z.toTurnIn / Math.max(me.speed, 1);
+    if (z.toBrake <= 0 && rival.gap - Math.max(rival.closing, 0) * left > CAR.length - BATTLE.overlapLeast) {
+      this.giveUp(rival, z, inside, 'za mało, by skręcić obok', null);
+      return;
+    }
     if (clock.step % this.every !== 0 || pace === 'coolDown') return;
     if (this.declared && this.changeSide(me, others, rival, z, pace)) return;
     const toBrake = z.toBrake / Math.max(me.speed, 1);
@@ -2585,7 +2595,13 @@ export class BattleDriver {
       BATTLE.lateralSpeed,
       v * (target === aim ? 0.22 : 0.3),
     );
-    let push = clamp(((error > 0 ? -fastest : fastest) - rate) * 6, -toLeft, toRight);
+    let sideways = error > 0 ? -fastest : fastest;
+    if (!onLane) {
+      // za rywalem, który sam ucieka w bok, kierowca nie rozpędza się w bok szybciej, niż zdąży wyhamować przed krawędzią
+      const [right, left] = [edge - me.lateral, edge + me.lateral].map((r) => Math.max(r, 0)) as [number, number];
+      sideways = clamp(sideways, -Math.sqrt(1.1 * toRight * left) - bound, Math.sqrt(1.1 * toLeft * right) - bound);
+    }
+    let push = clamp((sideways - rate) * 6, -toLeft, toRight);
     const moving = far > 0.02 || Math.abs(rate) > 0.02;
     const bend = sample(track, path, s);
     // zablokowane koło nie skręca, a ślizgający się tył wypycha: auto płynie na zewnątrz łuku, dopóki ma tam miejsce
@@ -2719,6 +2735,8 @@ export class BattleDriver {
       const steady = !dense && !o.car.official && o.car.loose === 0 && !squeezed(others, o);
       if (follow !== null && follow < own && steady && z.toBrake < v)
         follow += (own - follow) * this.spareRoom(me, o, z, pace);
+      const stop = this.stopsAhead(me, o);
+      if (stop !== null && (follow === null || stop < follow)) follow = stop;
       if (follow !== null && follow < wanted) {
         wanted = follow;
         if (v > 5 && this.mode !== 'yield') near = clock.endTime;
@@ -3000,6 +3018,23 @@ export class BattleDriver {
       room = Math.min(room, y - x - BATTLE.minDistance);
     }
     return clamp(room + 1, 0, 1);
+  }
+
+  /**
+   * Rywal mocno zwalnia w samym zakręcie, na przykład gdy czeka na auto przed sobą. Wzdłuż osi toru może być jeszcze
+   * daleko, ale po wewnętrznej łuku te same metry są krótsze, dlatego liczy się prawdziwa droga między zderzakami.
+   */
+  private stopsAhead(me: Seen, { car, gap, side }: Neighbour): number | null {
+    const closing = me.speed - car.speed;
+    if (closing <= 0 || car.acceleration > -BATTLE.stopsFrom || Math.abs(side) > CAR.width) return null;
+    // zwykłe hamowanie do zakrętu przewiduje reguła odstępu; tu chodzi o auto wolniejsze, niż w tym miejscu się jeździ
+    const calm = gripProfile(this.track, PACES.save, car.pace, car.grip, this.track.lanes[car.lane]);
+    if (car.speed > profileSpeed(this.track, calm, car.distance) * BATTLE.stopsBelow) return null;
+    const { scale } = this.track.lanes[this.lane];
+    const [here, there] = [me, car].map((c) => this.scale(scale, c.distance, 0)) as [number, number];
+    if (Math.min(here, there) > BATTLE.stopsScale) return null;
+    const room = Math.max((gap * (here + there)) / 2 - CAR.length - BATTLE.stopsRoom, 0.2);
+    return car.acceleration - (closing * closing) / (2 * room);
   }
 
   /** Na prostej kierowca podjeżdża bliżej, żeby rozpędzić się w cieniu, a przed hamowaniem zostawia zapas. */

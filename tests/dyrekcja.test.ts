@@ -361,22 +361,29 @@ describe('kilka wypadków i ostatnie auta', () => {
   });
 
   it('gdy lider stoi w boksie, Safety Car nie wyjeżdża tuż za autem, które właśnie obejmuje prowadzenie', () => {
-    // losowanie 651: lider zjeżdża tuż przed wezwaniem, a drugi mija wtedy wyjazd z alei. Od etapu 15 kierowcy z pękniętą
-    // oponą nie zostają tam na torze, więc oba wypadki są ustawione w chwili, w której wydarzyły się poprzednio
-    const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 651));
-    until(race, () => race.car('fer').pit !== null);
-    expect(race.order()[0]!.driverId).toBe('fer');
-    wreck(race, 'lem', 'line');
-    wreck(race, 'var', 'line');
-    until(race, () => count(race, 'sc-led') === 1);
-    const at = (kind: EventKind): number => race.events.find((e) => e.kind === kind)!.time;
-    // przed poprawką nowy lider gonił Safety Cara 275 s
-    expect(at('sc-led') - at('sc')).toBeLessThan(150);
+    // Lider zjeżdża tuż przed wezwaniem, a drugi, jadący blisko, mija wtedy wyjazd z alei. Oba wypadki, trzeciego i
+    // czwartego auta, są ustawione w chwili zjazdu. Zjazd zależy od przebiegu wyścigu, więc liczy się pierwsze losowanie,
+    // w którym ta sytuacja naprawdę powstała.
+    const close = (race: Race): boolean => race.order()[0]!.distance - race.order()[1]!.distance < 100;
+    const staged = [614, 640, 646, 601, 605, 619].some((seed) => {
+      const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10, carPace: 'varied' }, seed));
+      while (!race.over && !race.order()[0]!.pit) race.advance();
+      if (race.over || !close(race)) return false;
+      const [, second, ...rest] = race.order().map((c) => c.driverId);
+      for (const id of rest.slice(0, 2)) wreck(race, id, 'line');
+      until(race, () => count(race, 'sc-led') === 1);
+      if (race.order()[0]!.driverId !== second) return false;
+      const at = (kind: EventKind): number => race.events.find((e) => e.kind === kind)!.time;
+      // przed poprawką nowy lider gonił Safety Cara 275 s
+      expect(at('sc-led') - at('sc'), `losowanie ${seed}`).toBeLessThan(150);
+      return true;
+    });
+    expect(staged).toBe(true);
   });
 
   it('gdy lider dopiero zjeżdża do boksu, Safety Car wyjeżdża przed autem, które po nim poprowadzi', () => {
     // dwa wypadki z losowania 565: prowadzący zjeżdżają po kolei, więc Safety Car stale trafiał na zjeżdżającego
-    const base = setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10 }, 565);
+    const base = setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10, carPace: 'varied' }, 565);
     const faults: Readonly<Record<string, number>> = { lem: 8260.505882523163, fer: 11797.327903618338 };
     const race = new Race({
       ...base,
