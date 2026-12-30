@@ -140,8 +140,8 @@ async function direct(page, id) {
 }
 const built = (page) => page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
 
-/** Brak panelu to też odpowiedź, więc na jego napis czeka się krótko. */
-const SOON = { timeout: 2000 };
+/** Napis panelu z tej chwili. Brak panelu to też odpowiedź, więc na niego się nie czeka. */
+const words = (page, css) => page.evaluate((css) => document.querySelector(css)?.innerText ?? '', css);
 
 const settle = (page) =>
   page.evaluate(async () => {
@@ -320,7 +320,7 @@ const suites = {
         polling: 50,
         timeout: 90000,
       });
-      const text = async (css) => (await page.innerText(css, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+      const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
       const box = () => page.evaluate(() => window.pitwall.session.race.car('prz').box);
       const problems = [];
       let looks = 0;
@@ -529,7 +529,7 @@ const suites = {
         await small(page);
         const press = (css) => (phone ? page.tap(css) : page.click(css));
         const route = () => page.evaluate(() => [window.pitwall.getSnapshot().route, location.hash].join());
-        const text = async (css) => (await page.innerText(css, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
         const stored = (key) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
         const people = () => page.evaluate(() => window.pitwall.getSnapshot().people.prz);
 
@@ -1222,7 +1222,7 @@ const suites = {
         (await page.getAttribute('#c-defend', 'aria-pressed')) === 'true' &&
         /(jeszcze|broni) \d+ s/.test(await page.innerText('#c-defend'));
     }
-    const message = (await page.innerText('#battle', SOON).catch(() => '')).trim();
+    const message = (await words(page, '#battle')).trim();
     const text = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     check(
       'klawisz Q włącza obronę, przycisk pokazuje czas, a na ekranie jest komunikat',
@@ -1307,7 +1307,7 @@ const suites = {
         const name = `${width}×${height}`;
         const g = await open({ width, height });
         const { page } = g;
-        const text = async (id) => (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const inRace = (body) => page.evaluate(`{ const p = window.pitwall, r = p.session.race; ${body} }`);
         const tidy = async (what) => {
           const r = await inspect(page);
@@ -2608,7 +2608,7 @@ const suites = {
       const phone = width !== 1366;
       // telefon w poziomie nie ma miejsca na dopiski: stronę pokazuje tam sylwetka auta, a wybór znak ✓ albo –
       const low = height < 500;
-      const text = async (css) => (await page.innerText(css, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+      const text = async (css) => (await words(page, css)).replace(/\s+/g, ' ').trim();
       const drawn = (half) =>
         page.evaluate(
           (half) =>
@@ -2849,8 +2849,7 @@ const suites = {
         const { page } = g;
         await small(page);
         const run = (body) => page.evaluate(`(() => { const p = window.pitwall, r = p.session.race; ${body} })()`);
-        const text = async (id = '#mini') =>
-          (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id = '#mini') => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const seen = (css) =>
           page.evaluate(
             (css) => [...document.querySelectorAll(`#mini ${css}`)].filter((e) => e.getClientRects().length).length,
@@ -3013,7 +3012,7 @@ const suites = {
           car.tyres = { ...car.tyres, wear: 1e-9 };
         });
         check(`${name}: opona pęka przy zerze`, await until('c.burst'));
-        const text = async (id) => (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         check(`${name}: gra mówi o pękniętej oponie`, /pękła opona/i.test(await text('body')));
         check(
           `${name}: opony pokazują zero i pęknięcie`,
@@ -3067,8 +3066,7 @@ const suites = {
         const { page } = g;
         await small(page);
         // duży HUD ma tablicę postoju i rady obok kafelka boksów, a prosty wszystko w jednym panelu
-        const text = async (id = '#mid, #pit') =>
-          (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id = '#mid, #pit') => (await words(page, id)).replace(/\s+/g, ' ').trim();
         /** Jedzie bez rysowania, aż zajdzie warunek; w warunku: p gra, r wyścig, c auto gracza. */
         const until = (ready) =>
           page.evaluate((ready) => {
@@ -3232,7 +3230,7 @@ const suites = {
         const g = await open({ width, height });
         const { page } = g;
         await small(page);
-        const text = async (id) => (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         /** Jedzie bez rysowania, aż zajdzie warunek; w warunku: p gra, r wyścig, k stan neutralizacji. */
         const until = async (ready) => {
           const reached = await page.evaluate((ready) => {
@@ -3353,7 +3351,7 @@ const suites = {
         const g = await open({ width, height });
         const { page } = g;
         await small(page);
-        const text = async (id) => (await page.innerText(id, SOON).catch(() => '')).replace(/\s+/g, ' ').trim();
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
         const problems = [];
         const look = async (where) => {
           const r = await inspect(page);
