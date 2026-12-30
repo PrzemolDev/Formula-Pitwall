@@ -87,7 +87,7 @@ class Teren:
             "najwieksze_nachylenie_proc": round(float(np.abs(nach).max() * 100), 2),
             "najwieksza_zmiana_nachylenia_na_metr": round(float(np.abs(zmiana).max()), 6),
             "na_mecie": {
-                "skok_wysokosci_m": round(float(abs(y[0] - y[-1])), 4),
+                "skok_wysokosci_m": round(float(abs(y[0] - y[-1] - nach[-2] * ds)), 4),
                 "skok_nachylenia": round(float(abs(nach[0] - nach[-1])), 6),
             },
             "niepewne_odcinki": niepewne,

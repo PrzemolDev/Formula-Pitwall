@@ -1,0 +1,65 @@
+{
+  "tor": "Tor Przykładowy (zmyślony)",
+  "nitka": {
+    "dlugosc_m": 1507.4,
+    "probki": 603,
+    "krok_m": 2.4998
+  },
+  "wysokosci": {
+    "roznica_wysokosci_m": 20.7,
+    "najwieksze_nachylenie_proc": 6.63,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.00141,
+    "na_mecie": {
+      "skok_wysokosci_m": 0.0009,
+      "skok_nachylenia": 0.000348
+    },
+    "niepewne_odcinki": []
+  },
+  "obiekty": {
+    "budynki": 7,
+    "trybuny": 2,
+    "drzewa": 500,
+    "zjazdy_pod_tor": 2,
+    "kladki": 1,
+    "woda": 1
+  },
+  "trybuny": [
+    {
+      "id": "trybuna-glowna",
+      "s": 0.0,
+      "wysokosc_m": 11.0,
+      "dach": true
+    },
+    {
+      "id": "trybuna-bez-nazwy",
+      "s": 502.5,
+      "wysokosc_m": 21.7,
+      "dach": false
+    }
+  ],
+  "zmiany_wobec_mapy": [
+    {
+      "co": "dodany przez autora",
+      "obiekt": "przyklad-wieza",
+      "s": 0,
+      "powod": "nowa wieża, której mapa jeszcze nie ma"
+    },
+    {
+      "co": "usunięty przez autora",
+      "obiekt": "przyklad-zbedny",
+      "s": 0,
+      "powod": "szopa z mapy stoi na jezdni"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "przyklad-dom-1",
+      "s": 0,
+      "powod": "mapa ma złą wysokość"
+    }
+  ],
+  "plik": {
+    "nazwa": "tory/przyklad/przyklad.data.js",
+    "bajty": 140205,
+    "sha256": "3b1fac3bcdedc32a950c60fd351a415e3a864ab4acdfdd78dd7586d4176eff00"
+  }
+}

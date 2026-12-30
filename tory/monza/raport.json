@@ -14,7 +14,7 @@
     "najwieksze_nachylenie_proc": 2.29,
     "najwieksza_zmiana_nachylenia_na_metr": 0.000234,
     "na_mecie": {
-      "skok_wysokosci_m": 0.0046,
+      "skok_wysokosci_m": 0.0002,
       "skok_nachylenia": 8.8e-05
     },
     "niepewne_odcinki": [
@@ -47,7 +47,7 @@
   },
   "obiekty": {
     "budynki": 1600,
-    "trybuny": 30,
+    "trybuny": 29,
     "drzewa": 10000,
     "zjazdy_pod_tor": 4,
     "kladki": 2,
@@ -85,7 +85,7 @@
       "dach": false
     },
     {
-      "id": "trybuna-bez-nazwy-1",
+      "id": "trybuna-bez-nazwy",
       "s": 392.5,
       "wysokosc_m": 8.4,
       "dach": false
@@ -100,12 +100,6 @@
       "id": "trybuna-alta-velocita-3",
       "s": 560.0,
       "wysokosc_m": 9.4,
-      "dach": false
-    },
-    {
-      "id": "trybuna-bez-nazwy-2",
-      "s": 682.6,
-      "wysokosc_m": 8.3,
       "dach": false
     },
     {
@@ -262,12 +256,6 @@
     },
     {
       "co": "odsunięta trybuna",
-      "obiekt": "bez nazwy",
-      "s": 682.6,
-      "m": 22.8
-    },
-    {
-      "co": "odsunięta trybuna",
       "obiekt": "Tribuna Prima Variante Esterna",
       "s": 755.1,
       "m": 11.8
@@ -410,11 +398,17 @@
       "obiekt": "Hospitality Building",
       "s": 5780.5,
       "m2": 844
+    },
+    {
+      "co": "usunięty przez autora",
+      "obiekt": "4287de40-36e1-4e4a-a403-63e596f9e1d8",
+      "s": 0,
+      "powod": "mała trybuna przy Prima Variante: po odsunięciu za bandę stałaby na starym owalu"
     }
   ],
   "plik": {
     "nazwa": "src/render/scene/city/monza.data.js",
-    "bajty": 900109,
-    "sha256": "7f29a1b28c11e059c182d55f657bd73e0dead1669e8c3ef503cc95e41c095715"
+    "bajty": 898795,
+    "sha256": "9a7170b1e16d78e9a2f78aae306686107dd8d8dd5f0d4b4b935da9cc5b3e56d0"
   }
 }

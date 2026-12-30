@@ -1,23 +1,17 @@
 /*
- * Ściany budynków z danych toru: te same obrysy, z których world.js buduje domy. Dzięki nim znak staje przed ścianą,
- * a nie w niej, i widzi to także kontrola działająca bez grafiki.
+ * Ściany budynków tuż przy torze: te same obrysy, z których world.js buduje domy. Dzięki nim znak staje przed ścianą,
+ * a nie w niej, i widzi to także kontrola działająca bez grafiki. Ten mały plik jest w grze od startu, a całe otoczenie
+ * wczytuje się dopiero z torem.
  */
-import { MONACO } from './monaco.data.js';
-import { ringOf } from './path.js';
-import { SPIELBERG } from './spielberg.data.js';
-
-const HOUSES = { monaco: MONACO.b, spielberg: SPIELBERG.b };
-/* niższe murki nie sięgają znaku na bandzie, a to, co zaczyna się wyżej, wisi nad nim */
-const LOWEST = 1.3,
-  ABOVE = 3.5;
+import { WALLS } from './houses.data.js';
 
 export function houseWalls(id) {
   const out = [];
-  for (const [height, from, , ring] of HOUSES[id] ?? []) {
-    if (height < LOWEST || from > ABOVE) continue;
-    const r = ringOf(ring);
-    if (r.length < 3) continue;
-    r.forEach(([x, z], k) => out.push([x, z, ...r[(k + 1) % r.length]]));
+  for (const ring of WALLS[id] ?? []) {
+    for (let i = 0; i < ring.length; i += 2) {
+      const j = (i + 2) % ring.length;
+      out.push([ring[i] / 10, ring[i + 1] / 10, ring[j] / 10, ring[j + 1] / 10]);
+    }
   }
   return out;
 }

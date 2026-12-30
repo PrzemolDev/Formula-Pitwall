@@ -13,9 +13,7 @@ import { KERB_GLSL, Kerbs } from '../kerbs.ts';
 import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
 import { landmarks } from './land.js';
-import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
-import { MONZA } from './monza.data.js';
 import { MONZA_META } from './monza.js';
 import {
   drawOval,
@@ -30,13 +28,13 @@ import {
 } from './open.js';
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
-import { SPIELBERG } from './spielberg.data.js';
 import { SPIELBERG_META } from './spielberg.js';
 
+/* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
-  monza: { data: MONZA, meta: MONZA_META },
-  monaco: { data: MONACO, meta: MONACO_META },
-  spielberg: { data: SPIELBERG, meta: SPIELBERG_META },
+  monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
+  monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
+  spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
 export const hasSurroundings = (id) => id in TRACKS;
 /* kolory garaży: fikcyjne zespoły z gry */
@@ -57,14 +55,17 @@ const TEAMS = [
 const pictures = {};
 /* Odczytuje obrazy podłoża toru: bliskie, dalekie i maskę wody, zieleni i świateł. */
 export const loadGround = (id) =>
-  (pictures[id] ??= Promise.all(
-    ['gi', 'go', 'ma'].map(async (k) => {
-      const im = new Image();
-      im.src = TRACKS[id].data[k];
-      await im.decode();
-      return im;
-    }),
-  ).catch((e) => {
+  (pictures[id] ??= (async () => {
+    const data = (TRACKS[id].data = await TRACKS[id].load());
+    return Promise.all(
+      ['gi', 'go', 'ma'].map(async (k) => {
+        const im = new Image();
+        im.src = data[k];
+        await im.decode();
+        return im;
+      }),
+    );
+  })().catch((e) => {
     delete pictures[id];
     throw e;
   }));
@@ -141,6 +142,8 @@ const U = {
   uTime: { value: 0 },
   uPool: { value: 0 },
   uStreet: { value: 0 },
+  /** Tor stały: pobocze przechodzi w łąkę bez bandy, więc mokra trawa jaśnieje stopniowo, a nie na krawędzi siatki. */
+  uOpen: { value: 0 },
   /** Początek i koniec tunelu (m); równe zera: tor bez tunelu. */
   uTun: { value: new T.Vector2() },
   /** Wycięcia w ziemi nad zjazdami dróg pod tor: punkt i kierunek, a w uDipL szerokość i długość. */
@@ -159,7 +162,7 @@ const U = {
   ...WEAR,
 };
 const GLSL = `
-    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
+    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
     ${MOOD_GLSL} ${WEAR_GLSL}
@@ -270,7 +273,7 @@ const VERGE = `dips();
     float pv=smoothstep(.45,.5,vQ.y+n*.6)*inb; vec3 pc=cPaved*(.72+.52*f.r)*(.85+.3*h.g)*mix(1.,.9,uNight);
     float st=step(.5,fract((ad*.7+s)/16.))*smoothstep(.35,.7,vR.w)*step(H+2.,ad)*(1.-uStreet); pc=mix(pc,cStripe*(.7+.5*f.r)*mix(1.,.8,uNight),st*.34);
     c=mix(c,pc*mix(1.,pool(s,ad),smoothstep(40.,16.,ad)),pv);
-    gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)); ${soaked('sw*pv')}
+    gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)*mix(1.,smoothstep(ext,ext-14.,ad),uOpen)); ${soaked('sw*pv')}
     /* pod bandą asfalt i trawa widzą mniej nieba: ciemny pas przy samej podstawie i lekki kawałek dalej */
     float gap=abs(ad-bd); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=tunnel(s,ad); diffuseColor.rgb=c;`;
@@ -525,6 +528,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
   U.uNight.value = night;
   U.uPool.value = lit0 ? 1 : 0;
   U.uStreet.value = M.wall && M.wall < 8 ? 1 : 0;
+  U.uOpen.value = M.open ? 1 : 0;
   U.cWater.value.set(M.water || '#2c5a63');
   U.uLen.value = len;
   U.uOff.value = M.off || 0;

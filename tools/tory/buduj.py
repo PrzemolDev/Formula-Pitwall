@@ -11,19 +11,22 @@ Program nie zmienia toru jazdy, szerokości, band ani alei: czyta je z gry i ust
 import base64
 import io
 import json
+import re
 import sys
+import unicodedata
 
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d
 from shapely.geometry import LineString, Polygon, shape
 from shapely.strtree import STRtree
 
 import linia as nitka
 from teren import Teren
-from wspolne import KATALOG, Tor, Uklad, czytaj_cechy, linie, suma, wielokaty, zapisz_json
+from wspolne import KATALOG, Tor, Uklad, czytaj_cechy, linie, suma, wielokaty
 
 PASY = [14, 21, 29, 38]  # odległości od osi, w których rozpoznajemy pobocze
 SZEROKOSC = {
@@ -45,6 +48,22 @@ def pierscien(punkty):
 
 def orientuj(q):
     return shapely.geometry.polygon.orient(q, 1)
+
+
+def bez_ogonkow(tekst):
+    """Małe litery bez znaków diakrytycznych: z nich powstają stałe nazwy obiektów."""
+    rozlozony = unicodedata.normalize("NFD", tekst.lower().replace("ł", "l"))
+    return "".join(z for z in rozlozony if not unicodedata.combining(z))
+
+
+def gladka(punkty, krok=6.0):
+    """Łagodny łuk przez punkty wpisane ręcznie, podzielony na równe odcinki."""
+    P = np.asarray(punkty, float)
+    t = np.r_[0, np.cumsum(np.sqrt(np.hypot(*np.diff(P, axis=0).T)))]
+    q = CubicSpline(t, P)(np.linspace(0, t[-1], 60 * len(P)))
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+    u = np.linspace(0, s[-1], max(2, round(s[-1] / krok)) + 1)
+    return np.c_[np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])]
 
 
 class Budowa:
@@ -108,6 +127,9 @@ class Budowa:
         zmien = {u["id"]: u for u in p.get("zmien", [])}
         wolne = l.pas(self.o["budynki"]["zapas_m"], garaze=12.5)
         trybuny, domy = [], []
+        for lista, co in (("usun", "usunięty przez autora"), ("zmien", "zmieniony przez autora"), ("dodaj", "dodany przez autora")):
+            for u in p.get(lista, []):
+                self.zmiany.append({"co": co, "obiekt": u["id"], "s": u.get("s", 0), "powod": u["powod"]})
         for r, g in self.warstwa("budynki") + [
             ({"id": d["id"], "class": d.get("rodzaj", ""), "height": d["wysokosc"], "name": d.get("nazwa")}, Polygon(d["punkty"]))
             for d in p.get("dodaj", [])
@@ -179,7 +201,8 @@ class Budowa:
             dach = nazwa in u.get("dach", [])
             h = r.get("height") or 0
             h = h if 6.5 < h < 30 else min(22, 3 + glebokosc * 0.5)
-            klucz = nazwa.lower().replace("tribuna ", "").replace("tribune", "").replace("à", "a").replace(" ", "-").strip("-")
+            klucz = re.sub("^(tribuna|tribune|trybuna)", "", bez_ogonkow(nazwa))
+            klucz = re.sub("[^a-z0-9]+", "-", klucz).strip("-")
             wynik.append({"q": orientuj(q), "h": h, "dach": dach, "nazwa": klucz, "s": l.s(i)})
         # powtórzone nazwy dostają numer w kolejności jazdy, więc nie zmieniają się przy następnym budowaniu
         wynik.sort(key=lambda t: t["s"])
@@ -221,7 +244,7 @@ class Budowa:
                 if t.intersects(l.petla) and r["class"] in ("footway", "path", "steps") and t.length < 60:
                     srodek = t.intersection(l.petla).centroid
                     # chodnik poprowadzony po wiadukcie starego toru to nie osobna kładka
-                    if any(LineString(o["punkty"]).distance(srodek) < 20 for o in self.o.get("tory_betonowe", [])):
+                    if any(LineString(gladka(o["punkty"])).distance(srodek) < 20 for o in self.o.get("tory_betonowe", [])):
                         continue
                     i, *_ = l.punkt(np.array(srodek.coords[0]))
                     self.kladki.append({"g": t, "i": int(i)})
@@ -275,7 +298,7 @@ class Budowa:
             [b["q"] for b in self.domy]
             + [t["q"] for t in self.trybuny]
             + [g.buffer(w / 2) for g, w, _ in self.ulice if w > 2.5]
-            + [LineString(o["punkty"]).buffer(o["szerokosc"] / 2 + 1.5) for o in self.o.get("tory_betonowe", [])]
+            + [LineString(gladka(o["punkty"])).buffer(o["szerokosc"] / 2 + 1.5) for o in self.o.get("tory_betonowe", [])]
             + [LineString([(z["x"], z["z"]), (z["x"] + z["kx"] * z["dl"], z["z"] + z["kz"] * z["dl"])]).buffer(z["w"] / 2 + 5) for z in self.podjazdy]
             + self.woda
         )
@@ -382,7 +405,12 @@ class Budowa:
         # zieleń z satelity jest prawie czarna, więc bierze jasność ze zdjęcia, a barwę z trawy
         w = np.clip((self.zielen(XX, ZZ) - 0.3) / 0.3, 0, 1) * 0.45
         trawa = np.array([0x6F, 0x7D, 0x3E])[:, None, None] / 255
-        q = q * (1 - w) + w * trawa * (0.45 + 1.15 * q.mean(0) / 0.38)
+        # przy jezdni jeden piksel zdjęcia miesza asfalt, piasek i trawę, a pobocze ma własny opis: trawa jest tam trawą
+        d = self.l.drzewo.query(np.c_[XX.ravel(), ZZ.ravel()])[0].reshape(XX.shape)
+        w = np.maximum(w, 0.7 * np.clip((44 - d) / 18, 0, 1))
+        jasno = q.mean(0)
+        jasno = np.where(d < 44, np.minimum(jasno, 0.27), jasno)
+        q = q * (1 - w) + w * trawa * (0.45 + 1.15 * jasno / 0.38)
         ss = 2 if dokladnie else 1
         im = Image.fromarray((np.clip(q, 0, 1).transpose(1, 2, 0) * 255).astype(np.uint8)).resize((px * ss, px * ss), Image.BICUBIC)
         rys = ImageDraw.Draw(im)
@@ -409,7 +437,7 @@ class Budowa:
             elif dokladnie:
                 wstega(g, w, (158, 146, 120))
         for o in self.o.get("tory_betonowe", []):
-            wstega(LineString(o["punkty"]), o["szerokosc"], (150, 146, 136))
+            wstega(LineString(gladka(o["punkty"])), o["szerokosc"], (150, 146, 136))
         for b in self.domy:
             # przy torze pobocze rozciąga ten obraz w bok, więc ciemny obrys domu wyszedłby na trawę
             if b["d"] > 48:
@@ -467,7 +495,8 @@ class Budowa:
             c = q.centroid
             v = self.barwa(np.array([[self.zdjecie(k, [c.x], [c.y])[0]] for k in self.kolory]))[:, 0]
             # jeden piksel zdjęcia obejmuje dach, cień i plac, więc jego odcień jest niepewny: zostaje jasność i ślad barwy
-            v = np.clip(v.mean() + (v - v.mean()) * 0.15 + np.array([0.02, 0.005, -0.02]), 0, 1)
+            jasny = v.mean() > 0.75
+            v = np.clip(v.mean() + (v - v.mean()) * (0 if jasny else 0.15) + np.array([0.02, 0.005, -0.02]) * (not jasny), 0, 1)
             return "".join(f"{int(e * 15.9):x}" for e in v)
 
         cm = lambda a: np.round(np.asarray(a) * 100).astype(int)
@@ -511,7 +540,7 @@ class Budowa:
             "oval": [
                 {
                     **{"w": o["szerokosc"], "h": o["pochylenie_m"], "up": o["nad_torem_m"]},
-                    "p": np.round(np.array(shapely.segmentize(LineString(o["punkty"]), 6).coords) * 10).astype(int).ravel().tolist(),
+                    "p": np.round(gladka(o["punkty"]) * 10).astype(int).ravel().tolist(),
                 }
                 for o in self.o.get("tory_betonowe", [])
             ],
@@ -564,30 +593,29 @@ def profil_svg(b):
 
 
 def main():
+    """Z dopiskiem --sprawdz niczego nie zapisuje, tylko porównuje wynik z plikami w repozytorium."""
     tor = Tor(sys.argv[1])
     b = Budowa(tor).buduj()
     d = b.dane()
-    NAZWA = d["id"].upper().replace("-", "_")
+    nazwa = d["id"].upper().replace("-", "_")
     cel = KATALOG / tor.opis.get("wynik", f"src/render/scene/city/{tor.id}.data.js")
-    cel.write_text(
-        f"/* {tor.opis['nazwa']}: otoczenie toru. Plik robi `npm run tor -- buduj {tor.id}` z danych w tory/{tor.id}, nie zmieniaj go ręcznie.\n"
+    pliki = {
+        cel: f"/* {tor.opis['nazwa']}: otoczenie toru. Plik robi `npm run tor -- buduj {tor.id}` z danych w tory/{tor.id}, nie zmieniaj go ręcznie.\n"
         "   Źródła i licencje: docs/LICENCJE.md. Budynki, drogi i zieleń: © OpenStreetMap contributors, Overture Maps Foundation, ODbL. */\n"
-        f"export const {NAZWA} = " + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n",
-        "utf8",
-    )
+        f"export const {nazwa} = " + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    }
     if b.wgry:
         y = np.round((b.teren.jezdnia - b.teren.podstawa) * 100).astype(int).tolist()
-        (KATALOG / f"src/render/scene/heights/{tor.id}.ts").write_text(
+        pliki[KATALOG / f"src/render/scene/heights/{tor.id}.ts"] = (
             f"/** {tor.opis['nazwa']}: wysokość jezdni w centymetrach w każdej próbce toru, liczona od najniższego miejsca. Tylko dla obrazu.\n"
             f" *  Plik robi `npm run tor -- buduj {tor.id}`, nie zmieniaj go ręcznie. */\n"
-            f"// prettier-ignore\nexport const {NAZWA}_HEIGHTS: readonly number[] = {json.dumps(y, separators=(',', ':'))};\n",
-            "utf8",
+            f"// prettier-ignore\nexport const {nazwa}_HEIGHTS: readonly number[] = {json.dumps(y, separators=(',', ':'))};\n"
         )
-    (tor.folder / "profil.svg").write_text(profil_svg(b), "utf8")
-    z = l_zgodnosc(b)
+    pliki[tor.folder / "profil.svg"] = profil_svg(b)
+    bajty = pliki[cel].encode()
     raport = {
         "tor": tor.opis["nazwa"],
-        "nitka": {"dlugosc_m": round(b.l.L, 2), "probki": b.l.n, "krok_m": round(b.l.ds, 4), **z},
+        "nitka": {"dlugosc_m": round(b.l.L, 2), "probki": b.l.n, "krok_m": round(b.l.ds, 4), **l_zgodnosc(b)},
         "wysokosci": b.teren.ocena(b.l.ds),
         "obiekty": {
             **{"budynki": len(b.domy), "trybuny": len(b.trybuny), "drzewa": len(b.sad), "zjazdy_pod_tor": len(b.podjazdy)},
@@ -595,11 +623,18 @@ def main():
         },
         "trybuny": [{"id": f"trybuna-{t['nazwa']}", "s": t["s"], "wysokosc_m": round(t["h"], 1), "dach": bool(t["dach"])} for t in b.trybuny],
         "zmiany_wobec_mapy": sorted(b.zmiany, key=lambda q: (q["co"], q["s"], q["obiekt"])),
-        "plik": {"nazwa": str(cel.relative_to(KATALOG)), "bajty": cel.stat().st_size, "sha256": suma(cel.read_bytes())},
+        "plik": {"nazwa": cel.relative_to(KATALOG).as_posix(), "bajty": len(bajty), "sha256": suma(bajty)},
     }
-    zapisz_json(tor.folder / "raport.json", raport)
+    pliki[tor.folder / "raport.json"] = json.dumps(raport, ensure_ascii=False, indent=2) + "\n"
+    if "--sprawdz" in sys.argv:
+        inne = [p.relative_to(KATALOG).as_posix() for p, tekst in pliki.items() if not p.exists() or p.read_bytes() != tekst.encode()]
+        print("Budowanie daje inne pliki niż w repozytorium: " + ", ".join(inne) if inne else "Budowanie daje te same pliki co do bajtu.")
+        sys.exit(1 if inne else 0)
+    for p, tekst in pliki.items():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(tekst.encode())
     print(json.dumps({k: raport[k] for k in ("nitka", "wysokosci", "obiekty")}, ensure_ascii=False, indent=1))
-    print(f"zmiany wobec mapy: {len(b.zmiany)}, plik: {cel.stat().st_size / 1e6:.2f} MB")
+    print(f"zmiany wobec mapy: {len(b.zmiany)}, plik: {len(bajty) / 1e6:.2f} MB")
 
 
 def l_zgodnosc(b):
@@ -607,8 +642,6 @@ def l_zgodnosc(b):
     zrodlo = b.o["linia"].get("gps")
     if not zrodlo:
         return {}
-    import re
-
     tekst = (KATALOG / zrodlo).read_text("utf8")
     p = [(float(a), float(c)) for a, c in re.findall(r"^\s*\[(-?\d+\.\d+), (-?\d+\.\d+)\],", tekst, re.M)]
     P = b.uklad.na_metry(p)
