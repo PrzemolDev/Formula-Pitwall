@@ -35,6 +35,7 @@ export interface City {
   };
   readonly line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly sun: THREE.DirectionalLight;
+  readonly hemi: THREE.HemisphereLight;
   readonly env: THREE.Texture;
   readonly floods: readonly Flood[];
   kerbs: Kerbs;

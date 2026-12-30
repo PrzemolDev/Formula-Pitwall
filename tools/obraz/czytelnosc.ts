@@ -90,7 +90,7 @@ try {
           if (!m.isMesh || !m.visible || m.isInstancedMesh || !m.geometry.index || m.material.transparent) return;
           // takie ściany program toru odsłania przed pasem jezdni, więc samo przecięcie jeszcze nic nie znaczy
           const key = String(m.material.customProgramCacheKey?.() ?? '');
-          const what = key.includes('reveal()') || key.endsWith('1') ? 'odsłaniany budynek, do obejrzenia' : name;
+          const what = key.includes('reveal()') || key.endsWith('true') ? 'odsłaniany budynek, do obejrzenia' : name;
           const p = m.geometry.attributes.position.array as Float32Array;
           const index = m.geometry.index.array as Uint32Array;
           for (let k = 0; k < index.length; k += 3) {

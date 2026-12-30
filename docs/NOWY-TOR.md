@@ -141,6 +141,38 @@ Tor, który dopiero powstaje, nie potrzebuje tych kroków: `buduj`, `podglad` i 
 4. Aleja serwisowa: `docs/BOKSY.md`.
 5. `npm run build:plik`, `npm run bariery` i znaki według `docs/OTOCZENIE-TORU.md`. Tor uliczny dopisz też w `tools/tory/sciany.mjs`.
 
+### Wygląd: wspólne materiały i plik `city/<tor>.js`
+
+Nowy tor nie potrzebuje własnych tekstur ani shaderów. Asfalt, trawa, żwir, drzewa, fasady, dachy, woda i światło są wspólne, a plik wyglądu podaje tylko to, co ten tor wyróżnia:
+
+| Co                            | Gdzie leży                                                                 | Co ustawia tor                           |
+| ----------------------------- | -------------------------------------------------------------------------- | ---------------------------------------- |
+| asfalt, beton, trawa, żwir    | `scene/surface.ts` (kafle), `tarmac`, `turf` i `pebbles` w `city/world.js` | `asph`, a resztę barw daje pora i pogoda |
+| drzewa                        | `scene/foliage.ts`                                                         | `con` (udział iglastych), `crown`        |
+| domy: okna, balkony, dachy    | `city/facade.js`, `city/roofs.js`                                          | nic, rodzaj wynika z obrysu i wysokości  |
+| woda                          | `WATER` w `city/world.js`                                                  | `water`                                  |
+| słońce, niebo, cień           | `THEMES` w `city/world.js`, `balance()` w `src/render/venue.ts`            | `theme`                                  |
+| mokra jezdnia, lampy w wodzie | `scene/mood.ts`                                                            | nic, kałuże daje symulacja               |
+
+Przykład dla zmyślonego toru w lesie nad jeziorem:
+
+```js
+export const NOWY_META = {
+  theme: 'day',
+  open: true, // tor stały z szerokim poboczem; tor uliczny ma zamiast tego wall: 2.0
+  off: 0, // o ile metrów rysowana linia mety różni się od początku okrążenia
+  width: 12,
+  kerb: ['#d63a2a', '#f2eee4'],
+  kerb2: '#2f7d47', // pas za tarką
+  con: 0.6, // 0 to same drzewa liściaste, 1 same iglaste
+  crown: ['#4f6630', '#40562a', '#6d7a3c', '#5e6b36'], // barwy koron, bez tego wspólne
+  asph: '#606064', // tylko gdy asfalt wyraźnie różni się od zwykłego
+  water: '#2c5a63',
+};
+```
+
+Nie dopisuj warunku na nazwę toru do wspólnego shadera. Gdy tor potrzebuje czegoś nowego, dodaj parametr z wartością domyślną, która nie zmienia pozostałych torów. Porównanie przed i po zrobi `tools/obraz/ujecia.ts`, a wzorem planu jest `tools/obraz/plan-grafika-2-0.json`. Siłę każdego dodatku da się zmieniać na żywo suwakami, gdy adres gry ma dopisek `?obraz`.
+
 ## 6. Kontrola
 
 `npm run tor -- sprawdz` czyta te same funkcje, które rysują tor, i działa też w testach (`tests/budowa-torow.test.ts`). Zgłasza:
@@ -158,6 +190,7 @@ npm run otoczenie -- <tor>
 npm run miejsca -- <tor>
 npm run bariery -- --sprawdz
 npm run czysty-tor -- <tor>
+npm run kamery                             po npm run build:plik; liczy ujęcia transmisji od nowa
 ```
 
 oraz pomiar czytelności znaków z `docs/OTOCZENIE-TORU.md`.

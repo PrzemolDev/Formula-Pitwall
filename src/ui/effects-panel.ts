@@ -46,6 +46,11 @@ export function effectsPanel(): void {
     });
     box.append(button);
   }
+  // co naprawdę działa: profil i automat płynności mogą wyłączyć efekt mimo suwaka
+  const state = document.createElement('div');
+  state.style.cssText = 'margin-top:6px;white-space:pre-line;opacity:.8';
+  setInterval(() => (state.textContent = window.pitwall?.picture ?? ''), 500);
+  box.append(state);
   // przesuwanie suwaka nie może przy okazji obracać kamery
   for (const kind of ['pointerdown', 'wheel', 'keydown']) box.addEventListener(kind, (e) => e.stopPropagation());
   document.body.append(box);

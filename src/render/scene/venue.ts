@@ -10,6 +10,13 @@ import type { ScenePath } from './path.ts';
 import type { Flood, Mood } from './mood.ts';
 import { openVerge } from './verge.ts';
 
+/**
+ * Ile razy mocniejsze słońce i ile razy słabsze światło nieba. W słońcu asfalt ma prawie tę samą jasność co wcześniej,
+ * a cień jest wyraźnie ciemniejszy i chłodniejszy. W ulewie całe światło idzie z chmur, więc proporcja się nie zmienia.
+ */
+const balance = ({ night, rain }: Mood): readonly [sun: number, sky: number] =>
+  rain ? [1, 1] : night ? [1.12, 0.85] : [1.2, 0.6];
+
 export interface World {
   G: THREE.Group;
   sun: THREE.DirectionalLight;
@@ -30,6 +37,8 @@ export interface World {
   line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Budynki nie zasłaniają jezdni w tym promieniu (m) od punktu; ujemny odsłania sam punkt, a 0 wyłącza. */
   uncover?(x: number, y: number, z: number, radius: number): void;
+  /** Proporcja słońca i nieba: 0 dawna, 1 pełna. */
+  light(strength: number): void;
   /** Ruch wody (s). */
   animate?(seconds: number): void;
   dispose(): void;
@@ -111,6 +120,7 @@ export function buildVenue(
   }
   city.sun.castShadow = quality.shadow > 0;
   if (quality.shadow) city.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
+  const full = { sun: city.sun.intensity, sky: city.hemi.intensity };
   return {
     G: city.G,
     sun: city.sun,
@@ -122,6 +132,11 @@ export function buildVenue(
     th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir, sky: city.th.sky, sunColor: city.th.sun },
     line: city.line,
     uncover: (x, y, z, radius) => reveal.set(x, y, z, radius),
+    light: (strength) => {
+      const [direct, sky] = balance(mood);
+      city.sun.intensity = full.sun * (1 + (direct - 1) * strength);
+      city.hemi.intensity = full.sky * (1 + (sky - 1) * strength);
+    },
     animate: (seconds) => {
       clock.value += seconds;
     },

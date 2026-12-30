@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { COAT } from './surface.ts';
 import { gradeOf, INTACT, type Damage, type Grade, type Sides } from '../../sim/damage.ts';
 
 /** Ile brakuje po lewej i prawej stronie: 0 nic, 1 końcówka, 2 połowa skrzydła. */
@@ -251,10 +252,39 @@ export function bentLights(lamp: THREE.Material, hurt: Hurt): void {
   lamp.customProgramCacheKey = () => 'lampy-bolidu';
 }
 
+/**
+ * Bezbarwny lakier na malowaniu: ostry błysk słońca i niebo odbite tym mocniej, im bardziej z boku patrzy kamera. Ciemne
+ * części bez malowania to matowy karbon: nie dostają połysku, a z bliska widać na nich skośny splot.
+ */
+const GLOSS = `
+  if (uCoat > 0.0) {
+    float painted = smoothstep(0.03, 0.10, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * (1.0 - bare) * uCoat;
+    float edge = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
+    vec3 shine = vec3(0.0);
+    #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+      shine += min(getIBLRadiance(geometryViewDir, geometryNormal, 0.08), vec3(4.0)) * (0.075 + 0.85 * edge);
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+      float facing = saturate(dot(geometryNormal, directLight.direction));
+      PhysicalMaterial coat = material;
+      coat.specularColor = vec3(0.07); coat.specularF90 = 1.0; coat.roughness = 0.2;
+      shine += min(facing * directLight.color * BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, coat), vec3(2.2));
+    #endif
+    reflectedLight.directSpecular += shine * painted;
+  }`;
+const WEAVE = `
+  {
+    float dark = 1.0 - smoothstep(0.02, 0.06, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+    vec2 cell = vec2(vCar.x, vCar.z) * 90.0;
+    float seen = uCoat * dark * (1.0 - smoothstep(0.25, 0.7, length(fwidth(cell))));
+    if (seen > 0.0) diffuseColor.rgb *= 1.0 + seen * 0.7 * (step(0.5, fract((floor(cell.x) + floor(cell.y)) * 0.25)) - 0.5);
+  }`;
+
 /** Lakier: podłużne rysy na boku, który ucierpiał, ślady styku na uszkodzonej części i goły laminat przy pęknięciu. */
 export function scratched(paint: THREE.MeshStandardMaterial, hurt: Hurt): void {
   bent(paint, hurt, (s) => {
     s.uniforms['uScratches'] = hurt.scratches;
+    s.uniforms['uCoat'] = COAT;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCar;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position;');
@@ -262,7 +292,7 @@ export function scratched(paint: THREE.MeshStandardMaterial, hurt: Hurt): void {
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vCar; uniform vec2 uScratches; uniform vec3 uHurtL, uHurtR;
+        varying vec3 vCar; uniform float uCoat; uniform vec2 uScratches; uniform vec3 uHurtL, uHurtR;
         float hashCar(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
         float noiseCar(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -292,12 +322,13 @@ export function scratched(paint: THREE.MeshStandardMaterial, hurt: Hurt): void {
         float bare = ahead * step(vCar.y, 0.38) * step(0.55, broken.x) * smoothstep(0.0, 0.05, az + torn - (broken.x > 0.9 ? 0.15 : 0.34));
         bare = max(bare, step(vCar.x, -1.84) * step(0.7, vCar.y) * step(0.55, broken.y) *
           smoothstep(0.0, 0.05, az + torn - (broken.y > 0.9 ? 0.16 : 0.5)));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014 + 0.014 * noiseCar(vec2(vCar.x * 60.0, az * 60.0))), bare);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014 + 0.014 * noiseCar(vec2(vCar.x * 60.0, az * 60.0))), bare);${WEAVE}`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, bare);',
-      );
+      )
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GLOSS}`);
   });
   paint.customProgramCacheKey = () => 'lakier-bolidu';
 }

@@ -38,6 +38,14 @@ describe('profile grafiki', () => {
     for (const p of Object.values(PRESETS)) expect(Math.min(DROPS[p.weather], SPRAY[p.weather])).toBeGreaterThan(500);
   });
 
+  it('faktury i połysk ma każdy profil poza Niskim, a Ultra ma więcej wody niż Wysoka', () => {
+    expect([PRESETS.low, PRESETS.medium, PRESETS.high, PRESETS.ultra].map((p) => p.surface)).toEqual([0, 1, 1, 1]);
+    expect(SPRAY[PRESETS.ultra.weather]).toBeGreaterThan(SPRAY[PRESETS.high.weather]);
+    // własny profil zapisany przed tą opcją nie traci pozostałych wyborów
+    const { surface: _, ...old } = PRESETS.medium;
+    expect(readOwn(old)).toEqual(PRESETS.medium);
+  });
+
   it('jedna zmiana tworzy własny profil, a gotowe zostają takie same', () => {
     const before = structuredClone(PRESETS);
     const own = changed(PRESETS.medium, { crowd: 2 });
@@ -61,7 +69,9 @@ describe('profile grafiki', () => {
 
   it('tor buduje się od nowa tylko po zmianie cieni albo otoczenia', () => {
     const { high } = PRESETS;
-    expect(rebuilds(high, { ...high, crowd: 0, shine: 0, weather: 0, models: 0, blur: 0, scale: 60 })).toBe(false);
+    expect(rebuilds(high, { ...high, crowd: 0, shine: 0, weather: 0, surface: 0, models: 0, blur: 0, scale: 60 })).toBe(
+      false,
+    );
     expect(rebuilds(high, { ...high, shadows: 1 })).toBe(true);
     expect(rebuilds(high, { ...high, world: 1 })).toBe(true);
   });
