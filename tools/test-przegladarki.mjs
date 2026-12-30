@@ -1198,7 +1198,8 @@ const suites = {
         const signs = () =>
           page.evaluate(() => {
             const { drs, group } = window.pitwall.view.trackside;
-            return { drs: drs.children.length, all: group.children.length };
+            const own = Object.values(drs).reduce((sum, part) => sum + part.children.length, 0);
+            return { drs: own, all: group.children.length };
           });
         const without = await signs();
         check(
