@@ -121,9 +121,9 @@ export function solidAround() {
     const far = (i) => Math.max(...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((o) => edge[(i + o + N) % N]));
     const wall = steady.map((d, i) => {
       if (d <= edge[i] + 0.7) return Math.min(d, edge[i]);
-      return path.GY && d <= far(i) + 0.4 ? edge[i] : -edge[i];
+      return path.cfg.slopes && d <= far(i) + 0.4 ? edge[i] : -edge[i];
     });
-    if (!path.GY) return wall;
+    if (!path.cfg.slopes) return wall;
     // przerwa krótsza niż 15 m, za którą stoi narysowana ściana, to nie wjazd: linia bandy tylko ścina tam róg
     const run = (i, o) => {
       let n = 0;

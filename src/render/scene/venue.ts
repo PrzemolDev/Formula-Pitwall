@@ -1,14 +1,14 @@
-/** Otoczenie toru: Monza ma własne, rysowane tylko dla niej, a tor uliczny powstaje z danych o prawdziwym mieście. */
+/** Otoczenie toru: na każdym torze powstaje tak samo, z danych o prawdziwym miejscu (docs/NOWY-TOR.md). */
 import * as THREE from 'three';
 import { pitLane } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
 import { mod, sample, type Track } from '../../sim/track.ts';
 import { inLane } from '../pit/where.ts';
-import { buildCity, clock, loadGround, reveal, type Ground } from './city/world.js';
+import { buildCity, clock, hasSurroundings, loadGround, reveal, type Ground } from './city/world.js';
 import type { Kerbs } from './kerbs.ts';
 import type { ScenePath } from './path.ts';
 import type { Flood, Mood } from './mood.ts';
-import { buildWorld } from './world.ts';
+import { openVerge } from './verge.ts';
 
 export interface World {
   G: THREE.Group;
@@ -35,9 +35,12 @@ export interface VenueQuality {
 }
 
 /** Obrazy, bez których nie da się zbudować toru. Trzeba je odczytać wcześniej, bo samo budowanie na nic nie czeka. */
-export type VenueImages = Ground | null;
-export const loadVenue = (path: ScenePath): Promise<VenueImages> =>
-  path.cfg.city ? loadGround(path.id) : Promise.resolve(null);
+export type VenueImages = Ground;
+export function loadVenue({ id }: ScenePath): Promise<VenueImages> {
+  if (!hasSurroundings(id))
+    throw new Error(`Tor ${id} nie ma otoczenia: zbuduj je poleceniem npm run tor -- buduj ${id}`);
+  return loadGround(id);
+}
 
 export function buildVenue(
   path: ScenePath,
@@ -47,16 +50,18 @@ export function buildVenue(
   images: VenueImages,
   mood: Mood,
 ): World {
-  if (!images) return buildWorld(path, quality, renderer, mood) as unknown as World;
-  // nitka z danych miasta ma trochę inny podział niż tor w grze, więc punkty dopasowuje położenie, a nie numer
-  let points: { x: Float32Array; z: Float32Array } = { x: new Float32Array(), z: new Float32Array() };
+  // nitka z danych miasta ma trochę inny podział niż tor w grze, więc punkty dopasowuje położenie, a nie numer;
+  // tor z danymi samego otoczenia stoi na nitce gry i nie woła guide
+  let points: { x: ArrayLike<number>; z: ArrayLike<number> } = { x: path.X, z: path.Z };
+  const verge = path.cfg.open ? openVerge(path).BD : null;
   const city = buildCity(path.id, renderer, {
     hi: quality.trees > 1000,
     ground: images,
     mood,
-    // na ulicach banda stoi tuż za krawędzią jezdni, więc wolne miejsce liczy się od niej
+    path,
+    // znaki stoją przy bandzie: na ulicach jest tuż za krawędzią jezdni, a na torze stałym za szerokim poboczem
     clear: path.cfg.clear.map(([s, side, radius]) => {
-      const p = path.at(s, side * (track.halfWidth + 5));
+      const p = path.at(s, side * (verge ? verge[side > 0 ? 1 : 0][path.idx(s)[0]]! + 3 : track.halfWidth + 5));
       return [p.x, p.z, radius] as const;
     }),
     guide: (x, z) => {
@@ -83,7 +88,7 @@ export function buildVenue(
   path.crowd = city.P.crowd ?? null;
   path.BD = onPath(city.P.BD);
   path.BG = onPath(city.P.BG);
-  if (path.cfg.slopes) path.GY = city.P.ground;
+  if (path.cfg.slopes || path.cfg.open) path.GY = city.P.ground;
   const lane = pitLane(track);
   if (lane) {
     // poza garażami obok alei jest już tylko zbocze, więc tam liczy się sama oś

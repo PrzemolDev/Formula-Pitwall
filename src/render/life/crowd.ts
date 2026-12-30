@@ -161,12 +161,12 @@ export class Crowd {
 
   constructor(path: ScenePath, night: boolean, fill: Readonly<Record<string, number>> = {}) {
     const stands = path.stands ?? [];
-    // na stopniach biodra są o wysokość siedziska wyżej, a na pochyłej widowni stopy stoją już niżej niż siedzisko
-    const raise = path.cfg.city ? SEAT - 0.17 : SEAT;
+    // widownia z mapy jest pochyła, więc stopy stoją już niżej niż siedzisko
+    const raise = SEAT - 0.17;
     const list = fansOf(path, stands, raise, fill);
     this.audience = audience(stands, list, fill);
     this.people = list.reduce((n, b) => n + b.fans.length, 0);
-    this.material = this.dress(night, path.cfg.city);
+    this.material = this.dress(night);
     for (const block of list) this.seat(block);
     this.bench = this.benches(path, raise);
     if (this.bench) this.group.add(this.bench);
@@ -182,7 +182,7 @@ export class Crowd {
     return this.bench?.visible && this.group.visible ? this.cover : null;
   }
 
-  private dress(night: boolean, city: boolean): THREE.MeshStandardMaterial {
+  private dress(night: boolean): THREE.MeshStandardMaterial {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
@@ -190,7 +190,7 @@ export class Crowd {
         .replace('#include <common>', `#include <common>\n${MOVES}`)
         .replace('#include <beginnormal_vertex>', 'person(); vec3 objectNormal=gN;')
         .replace('#include <begin_vertex>', 'vec3 transformed=gP;');
-      if (city) clearing(sh);
+      clearing(sh);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vLit;')
         .replace('#include <color_fragment>', `diffuseColor.rgb=vTint*vLit*${night ? '.8' : '1.'};`)
@@ -200,7 +200,7 @@ export class Crowd {
           `totalEmissiveRadiance+=vTint*vLit*${night ? 'vec3(.17,.16,.15)' : 'vec3(0.)'};`,
         );
     };
-    m.customProgramCacheKey = () => `kibice${night ? 1 : 0}${city ? 1 : 0}`;
+    m.customProgramCacheKey = () => `kibice${night ? 1 : 0}`;
     return m;
   }
 
@@ -265,12 +265,12 @@ export class Crowd {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${BENCH}`)
         .replace('#include <begin_vertex>', 'vec3 transformed=benchAt(position); vBench=bench.y;');
-      if (path.cfg.city) clearing(sh);
+      clearing(sh);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vBench;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb*=vBench;');
     };
-    m.customProgramCacheKey = () => `lawki${path.cfg.city ? 1 : 0}`;
+    m.customProgramCacheKey = () => 'lawki';
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
     return mesh;

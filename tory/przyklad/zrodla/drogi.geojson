@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"id":"przyklad-droga","subtype":"road","class":"tertiary","level_rules":[{"value":-1,"between":[0.24,0.522]}]},"geometry":{"type":"LineString","coordinates":[[-0.003957,0.0005396],[-0.0029678,0.0005936],[-0.002698,0.0006115],[-0.0021134,0.0006475],[-0.0018436,0.0006475],[-0.0005396,0.0007644],[8.99e-05,0.0008544]]}},
+{"type":"Feature","properties":{"id":"przyklad-droga-2","subtype":"road","class":"residential"},"geometry":{"type":"LineString","coordinates":[[-0.003957,-0.0023382],[0.0,-0.002698],[0.003957,-0.0022483]]}},
+{"type":"Feature","properties":{"id":"przyklad-kladka","subtype":"road","class":"footway","level_rules":[{"value":1,"between":[0.25,0.9]}]},"geometry":{"type":"LineString","coordinates":[[8.99e-05,-0.0011691],[4.5e-05,-0.0019335]]}}
+]}

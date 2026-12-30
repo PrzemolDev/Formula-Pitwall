@@ -9,6 +9,7 @@ import { pitLane } from '../../sim/pit/lane.ts';
 import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.ts';
 import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
+import { MONZA_HEIGHTS } from './heights/monza.ts';
 import { clearings } from '../trackside/objects.ts';
 import type { CrowdStand } from './seats.ts';
 
@@ -79,8 +80,10 @@ export interface ScenePath {
 
 interface SceneConfig {
   readonly theme: 'day';
-  /** Ulice z prawdziwą zabudową i wzniesieniami zamiast otoczenia rysowanego tylko dla Monzy. */
+  /** Ulice i ciasne pobocza: banda stoi tuż przy jezdni, więc znaki, kamery i budki są mniejsze i wiszą na niej. */
   readonly city: boolean;
+  /** Tor stały z szerokimi poboczami: bandy wynikają z kształtu toru (verge.ts), a boksy z alei w symulacji. */
+  readonly open?: boolean;
   /** Filmowe ujęcia postoju. W mieście kamera zostaje na górze, bo dachy i mury zasłoniłyby auto. */
   readonly film: boolean;
   /** Pobocza opadają i wznoszą się tak bardzo, że znaki i ekrany trzeba stawiać na ziemi, a nie na poziomie jezdni. */
@@ -95,17 +98,17 @@ interface SceneConfig {
   readonly stands: ReadonlyArray<readonly [number, number, 1 | -1, number]>;
 }
 
+/** Trybuny na Monzy stoją z danych mapy; tu są tylko odcinki, na których słychać publiczność. */
 const MONZA_STANDS: SceneConfig['stands'] = [
-  [5350, 5640, -1, 11],
-  [5668, 5740, -1, 13],
-  [30, 330, -1, 12],
-  [470, 590, -1, 9],
-  [735, 840, 1, 8],
-  [1705, 1800, 1, 8],
-  [3490, 3610, -1, 8],
-  [4640, 4790, -1, 9],
-  [5030, 5150, -1, 9],
-  [2090, 2170, -1, 6],
+  [5470, 5792, -1, 16],
+  [1, 240, -1, 12],
+  [350, 590, 1, 9],
+  [690, 820, -1, 16],
+  [1930, 2000, 1, 9],
+  [3610, 3870, 1, 8],
+  [3970, 4090, 1, 8],
+  [4560, 4820, -1, 9],
+  [5250, 5440, -1, 9],
 ];
 
 /** Trybuny w Monako stoją z danych mapy; tu są tylko odcinki, na których słychać publiczność. */
@@ -130,9 +133,9 @@ const SPIELBERG_STANDS: SceneConfig['stands'] = [
 ];
 
 const SETTINGS: Readonly<
-  Record<string, Pick<SceneConfig, 'city' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'stands'>>
+  Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'stands'>>
 > = {
-  monza: { city: false, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
+  monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: false, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: false, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
 };
@@ -149,8 +152,18 @@ const HILLS: Readonly<Record<string, readonly [readonly number[], readonly numbe
   spielberg: [SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z],
 };
 
-/** Wysokość jezdni w punktach toru. Monza jest w grze płaska. */
+/** Tory, których wysokości zbudowało narzędzie: centymetry wprost w próbkach toru. */
+const MEASURED: Readonly<Record<string, readonly number[]>> = { monza: MONZA_HEIGHTS };
+
+/** Wysokość jezdni w punktach toru. Tor bez danych o wysokości jest płaski. */
 function heights({ id, n, ds, x, z }: Track): Float64Array {
+  const measured = MEASURED[id];
+  if (measured?.length === n)
+    return smoothLoop(
+      Float64Array.from(measured, (cm) => cm / 100),
+      8,
+      ds,
+    );
   const Y = new Float64Array(n);
   const source = HILLS[id];
   if (!source) return Y;

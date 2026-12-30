@@ -1,11 +1,13 @@
 import type { Kerbs } from '../kerbs.ts';
-import type { Rail } from '../path.ts';
+import type { Rail, ScenePath } from '../path.ts';
 import type { CrowdStand } from '../seats.ts';
 import type * as THREE from 'three';
 import type { Flood, Mood } from '../mood.ts';
 
 export type Ground = readonly [HTMLImageElement, HTMLImageElement, HTMLImageElement];
 export function loadGround(id: string): Promise<Ground>;
+/** Tory, dla których są dane otoczenia. */
+export const hasSurroundings: (id: string) => boolean;
 
 /** Linia jazdy i siła hamowania w punktach nitki, z której zbudowane jest otoczenie. */
 export type Guide = (x: Float32Array, z: Float32Array) => { RL: Float32Array; BR: Float32Array };
@@ -17,6 +19,7 @@ export interface City {
     readonly rails: readonly Rail[];
     readonly stands?: readonly CrowdStand[];
     readonly crowd?: THREE.Mesh | null;
+    readonly flags?: THREE.Mesh;
     readonly BG: readonly [Float32Array, Float32Array];
     ground(x: number, z: number): number;
     laneY(x: number, z: number): number;
@@ -45,6 +48,8 @@ export function buildCity(
     readonly ground: Ground;
     readonly guide: Guide;
     readonly mood: Mood;
+    /** Nitka z gry; tor z danymi samego otoczenia jest budowany dokładnie wokół niej. */
+    readonly path: ScenePath;
     readonly clear: ReadonlyArray<readonly [number, number, number]>;
   },
 ): City;

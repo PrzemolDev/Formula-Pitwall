@@ -11,18 +11,33 @@ import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { KERB_GLSL, Kerbs } from '../kerbs.ts';
 import { sway } from '../../life/wind.ts';
+import { makeEnv, trackSky } from '../env.ts';
+import { openVerge } from '../verge.ts';
 import { landmarks } from './land.js';
-import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
+import { MONZA_META } from './monza.js';
+import {
+  drawOval,
+  footbridges,
+  lanePath,
+  openBarriers,
+  openPit,
+  ovalShape,
+  paddock,
+  standFlags,
+  underpass,
+} from './open.js';
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
-import { SPIELBERG } from './spielberg.data.js';
 import { SPIELBERG_META } from './spielberg.js';
 
+/* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
-  monaco: { data: MONACO, meta: MONACO_META },
-  spielberg: { data: SPIELBERG, meta: SPIELBERG_META },
+  monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
+  monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
+  spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
+export const hasSurroundings = (id) => id in TRACKS;
 /* kolory garaży: fikcyjne zespoły z gry */
 const TEAMS = [
   '#e5402a',
@@ -41,14 +56,17 @@ const TEAMS = [
 const pictures = {};
 /* Odczytuje obrazy podłoża toru: bliskie, dalekie i maskę wody, zieleni i świateł. */
 export const loadGround = (id) =>
-  (pictures[id] ??= Promise.all(
-    ['gi', 'go', 'ma'].map(async (k) => {
-      const im = new Image();
-      im.src = TRACKS[id].data[k];
-      await im.decode();
-      return im;
-    }),
-  ).catch((e) => {
+  (pictures[id] ??= (async () => {
+    const data = (TRACKS[id].data = await TRACKS[id].load());
+    return Promise.all(
+      ['gi', 'go', 'ma'].map(async (k) => {
+        const im = new Image();
+        im.src = data[k];
+        await im.decode();
+        return im;
+      }),
+    );
+  })().catch((e) => {
     delete pictures[id];
     throw e;
   }));
@@ -109,6 +127,7 @@ THEMES.nightrain = {
 };
 
 /* ---------- wspólne fragmenty shaderów ---------- */
+const DIPS = 8;
 const U = {
   uN: { value: null },
   uCan: { value: null },
@@ -124,8 +143,13 @@ const U = {
   uTime: { value: 0 },
   uPool: { value: 0 },
   uStreet: { value: 0 },
+  /** Tor stały: pobocze przechodzi w łąkę bez bandy, więc mokra trawa jaśnieje stopniowo, a nie na krawędzi siatki. */
+  uOpen: { value: 0 },
   /** Początek i koniec tunelu (m); równe zera: tor bez tunelu. */
   uTun: { value: new T.Vector2() },
+  /** Wycięcia w ziemi nad zjazdami dróg pod tor: punkt i kierunek, a w uDipL szerokość i długość. */
+  uDip: { value: Array.from({ length: DIPS }, () => new T.Vector4()) },
+  uDipL: { value: Array.from({ length: DIPS }, () => new T.Vector2()) },
   cWater: { value: new T.Color() },
   cAsph: { value: new T.Color() },
   cGravel: { value: new T.Color() },
@@ -155,10 +179,12 @@ export const REVEAL_GLSL = `
     }
   `;
 const GLSL = `
-    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uFoot; uniform vec2 uTun; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
+    uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
     ${MOOD_GLSL} ${WEAR_GLSL}
+    /* droga schodząca pod tor potrzebuje dziury w ziemi */
+    void dips(){for(int i=0;i<${DIPS};i++){vec2 q=vW.xz-uDip[i].xy,a=vec2(dot(q,uDip[i].zw),abs(q.x*uDip[i].w-q.y*uDip[i].z));if(a.x>0.&&a.x<uDipL[i].y&&a.y<uDipL[i].x)discard;}}
     /* pod dachem tunelu nie pada, ale koła wnoszą trochę wody na pierwsze metry */
     float soakAt(float s){
       if(uTun.y<=uTun.x)return uSoak;
@@ -241,7 +267,7 @@ const ROAD = `
     c*=tunnel(s,lat);
     c*=pool(s,lat)*mix(1.,.9,uNight); diffuseColor.rgb=c;`;
 /* pobocze: aR = lat, s, zasięg, zakręt; aQ = żwir, asfalt, mur (0..1), półszerokość; aV = kierunek na zewnątrz */
-const VERGE = `
+const VERGE = `dips();
     float ad=abs(vR.x),s=vR.y,ext=vR.z,H=vQ.w,bd=vQ.z,inb=smoothstep(bd+2.4,bd+.9,ad);
     vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb,f2=texture2D(uN,vW.xz*2.3).rgb;
     float in_=max(0.,24.-ad)*step(ad,24.); vec3 c=mix(groundCol(vW.xz),mapB(vW.xz+vV*min(in_,max(0.,ext-ad)),3.5)*(.72+.35*f.r+.3*f2.r)*mix(1.,.46,uNight),smoothstep(24.,15.,ad));
@@ -252,13 +278,14 @@ const VERGE = `
     float pv=smoothstep(.45,.5,vQ.y+n*.6)*inb; vec3 pc=cPaved*(.72+.52*f.r)*(.85+.3*h.g)*mix(1.,.9,uNight);
     float st=step(.5,fract((ad*.7+s)/16.))*smoothstep(.35,.7,vR.w)*step(H+2.,ad)*(1.-uStreet); pc=mix(pc,cStripe*(.7+.5*f.r)*mix(1.,.8,uNight),st*.34);
     c=mix(c,pc*mix(1.,pool(s,ad),smoothstep(40.,16.,ad)),pv);
-    gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)); ${soaked('sw*pv')}
+    gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)*mix(1.,smoothstep(ext,ext-14.,ad),uOpen)); ${soaked('sw*pv')}
     /* pod bandą asfalt i trawa widzą mniej nieba: ciemny pas przy samej podstawie i lekki kawałek dalej */
     float gap=abs(ad-bd); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=tunnel(s,ad); diffuseColor.rgb=c;`;
 const WCOL =
   'vec3 a=texture2D(uN,vW.xz*.011+uTime*.004).rgb,b=texture2D(uN,vW.xz*.0021).rgb; vec2 mb=clamp((vW.xz-uOB.xy)/uOB.zw,.002,.998); vec4 mk=texture2D(uMA,mb); vec3 wc=cWater*(.78+.44*b.b)*(.9+.2*a.g)*mix(1.,.6,uNight);';
 const TERRAIN =
+  'dips();' +
   WCOL +
   'float wm=smoothstep(.42,.58,mk.r); diffuseColor.rgb=mix(groundCol(vW.xz),wc,wm); gRough=mix(.97,.5,wm); gEmi=vec3(1.,.72,.42)*mk.g*.22*uNight*wm;';
 /* budynki: aR = u wzdłuż ściany, wysokość nad ziemią, wysokość budynku, ziarno; aQ.x = ściana, aQ.y = szkło */
@@ -463,56 +490,19 @@ const fenceTex = () =>
     { repeat: true },
   );
 
-function makeEnv(renderer, th) {
-  const s = new T.Scene(),
-    t = canvasTex(64, 256, (x, w, h) => {
-      const g = x.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, th.sky[0]);
-      g.addColorStop(0.48, th.sky[1]);
-      g.addColorStop(0.54, th.sky[2]);
-      g.addColorStop(1, new T.Color(th.sky[2]).multiplyScalar(0.5).getStyle());
-      x.fillStyle = g;
-      x.fillRect(0, 0, w, h);
-    });
-  s.add(new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.MeshBasicMaterial({ map: t, side: T.BackSide })));
-  const lamp = (x, y, z, w, h, i) => {
-    const l = new T.Mesh(
-      new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ color: new T.Color(i, i, i * 1.04), side: T.DoubleSide }),
-    );
-    l.position.set(x, y, z);
-    l.lookAt(0, 0, 0);
-    s.add(l);
-  };
-  if (th.night > 0.5) {
-    const r = rng(2);
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * 6.283,
-        e = 14 + r() * 26;
-      lamp(Math.cos(a) * 34, e, Math.sin(a) * 34, 3.4, 2, 12);
-    }
-  } else lamp(-22, 30, 18, 10, 10, th.sunI > 2.5 ? 20 : 7);
-  const p = new T.PMREMGenerator(renderer),
-    rt = p.fromScene(s, 0.02);
-  p.dispose();
-  s.traverse((o) => {
-    o.geometry?.dispose();
-    o.material?.dispose();
-  });
-  t.dispose();
-  return rt;
-}
-
 /* ---------- cały świat toru ---------- */
 /* Obrazy podłoża muszą być odczytane wcześniej (loadGround), dlatego samo budowanie nie czeka już na nic. */
-export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood }) {
+export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, path }) {
   shared();
   const D = TRACKS[id].data,
     M = TRACKS[id].meta,
     th = THEMES[mood.night ? (mood.rain ? 'nightrain' : 'night') : mood.rain ? 'rain' : M.theme],
     /* reflektory i światła garaży: z nich biorą się odbicia w wodzie i światło na lakierze */
     floods = [],
-    P = makePath(D, M, guide),
+    P = makePath(D, M, guide, D.own ? path : null),
+    /* tor stały: bandy i pobocza wynikają z kształtu toru, tak jak w symulacji, a nie z domów i wody */
+    verge = M.open ? openVerge(path) : null,
+    simLane = pitLane(getTrack(id)),
     G = new T.Group(),
     R = rng(id.length * 97 + 5),
     night = th.night,
@@ -543,6 +533,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   U.uNight.value = night;
   U.uPool.value = lit0 ? 1 : 0;
   U.uStreet.value = M.wall && M.wall < 8 ? 1 : 0;
+  U.uOpen.value = M.open ? 1 : 0;
   U.cWater.value.set(M.water || '#2c5a63');
   U.uLen.value = len;
   U.uOff.value = M.off || 0;
@@ -550,6 +541,11 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     tun = M.tunnel;
   U.uTun.value.set(tun ? bend(tun[0]) + tun[1] : 0, tun ? bend(tun[2]) + tun[3] : 0);
   U.uCar.value.w = 0;
+  for (let k = 0; k < DIPS; k++) {
+    const [x, z, kx, kz, w, l] = D.dip?.[k] ?? [0, 0, 0, 0, 0, 0];
+    U.uDip.value[k].set(x, z, kx, kz);
+    U.uDipL.value[k].set(w / 2, l);
+  }
   U.cAsph.value.set(M.asph || th.asph);
   U.cGravel.value.set(th.gravel);
   U.cPaved.value.set(th.paved);
@@ -630,7 +626,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     hAt = (x, z) => (isW(x, z) ? wlv : hB(x, z));
 
   /* ---------- boksy: strona, garaże, przebieg alei ---------- */
-  const PO = M.pit,
+  const PO = M.open ? openPit(simLane) : M.pit,
     ps = PO.side,
     pitS0 = PO.in,
     pitS1 = PO.out,
@@ -706,12 +702,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       y = lerp(P.Y[i] + P.bankH(i, la) - 0.015, g, smooth(half[i] + 4, half[i] + 24, d));
     return d <= EXT[la > 0 ? 1 : 0][i] + 1 ? y : g;
   };
-  const PL = (P.PL = pitPath(
-      P,
-      PO,
-      { s0: gar.s0, s1: gar.s1, lane: laneD, at: GL ? (s) => gp(s, laneD) : null },
-      surf,
-    )),
+  const PL = (P.PL = M.open
+      ? lanePath(P, simLane, surf)
+      : pitPath(P, PO, { s0: gar.s0, s1: gar.s1, lane: laneD, at: GL ? (s) => gp(s, laneD) : null }, surf)),
     onPit = new Uint8Array(N);
   for (let k = 0; k < PL.N; k++)
     if (!PL.TUN[k] && PL.LAT[k] * ps > half[PL.TR[k]] - 2 && PL.D[k] < 45)
@@ -725,6 +718,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       const [d, k] = PL.near(x, z);
       return k >= 0 && !PL.TUN[k] && d < laneW + m;
     };
+  P.ground = surf;
+  if (verge) P.BD = verge.BD;
+  const ovals = (D.oval ?? []).map((o) => ovalShape(o, { near, ground: surf, BD: P.BD }));
   const under = []; /* siatki terenu i pobocza: aleja serwisowa musi leżeć ponad nimi */
   /* ---------- teren: rzadka siatka, przy torze gęsta ---------- */
   {
@@ -749,6 +745,14 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     for (let b = 0; b < n; b++)
       for (let a = 0; a < n; a++)
         if (near(ob[0] + (a + 0.5) * cs, ob[1] + (b + 0.5) * cs, 110)[0] < 62 + cs * 0.7) fineC[b * n + a] = 1;
+    for (const { x, z } of ovals.flat())
+      for (const [u, v] of [
+        [-9, -9],
+        [9, -9],
+        [-9, 9],
+        [9, 9],
+      ])
+        fineC[Math.floor((z + v - ob[1]) / cs) * n + Math.floor((x + u - ob[0]) / cs)] = 1;
     const isF = (a, b) => a >= 0 && b >= 0 && a < n && b < n && fineC[b * n + a];
     const vid = new Int32Array((n + 1) ** 2).fill(-1),
       V = (a, b) => {
@@ -959,7 +963,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   /* ---------- pobocza ---------- */
   const corn = (i) => smooth(0.0035, 0.011, Math.abs(P.KS[i]));
   /* odległość bariery od osi: z mapy zabudowy i wody oraz kształtu zakrętów */
-  const BD = (P.BD = [-1, 1].map((side) => {
+  const BD = (P.BD ??= [-1, 1].map((side) => {
     const E = EXT[sdQ(side)],
       L = P.lims[sdQ(side)],
       W = P.WAT[sdQ(side)],
@@ -1069,9 +1073,17 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         }
       }
       if (P.deck[i]) p = 1;
+      const edge =
+        pit && isPitCore(i)
+          ? Math.abs(d) > apron[1] + 14
+            ? apron[1] + 14
+            : 60
+          : verge && !verge.standing(i, side)
+            ? 60
+            : BD[sdQ(side)][i];
       return [
         [d, k * ds, E[i], corn(i)],
-        [g, p, pit && isPitCore(i) ? (Math.abs(d) > apron[1] + 14 ? apron[1] + 14 : 60) : BD[sdQ(side)][i], half[i]],
+        [g, p, edge, half[i]],
         [-P.TZ[i] * side, P.TX[i] * side],
       ];
     };
@@ -1432,8 +1444,8 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
-  const rails = (P.rails = []);
-  for (const side of [-1, 1]) {
+  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb }) : []);
+  for (const side of M.open ? [] : [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
       W = P.WAT[sdQ(side)],
@@ -1945,7 +1957,8 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   }
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
-  {
+  if (M.open) paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain });
+  else {
     const TE = TEAMS,
       s0 = gar.s0,
       s1 = gar.s1,
@@ -1958,8 +1971,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     const dp = PO.inner ? 9 : 12;
     P.garage = (k) => s0 + (k + 0.5) * gw;
     /* punkt stanowiska: l do przodu, e w stronę garaży */
-    const simLane = pitLane(getTrack(id)),
-      stallPoint = (k, l, e) => {
+    const stallPoint = (k, l, e) => {
         const u = simLane.stalls[k] + l,
           w = (PIT.stall + e) * simLane.garages;
         return {
@@ -2046,15 +2058,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         n++;
       }
     }
-    /* linie ograniczenia prędkości i portale tunelu */
-    for (const k of [PL.i0, PL.i1]) {
-      const q = (l, d) => {
-        const x = PL.X[k] - PL.TZ[k] * d + PL.TX[k] * l,
-          z = PL.Z[k] + PL.TX[k] * d + PL.TZ[k] * l;
-        return [x, surf(x, z) + 0.1 + PL.lift[k], z];
-      };
-      solid.quad(q(-0.4, -laneW), q(0.4, -laneW), q(0.4, laneW), q(-0.4, laneW), '#f4f1ea');
-    }
+    /* portale tunelu */
     for (let k = 1; k < PL.N; k++)
       if (PL.TUN[k] !== PL.TUN[k - 1]) {
         const o = PL.TUN[k] ? 3 : -3,
@@ -2073,6 +2077,16 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
           '#0c0d0f',
         );
       }
+  }
+
+  /* linie ograniczenia prędkości */
+  for (const k of [PL.i0, PL.i1]) {
+    const q = (l, d) => {
+      const x = PL.X[k] - PL.TZ[k] * d + PL.TX[k] * l,
+        z = PL.Z[k] + PL.TX[k] * d + PL.TZ[k] * l;
+      return [x, surf(x, z) + 0.1 + PL.lift[k], z];
+    };
+    solid.quad(q(-0.4, -laneW), q(0.4, -laneW), q(0.4, laneW), q(-0.4, laneW), '#f4f1ea');
   }
 
   /* wiadukty drogowe nad torem i budynki nad jezdnią: półprzezroczyste, żeby było widać bolid */
@@ -2142,7 +2156,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       let side = Math.abs(bend) > 0.006 ? (bend > 0 ? -1 : 1) : k % 2 ? 1 : -1;
       if (side === ps && isPit(i)) side = -side;
       if (P.deck[i]) continue;
-      const d = side * (BD[sdQ(side)][i] + 1.6),
+      /* przed metą maszt zasłaniałby telebim */
+      if (M.open && s > len - 40) continue;
+      const d = side * (BD[sdQ(side)][i] + (M.open ? 4 : 1.6)),
         a = P.at(s, d),
         H = 17,
         b = P.at(s, d - side * 3.6),
@@ -2210,24 +2226,48 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     face,
   };
   landmarks(id, ctx);
+  if (ovals.length) {
+    const slope = { p: [], i: [] };
+    for (const rows of ovals)
+      drawOval(rows, {
+        solid,
+        ground: surf,
+        grass: (...q) => {
+          const k = slope.p.length / 3;
+          q.forEach((v) => slope.p.push(...v));
+          slope.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        },
+      });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(slope.p, 3));
+    g.setIndex(slope.i);
+    add(up(g), mk(TERRAIN, 0));
+  }
+  const signs = new Geo(),
+    cloth = new Geo(),
+    dark = new Geo();
+  footbridges(D.walk ?? [], { P, solid, signs, surf });
+  underpass((D.dip ?? []).slice(0, DIPS), { solid, dark, ground: surf });
+  if (M.open) standFlags(P.stands, { solid, cloth });
   const litM = inject(
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: T.DoubleSide }),
     `gEmi=vColor.rgb*${lit0 ? '1.15' : '.06'};gRough=.35;`,
     { reveal: true },
   );
   add(solid.build(), vm(), { cast: true, cull: false });
+  if (cloth.p.length) P.flags = add(cloth.build(), vm(), { cast: true });
+  if (dark.p.length) add(dark.build(), vm(), { recv: false });
   if (lit.p.length) add(lit.build(), litM, { cull: false });
   if (roofs.p.length) add(roofs.build(), vm(), { cast: true });
-  const adT = track(adTex());
-  if (ads.p.length)
-    add(
-      ads.build(),
+  const adT = track(adTex()),
+    adM = (o) =>
       inject(
         new T.MeshStandardMaterial({ map: adT, side: T.DoubleSide }),
         `gEmi=diffuseColor.rgb*${lit0 ? '.3' : '0.'};gRough=.6;`,
-      ),
-      { cull: false },
-    );
+        o,
+      );
+  if (ads.p.length) add(ads.build(), adM(), { cull: false });
+  if (signs.p.length) add(signs.build(), adM({ reveal: true }), { cull: false });
   if (fence.p.length)
     add(
       fence.build(),
@@ -2363,6 +2403,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
         )
           continue;
       }
+      if (ovals.some((rows) => rows.some((o) => Math.hypot(x - o.x, z - o.z) < 7.5 + 1.8 * o.lift))) continue;
       if (isW(x, z) || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r * 0.8)) continue;
       const u = R(),
         kind = u < pr ? 'palm' : R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0)) ? 'con' : 'a',
@@ -2414,7 +2455,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
   sun.userData.shade = mood.rain ? (night ? 0.4 : 0.35) : night > 0.9 ? 0.55 : 1;
   sun.shadow.radius = shadowOf(sun.userData.shade);
   G.add(sun, sun.target, hemi);
-  const env = makeEnv(renderer, th);
+  const env = makeEnv(renderer, trackSky(th.sky, night > 0.5, th.sunI));
   disp.push(env);
   G.traverse((o) => {
     if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = th.envI;

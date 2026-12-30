@@ -172,6 +172,8 @@ const MONZA: TrackPlan = {
     'posterunek-M0.3': { s: 300, side: -1 },
     // budka stała dokładnie przed tabliczką mety
     'posterunek-M0': { s: 8 },
+    // na 4418. metrze stoi noga kładki ze schodami
+    'posterunek-M10.4': { s: 4386 },
   },
 };
 

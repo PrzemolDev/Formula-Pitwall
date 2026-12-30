@@ -1,0 +1,40 @@
+{
+  "budynki.geojson": {
+    "zrodlo": "zmyślone na potrzeby przykładu",
+    "licencja": "MIT, jak kod gry",
+    "obiekty": 9,
+    "pobrano": "2026-12-30",
+    "sha256": "eeed4c21fa6dd8c57a443718cd512321426f5f61edb46dd9c6e27fd283fb82a6"
+  },
+  "drogi.geojson": {
+    "zrodlo": "zmyślone na potrzeby przykładu",
+    "licencja": "MIT, jak kod gry",
+    "obiekty": 3,
+    "pobrano": "2026-12-30",
+    "sha256": "3b3c59941126a5bb5600f261fc5b27d342d3a84d9caa75681f75965b5cf16ef7"
+  },
+  "teren.geojson": {
+    "zrodlo": "zmyślone na potrzeby przykładu",
+    "licencja": "MIT, jak kod gry",
+    "obiekty": 1,
+    "pobrano": "2026-12-30",
+    "sha256": "254aec9f508a9edabb3338d3b00a8d13769e0d19f95b0eada598bac49b1c15b6"
+  },
+  "woda.geojson": {
+    "zrodlo": "zmyślone na potrzeby przykładu",
+    "licencja": "MIT, jak kod gry",
+    "obiekty": 1,
+    "pobrano": "2026-12-30",
+    "sha256": "b381163d5f83ea81426b6d80617dba29afb5fa80fd0697eba42d096b2fd35dc5"
+  },
+  "wysokosci-teren.png": {
+    "zrodlo": "zmyślone na potrzeby przykładu",
+    "licencja": "MIT, jak kod gry",
+    "rola": "budowanie",
+    "krok_m": 10,
+    "pobrano": "2026-12-30",
+    "zero_cm": 8446,
+    "wartosc_cm": 1,
+    "sha256": "14ec199759de03a9120757420ef4dd2f0028864d39ef3b30a772e41b9edce1be"
+  }
+}
