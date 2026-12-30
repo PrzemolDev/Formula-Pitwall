@@ -21,7 +21,7 @@ import { Patter } from './scene/patter.ts';
 import { Smoke } from './scene/smoke.ts';
 import { Spray } from './scene/spray.ts';
 import { Sparks } from './scene/sparks.ts';
-import { Debris, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
+import { Debris, noseSwap, WHOLE_CAR, wreckOf, type Wreck } from './scene/wreck.ts';
 import { Wear } from './scene/wear.ts';
 import { scenePath, type ScenePath } from './scene/path.ts';
 import { buildVenue, loadVenue, type VenueImages, type World } from './scene/venue.ts';
@@ -866,14 +866,19 @@ export class RaceView {
     this.sparks.burst(at, tx * p.speed, tz * p.speed, this.sparksFor(level));
   }
 
-  /** Kilka odłamków z uszkodzonej części: przednie skrzydło z przodu, tylne z tyłu. */
-  shed(id: string, part: string, color: string, serious: boolean): void {
+  /** Kilka odłamków z uszkodzonej części i z jej strony (-1 lewa, 1 prawa, 0 obie). */
+  shed(id: string, part: string, side: number, color: string, serious: boolean): void {
     const p = this.cars.get(id)?.pose;
     if (!p || p.pit) return;
     const { x, y, z, tx, tz } = this.where(p);
     const along = part === 'rear' ? -2.2 : part === 'wing' ? 2.4 : 0;
-    const at = { x: x + tx * along, y, z: z + tz * along };
-    this.debris.burst(at, tx * p.speed, tz * p.speed, serious ? 9 : 4, color, this.carScale);
+    const aside = side * (part === 'floor' ? 0.75 : 0.5);
+    const at = { x: x + tx * along - tz * aside, y, z: z + tz * along + tx * aside };
+    const climb = Math.tan(this.climb(p, 12));
+    const road = (px: number, pz: number): number => y + climb * ((px - x) * tx + (pz - z) * tz);
+    const count = Math.max(2, Math.round((serious ? 11 : 5) * (this.sparing ? SPARING : 1)));
+    this.debris.burst(at, tx * p.speed, tz * p.speed, count, color, this.carScale, road);
+    if (serious) this.sparks.burst(at, tx * p.speed, tz * p.speed, this.sparksFor(1));
   }
 
   /** Stan auta na obrazie. Zdejmowane i zakładane skrzydło zmienia się dokładnie z pracą mechaników. */
@@ -882,19 +887,8 @@ export class RaceView {
     const nose = pit?.stop?.nose;
     const front = noseOn(nose ?? null, step);
     if (!nose || front === 'old' || step >= nose.on[1]) return wreck;
-    let swap = this.swaps.get(wreck);
-    if (!swap)
-      this.swaps.set(
-        wreck,
-        (swap = [
-          { ...wreck, noNose: true },
-          { ...wreck, front: [0, 0] },
-        ]),
-      );
-    return front === 'none' ? swap[0] : swap[1];
+    return noseSwap(wreck, front === 'new');
   }
-  /** Ten sam bolid bez nosa i z już przyłożonym nowym. */
-  private readonly swaps = new WeakMap<Wreck, readonly [without: Wreck, fresh: Wreck]>();
 
   /** Co słychać z miejsca kamery. Kierunek „w prawo” jest taki jak na ekranie. */
   heard(

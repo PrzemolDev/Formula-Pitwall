@@ -11,10 +11,13 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Garaże przy stanowiskach mają wnętrza w barwach zespołów, a pod ścianą stoją stojaki z oponami, wózki i butle. Klucze mechaników mają węże z wysięgnika nad autem.
 - Tablica nad stanowiskiem oglądanego auta pokazuje miejsce, okrążenie, opony i czas postoju, a przy dłuższym postoju jego powód: poprawkę koła, nowe skrzydło albo ruch w alei.
 - Filmowe ujęcia postoju działają na wszystkich torach. Gdy postój się wydłuża, kamera pokazuje dlaczego: poprawiane koło, zakładane skrzydło albo nadjeżdżające auto. Klawisz i przycisk widoku z góry działają jak dotąd.
+- Uszkodzenia bolidu widać od najlżejszych: po małym uderzeniu skrzydło albo krawędź podłogi lekko się wygina, po mocniejszym brakuje kawałka, a w miejscu pęknięcia widać ciemny laminat. Uszkodzone koło jest przechylone i skręcone.
 
 ### Zmienione
 
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
+- Odłamki lecą z tej części i tej strony auta, która ucierpiała, toczą się po pochyleniu drogi i wyglądają jak kawałki nadwozia. Klapa tylnego skrzydła opada razem z nim.
+- Nowe przednie skrzydło nie ma już rys po starym, a przy przechylonym kole nie ma jasnej plamy na asfalcie.
 - W Monako plac przed garażami jest równy. Wcześniej auto i mechanicy stali jednym bokiem w ziemi.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
