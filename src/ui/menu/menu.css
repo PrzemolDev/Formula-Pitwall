@@ -1906,6 +1906,12 @@
   &.L-land .glowne .m1 {
     margin-bottom: 0.2em;
   }
+  &.L-land .glowne .wersja {
+    position: absolute;
+    top: 1em;
+    right: 1em;
+    margin: 0 !important;
+  }
   &.L-land .pojedynek {
     position: absolute;
     right: 1em;
