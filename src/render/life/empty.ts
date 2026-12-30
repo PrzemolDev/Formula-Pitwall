@@ -18,9 +18,7 @@ export function emptySeats(material: THREE.MeshStandardMaterial, reach: { value:
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFanAt;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvFanAt=transformed;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', HEAD)
-      .replace(TAKEN, `${TAKEN}*(1.-seated())`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD).replace(TAKEN, `${TAKEN}*(1.-seated())`);
   };
   material.customProgramCacheKey = () => `${key()}|puste`;
   material.needsUpdate = true;

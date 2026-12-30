@@ -83,9 +83,9 @@ const DEMOS = {
   },
   zachod: {
     sun: '#ffa463',
-    sunI: 2.7,
-    dir: [0.8, 0.24, -0.42],
-    hemi: ['#b9b7dc', '#75685a', 1.0],
+    sunI: 2.9,
+    dir: [0.8, 0.26, -0.42],
+    hemi: ['#c6c0d2', '#7a6d5c', 1.12],
     fog: '#d3aa95',
     sky: ['#4a5fa6', '#f7a873', '#6f5f58'],
   },
@@ -525,7 +525,10 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood, p
   shared();
   const D = TRACKS[id].data,
     M = TRACKS[id].meta,
-    th = { ...THEMES[mood.night ? (mood.rain ? 'nightrain' : 'night') : mood.rain ? 'rain' : M.theme], ...(mood.night || mood.rain ? {} : DEMOS[DEMO.light]) },
+    th = {
+      ...THEMES[mood.night ? (mood.rain ? 'nightrain' : 'night') : mood.rain ? 'rain' : M.theme],
+      ...(mood.night || mood.rain ? {} : DEMOS[DEMO.light]),
+    },
     /* reflektory i światła garaży: z nich biorą się odbicia w wodzie i światło na lakierze */
     floods = [],
     P = makePath(D, M, guide, D.own ? path : null),

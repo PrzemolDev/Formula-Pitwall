@@ -44,9 +44,9 @@ export class Shafts {
           void main(){
             int i=int(position.z+.5); float t=position.y; vec4 lamp=uGlow[i];
             vec3 out_=vec3(cos(position.x),0.,sin(position.x));
-            vW=lamp.xyz+out_*mix(${WIDE[0].toFixed(2)},${WIDE[1].toFixed(2)},t)-vec3(0.,t*${LONG}.,0.);
+            vW=lamp.xyz+out_*mix(${WIDE[0].toFixed(2)},${WIDE[1].toFixed(2)},t)-vec3(0.,t*${LONG.toFixed(1)},0.);
             vN=normalize(out_+vec3(0.,${((WIDE[1] - WIDE[0]) / LONG).toFixed(3)},0.)); vT=t; vC=uGlowC[i].rgb;
-            vHalo=lamp.w*(1.-max(over(lamp.xyz),over(lamp.xyz-vec3(0.,${LONG / 2}.,0.))));
+            vHalo=lamp.w*(1.-max(over(lamp.xyz),over(lamp.xyz-vec3(0.,${(LONG / 2).toFixed(1)},0.))));
             gl_Position=lamp.w>0.?projectionMatrix*viewMatrix*vec4(vW,1.):vec4(2.,2.,2.,1.);
           }`,
         fragmentShader: `uniform float uLevel; varying vec3 vN,vW,vC; varying float vT,vHalo;
@@ -65,7 +65,7 @@ export class Shafts {
 
   update({ night, rain }: Mood): void {
     this.mesh.visible = night && FX.shafts.value > 0;
-    this.mesh.material.uniforms['uLevel']!.value = FX.shafts.value * (rain ? 0.2 : 0.09);
+    this.mesh.material.uniforms['uLevel']!.value = FX.shafts.value * (rain ? 0.075 : 0.04);
   }
 
   dispose(): void {

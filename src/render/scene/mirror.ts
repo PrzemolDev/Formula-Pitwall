@@ -47,10 +47,7 @@ export class Mirror {
     camera.projectionMatrix.elements[8]! *= -1;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.layers.set(KEPT_SHARP);
-    MOOD.uMirrorM.value
-      .copy(TO_PICTURE)
-      .multiply(camera.projectionMatrix)
-      .multiply(camera.matrixWorldInverse);
+    MOOD.uMirrorM.value.copy(TO_PICTURE).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     MOOD.uMirror.value = null;
 
     const { background } = scene;
