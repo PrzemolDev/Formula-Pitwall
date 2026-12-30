@@ -129,11 +129,6 @@ export class CrewModels {
   private readonly boxes: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly lamps: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private frames: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null;
-  /** Od środka stanowiska do bramy garażu, osobno dla każdego stanowiska. */
-  private gates: readonly number[] = [];
-  doors(box: number): number {
-    return this.gates[box] ?? PIT.garages - PIT.stall;
-  }
   private readonly tyres = new Map<string, THREE.InstancedMesh<THREE.BufferGeometry, TyreMaterial>>();
   private readonly m = new THREE.Matrix4();
   private readonly local = new THREE.Matrix4();

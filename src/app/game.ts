@@ -1595,7 +1595,16 @@ export class Game {
       pit: sc.pit && {
         u: mix(p.u ?? sc.pit.u, sc.pit.u),
         w: mix(p.u === null ? sc.pit.w : p.w, sc.pit.w),
-        ...{ slope: sc.pit.slope, phase: sc.pit.phase, box: 0, stop: null, holdFor: null, wing: null, old: 'M', fresh: null },
+        ...{
+          slope: sc.pit.slope,
+          phase: sc.pit.phase,
+          box: 0,
+          stop: null,
+          holdFor: null,
+          wing: null,
+          old: 'M',
+          fresh: null,
+        },
       },
       sinceLane: null,
       step: race.step - 1 + t,

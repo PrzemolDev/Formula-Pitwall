@@ -127,8 +127,8 @@ const SETTINGS: Readonly<
   Record<string, Pick<SceneConfig, 'city' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'stands'>>
 > = {
   monza: { city: false, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
-  monaco: { city: true, film: false, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
-  spielberg: { city: true, film: false, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
+  monaco: { city: true, film: true, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
+  spielberg: { city: true, film: true, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
 };
 
 /** Tor bez własnych ustawień, na przykład w trakcie budowy: zwykłe pobocza, bez trybun, a aleja tylko z danych toru. */

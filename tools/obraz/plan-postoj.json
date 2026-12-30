@@ -1,0 +1,282 @@
+{
+  "stops": [
+    {
+      "id": "monza",
+      "setup": {
+        "track": "monza"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "monaco",
+      "setup": {
+        "track": "monaco"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "spielberg",
+      "setup": {
+        "track": "spielberg"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "monza-ulewa",
+      "setup": {
+        "track": "monza",
+        "weather": "rain"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "W",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "monaco-ulewa",
+      "setup": {
+        "track": "monaco",
+        "weather": "rain"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "W",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "spielberg-ulewa",
+      "setup": {
+        "track": "spielberg",
+        "weather": "rain"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "W",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "monza-noc",
+      "setup": {
+        "track": "monza",
+        "timeOfDay": "night"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "S",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "monaco-noc",
+      "setup": {
+        "track": "monaco",
+        "timeOfDay": "night"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "S",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "spielberg-noc",
+      "setup": {
+        "track": "spielberg",
+        "timeOfDay": "night"
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 400,
+          "driverId": "prz",
+          "compound": "S",
+          "lap": 1
+        }
+      ],
+      "seconds": [0.3, 1.5],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "skrzydlo",
+      "trial": "skrzydlo",
+      "call": {
+        "compound": "H",
+        "lap": 2
+      },
+      "metres": [15],
+      "seconds": [1.5, 2.4, 3, 4.4, 5.5, 8.2],
+      "views": {
+        "film": null,
+        "bok": {
+          "eye": [1, 2.2, -6.5],
+          "look": [0, 1.2, 1],
+          "fov": 60
+        }
+      }
+    },
+    {
+      "id": "skrzydlo-zostaje",
+      "trial": "skrzydlo",
+      "call": {
+        "compound": "H",
+        "lap": 2,
+        "wing": false
+      },
+      "metres": [15],
+      "seconds": [1.5],
+      "views": {
+        "film": null
+      }
+    },
+    {
+      "id": "kolo",
+      "trial": "kolo",
+      "call": {
+        "compound": "H",
+        "lap": 2
+      },
+      "seconds": [1.5, 3, 3.6],
+      "views": {
+        "film": null
+      }
+    },
+    {
+      "id": "ruch",
+      "trial": "ruch",
+      "call": {
+        "compound": "H",
+        "lap": 2
+      },
+      "seconds": [2, 3.6, 4.4],
+      "views": {
+        "film": null
+      }
+    }
+  ]
+}

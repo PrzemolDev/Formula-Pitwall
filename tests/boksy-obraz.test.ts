@@ -4,11 +4,14 @@ import { radioFacts } from '../src/app/radio-facts.ts';
 import { tyreView } from '../src/app/tyres.ts';
 import { pitLive, pitView } from '../src/app/pit-view.ts';
 import { pitLane } from '../src/sim/pit/lane.ts';
-import { planStop } from '../src/sim/pit/crew.ts';
+import { INTACT, type Damage } from '../src/sim/damage.ts';
+import { planStop, type Stop, type StopOrder } from '../src/sim/pit/crew.ts';
 import { PIT } from '../src/sim/pit/params.ts';
 import { skipToTrial, trial, TRIAL_LAP } from '../src/sim/pit/trials.ts';
 import { Race } from '../src/sim/race.ts';
 import { getTrack } from '../src/sim/track.ts';
+import { boardText } from '../src/render/pit/board.ts';
+import { crewInput, served, type PitCar } from '../src/render/pit/plan.ts';
 import { filmShot } from '../src/render/pit/film.ts';
 import { noseLoose, noseOn, noseSet } from '../src/render/pit/nose.ts';
 import { crewScene, fitted, lifts, NOSE, type CrewInput } from '../src/render/pit/moves.ts';
@@ -136,6 +139,77 @@ describe('wymiana przodu', () => {
   });
 });
 
+describe('tablica nad stanowiskiem', () => {
+  const facts = { code: 'PRZ', place: 3, lap: 4, laps: 10, holdFor: null };
+  const text = (plan: Stop | null, step: number, holdFor: string | null = null) =>
+    boardText(
+      { step, pit: { u: 0, phase: 'stop', box: 0, stop: plan, wing: null, old: 'M', fresh: 'H' } },
+      { ...facts, holdFor },
+    );
+
+  it('pokazuje miejsce, opony i zegar, a powód dłuższego postoju dopiero wtedy, gdy go widać', () => {
+    const [a, b] = [stop.wheels[2].gunOn[1], stop.wheels[2].done];
+    expect(text(null, 900)).toEqual({
+      head: 'PRZ   P3   OKR. 4/10',
+      old: 'M',
+      fresh: 'H',
+      status: 'EKIPA GOTOWA',
+      clock: '',
+    });
+    expect(text(stop, a - 1).status).toBe('ZMIANA KÓŁ');
+    expect(text(stop, a).status).toBe('POPRAWKA: LEWE TYLNE');
+    expect(text(stop, b).status).toBe('ZMIANA KÓŁ');
+    expect(text(stop, stop.ready, 'lem').status).toBe('RUCH W ALEI, CZEKAJ');
+    const gone = { ...stop, release: stop.ready };
+    expect(text(gone, stop.ready + 400)).toMatchObject({
+      status: 'JEDŹ',
+      clock: ((stop.ready - stop.at) / 60).toFixed(1).replace('.', ','),
+    });
+  });
+});
+
+describe('kogo obsługuje ekipa', () => {
+  const car = (id: string, more: Partial<NonNullable<PitCar['pit']>> | null, damage: Damage = INTACT): PitCar => ({
+    ...{ id, step: 1000, damage },
+    pit: more && { ...{ u: 100, phase: 'in', box: 0, stop: null, wing: null, old: 'M', fresh: 'H' }, ...more },
+  });
+
+  it('czeka tylko na auto, które już jest w alei, a przy wspólnym stanowisku najpierw na to, które stoi', () => {
+    // rozkaz zjazdu auta jeszcze na torze niczego nie pokazuje
+    expect(served([car('prz', null)]).size).toBe(0);
+    // przejazd karny bez opon też nie
+    expect(served([car('prz', { fresh: null })]).size).toBe(0);
+    const queue = car('lem', { phase: 'queue' });
+    const standing = car('prz', { phase: 'stop', stop });
+    expect(served([queue, standing]).get(0)!.id).toBe('prz');
+    const left = car('prz', { phase: 'out', stop: { ...stop, release: 1000 - 5 * 60 } });
+    expect(served([left, queue]).get(0)!.id).toBe('lem');
+  });
+
+  it('nowy przód czeka tylko przy uszkodzonym skrzydle i gdy nikt nie odwołał wymiany', () => {
+    const lane = pitLane(getTrack('monza'))!;
+    const broken: Damage = { ...INTACT, wing: [0.8, 0] };
+    const wing = (c: PitCar): boolean | undefined => crewInput(c, lane, 4.2).wing;
+    expect(wing(car('prz', {}))).toBe(false);
+    expect(wing(car('prz', {}, broken))).toBe(true);
+    expect(wing(car('prz', { wing: false }, broken))).toBe(false);
+    // po wymianie skrzydło w spisie jest już całe, a ekipa nadal kończy tę samą pracę
+    const done = planStop({ at: 100, penalty: 0, key: 'nos', crew: 'sure', wing: true });
+    expect(wing(car('prz', { stop: done }))).toBe(true);
+  });
+});
+
+describe('koło przy piaście', () => {
+  it('zdejmowane i zakładane obraca się razem z piastą, a w rękach już nie', () => {
+    const w = stop.wheels[0];
+    const at = (step: number, side: number) => crewScene(input(step)).wheels.find((x) => x.wheel === side)!;
+    expect(at(w.off[0], 0).aligned).toBeCloseTo(1, 1);
+    expect(at(w.off[1], 0).aligned).toBe(0);
+    const last = crewScene(input(w.on[1] - 0.01)).wheels.filter((x) => x.wheel === 0 && x.compound === 'H')[0]!;
+    expect(last.aligned).toBeCloseTo(1, 2);
+  });
+});
+
 describe('ujęcia kamery', () => {
   it('idą po kolei: dojazd, zmiana kół, powrót', () => {
     const lane = pitLane(getTrack('monza'))!;
@@ -148,6 +222,42 @@ describe('ujęcia kamery', () => {
     expect(shot(stall, 'stop')).toBe('change');
     expect(shot(stall + 1, 'out', 0.3)).toBe('change');
     expect(shot(stall + 30, 'out', 3)).toBe('exit');
+  });
+
+  it('przy dłuższym postoju pokazują jego powód, a zwykły zostawiają w jednym ujęciu', () => {
+    const lane = pitLane(getTrack('monza'))!;
+    const stall = lane.stalls[0]!;
+    const seen = (plan: Stop, waiting = false): string[] => {
+      const names: string[] = [];
+      for (let step = plan.at; step < plan.ready + 90; step++) {
+        const facts = { u: stall, phase: 'stop', sinceRelease: null, rival: null, stop: plan, step, waiting } as const;
+        const { name } = filmShot(lane, facts, stall)!;
+        if (names.at(-1) !== name) names.push(name);
+      }
+      return names;
+    };
+    const plan = (more: Partial<StopOrder> = {}): Stop =>
+      planStop({ at: 1000, penalty: 0, key: 'film', crew: 'sure', ...more });
+    expect(seen(plan())).toEqual(['change']);
+    expect(seen(plan({ forceRetry: 1 }))).toEqual(['change', 'wheel', 'change']);
+    expect(seen(plan({ wing: true }))).toEqual(['change', 'nose', 'change']);
+    expect(seen(plan(), true)).toEqual(['change', 'hold']);
+  });
+
+  it('kamera stoi przed bramą garażu i nad głowami na każdym torze', () => {
+    for (const id of ['monza', 'monaco', 'spielberg']) {
+      const lane = pitLane(getTrack(id))!;
+      const stall = lane.stalls[0]!;
+      for (const wheel of [0, 1, 2, 3]) {
+        const plan = planStop({ at: 1000, penalty: 0, key: 'film', crew: 'sure', forceRetry: wheel });
+        const step = plan.wheels[wheel]!.done - 1;
+        const facts = { u: stall, phase: 'stop', sinceRelease: null, rival: null, stop: plan, step } as const;
+        const { name, eye } = filmShot(lane, facts, stall)!;
+        expect(name).toBe('wheel');
+        expect(eye[2]).toBeLessThan(2.6);
+        expect(eye[1]).toBeGreaterThan(2);
+      }
+    }
   });
 });
 
