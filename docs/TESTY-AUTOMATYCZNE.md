@@ -38,6 +38,9 @@ Serie prób samego kierowcy liczą się bez obrazu, a przerwaną dokończy to sa
 npm run serie-walki -- pojedynki --zapis <plik>        # dwóch ludzi, 5 okrążeń: obrona stała, wczesna, późna albo żadna
 npm run serie-walki -- hamowanie --zapis <plik>        # dwa auta z przodu nagle hamują, różne wolne strony
 npm run serie-walki -- grupy --zapis <plik>            # cztery auta od startu, z zamianą miejsc i charakterów
+npm run poczatek -- --tor monza                        # start i pierwsza szykana: gdzie grupa traci do lidera
+npm run luki -- --okr 10 --osiagi equal,varied --zapis <plik>  # pełne wyścigi: odstępy, zwycięstwa, mijanki
+npm run luki -- --korzen <folder> --nazwa przed --zapis <plik> # te same wyścigi w innej kopii gry, do par
 npm run kolejka-sc -- --tor monza                      # kolejka za Safety Carem z dogrzewaniem i bez
 ```
 

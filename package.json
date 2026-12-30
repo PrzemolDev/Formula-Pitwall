@@ -1,6 +1,6 @@
 {
   "name": "formula-pitwall",
-  "version": "0.4.8",
+  "version": "0.5.0",
   "wydanie": "Playtest 1",
   "private": true,
   "description": "Formula Pitwall: przeglądarkowa gra strategiczna o wyścigach. Zderzenia, DRS i sędziowie, tory Monza, Monako i Spielberg, własny wygląd bolidu, gra przez sieć.",
@@ -56,6 +56,8 @@
     "drs": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/drs.ts",
     "linie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/linie.ts",
     "energia": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/energia.ts",
+    "poczatek": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/poczatek.ts",
+    "luki": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/luki.ts",
     "podciecie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/podciecie.ts",
     "cien": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/cien.ts",
     "tunel": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/tunel.ts",

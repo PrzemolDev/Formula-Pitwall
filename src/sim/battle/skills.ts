@@ -32,6 +32,8 @@ export const SKILLS = {
   patience: true,
   /** Za Safety Carem: dogrzewanie opon i odbudowanie odstępu. */
   column: true,
+  /** Zaczynanie ataku. Bez tego kierowca dalej unika kontaktu, trzyma odstęp i broni się. */
+  attack: true,
 };
 
 export type Skill = keyof typeof SKILLS;

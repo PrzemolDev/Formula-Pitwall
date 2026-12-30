@@ -52,6 +52,7 @@ import { rollout, type Actor } from './rollout.ts';
 import { NOTEBOOK, able, type BrakeCause, type Option, type Skill } from './skills.ts';
 import { queued, weaknessOf, type Weakness } from './weakness.ts';
 import { answered, feintTime, type Feint } from './feint.ts';
+import { longTow, type HelpKind } from './help.ts';
 import { threats, way, type Escape, type Threat } from './hazard.ts';
 import {
   blend,
@@ -141,6 +142,8 @@ export interface Orders {
   readonly hurt?: Handling | null;
   /** Meta, zjazd i opony tego auta; null po mecie. */
   readonly situation?: Situation | null;
+  /** Wyrównywanie rywalizacji: za kim cień jest teraz dłuższy; null, gdy pomoc jest wyłączona albo nie przysługuje. */
+  readonly help?: { readonly rivalId: string; readonly kind: Exclude<HelpKind, 'off'> } | null;
 }
 export const NO_ORDERS: Orders = { yellow: false, giveTo: null, drs: false, pit: 0, neutral: null, energy: null };
 
@@ -170,6 +173,7 @@ export interface DriverMemory {
   readonly gaveUp: boolean;
   readonly held: boolean;
   readonly towNow: number;
+  readonly longNow: number;
   readonly late: number;
   readonly lateRival: string | null;
   readonly mistakes: number;
@@ -395,6 +399,8 @@ export class BattleDriver {
   private now = 0;
   private held = false;
   private towNow = 0;
+  /** Cień razem z wyrównywaniem rywalizacji; bez niego równy zwykłemu. */
+  private longNow = 0;
   /** O ile metrów później kierowca hamuje w tym ataku. */
   private late = 0;
   /** Rywal, który był z przodu, gdy zaczęło się to późne hamowanie. */
@@ -501,7 +507,8 @@ export class BattleDriver {
 
   save(): DriverMemory {
     const { lane, mode, rivalId, defendUntil, guarding, asked, zone, moves, defendZone } = this;
-    const { judged, settled, declared, gaveUp, held, towNow, late, lateRival, mistakes, claim, movedAt } = this;
+    const { judged, settled, declared, gaveUp, held, towNow, longNow, late, lateRival, mistakes, claim, movedAt } =
+      this;
     const {
       switched,
       planned,
@@ -533,6 +540,7 @@ export class BattleDriver {
       gaveUp,
       held,
       towNow,
+      longNow,
       late,
       lateRival,
       mistakes,
@@ -717,6 +725,8 @@ export class BattleDriver {
     // rywal może zniknąć sprzed auta w jednej chwili (zjazd do alei), ale powietrze zmienia się płynnie
     const most = (BATTLE.tow * DT) / BATTLE.towFade;
     this.towNow += clamp(this.tow(others) - this.towNow, -most, most);
+    // pomoc zmienia tylko opór: nie grzeje opon i nie odbiera docisku, bo to nie jest prawdziwe brudne powietrze
+    this.longNow += clamp(this.longTow(others) - this.longNow, -most, most);
     if (clock.step % this.every === 0) {
       this.watch(me, others, z);
       this.study(me, others, z);
@@ -806,8 +816,12 @@ export class BattleDriver {
     let next = now;
     if (now.brakes === null && his.turnIn > 0 && his.brake < car.speed && braking(car.speed, car.acceleration))
       next = { ...next, brakes: his.brake };
-    // kto dojechał do rywala dopiero przy jego skręcie, widzi już ruch do szczytu, a nie wybraną stronę
-    if (now.closed === null && his.turnIn > car.speed * 0.5 && his.brake < car.speed * 0.2) {
+    // kto dojechał do rywala dopiero w ostatniej części jego hamowania, widzi już ruch do szczytu, a nie wybraną stronę
+    if (
+      now.closed === null &&
+      his.turnIn > Math.max(car.speed * 0.5, -his.brake * 0.5) &&
+      his.brake < car.speed * 0.2
+    ) {
       const closed = [1, 2, 5].includes(car.lane * z.zone.inside);
       const weigh = 1 + this.traits.adaptation / 2;
       next = { ...next, closed };
@@ -1299,7 +1313,7 @@ export class BattleDriver {
   }
 
   private considerAttack(me: Seen, others: readonly Neighbour[], front: Neighbour, z: ZoneAhead, pace: Pace): void {
-    if (this.sweeping(me)) return;
+    if (this.sweeping(me) || !this.able('attack')) return;
     // auta z przodu nagle hamują: to nie jest okazja, dopóki nie ma wolnej strony
     const enough = brakeLimit(me.speed) * this.grip * HAZARD.escapeFrom;
     if (this.escaping || this.dangers.some((d) => d.need > enough)) return;
@@ -1980,6 +1994,12 @@ export class BattleDriver {
       this.giveUp(rival, z, inside, 'za mało, by skręcić obok', null);
       return;
     }
+    // hamowanie trwa, a przy tej różnicy prędkości nos nie zdąży zrównać się z tyłem rywala przed skrętem: jedzie za nim
+    const left = z.toTurnIn / Math.max(me.speed, 1);
+    if (z.toBrake <= 0 && rival.gap - Math.max(rival.closing, 0) * left > CAR.length - BATTLE.overlapLeast) {
+      this.giveUp(rival, z, inside, 'za mało, by skręcić obok', null);
+      return;
+    }
     if (clock.step % this.every !== 0 || pace === 'coolDown') return;
     if (this.declared && this.changeSide(me, others, rival, z, pace)) return;
     const toBrake = z.toBrake / Math.max(me.speed, 1);
@@ -2194,7 +2214,7 @@ export class BattleDriver {
       this.track,
       {
         ...runner(me.distance, me.speed, this.profile(pace, route), route),
-        tow: this.towNow,
+        tow: Math.max(this.towNow, this.longNow),
         drs: me.drs ? BATTLE.drs : 0,
       },
       {
@@ -2663,7 +2683,14 @@ export class BattleDriver {
       BATTLE.lateralSpeed,
       v * (target === aim ? 0.22 : 0.3),
     );
-    let push = clamp(((error > 0 ? -fastest : fastest) - rate) * 6, -toLeft, toRight);
+    let sideways = error > 0 ? -fastest : fastest;
+    if (!onLane && bound * sideways > 0) {
+      // za rywalem, który sam ucieka w bok, kierowca nie rozpędza się w bok szybciej, niż zdąży wyhamować przed krawędzią
+      const rest = Math.max(edge - me.lateral * sign(bound), 0);
+      const most = Math.max(Math.sqrt(1.1 * (bound > 0 ? toLeft : toRight) * rest) - Math.abs(bound), 0);
+      sideways = clamp(sideways, -most, most);
+    }
+    let push = clamp((sideways - rate) * 6, -toLeft, toRight);
     const moving = far > 0.02 || Math.abs(rate) > 0.02;
     const bend = sample(track, path, s);
     // zablokowane koło nie skręca, a ślizgający się tył wypycha: auto płynie na zewnątrz łuku, dopóki ma tam miejsce
@@ -2686,20 +2713,21 @@ export class BattleDriver {
 
     // 2. prędkość: profil własnego toru jazdy, a w trakcie przejścia także toru, z którego auto zjeżdża
     const tow = this.towNow;
+    const less = Math.max(tow, this.longNow);
     const off = Math.abs(me.lateral) > track.halfWidth + CAR.width / 2;
     // wsparcie z baterii: bez niego moc jest trochę mniejsza od typowej
     const { energy } = this.orders;
     const fighting = this.mode === 'attack' || this.guarding;
     const given = energy && !this.orders.yellow && !neutral ? support(energy, v, z.toBrake, fighting) : 0;
     const extra = energy ? given - ENERGY.base : 0;
-    let limit = limits(v, load, params, lessDrag(tow, me.drs ? BATTLE.drs : 0), this.grip, extra);
+    let limit = limits(v, load, params, lessDrag(less, me.drs ? BATTLE.drs : 0), this.grip, extra);
     const { hurt = null } = this.orders;
     if (hurt && hurt.traction < 1)
       limit = limits(
         v,
         load,
         { ...params, traction: params.traction * hurt.traction },
-        lessDrag(tow, me.drs ? BATTLE.drs : 0),
+        lessDrag(less, me.drs ? BATTLE.drs : 0),
         this.grip,
         extra,
       );
@@ -2796,6 +2824,8 @@ export class BattleDriver {
       const steady = !dense && !o.car.official && o.car.loose === 0 && !squeezed(others, o);
       if (follow !== null && follow < own && steady && z.toBrake < v)
         follow += (own - follow) * this.spareRoom(me, o, z, pace);
+      const stop = this.stopsAhead(me, o);
+      if (stop !== null && (follow === null || stop < follow)) follow = stop;
       if (follow !== null && follow < wanted) {
         wanted = follow;
         if (v > 5 && this.mode !== 'yield') near = clock.endTime;
@@ -2961,6 +2991,12 @@ export class BattleDriver {
     return best * BATTLE.tow;
   }
 
+  private longTow(others: readonly Neighbour[]): number {
+    const { help } = this.orders;
+    const rival = help && others.find((o) => o.ahead && o.car.driverId === help.rivalId);
+    return rival ? longTow(rival.gap, rival.side, help.kind) * BATTLE.tow : 0;
+  }
+
   /**
    * Czy w chwili zetknięcia nos zahaczy o tył auta z przodu. Odstęp na boki liczy się względem linii wyścigowej, a między
    * łukami szykany linia ucieka w bok o kilka metrów na długości auta, więc przed samym zetknięciem liczą się nadwozia.
@@ -3071,6 +3107,23 @@ export class BattleDriver {
       room = Math.min(room, y - x - BATTLE.minDistance);
     }
     return clamp(room + 1, 0, 1);
+  }
+
+  /**
+   * Rywal mocno zwalnia w samym zakręcie, na przykład gdy czeka na auto przed sobą. Wzdłuż osi toru może być jeszcze
+   * daleko, ale po wewnętrznej łuku te same metry są krótsze, dlatego liczy się prawdziwa droga między zderzakami.
+   */
+  private stopsAhead(me: Seen, { car, gap, side }: Neighbour): number | null {
+    const closing = me.speed - car.speed;
+    if (closing <= 0 || car.acceleration > -BATTLE.stopsFrom || Math.abs(side) > CAR.width) return null;
+    // zwykłe hamowanie do zakrętu przewiduje reguła odstępu; tu chodzi o auto wolniejsze, niż w tym miejscu się jeździ
+    const calm = gripProfile(this.track, PACES.save, car.pace, car.grip, this.track.lanes[car.lane]);
+    if (car.speed > profileSpeed(this.track, calm, car.distance) * BATTLE.stopsBelow) return null;
+    const { scale } = this.track.lanes[this.lane];
+    const [here, there] = [me, car].map((c) => this.scale(scale, c.distance, 0)) as [number, number];
+    if (Math.min(here, there) > BATTLE.stopsScale) return null;
+    const room = Math.max((gap * (here + there)) / 2 - CAR.length - BATTLE.stopsRoom, 0.2);
+    return car.acceleration - (closing * closing) / (2 * room);
   }
 
   /** Na prostej kierowca podjeżdża bliżej, żeby rozpędzić się w cieniu, a przed hamowaniem zostawia zapas. */

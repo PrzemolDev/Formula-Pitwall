@@ -503,6 +503,32 @@ describe('wspólny wyścig', () => {
     expect(w.room.agreement.differences).toBe(0);
   });
 
+  it('gospodarz wybiera osiągi i wyrównywanie: gość widzi je przed startem, a po powrocie do gry obowiązują dalej', () => {
+    w = world();
+    const host = w.join(new Wire(1), true);
+    const guest = w.join(new Wire(50, 20));
+    w.run(1);
+    expect(guest.client.room).toMatchObject({ carPace: 'equal', help: 'off' });
+    guest.client.setup({ help: 'friendly' });
+    w.run(1);
+    expect(w.room.state.help).toBe('off');
+    host.client.setup({ carPace: 'varied', help: 'friendly' });
+    w.run(1);
+    expect(guest.client.room).toMatchObject({ carPace: 'varied', help: 'friendly' });
+    guest.client.setReady(true);
+    w.run(1);
+    host.client.start();
+    w.run(40);
+    const rules = { carPace: 'varied', help: 'friendly' };
+    expect(w.room.race!.config).toMatchObject(rules);
+    expect(guest.session.race.config).toMatchObject(rules);
+    guest.refresh();
+    w.run(12);
+    expect(guest.session.race.config).toEqual(w.room.race!.config);
+    expect(w.same([host, guest])).toBe(true);
+    expect(w.room.agreement.differences).toBe(0);
+  });
+
   it('zmieniony stan w przeglądarce zostaje wykryty i zastąpiony stanem serwera', () => {
     const saved: string[] = [];
     w = world({ save: (name) => saved.push(name) });

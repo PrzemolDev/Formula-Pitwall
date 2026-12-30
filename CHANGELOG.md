@@ -7,6 +7,21 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Dodane
 
 - Kierowcy czasem się mylą, tak samo Twój i rywale. Mała pomyłka blokuje koło i kosztuje ułamek sekundy, większa kończy się szerokim wyjazdem, a największa obrotem. Ryzyko rośnie przy długiej presji z tyłu, długiej jeździe na „Atakuj”, walce koło w koło, w wodzie za innym autem, na mokrym torze i na zużytych oponach. „Oszczędzaj” je zmniejsza. Komunikat podaje powód.
+- Dwa nowe wybory przed wyścigiem, solo i w pokoju. „Osiągi bolidów”: równe, zbliżone albo zróżnicowane. „Wyrównywanie rywalizacji”: wyłączone albo towarzyskie, czyli dłuższy, słabszy cień za najbliższym rywalem na prostej, taki sam dla ludzi i komputera. W pokoju wybiera gospodarz, wszyscy widzą oba ustawienia przed startem i w wynikach.
+
+### Zmienione
+
+- Lider rzadziej ucieka po pierwszej szykanie. Auta jadące za kimś nie przegrzewają już opon w wolnych zakrętach, a rywale nie zaczynają oszczędzać tuż za autem, które gonią. Dobry start i lepsza jazda nadal pozwalają odjechać.
+- W pierwszej szykanie po starcie jest mniej stłuczek: kierowca widzi, że auto przed nim prawie staje w zakręcie, i wcześniej odpuszcza atak, na który nie ma już miejsca. Trzy auta atakujące naraz na prostej nie wypychają się już poza tor.
+- Radio mówi to samo przy każdej liczbie klatek na sekundę. Wcześniej z dwóch prawie równoczesnych zdań mogło paść inne na wolniejszym komputerze.
+- Nowy wyścig zaczyna się z równymi osiągami bolidów. Dotąd jeden z rywali był odrobinę szybszy i z pierwszego pola wygrywał prawie zawsze.
+- Auto, które obróciło się i mocno uderzyło w barierę, odpada z wyścigu. Dyrekcja ocenia je tak jak każde inne rozbite auto.
+- Model jazdy ma numer 22. Powtórki i zapisy z wersji 0.5.0 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
+
+## 0.5.0, Playtest 1, 30 grudnia 2026
+
+### Dodane
+
 - W każdym wyścigu jedzie pięć bolidów. Piąty to Sorel z numerem 52 w turkusowych barwach zespołu Halcyon, z własnym stanowiskiem w boksach. Przez sieć może nim pojechać piąta osoba, a bez niej prowadzi go komputer.
 - W grze solo i w sezonie wybierasz pole startowe, od P1 do P5, na ekranie „Pola startowe”. Rywale zachowują swoją kolejność. Bez wyboru ruszasz jak dotąd z P3.
 - Jeden plik `START.cmd` do gry solo i ze znajomymi. Solo otwiera grę w przeglądarce bez WireGuarda, a „Ze znajomymi” podpowiada adres tunelu i pokazuje gotowy link. Gdy port jest zajęty, okno mówi, czy to gra uruchomiona drugi raz, czy inny program, i pozwala wpisać inny.
@@ -33,6 +48,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Tablica nad stanowiskiem oglądanego auta pokazuje miejsce, okrążenie, opony i czas postoju, a przy dłuższym postoju jego powód: poprawkę koła, nowe skrzydło albo ruch w alei.
 - Filmowe ujęcia postoju działają na wszystkich torach. Gdy postój się wydłuża, kamera pokazuje dlaczego: poprawiane koło, zakładane skrzydło albo nadjeżdżające auto. Klawisz i przycisk widoku z góry działają jak dotąd.
 - Uszkodzenia bolidu widać od najlżejszych: po małym uderzeniu skrzydło albo krawędź podłogi lekko się wygina, po mocniejszym brakuje kawałka, a w miejscu pęknięcia widać ciemny laminat. Uszkodzone koło jest przechylone i skręcone.
+
 - Kierowca uczy się rywala. Gdy ktoś stale broni wewnętrznej, szuka kontry w drugim łuku szykany albo lepszego wyjścia na prostą, a po dwóch nieudanych próbach tej samej drogi wybiera inną. Gdy rywal zmieni zwyczaj, kierowca też zmienia plan.
 - Gdy auta z przodu nagle hamują na prostej, kierowca zwalnia od razu i zjeżdża na wolną stronę, jeśli naprawdę się tam zmieści. Bez miejsca zostaje za nimi.
 - W walce kierowca korzysta z niskiej części tarek, gdy to skraca drogę albo poprawia wyjście.
@@ -48,7 +64,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Opony dopasowują się do wybranego dystansu i toru tak samo dla wszystkich. Jeden komplet pośrednich starcza na podobną część wyścigu co w prawdziwym Grand Prix, dlatego w długim wyścigu nie trzeba już zjeżdżać co kilka okrążeń, a krótkie wyścigi nie są rozciągane.
 - Miękkie opony zużywają się szybciej, a twarde wolniej niż dotąd, więc wybór mieszanki ma większe znaczenie.
-- Auto, które obróciło się i mocno uderzyło w barierę, odpada z wyścigu. Dyrekcja ocenia je tak jak każde inne rozbite auto.
 - Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.
 - Gdy zjazd się nie uda, gra podaje prawdziwy powód: rywal zajął drogę, auto nie zmieściło się we wjeździe albo wypadło z toru. Jeśli opony mogą nie dotrwać do następnej próby, dopisuje krótkie ostrzeżenie. O tempie nadal decydujesz Ty.
 - W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
@@ -64,7 +79,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Obrona (Q) nie każe już hamować na środku prostej ani w szybkim łuku. Kierowca czeka na miejsce, w którym zjedzie bez straty prędkości.
 - Zjazd Safety Cara jest zapowiadany na ostatniej ćwiartce okrążenia przed aleją, a nie prawie całe okrążenie wcześniej. Sam zjazd wypada w tej samej chwili co dotąd.
-- Model jazdy ma numer 22. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Model jazdy ma numer 20. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Odświeżenie strony u znajomego nie pobiera całej gry drugi raz, a pierwsze pobranie jest mniejsze o około 40%.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.

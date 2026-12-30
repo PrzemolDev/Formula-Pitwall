@@ -242,7 +242,8 @@ describe('niezależność od kolejności aut w tablicy', () => {
 describe('losowe wyścigi', () => {
   it('cztery auta z ciasnego startu nigdy się nie nakładają, a kto panuje nad autem, ten nie wyjeżdża poza tor', () => {
     let passes = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    // losowanie 43: trzy auta w rzędzie za broniącym się liderem rozpędzały się w bok aż za krawędź prostej
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 43]) {
       const rnd = random(seed);
       const race = new Race({
         trackId: 'monza',

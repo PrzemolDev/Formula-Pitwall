@@ -135,6 +135,7 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 | `situation.ts`    | koniec wyścigu, zjazd, zużyte opony i ktoś z tyłu: o ile metrów pewniejsza ma być decyzja                        |
 | `rain.ts`         | omijanie kałuż i mgły na prostej oraz ostrożność w ulewie                                                        |
 | `error.ts`        | pomyłki przy hamowaniu i dodawaniu gazu: skąd bierze się szansa i jak duży jest błąd                             |
+| `help.ts`         | wyrównywanie rywalizacji: komu i za kim przysługuje dłuższy, słaby cień                                          |
 | `traits.ts`       | cztery charaktery i ich cechy, jedyne miejsce do strojenia                                                       |
 | `skills.ts`       | wyłączniki umiejętności do pomiarów i dziennik decyzji                                                           |
 
@@ -179,6 +180,10 @@ Opona, która pęknie już w alei, nie zaczyna poślizgu, a nowy komplet kasuje 
 `energy.ts`: każde auto ma jeden zapas. Rośnie tylko przy prawdziwym hamowaniu, a wydają go automat i Boost, z tych samych jednostek. Moc bez wsparcia jest trochę mniejsza od typowej, dlatego auto na automacie ma takie same okrążenia jak w 0.4.3. `rules/energy.ts` odpowiada, czy Boost wolno włączyć, i podaje powód. Ten sam przepis obowiązuje gracza i rywali (`wantsBoost` w `battle/rivals.ts`). Boost to polecenie jak każde inne: trafia do zapisu i idzie przez serwer. Przerwany impuls nie wraca sam. Boost działa dopiero po pierwszym zakręcie wyścigu: wcześniej cień na długiej prostej i pełne baterie rywali zawsze zabierały prowadzącemu miejsce.
 
 **Cień i brudne powietrze.** Cień zmniejsza opór na prostej, a brudne powietrze odbiera przyczepność w szybkich łukach. Oba wygaszają się płynnie (`BATTLE.towFade`), także wtedy, gdy rywal nagle zniknie sprzed auta. Oba liczą się z tego samego wzoru (`slipstream` w `motion.ts`): cały cień do 8 m za rywalem i 1 m w bok, żadnego od 60 m i od 2,4 m w bok, a z kilku aut działa tylko najsilniejszy. Auto w alei nie rzuca cienia na tor. `npm run tunel` mierzy atak z cieniem, Boostem i DRS osobno i razem, a `npm run cien` zysk w km/h i w sekundach dla różnych odstępów.
+
+Brudne powietrze mocniej grzeje też opony (`TYRES.dirtyHeat`), ale tylko tam, gdzie auto naprawdę traci docisk: efekt rośnie z kwadratem prędkości i jest pełny od `TYRES.dirtyFull`. Wcześniej grzało tak samo w wolnej szykanie, więc cała grupa za liderem przegrzewała opony i nie mogła go gonić.
+
+**Osiągi i wyrównywanie.** Dwa niezależne wybory przed startem, solo i w pokoju. `carPace` skaluje różnice osiągów z `PACE` w `setup.ts` (równe, połowa, całe) i trafia do wyścigu jako zwykłe `pace` każdego auta. `help` włącza `battle/help.ts`: na prostej słaby koniec cienia za najbliższym rywalem sięga dalej (`HELP` w `params.ts`). Z bliska pomoc daje dokładnie zwykły cień, nie grzeje opon, nie sumuje się i nie zależy od tego, kto prowadzi. Nie ma jej pod flagami, z karą na koncie, po innej liczbie postojów niż rywal ani za autem z innego okrążenia. Domyślnie bolidy są równe, a pomoc wyłączona. Menu i pokój proponują `off` i `friendly`; `light` nic mierzalnie nie zmieniało i służy tylko pomiarom. Balans całej stawki mierzy `npm run luki`.
 
 ## Kary w alei
 

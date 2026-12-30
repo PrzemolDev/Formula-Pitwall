@@ -1,7 +1,7 @@
 /** Rywale prowadzeni przez grę: tempo według planu z konfiguracji i proste, stałe zasady obrony. Nic nie losują. */
 import { zoneAhead } from '../corners.ts';
 import { lapsAt } from '../forecast.ts';
-import { CAR, compoundsOn, TEMPOS, type Tempo } from '../params.ts';
+import { BATTLE, CAR, compoundsOn, TEMPOS, type Tempo } from '../params.ts';
 import { lastsTo, mustStop, suggested, type Worn } from '../pit/advice.ts';
 import { plansFrom, stopNow } from '../pit/plan.ts';
 import type { BoxOrder } from '../pit/state.ts';
@@ -36,12 +36,29 @@ export function stopsAfter(track: Track, laps: number, plan: RivalPlan, car: Sto
   return plansFrom(track, laps, car, 'normal', 1)[0]?.stops ?? [];
 }
 
+/** Czas do najbliższego auta z przodu na torze (s), z samego położenia i prędkości. */
+export function timeAhead(
+  cars: readonly { readonly distance: number; readonly speed: number; readonly pit: unknown; readonly out: unknown }[],
+  i: number,
+  length: number,
+): number {
+  const me = cars[i]!;
+  let best = Infinity;
+  for (const o of cars) {
+    if (o === me || o.pit || o.out) continue;
+    const gap = around(me.distance, o.distance, length);
+    if (gap > 0 && gap < best) best = gap;
+  }
+  return best / Math.max(me.speed, 15);
+}
+
 /** Tyle okrążeń zapasu zostawia sobie rywal, gdy pilnuje opon. */
 const SPARE = 0.25;
 
 /**
  * Tempo z planu, ale bez zajeżdżania opon: gdy przy planowanym tempie nie dotrwałyby do zjazdu albo do mety, rywal zwalnia.
  * Gdy nawet spokojna jazda nie wystarczy, a zjazd jest jeszcze możliwy, jedzie swoje i zjeżdża wcześniej.
+ * gap: sekundy do auta z przodu. Planowane oszczędzanie czeka, dopóki kierowca kogoś goni.
  */
 export function rivalTempo(
   track: Track,
@@ -49,8 +66,10 @@ export function rivalTempo(
   plan: RivalPlan,
   car: Stopping & { readonly box: BoxOrder | null },
   fallback: Tempo,
+  gap = Infinity,
 ): Tempo {
-  const planned = plannedTempo(plan, car.distance, fallback);
+  const wanted = plannedTempo(plan, car.distance, fallback);
+  const planned = wanted === 'save' && gap < BATTLE.contact ? 'normal' : wanted;
   const lap = Math.max(car.lap, 1);
   const stop = car.box?.lap ?? ahead(plan, car).find((s) => s.lap >= lap)?.lap ?? laps;
   const need = stop - car.distance / track.length + SPARE;
