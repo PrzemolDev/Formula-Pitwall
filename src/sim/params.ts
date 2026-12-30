@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 16;
+export const MODEL_VERSION = 17;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;

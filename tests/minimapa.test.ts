@@ -175,7 +175,7 @@ describe('rysunek minimapy', () => {
     const html = draw(race(id));
     expect(html).toContain('stroke-width="8.5"');
     expect(count(html, /stroke-width="4\.5"/g)).toBe(3);
-    expect(count(html, /class="dot[^"]*" r="3\.6"/g)).toBe(3);
+    expect(count(html, /class="dot[^"]*" r="3\.6"/g)).toBe(4);
   });
 
   it('własny grot jest zawsze ostatni, więc nic go nie zasłania', () => {

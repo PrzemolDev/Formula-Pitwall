@@ -96,7 +96,7 @@ describe('pęknięta opona', () => {
       expect(car.out!.cleared).toBe(true);
       until(race, () => race.phase === 'finished');
       expect(car).toMatchObject({ distance, finishTime: null });
-      expect(race.order().map((c) => c.finishTime !== null)).toEqual([true, true, true, false]);
+      expect(race.order().map((c) => c.finishTime !== null)).toEqual([true, true, true, true, false]);
       expect(race.officials.yellowAt(distance, race.time)).toBe(false);
       break;
     }

@@ -51,6 +51,7 @@ const crash = (fault: number): readonly GridEntry[] => [
   entry('lem', 26, 1, { rival: { tempos: [], defends: false, stops: [], fault } }),
   entry('prz', 70, 0),
   entry('var', 100, 7),
+  entry('sor', 110, 3),
 ];
 /** Tyle metrów przed miejscem pęknięcia jest gracz na początku próby wypadku. */
 const BEFORE_CRASH = 620;
@@ -60,7 +61,13 @@ export const TRIALS: readonly Trial[] = [
     id: 'czysty',
     name: 'Czysty postój',
     note: 'droga wolna, zielone światło od razu',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)]),
+    config: race([
+      entry('fer', 0, 4),
+      entry('prz', 8, 0),
+      entry('lem', 30, 1),
+      entry('var', 44, 7),
+      entry('sor', 54, 3),
+    ]),
   },
   {
     id: 'ruch',
@@ -71,48 +78,64 @@ export const TRIALS: readonly Trial[] = [
       entry('prz', 3, 0),
       entry('lem', 48, 5, { rival: stop(TRIAL_LAP, 'H') }),
       entry('var', 54, 7),
+      entry('sor', 64, 3),
     ]),
   },
   {
     id: 'kara',
     name: 'Kara 5 sekund',
     note: 'najpierw kara na stanowisku, potem opony',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      trial: { penalties: { prz: 5 } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        trial: { penalties: { prz: 5 } },
+      },
+    ),
   },
   {
     id: 'przejazd',
     name: 'Przejazd karny',
     note: 'przez aleję bez zatrzymania i bez zmiany opon',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      trial: { passes: { prz: 'drive' } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        trial: { passes: { prz: 'drive' } },
+      },
+    ),
   },
   {
     id: 'stop-go',
     name: 'Stop & Go',
     note: '10 sekund postoju, nikt nie dotyka auta',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      trial: { passes: { prz: 'stop' } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        trial: { passes: { prz: 'stop' } },
+      },
+    ),
   },
   {
     id: 'skrzydlo',
     name: 'Złamane skrzydło',
     note: 'mechanicy wymieniają przednie skrzydło',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      laps: 10,
-      trial: { damage: { prz: { wing: [0.15, 0.8], paint: [0.3, 1] } } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        laps: 10,
+        trial: { damage: { prz: { wing: [0.15, 0.8], paint: [0.3, 1] } } },
+      },
+    ),
   },
   {
     id: 'zawieszenie',
     name: 'Uszkodzony bok',
     note: 'zawieszenie i podłoga: tego w boksie nie naprawią',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      trial: { damage: { prz: { arm: [0.45, 0], floor: [0.75, 0], rear: [0.5, 0], paint: [1, 0] } } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        trial: { damage: { prz: { arm: [0.45, 0], floor: [0.75, 0], rear: [0.5, 0], paint: [1, 0] } } },
+      },
+    ),
   },
   {
     id: 'kolejka',
@@ -123,15 +146,19 @@ export const TRIALS: readonly Trial[] = [
       entry('prz', 28, 0),
       entry('fer', 50, 4),
       entry('var', 60, 7),
+      entry('sor', 70, 3),
     ]),
   },
   {
     id: 'kolo',
     name: 'Kłopot z kołem',
     note: 'jedno koło trzeba dokręcić drugi raz',
-    config: race([entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7)], {
-      trial: { retry: { prz: 3 } },
-    }),
+    config: race(
+      [entry('fer', 0, 4), entry('prz', 8, 0), entry('lem', 30, 1), entry('var', 44, 7), entry('sor', 54, 3)],
+      {
+        trial: { retry: { prz: 3 } },
+      },
+    ),
   },
   {
     id: 'vsc',

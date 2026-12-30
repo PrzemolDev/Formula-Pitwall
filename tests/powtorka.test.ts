@@ -127,7 +127,7 @@ describe('ważne chwile', () => {
       const list = kinds(raced({ laps: 3 }, seed));
       expect(list[0]!.kind).toBe('start');
       expect(list.some((m) => m.kind === 'finish')).toBe(true);
-      expect(list.length).toBeLessThanOrEqual(16);
+      expect(list.length).toBeLessThanOrEqual(20);
       list.forEach((m, i) => {
         expect(m.from).toBeLessThan(m.step);
         expect(m.to).toBeGreaterThan(m.step);

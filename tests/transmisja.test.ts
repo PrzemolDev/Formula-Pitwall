@@ -227,7 +227,7 @@ describe('odtwarzacz', () => {
     const player = opened();
     player.seek(player.tape.last);
     const view = replayView(player);
-    expect(view.rows.map((r) => r.id).sort()).toEqual(['fer', 'lem', 'prz', 'var']);
+    expect(view.rows.map((r) => r.id).sort()).toEqual(['fer', 'lem', 'prz', 'sor', 'var']);
     expect(JSON.stringify(view)).not.toMatch(/tempo|energy|box|plan/i);
     expect(JSON.stringify(recording())).toBe(before);
   });

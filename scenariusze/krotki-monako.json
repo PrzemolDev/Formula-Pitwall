@@ -7,7 +7,7 @@
   "seed": 1,
   "expect": {
     "finished": {
-      "eq": 4
+      "eq": 5
     }
   },
   "sets": ["quick", "standard"]

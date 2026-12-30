@@ -36,7 +36,7 @@ export interface Mark extends Omit<Knock, 'pan' | 'after'> {
   readonly place: Place;
 }
 
-/** Każde stanowisko ma trochę inny klucz, więc cztery naraz nie brzmią jak jedno nagranie. */
+/** Każde stanowisko ma trochę inny klucz, więc kilka naraz nie brzmi jak jedno nagranie. */
 const TUNE = [1, 1.09, 0.93, 1.03];
 
 /** Wszystkie odgłosy jednego postoju, w krokach symulacji. */

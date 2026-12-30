@@ -22,6 +22,7 @@ const CARS: readonly Driver[] = [
   { id: 'lem', number: 24, name: 'Lemar', code: 'LEM', team: 1 },
   { id: 'prz', number: 17, name: 'Gracz', code: 'GRA', team: 0 },
   { id: 'var', number: 36, name: 'Varga', code: 'VAR', team: 7 },
+  { id: 'sor', number: 52, name: 'Sorel', code: 'SOR', team: 3 },
 ];
 /** Na własnym komputerze nazwy mogą być inne (src/local.ts). Wyścig ich nie używa, liczą się tylko identyfikatory. */
 export const DRIVERS: readonly Driver[] = CARS.map((d) => ({ ...d, ...LOCAL.drivers[d.id] }));
@@ -71,6 +72,16 @@ const PLANS: Readonly<Record<string, { defends: boolean; tempos: ReadonlyArray<r
       [20500, 'normal'],
     ],
   },
+  sor: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [5400, 'attack'],
+      [10600, 'save'],
+      [14200, 'normal'],
+      [19800, 'attack'],
+    ],
+  },
 };
 const plan = (id: string, laps: number, length: number): RivalPlan | undefined => {
   const found = PLANS[id];
@@ -86,15 +97,24 @@ export const CHARACTERS: Readonly<Record<string, Persona>> = {
   lem: 'defender',
   prz: 'balanced',
   var: 'aggressive',
+  sor: 'balanced',
 };
 
 /** Ustawienie na starcie: ciasne pola co 8 m albo dawny rozstaw co 48-64 m, w którym najpierw widać samo tempo. */
 export type StartLayout = 'close' | 'spread';
-const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = { close: [0, 1, 2, 3], spread: [0, 6, 14, 21] };
-const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998 };
+const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = {
+  close: [0, 1, 2, 3, 4],
+  spread: [0, 6, 14, 21, 28],
+};
+const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998, sor: 1 };
 
 /** Zjazd rywala w zalecanym oknie: który z dwóch jego końców i jakie opony. Oba są równie dobre, więc ziarno je zamienia. */
-const STOP: Readonly<Record<string, readonly [number, Compound]>> = { fer: [0, 'H'], lem: [0, 'M'], var: [1, 'S'] };
+const STOP: Readonly<Record<string, readonly [number, Compound]>> = {
+  fer: [0, 'H'],
+  lem: [0, 'M'],
+  var: [1, 'S'],
+  sor: [1, 'H'],
+};
 const stopsOf = (
   id: string,
   laps: number,
@@ -161,6 +181,31 @@ export const withTyres = (config: RaceConfig, tyres: Readonly<Record<string, Com
     return chosen ? { ...entry, tyres: chosen } : entry;
   }),
 });
+
+/** Pole startowe gracza w grze solo, jeśli sam go nie zmieni (od 1). */
+export const PLAYER_PLACE = DRIVERS.findIndex((d) => d.id === PLAYER_ID) + 1;
+/** Kolejność na polach, gdy kierowca rusza z wybranego miejsca (od 1). Pozostali zachowują kolejność między sobą. */
+export const startOrder = (
+  driverId = PLAYER_ID,
+  place = PLAYER_PLACE,
+  ids: readonly string[] = DRIVERS.map((d) => d.id),
+): readonly string[] => {
+  const rest = ids.filter((id) => id !== driverId);
+  return rest.length === ids.length ? ids : rest.toSpliced(place - 1, 0, driverId);
+};
+/** Ten sam wyścig, w którym kierowca rusza z wybranego miejsca. Pola zostają te same, zmieniają się tylko auta na nich. */
+export const withPlace = (config: RaceConfig, driverId: string, place: number): RaceConfig => {
+  const old = [...config.grid].sort((a, b) => a.slot - b.slot);
+  const order = startOrder(
+    driverId,
+    place,
+    old.map((g) => g.driverId),
+  );
+  return {
+    ...config,
+    grid: order.map((id, i) => ({ ...old.find((g) => g.driverId === id)!, slot: old[i]!.slot })),
+  };
+};
 
 /** Szybki wybór dystansu. Poza nim można podać każdą liczbę do długości prawdziwego Grand Prix (TrackInfo.laps). */
 export const LAP_CHOICES = [3, 5, 10] as const;

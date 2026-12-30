@@ -41,7 +41,7 @@ export interface Highlight {
 export const LEAD = 6;
 export const TAIL = 5;
 /** Najwięcej chwil na liście. */
-export const MOST = 16;
+export const MOST = 20;
 /** Zamiany tej samej pary w takim odstępie (s) to jeden pojedynek. */
 const SAME_DUEL = 12;
 /** Bliżej siebie (s) dwa pojedynki tej samej pary nie trafiają na listę osobno. */

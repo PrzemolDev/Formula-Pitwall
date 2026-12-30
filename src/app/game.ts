@@ -23,8 +23,10 @@ import {
   DEFAULT_SETUP,
   driver,
   DRIVERS,
+  PLAYER_PLACE,
   PLAYER_ID,
   setupConfig,
+  withPlace,
   withTyres,
   type RaceSetup,
 } from '../sim/setup.ts';
@@ -271,6 +273,8 @@ export interface Snapshot {
   readonly round: number | null;
   /** Opony, na których chcę ruszyć. */
   readonly startTyre: Compound;
+  /** Pole, z którego ruszam w grze solo (od 1). */
+  readonly startPlace: number;
   /** Bieżący wynik do tabeli albo wyścig wybrany z historii. */
   readonly record: RaceRecord | null;
   readonly lastRoom: Invitation | null;
@@ -513,6 +517,7 @@ export class Game {
   private career = readCareer();
   private round: number | null = null;
   private startTyre: Compound = 'M';
+  private startPlace = PLAYER_PLACE;
   /** Identyfikator bieżącego wyścigu solo i jego zapis, gdy trafił już do historii. */
   private raceId = '';
   private recorded: RaceRecord | null = null;
@@ -675,6 +680,12 @@ export class Game {
   chooseTyre(compound: Compound): void {
     this.startTyre = compound;
     this.net?.setTyres(compound);
+    this.publish();
+  }
+  /** Pole startowe w grze solo. W pokoju kolejność na polach jest stała. */
+  choosePlace(place: number): void {
+    if (this.net || !Number.isInteger(place) || place < 1 || place > DRIVERS.length) return;
+    this.startPlace = place;
     this.publish();
   }
   /** Światło i pogoda tego wyścigu. */
@@ -1631,7 +1642,7 @@ export class Game {
       !this.podium
     );
   }
-  /** Krótki test: rysuje cztery bolidy w dwóch scenach, schowane za menu, i proponuje profil. Niczego sam nie zmienia. */
+  /** Krótki test: rysuje bolidy w dwóch scenach, schowane za menu, i proponuje profil. Niczego sam nie zmienia. */
   async testComputer(): Promise<void> {
     const { view } = this;
     if (!view || this.testing || !this.testable) return;
@@ -1823,7 +1834,8 @@ export class Game {
   // ---- pętla ----
   private newSession(): void {
     const chosen: Readonly<Record<string, Compound>> = this.startTyre === 'M' ? {} : { [PLAYER_ID]: this.startTyre };
-    const config = (this.trial && trial(this.trial)?.config) || withTyres(setupConfig(this.plan, newSeed()), chosen);
+    const grid = withPlace(setupConfig(this.plan, newSeed()), PLAYER_ID, this.startPlace);
+    const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
     this.recorded = null;
     this.session = new RaceSession(config, new Map([[LOCAL_CLIENT, PLAYER_ID]]));
@@ -2285,6 +2297,7 @@ export class Game {
       plan: this.net ? this.setup : this.plan,
       round: this.round,
       startTyre: this.startTyre,
+      startPlace: this.startPlace,
       record:
         this.screen === 'race'
           ? this.results

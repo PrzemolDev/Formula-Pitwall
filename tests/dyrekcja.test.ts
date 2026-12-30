@@ -138,7 +138,7 @@ describe('VSC', () => {
     );
     expect(JSON.stringify(said)).toMatch(/VSC.*LEM/);
     until(race, () => race.over, step);
-    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(3);
+    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(4);
   });
 
   it('S6-04: postój podczas neutralizacji kosztuje mniej i prognoza o tym wie', () => {
@@ -174,13 +174,13 @@ describe('VSC', () => {
     );
     expect(race.control!.state.hazards).toHaveLength(2);
     until(race, () => race.over);
-    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(2);
+    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(3);
   });
 });
 
 describe('Safety Car', () => {
   it.each([
-    ['próba w Monako', () => started('safety-car'), 4],
+    ['próba w Monako', () => started('safety-car'), 5],
     ['22 auta na Monzy', () => new Race(field(22, 6)), 22],
   ] as const)('%s: zbiera stawkę bez zmiany kolejności, zjeżdża i wznawia wyścig', (_, begin, cars) => {
     const race = begin();
@@ -270,7 +270,7 @@ describe('Safety Car', () => {
     expect(count(race, 'sc-stays')).toBe(1);
     until(race, () => race.over);
     expect(count(race, 'sc-end')).toBeLessThanOrEqual(1);
-    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(2);
+    expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(3);
   });
 
   it('S6-07: po zjeździe Safety Cara do linii nikt nie zyskuje miejsca, a za linią wolno już walczyć', () => {

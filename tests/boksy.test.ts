@@ -352,7 +352,7 @@ describe('plan rywali i rada dla gracza', () => {
     }
     // zjazd można odłożyć o jedno okrążenie, gdy wyjazd wypadłby w korku
     const calls = race.events.filter((e) => e.kind === 'pit-order' && e.driverId !== ME);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     for (const e of calls) expect([5, 6, 7]).toContain(e.lead);
     expect(race.events.some((e) => e.kind === 'burst' && e.driverId !== ME)).toBe(false);
   });
