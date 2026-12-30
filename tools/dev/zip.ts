@@ -5,7 +5,7 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 const LARGEST = 64e6;
 /** Zawartość paczki ZIP: nazwa pliku i jego dane. Nic nie trafia na dysk, więc nazwy z cudzej paczki niczego nie nadpiszą. */
-export function unzip(data: Buffer): Map<string, Buffer> {
+export function unzip(data: Buffer, largest = LARGEST): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   const end = data.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
   if (end < 0) throw new Error('To nie jest plik ZIP.');
@@ -17,7 +17,7 @@ export function unzip(data: Buffer): Map<string, Buffer> {
     const head = data.readUInt32LE(at + 42);
     const from = head + 30 + data.readUInt16LE(head + 26) + data.readUInt16LE(head + 28);
     const raw = data.subarray(from, from + packed);
-    const file = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: LARGEST });
+    const file = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: largest });
     const path = data.toString('utf8', at + 46, at + 46 + name);
     if (crc32(file) !== crc) throw new Error(`Plik ${path} w paczce ZIP jest uszkodzony.`);
     out.set(path, file);

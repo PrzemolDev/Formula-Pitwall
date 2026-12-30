@@ -7,7 +7,7 @@ Ten plik czytają wszystkie narzędzia AI. `CLAUDE.md` powtarza decyzje właści
 Obowiązują w każdej sesji. Zmienia je tylko właściciel projektu.
 
 1. **Gra zostaje przeglądarkowa.** Nie twórz aplikacji EXE, instalatorów ani osobnego launchera.
-2. **Serwer uruchamia się prosto, plikiem CMD** (`paczka-windows/Uruchom-serwer.cmd`), a znajomi grają przez WireGuard. Nie komplikuj tego.
+2. **Serwer uruchamia się prosto, plikiem CMD** (`paczka-windows/START.cmd`), a znajomi grają przez WireGuard. Nie komplikuj tego.
 3. **GitHub Actions służy tylko do testów, kontroli jakości i sprawdzania, czy gra się buduje.** Żadnych automatycznych GitHub Releases ani paczek do pobrania po zmianach.
 4. **Numery wersji są wewnętrzne** i rosną razem z `CHANGELOG.md`. Pierwsze oficjalne wydanie powstanie dopiero po ukończeniu gry i decyzji właściciela.
 5. **Repozytorium jest publiczne.** Nic prywatnego nie może do niego trafić, także do historii, opisów commitów i logów. Zasady są niżej.

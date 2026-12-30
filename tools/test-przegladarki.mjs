@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { layoutFaults } from './uklad-hud.mjs';
 
 const load = () => {
@@ -21,7 +22,10 @@ const load = () => {
   throw new Error('Brak pakietu playwright, instrukcja jest na początku pliku.');
 };
 const { chromium } = load();
-const PAGE = new URL('../dist-plik/index.html', import.meta.url).href;
+/** GRA: ścieżka do innego pliku gry, na przykład z rozpakowanej paczki dla graczy. */
+const PAGE = process.env.GRA
+  ? pathToFileURL(process.env.GRA).href
+  : new URL('../dist-plik/index.html', import.meta.url).href;
 /** Wszystkie kwestie radia, żeby mierzyć panele z najdłuższymi zdaniami. */
 const LINES = JSON.parse(readFileSync(new URL('../src/audio/glosy/kwestie.json', import.meta.url), 'utf8'));
 const SHOTS = process.env.SHOTS;

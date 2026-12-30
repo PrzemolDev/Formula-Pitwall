@@ -1,37 +1,15 @@
-FORMULA PITWALL, WYŚCIG ZE ZNAJOMYMI (gra 0.4.8)
+FORMULA PITWALL, POMOC ({WERSJA})
 
-Grę uruchamia jedna osoba, gospodarz. Znajomi otwierają link w przeglądarce i niczego nie instalują.
-Potrzebny jest działający tunel WireGuard między Wami.
-Może jechać od 2 do 5 osób. Wszyscy dostają ten sam link, a każdy bierze inny bolid.
+Jak zacząć, piszemy w START-TUTAJ.txt. Tu są szczegóły i rozwiązania kłopotów.
+
+
+ZASADY POKOJU
+Może jechać od 2 do {OSOB} osób. Wszyscy dostają ten sam link, a każdy bierze inny bolid.
 Każda osoba musi mieć własny profil WireGuard do tunelu gospodarza. Ten sam profil na dwóch komputerach naraz
 zrywa połączenie.
-
-
-GOSPODARZ
-1. Włącz tunel w aplikacji WireGuard. Poproś znajomych, żeby włączyli swój.
-2. Kliknij dwukrotnie Uruchom-serwer.cmd.
-   Windows może pokazać okno "System Windows ochronił ten komputer", bo ten plik nie ma podpisu wydawcy.
-   Idź dalej tylko wtedy, gdy wiesz, że paczka pochodzi z Twojego folderu projektu albo prosto od gospodarza.
-   Jeśli nie masz pewności, zamknij okno i porównaj pliki z listą w SKLAD-PACZKI.txt (jak to zrobić, piszemy niżej).
-3. Wpisz numer przy adresie swojego tunelu i naciśnij Enter.
-4. Przy pierwszym uruchomieniu Windows może zapytać o dostęp do sieci dla programu Node.js.
-   Zaznacz tylko ten rodzaj sieci, do którego Windows zalicza Twój tunel, i wybierz "Zezwalaj".
-   Tunel WireGuard najczęściej jest siecią publiczną. Węższą regułę opisujemy w części ZAPORA.
-5. W przeglądarce otworzy się pokój. Kliknij "Kopiuj link" i wyślij go znajomym.
-   Linku gospodarza z czarnego okna nie wysyłaj nikomu.
-6. "Zmień tor" i "Zmień zasady" otwierają wybór toru, liczby okrążeń (od 1 do pełnego Grand Prix: Monza 53,
-   Monako 78, Spielberg 71), pory dnia, pogody i scenariusza. Zmienia się to od razu u wszystkich.
-   Gdy wszyscy klikną "Jestem gotowy do startu", kliknij "Start".
-7. Czarne okno musi być otwarte przez całą grę. Na koniec zamknij je albo naciśnij Ctrl+C.
-
-
-ZNAJOMY
-1. Włącz tunel WireGuard.
-2. Otwórz link w Chrome, Edge albo Firefoxie.
-3. Wpisz nick i kliknij "Dołącz do pokoju". W pokoju wybierz bolid, zmień jego wygląd w garażu, jeśli chcesz,
-   i kliknij "Jestem gotowy do startu". Dźwięk włącza się po pierwszym kliknięciu. Klawisz G go wycisza, a suwaki
-   głośności oraz wybór silnika i rozmów przez radio są w Ustawieniach.
-   Esc otwiera pauzę z ustawieniami i wyjściem. Wyścig innych trwa wtedy dalej.
+"Zmień tor" i "Zmień zasady" otwierają wybór toru, liczby okrążeń (od 1 do pełnego Grand Prix: Monza 53, Monako 78,
+Spielberg 71), pory dnia, pogody i scenariusza. Zmienia się to od razu u wszystkich.
+Linku gospodarza z czarnego okna nie wysyłaj nikomu.
 Po odświeżeniu strony albo zerwaniu połączenia wracasz do swojego bolidu. Do tego czasu jedzie on dalej
 w ostatnio wybranym tempie.
 
@@ -47,8 +25,8 @@ PIERWSZA PRÓBA
 2. Na drugim okrążeniu gość odświeża stronę klawiszem F5 i sprawdza, czy wrócił do swojego bolidu.
 3. Na mecie porównajcie tabele: kolejność, czasy i wyprzedzenia.
 4. Gospodarz klika "Rewanż w tym samym pokoju". Nikt nie potrzebuje nowego linku.
-Jeśli coś się różni: naciśnijcie F2 na obu komputerach i użyjcie przycisku kopiowania diagnostyki.
-Obok Uruchom-serwer.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
+5. Jeśli coś się różni, naciśnijcie F8 na obu komputerach i zachowajcie oba pliki.
+Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
 
 
 GDY ZNAJOMY NIE MOŻE SIĘ POŁĄCZYĆ
@@ -61,6 +39,22 @@ Sprawdźcie po kolei:
 4. Czy zapora przepuszcza grę, patrz część ZAPORA.
 5. Czy sam gospodarz widzi grę u siebie. Jeśli tak, problem leży w tunelu albo w zaporze.
 Kluczy prywatnych i plików konfiguracyjnych WireGuard nie pokazujcie nikomu. Do pomocy nie są potrzebne.
+
+
+PORT JEST ZAJĘTY
+Okno napisze, czy port zajmuje gra uruchomiona drugi raz, czy inny program. Zamknij tamto okno i naciśnij Enter
+albo wpisz inny numer portu, na przykład 5318. Przy innym porcie link jest inny, a przeglądarka zaczyna z pustym
+profilem, bo pamięta go osobno dla każdego adresu.
+
+
+WINDOWS OSTRZEGA PRZED PLIKIEM
+Przy pierwszym uruchomieniu może się pojawić okno "System Windows ochronił ten komputer", bo START.cmd nie ma podpisu
+wydawcy. Idź dalej tylko wtedy, gdy wiesz, skąd masz paczkę. Gdy antywirus zatrzyma plik program\node.exe, porównaj
+jego sumę z listą w SKLAD-PACZKI.txt. To oficjalny program ze strony nodejs.org. Nie wyłączaj antywirusa.
+
+
+PUSTA STRONA ALBO BRAK OBRAZU
+Otwórz grę w aktualnym Chrome lub Edge i sprawdź, czy przeglądarka ma włączone przyspieszenie sprzętowe.
 
 
 ZAPORA
@@ -85,13 +79,12 @@ od kogo masz całą paczkę.
 
 
 CO PROGRAM ROBI, A CZEGO NIE ROBI
-Działa tylko na adresie wybranym przez gospodarza, domyślnie na porcie 5317. Nie zmienia ustawień routera,
+Solo działa na adresie 127.0.0.1, którego nie widzi żaden inny komputer. Ze znajomymi działa tylko na adresie
+wybranym przez gospodarza. Port to domyślnie 5317. Nie zmienia ustawień routera,
 tunelu, zapory ani systemu i nie czyta plików WireGuard. Zapisuje tylko przebieg wyścigów
 w folderze "zapisy". Aby go usunąć, wystarczy skasować ten folder.
 
 Gra nie szyfruje połączenia sama, robi to tunel WireGuard. Dlatego nie używaj jej poza tunelem.
-
-Gdy port jest zajęty, uruchom w PowerShellu z tego folderu:  .\Uruchom-serwer.cmd --port 5400
 
 W folderze "program" jest oficjalny Node.js 22.24.0 dla Windows (licencja: program\LICENCJA-NODE.txt).
 Źródła i licencje samej gry, także autorzy nagrań dźwięku, są w pliku program\LICENCJE-GRY.md.
