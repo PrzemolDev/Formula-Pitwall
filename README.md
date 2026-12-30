@@ -68,6 +68,7 @@ node dist-serwer\serwer.mjs --adres 127.0.0.1
 | kółko myszy, +, - | przybliżenie                                                             |
 | G                 | dźwięk                                                                   |
 | F1 lub H          | panele                                                                   |
+| Z                 | HUD uproszczony albo zaawansowany (na komputerze)                        |
 | F2                | diagnostyka: co kierowca porównywał i dlaczego wybrał dany tor jazdy     |
 | F8                | zgłoszenie błędu: obraz i cały wyścig w jednym pliku na Twoim komputerze |
 | Esc               | pauza                                                                    |

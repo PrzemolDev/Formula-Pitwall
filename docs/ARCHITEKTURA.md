@@ -216,6 +216,10 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - `src/render/fluency.ts` obniża ostrość i rozmycie, gdy klatki są za wolne, i przywraca je po stopniu, gdy obraz jest płynny.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
 
+## HUD wyścigu
+
+Panele leżą w `src/ui/hud`, a telefon i małe okno mają osobny `src/ui/HudMaly.tsx`. `model.ts` zamienia migawkę na proste modele, a komponenty rysują się od nowa tylko po zmianie swojego modelu. Skąd są dane, jak liczy się układ i co przeszło ze starego HUD-u: `docs/HUD.md`.
+
 ## Scenariusz z wypadkiem
 
 `src/sim/scenario.ts` wybiera miejsce w środkowym okrążeniu z ziarna wyścigu, a potem najbliższe odpowiednie auto prowadzone przez grę. Auto gracza nigdy nie jest wybierane. Dalej działają zwykłe mechanizmy: poślizg, uderzenie w bandę, uszkodzenia, żółta flaga i Safety Car. Dodatkowo odpada koło (`Retired.torn`), którego tor lotu jest gotowym wzorem w `loose-wheel.ts`, więc u każdego leży w tym samym miejscu. Ujęcia kamery są w `accident-film.ts`.

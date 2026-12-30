@@ -7,9 +7,14 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Dodane
 
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
+- Nowy HUD wyścigu na komputerze: kolejność ze znakami drużyn, mapa z sektorami i strefami DRS, radio z falą głosu i historią, skośny pasek poleceń i panel bolidu. Środek obrazu zostaje wolny. Telefon i małe okno zachowują prosty HUD.
+- Dwa tryby HUD-u, uproszczony i zaawansowany. Zmienia je klawisz Z, przełącznik pod mapą albo ustawienia, także w trakcie wyścigu, a gra pamięta wybór. Zaawansowany pokazuje telemetrię, zasięg opon dla każdego tempa oraz to, jak szybko maleje odstęp do rywala.
+- Strategia boksów na jednej osi: wybierasz okrążenie zjazdu, także późniejsze, i widzisz, które opony wystarczą do mety.
+- Polecenia pokazują, czy zostały wysłane, przyjęte albo odrzucone, a zablokowane podają krótki powód. HUD osobno mówi, co kierowca robi i czy wolno teraz wyprzedzać.
 
 ### Zmienione
 
+- Pilne ostrzeżenie przerywa radę inżyniera, a rada o ataku przepada, gdy pojawi się żółta flaga albo neutralizacja. Nie wraca po wznowieniu.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.
