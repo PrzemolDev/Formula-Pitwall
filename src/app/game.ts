@@ -2480,7 +2480,8 @@ export class Game {
 
   private readonly onWheel = (e: WheelEvent): void => {
     // te okna mają własne przewijanie
-    if (e.ctrlKey || (e.target as Element).closest?.('#start, #results, #menu, #pauza, #problem, #zgloszenie')) return;
+    if (e.ctrlKey || (e.target as Element).closest?.('#start, #results, #menu, #hist, #pauza, #problem, #zgloszenie'))
+      return;
     e.preventDefault();
     const pixels = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
     this.zoom(Math.exp(Math.max(-200, Math.min(200, pixels)) * 0.0012));
