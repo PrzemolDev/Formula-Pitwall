@@ -104,7 +104,7 @@ export interface Track {
   /** Gdzie bandy nie ma, na przykład przy wjeździe do alei: auto zatrzymuje się tam samo i od niczego się nie odbija. */
   readonly open: readonly [Uint8Array, Uint8Array];
   readonly asphalt: Asphalt;
-  /** Ile razy wolniej zużywają się opony w długim wyścigu. Do dziesięciu okrążeń: 1. */
+  /** Ile razy wolniej zużywają się opony w długim wyścigu (tyreStretch). W najkrótszych: 1. */
   readonly stretch: number;
   /**
    * Ile energii wraca z hamulców w porównaniu z Monzą. Dobrane tak, żeby na każdym torze sam automat zużywał prawie
@@ -610,8 +610,9 @@ const SPIELBERG: TrackSource = {
   sectorEnds: [1083.4, 2772.6],
   // zarządca toru podaje 12-13 m szerokości
   halfWidth: 6,
-  // krótkie okrążenie z mocnymi hamowaniami: opony grzeją się tu szybciej niż na Monzy, a bateria ładuje się częściej
-  asphalt: { wear: 0.95, heat: 0.7 },
+  // krótkie okrążenie z mocnymi hamowaniami: opony grzeją się tu szybciej niż na Monzy, a bateria ładuje się częściej;
+  // w ulewie jeden zjazd ma wystarczać na 10 okrążeń tak samo jak na innych torach
+  asphalt: { wear: 0.95, heat: 0.7, rain: 0.85 },
   recovery: 0.5,
   // między zakrętem 4 i 5 obie strony schodziły się na 2,8 m
   apart: 3.15,
@@ -647,26 +648,47 @@ export interface TrackInfo {
   readonly lap: number;
   /** Ile okrążeń ma prawdziwe Grand Prix na tym torze (formula1.com, sezon 2026). Dłuższego wyścigu gra nie zaproponuje. */
   readonly laps: number;
+  /**
+   * Profil opon: jaką część pełnego Grand Prix przejeżdża jeden komplet pośrednich, zanim skończy się do zera. Mała część
+   * oznacza tor na dwa postoje, duża na jeden. Bez podania MEDIUM_SHARE, czyli tor pośrodku.
+   */
+  readonly medium?: number;
+  /** Ile sekund zwykły postój zabiera na tym torze, razem z przejazdem aleją. Do planowania przed startem. */
+  readonly stop: number;
+  /**
+   * Ile sekund postój kosztuje przeciętnie ponad to, bo po wyjeździe trzeba dogrzać opony i wyprzedzić auta, które zostały
+   * na torze. Na ulicach Monako najwięcej.
+   */
+  readonly traffic: number;
 }
 export const TRACKS: readonly TrackInfo[] = [
-  { id: MONZA.id, name: MONZA.name, length: 5793, lap: 82, laps: 53 },
-  { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78 },
-  { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71 },
+  { id: MONZA.id, name: MONZA.name, length: 5793, lap: 82, laps: 53, medium: 0.72, stop: 19.8, traffic: 1.5 },
+  { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78, medium: 0.82, stop: 16.2, traffic: 6 },
+  { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
 ];
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 
 const cache = new Map<string, Track>();
+/** Na tylu okrążeniach kończy się komplet pośrednich, gdy opony zużywają się w swoim zwykłym tempie. Podobnie na każdym torze. */
+const MEDIUM_LAPS = 7.1;
+/** Profil toru, który nie ma jeszcze własnego: między jednym a dwoma postojami. */
+const MEDIUM_SHARE = 0.65;
 /**
- * Na tylu okrążeniach opony zużywają się w swoim zwykłym tempie. W dłuższym wyścigu starczają na dłużej w tej samej
- * proporcji, więc pełne Grand Prix ma jeden albo dwa postoje, a nie osiem.
+ * Ile razy wolniej zużywają się opony w wyścigu tej długości. Jedyny przelicznik dystansu: ten sam dla wszystkich aut,
+ * mieszanek i pogody, ustalany raz przed startem. Komplet przejeżdża zawsze tę samą część wyścigu co w pełnym Grand Prix,
+ * a najkrótsze wyścigi mają zwykłe zużycie (1). Sprawdzona była też potęga 0,9 z dystansu: opony trwały wtedy w wyścigu
+ * na 10-15 okrążeń tyle, że jazda bez postoju wygrywała zawsze. 0 okrążeń oznacza tor bez podanego dystansu.
  */
-export const STRETCH_FROM = 10;
+export const tyreStretch = (
+  { laps: full, medium = MEDIUM_SHARE }: Pick<TrackInfo, 'laps' | 'medium'>,
+  laps: number,
+): number => Math.max(1, (medium * Math.min(laps, full)) / MEDIUM_LAPS);
 /**
  * wet: ten sam tor w czasie ulewy. To osobny obiekt, bo inne są na nim punkty hamowania i wszystkie wzorce czasu.
  * laps: długość wyścigu. Zmienia tylko tempo zużycia opon, więc geometria (te same tablice) jest wspólna.
  */
 export function getTrack(id: string, wet = false, laps = 0): Track {
-  const stretch = Math.max(1, laps / STRETCH_FROM);
+  const stretch = tyreStretch(trackInfo(id), laps);
   const key = `${id}${wet ? ' w deszczu' : ''}${stretch > 1 ? ` ${laps}` : ''}`;
   let t = cache.get(key);
   if (!t && stretch > 1) {

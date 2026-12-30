@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 19;
+export const MODEL_VERSION = 20;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -148,9 +148,9 @@ export interface CompoundParams {
 
 export const TYRES = {
   compounds: {
-    S: { grip: 1.015, wear: 1.35, cold: 66, hot: 95 },
+    S: { grip: 1.015, wear: 1.55, cold: 66, hot: 95 },
     M: { grip: 1, wear: 1, cold: 72, hot: 98 },
-    H: { grip: 0.985, wear: 0.93, cold: 77, hot: 101 },
+    H: { grip: 0.985, wear: 0.82, cold: 77, hot: 101 },
     // woda chłodzi bieżnik, więc opona deszczowa pracuje w niższej temperaturze i nie potrzebuje mocnych koców, ale jej
     // miękkie klocki szybko tracą przyczepność po przegrzaniu: bez tego stały Atakuj w ulewie nie miałby żadnej ceny
     W: { grip: WET.hold, wear: 1, cold: 38, hot: 73, melt: 3, blanket: 55 },
@@ -594,6 +594,9 @@ export const BATTLE = {
   tow: 0.16,
   towFull: 8,
   towEnd: 60,
+  /** Odstęp w bok, do którego cień działa cały i od którego nie działa wcale (m). */
+  towBehind: 1,
+  towAside: 2.4,
   /** Najkrótszy czas, w którym cały cień może się pojawić albo zniknąć (s). */
   towFade: 0.4,
   /** DRS: o ile mniejszy opór powietrza z otwartym skrzydłem. */

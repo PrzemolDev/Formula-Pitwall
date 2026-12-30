@@ -8,7 +8,16 @@ import { compareMoments, forbid, type Moment, type RuleId, type Verdict } from '
 import { type Choice, BattleDriver, type Clock, type DriverMemory, type Intent } from './battle/driver.ts';
 import { fromOutside } from './battle/observe.ts';
 import type { Situation } from './battle/situation.ts';
-import { canWait, cheapStop, plannedTempo, rivalStop, rivalTempo, wantsBoost, wantsToDefend } from './battle/rivals.ts';
+import {
+  canWait,
+  cheapStop,
+  plannedTempo,
+  rivalStop,
+  stopsAfter,
+  rivalTempo,
+  wantsBoost,
+  wantsToDefend,
+} from './battle/rivals.ts';
 import { boostAllowed, boostVerdict, type BoostFacts } from '../rules/energy.ts';
 import { impulses, nextStore } from './energy.ts';
 import {
@@ -258,6 +267,7 @@ export class Race {
       burst: null,
       out: null,
       pits: [],
+      stops: null,
     }));
     this.byId = this.cars.map((_, i) => i).sort((a, b) => (this.cars[a]!.driverId < this.cars[b]!.driverId ? -1 : 1));
     this.drs = new DrsSystem(this.track, this.cars.length, queue ? 'off' : drsIn(config));
@@ -780,6 +790,8 @@ export class Race {
   /** Jedyne miejsce, w którym auto dostaje nowy komplet opon. */
   private fitTyres(car: CarState, compound: Compound): void {
     fitTyres(car, compound);
+    const { rival } = this.runtime[this.cars.indexOf(car)]!.entry;
+    if (rival) car.stops = stopsAfter(this.track, this.config.laps, rival, car);
     // auto stoi na podnośnikach: stary poślizg nie może dokończyć się na nowych oponach
     Object.assign(car, { burst: null, trouble: null });
   }
@@ -802,7 +814,9 @@ export class Race {
       const cheap = this.control?.cheapStop(this.pits!.entryOn(car.lap) - car.distance, this.time) ?? false;
       const next =
         rivalStop(this.track, this.config.laps, entry.rival, car, car.tempo) ??
-        (cheap ? cheapStop(this.track, this.config.laps, entry.rival, car) : null);
+        (cheap
+          ? cheapStop(this.track, this.config.laps, car, pitForecast(this, car.driverId)?.loss ?? Infinity)
+          : null);
       if (!next && this.repairPays(car)) {
         const lap = this.pits!.nextLap(car);
         const compound = suggested(this.track, this.config.laps - lap, car.tempo);

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { LAST_CALL } from '../src/app/tip.ts';
 import LINES from '../src/audio/glosy/kwestie.json' with { type: 'json' };
 import type { LineId } from '../src/audio/radio.ts';
-import { canWait } from '../src/sim/battle/rivals.ts';
+import { canWait, cheapStop, stopsAfter } from '../src/sim/battle/rivals.ts';
 import type { Compound, Tempo } from '../src/sim/params.ts';
 import { pitForecast } from '../src/sim/pit/forecast.ts';
+import { timeOf } from '../src/sim/pit/plan.ts';
 import { Race } from '../src/sim/race.ts';
 import { DEFAULT_SETUP, setupConfig } from '../src/sim/setup.ts';
+import { getTrack, trackInfo } from '../src/sim/track.ts';
+import { freshTyres } from '../src/sim/tyres.ts';
 import { Player } from '../tools/gracz.ts';
 
 interface Trial {
@@ -113,15 +116,16 @@ describe('prognoza i plany rywali', () => {
     expect(pitForecast(race, me!)).toEqual(pitForecast(copy, me!));
   });
 
-  it('dwa równie dobre okrążenia na postój rywale dzielą między siebie losem ziarna, tak samo po powrocie do gry', () => {
+  it('równie dobre plany rywale dzielą między siebie losem ziarna, tak samo po powrocie do gry', () => {
     const plan = (seed: number): string =>
       setupConfig({ ...DEFAULT_SETUP, laps: 10 }, seed)
         .grid.map((g) => g.rival?.stops?.[0]?.lap ?? '-')
         .join();
     const plans = new Set(Array.from({ length: 40 }, (_, seed) => plan(seed)));
     expect(plans.size).toBeGreaterThan(3);
+    // po miękkich zjazd wypada przed połową, po pośrednich i twardych za nią
     for (const p of plans)
-      for (const lap of p.split(',').filter((x) => x !== '-')) expect([5, 6]).toContain(Number(lap));
+      for (const lap of p.split(',').filter((x) => x !== '-')) expect([4, 5, 6, 7]).toContain(Number(lap));
     expect(plan(17)).toBe(plan(17));
   });
 
@@ -140,5 +144,72 @@ describe('prognoza i plany rywali', () => {
     expect(canWait(track, 10, plan, car(0.9), 'normal')).toBe(true);
     expect(canWait(track, 10, plan, car(0.15), 'normal')).toBe(false);
     expect(canWait(track, 6, plan, car(0.9), 'normal')).toBe(false);
+  });
+});
+
+describe('plan opon na cały dystans', () => {
+  const setup = (track: string, laps: number, seed: number) =>
+    setupConfig({ ...DEFAULT_SETUP, track, laps }, seed).grid.filter((g) => g.rival);
+
+  it.each(['monza', 'monaco', 'spielberg'])(
+    '%s: na każdym dystansie każdy komplet rywala dotrwa do swojego zjazdu, a kolejność zjazdów ma sens',
+    (id) => {
+      const full = trackInfo(id).laps;
+      for (const laps of [1, 3, 5, 9, 10, 11, 15, 20, 30, 40, full])
+        for (const seed of [1, 2, 3])
+          for (const g of setup(id, laps, seed)) {
+            const stops = g.rival!.stops!;
+            if (laps <= 5) expect(stops).toEqual([]);
+            if (laps === full) expect(stops.length).toBeGreaterThan(0);
+            const time = timeOf(getTrack(id, false, laps), laps, { first: g.tyres!, stops });
+            expect(time, `${laps} okr., ${g.driverId}`).not.toBeNull();
+          }
+    },
+  );
+
+  it('w równych planach nikt nie ma stale najszybszego: każdy rywal zaczyna na różnych oponach', () => {
+    for (const { driverId } of setup('monza', 53, 1)) {
+      const first = Array.from({ length: 30 }, (_, seed) =>
+        setup('monza', 53, seed).find((g) => g.driverId === driverId),
+      );
+      expect(new Set(first.map((g) => g!.tyres)).size, driverId).toBeGreaterThan(1);
+    }
+  });
+
+  it('po postoju zgodnym z planem rywal jedzie dalej swoje, a po innym liczy resztę wyścigu od nowa', () => {
+    const laps = 71;
+    const track = getTrack('spielberg', false, laps);
+    const plan = {
+      ...{ defends: false, tempos: [] },
+      stops: [
+        { lap: 24, compound: 'M' as const },
+        { lap: 48, compound: 'S' as const },
+      ],
+    };
+    const after = (lap: number, compound: 'M' | 'H') =>
+      stopsAfter(track, laps, plan, {
+        ...{ lap: lap + 1, stops: null, distance: lap * track.length },
+        tyres: freshTyres(compound, 1, lap * track.length),
+      });
+    expect(after(24, 'M')).toEqual([plan.stops[1]]);
+    expect(after(25, 'M')).toEqual([plan.stops[1]]);
+    // wczesny zjazd, na przykład podczas Safety Cara
+    const [next, ...none] = after(12, 'M');
+    expect(none).toEqual([]);
+    expect(next!.lap).toBeGreaterThan(35);
+    expect(next!.lap).toBeLessThan(52);
+    expect(after(40, 'H')).toEqual([]);
+  });
+
+  it('podczas neutralizacji rywal zjeżdża tylko wtedy, gdy to naprawdę szybsze od jego planu', () => {
+    const laps = 53;
+    const track = getTrack('monza', false, laps);
+    const car = (lap: number, wear: number) => ({
+      ...{ lap, stops: null, distance: (lap - 0.5) * track.length },
+      tyres: { ...freshTyres('M', 0, 0), wear, temperature: 90 },
+    });
+    expect(cheapStop(track, laps, car(24, 0.4), 9)).not.toBeNull();
+    expect(cheapStop(track, laps, car(4, 0.92), 9)).toBeNull();
+    expect(cheapStop(track, laps, car(51, 0.4), 9)).toBeNull();
   });
 });

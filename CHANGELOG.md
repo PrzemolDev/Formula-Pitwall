@@ -38,11 +38,16 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - W walce kierowca korzysta z niskiej części tarek, gdy to skraca drogę albo poprawia wyjście.
 - Za Safety Carem kierowcy dogrzewają opony łagodnymi skrętami, każdy w swojej chwili, i trzymają równy odstęp.
 - 60 nowych kwestii radiowych inżyniera i kierowcy: kolejka za Safety Carem, restart, VSC, żółta flaga, ulewa, zimne opony i walka z rywalem, który stale się broni. Częste sytuacje mają kilka różnych zdań.
+- Plan opon na cały wyścig. Ekran „Pola startowe” i panel „Strategia” pokazują wprost, ile postojów się opłaca, na których okrążeniach i po jakie opony, na przykład „M → H · 1 postój”. Pierwsza propozycja jest gotowa od razu, a po każdym postoju plan liczy się od nowa. Nic nie dzieje się bez Twojego polecenia.
+- Rywale naprawdę robią dwa postoje, gdy to szybsze, i liczą plan od nowa po wcześniejszym zjeździe albo za Safety Carem.
+- Gdy opony nie dojadą do mety w tempie Normalnie, plan może zaproponować jazdę bez postoju z częścią okrążeń na Oszczędzaj i mówi, ile to okrążeń.
 - Grafika ma cztery profile: Niska, Średnia, Wysoka i Ultra, oraz własny, w którym osobno wybierasz cienie, otoczenie, kibiców, odbicia lamp, krople i mgłę, dokładność bolidu z bliska, rozmycie i skalę obrazu. Flagi, tablice, światła i pogoda są widoczne w każdym profilu.
 - Przycisk „Sprawdź mój komputer” w ustawieniach rysuje dwie najcięższe sceny, pokazuje czasy klatek i proponuje profil. Możesz go przyjąć, odrzucić albo wrócić do poprzedniego. Gra nigdy nie zmienia profilu sama.
 
 ### Zmienione
 
+- Opony dopasowują się do wybranego dystansu i toru tak samo dla wszystkich. Jeden komplet pośrednich starcza na podobną część wyścigu co w prawdziwym Grand Prix, dlatego w długim wyścigu nie trzeba już zjeżdżać co kilka okrążeń, a krótkie wyścigi nie są rozciągane.
+- Miękkie opony zużywają się szybciej, a twarde wolniej niż dotąd, więc wybór mieszanki ma większe znaczenie.
 - Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.
 - Gdy zjazd się nie uda, gra podaje prawdziwy powód: rywal zajął drogę, auto nie zmieściło się we wjeździe albo wypadło z toru. Jeśli opony mogą nie dotrwać do następnej próby, dopisuje krótkie ostrzeżenie. O tempie nadal decydujesz Ty.
 - W suchy dzień słońce jest mocniejsze, a cień ciemniejszy i chłodniejszy.
@@ -58,7 +63,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Rozmycie ruchu jest krótsze, więc fakturę jezdni i trawy widać także przy pełnej prędkości.
 - Obrona (Q) nie każe już hamować na środku prostej ani w szybkim łuku. Kierowca czeka na miejsce, w którym zjedzie bez straty prędkości.
 - Zjazd Safety Cara jest zapowiadany na ostatniej ćwiartce okrążenia przed aleją, a nie prawie całe okrążenie wcześniej. Sam zjazd wypada w tej samej chwili co dotąd.
-- Model jazdy ma numer 19. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Model jazdy ma numer 20. Powtórki i zapisy z wcześniejszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Odświeżenie strony u znajomego nie pobiera całej gry drugi raz, a pierwsze pobranie jest mniejsze o około 40%.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.

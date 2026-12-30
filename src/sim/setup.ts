@@ -2,10 +2,10 @@
 import { LOCAL } from '../local.ts';
 import type { Persona } from './battle/traits.ts';
 import type { Tempo } from './params.ts';
-import { trackInfo } from './track.ts';
-import { pitWindow } from './pit/advice.ts';
+import { getTrack, trackInfo } from './track.ts';
+import { startPlans, timeOf, type StopPlan } from './pit/plan.ts';
 import type { CrewStyle } from './pit/crew.ts';
-import type { BoxOrder, Compound } from './pit/state.ts';
+import type { Compound } from './pit/state.ts';
 import type { GridEntry, PlannedTempo, RaceConfig, RivalPlan } from './types.ts';
 
 export interface Driver {
@@ -108,30 +108,57 @@ const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = {
 };
 const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998, sor: 1 };
 
-/** Zjazd rywala w zalecanym oknie: który z dwóch jego końców i jakie opony. Oba są równie dobre, więc ziarno je zamienia. */
-const STOP: Readonly<Record<string, readonly [number, Compound]>> = {
-  fer: [0, 'H'],
-  lem: [0, 'M'],
-  var: [1, 'S'],
-  sor: [1, 'H'],
+/** Plan do zaproponowania: najszybszy, a gdy postój niepotrzebny, zwykłe pośrednie, o ile są prawie tak samo szybkie. */
+const USUAL_MARGIN = 1;
+const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
+  const best = plans[0];
+  if (!best || best.stops.length) return best;
+  return plans.find((p) => p.first === 'M' && !p.stops.length && p.time <= best.time + USUAL_MARGIN) ?? best;
 };
-const stopsOf = (
+/** Opony na start dopasowane do toru, dystansu i pogody: dostaje je każdy, kto sam nie wybrał innych. */
+export const startTyre = ({ track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>): Compound =>
+  firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ?? (weather === 'rain' ? 'W' : 'M');
+
+/** Kolejność, w jakiej rywale wybierają spośród równie dobrych planów. Ziarno wyścigu ją przesuwa, więc nikt nie ma stale lepszego. */
+const PLANNERS = ['fer', 'lem', 'var', 'sor'];
+/** O tyle sekund i taką część całego czasu plan rywala może być wolniejszy od najlepszego: dalej różnica jest mniejsza niż wpływ walki. */
+const PLAN_MARGIN = 2;
+const PLAN_PART = 0.0008;
+/**
+ * Plan opon rywala: jeden z równie dobrych, bez postoju, z jednym albo z dwoma. W suchym wyścigu z postojem rywale, jak w
+ * prawdziwym Grand Prix, używają dwóch różnych mieszanek. Gracza to nie obowiązuje.
+ */
+function planOf(
   id: string,
+  trackId: string,
   laps: number,
   stops: RaceSetup['stops'],
   seed: number,
   rain: boolean,
-): readonly BoxOrder[] | undefined => {
-  const plan = STOP[id];
+): Pick<StopPlan, 'first' | 'stops'> | null {
+  const k = PLANNERS.indexOf(id);
+  if (k < 0 || stops === 'none') return null;
+  const track = getTrack(trackId, rain, laps);
+  const fair = startPlans(track, laps).filter(
+    (p) =>
+      (stops === 'auto' || p.stops.length === 1) &&
+      (rain || p.stops.length === 0 || p.stops.some((s) => s.compound !== p.first)),
+  );
+  const best = fair[0];
+  if (!best) return null;
+  const most = best.time * (1 + PLAN_PART) + PLAN_MARGIN;
+  const close = fair.filter((p) => p.time <= most);
+  // gdy postój nikomu się nie opłaca, rywale ruszają na tych samych oponach, które gra podpowiada graczowi
+  if (close.every((p) => p.stops.length === 0)) return firstPlan(fair) ?? null;
   // gospodarz losuje ziarno raz na wyścig i trafia ono do zapisu, więc po powrocie do gry plan jest ten sam
-  const turn = (Math.imul(seed, 2654435761) >>> (29 - Object.keys(STOP).indexOf(id))) & 1;
-  const found = plan && ([plan[0] ^ turn, plan[1]] as const);
-  if (!found || laps < 2 || stops === 'none') return undefined;
-  const best = pitWindow(laps);
-  if (!best && stops === 'auto') return undefined;
-  const lap = best ? best[found[0]]! : Math.min(laps - 1, Math.floor(laps / 2) + found[0]);
-  return [{ lap: Math.max(1, lap), compound: rain ? 'W' : found[1] }];
-};
+  const dice = Math.imul(seed + 1, 2654435761) >>> 0;
+  const plan = close[(k + (dice >>> 8)) % close.length]!;
+  // sąsiednie okrążenia są zwykle równie dobre, więc auta z tym samym planem nie zjeżdżają wszystkie naraz
+  const shift = ((dice >>> (24 + k)) & 1) === 1 ? 1 : 0;
+  const moved = { first: plan.first, stops: plan.stops.map((s) => ({ ...s, lap: s.lap + shift })) };
+  const time = timeOf(track, laps, moved);
+  return time !== null && time <= most ? moved : plan;
+}
 /** Numer stanowiska w alei to numer drużyny, bo każda drużyna ma jedno. */
 const boxOf = (id: string): number => DRIVERS.find((d) => d.id === id)!.team;
 
@@ -147,14 +174,15 @@ const grid = (
 ): GridEntry[] =>
   DRIVERS.map(({ id }, i) => {
     const own = withPlans ? plan(id, laps, trackInfo(trackId).length) : undefined;
-    const stops = own ? stopsOf(id, laps, rivalStops, seed, rain) : undefined;
-    const rival = own && stops ? { ...own, stops } : own;
+    const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain) : null;
+    const rival = own && chosen ? { ...own, stops: chosen.stops } : own;
     const entry = {
       driverId: id,
       slot: SLOTS[layout][i]!,
       pace: PACE[id]!,
       tempo: 'normal' as const,
       box: boxOf(id),
+      ...(chosen && { tyres: chosen.first }),
       ...(characters === 'varied' && { persona: CHARACTERS[id]! }),
     };
     return rival ? { ...entry, rival } : entry;
@@ -173,7 +201,7 @@ export const withPlayers = (config: RaceConfig, drivers: ReadonlySet<string>): R
   }),
 });
 
-/** Opony wybrane przez graczy na start. Kto nie wybrał, rusza na pośrednich. */
+/** Opony graczy na start: wybrane albo podpowiedziane (startTyre). */
 export const withTyres = (config: RaceConfig, tyres: Readonly<Record<string, Compound>>): RaceConfig => ({
   ...config,
   grid: config.grid.map((entry) => {

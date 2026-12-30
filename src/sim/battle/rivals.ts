@@ -3,7 +3,8 @@ import { zoneAhead } from '../corners.ts';
 import { lapsAt } from '../forecast.ts';
 import { CAR, compoundsOn, TEMPOS, type Tempo } from '../params.ts';
 import { lastsTo, mustStop, suggested, type Worn } from '../pit/advice.ts';
-import type { BoxOrder, PitRecord } from '../pit/state.ts';
+import { plansFrom, stopNow } from '../pit/plan.ts';
+import type { BoxOrder } from '../pit/state.ts';
 import { around, type Seen } from '../seen.ts';
 import type { Track } from '../track.ts';
 import type { RivalPlan } from '../types.ts';
@@ -14,16 +15,26 @@ export function plannedTempo(plan: RivalPlan, distance: number, fallback: Tempo)
   return tempo;
 }
 
-type Stopping = Worn & { readonly pits: readonly PitRecord[] };
-/**
- * Zjazdy z planu, które rywal ma jeszcze przed sobą. Wcześniejszy postój zastępuje ten zaplanowany, a odłożony o jedno
- * okrążenie wypada na bieżącym.
- */
+type Stopping = Worn & { readonly stops: readonly BoxOrder[] | null };
+/** Zjazdy, które rywal ma jeszcze przed sobą. Odłożony o jedno okrążenie wypada na bieżącym. */
 const ahead = (plan: RivalPlan, car: Stopping): readonly BoxOrder[] => {
   const lap = Math.max(car.lap, 1);
-  const left = plan.stops?.slice(car.pits.filter((p) => p.compound !== null).length) ?? [];
-  return left.map((s) => (s.lap === lap - 1 ? { ...s, lap } : s));
+  return (car.stops ?? plan.stops ?? []).map((s) => (s.lap === lap - 1 ? { ...s, lap } : s));
 };
+
+/** Tyle okrążeń zjazd może odbiec od planu, żeby reszta planu nadal miała sens. */
+const NEAR_PLAN = 1;
+/**
+ * Dalsze zjazdy po zmianie opon. Postój zgodny z planem zostawia resztę planu, a każdy inny (Safety Car, uszkodzenie,
+ * pęknięta opona) wymaga nowego rachunku od tego miejsca.
+ */
+export function stopsAfter(track: Track, laps: number, plan: RivalPlan, car: Stopping): readonly BoxOrder[] {
+  if (!plan.stops) return [];
+  const [next, ...rest] = ahead(plan, car);
+  const lap = Math.round(car.distance / track.length);
+  if (next?.compound === car.tyres.compound && Math.abs(next.lap - lap) <= NEAR_PLAN) return rest;
+  return plansFrom(track, laps, car, 'normal', 1)[0]?.stops ?? [];
+}
 
 /** Tyle okrążeń zapasu zostawia sobie rywal, gdy pilnuje opon. */
 const SPARE = 0.25;
@@ -54,7 +65,7 @@ export function rivalTempo(
  */
 export function canWait(track: Track, laps: number, plan: RivalPlan, car: Stopping, tempo: Tempo): boolean {
   const lap = Math.max(car.lap, 1);
-  const done = plan.stops?.[car.pits.filter((p) => p.compound !== null).length];
+  const done = (car.stops ?? plan.stops)?.[0];
   if (done?.lap !== lap || lap + 2 >= laps) return false;
   const way = lap - car.distance / track.length + SPARE;
   return lapsAt(track, car, tempo) >= way + 1 && lapsAt(track, car, 'save') >= way + 2;
@@ -64,26 +75,31 @@ export function canWait(track: Track, laps: number, plan: RivalPlan, car: Stoppi
 export function rivalStop(track: Track, laps: number, plan: RivalPlan, car: Stopping, tempo: Tempo): BoxOrder | null {
   const lap = Math.max(car.lap, 1);
   if (lap >= laps) return null;
-  const next = ahead(plan, car).find((s) => s.lap === lap);
-  if (!next && !mustStop(track, laps, car, tempo)) return null;
-  const left = laps - lap;
-  // miękkie z planu tylko wtedy, gdy dotrwają do mety, a w ulewie nigdy nie zakłada opon na suchy tor
+  const stops = ahead(plan, car);
+  const at = stops.findIndex((s) => s.lap === lap);
+  if (at < 0 && !mustStop(track, laps, car, tempo)) return null;
+  const next = stops[at];
+  // opony z planu tylko wtedy, gdy dotrwają do następnego zjazdu albo do mety, a w ulewie nigdy te na suchy tor
+  const until = stops[at + 1]?.lap ?? laps;
   const compound =
-    next && compoundsOn(track).includes(next.compound) && lastsTo(track, next.compound, left, 'normal')
+    next && compoundsOn(track).includes(next.compound) && lastsTo(track, next.compound, until - lap, 'normal')
       ? next.compound
-      : suggested(track, left, 'normal');
+      : suggested(track, laps - lap, 'normal');
   return { lap, compound };
 }
 
-/** Tani zjazd podczas neutralizacji: rywal, którego i tak czeka postój, zjeżdża od razu, o ile nowe opony dotrwają do mety. */
-export function cheapStop(track: Track, laps: number, plan: RivalPlan, car: Stopping): BoxOrder | null {
+/** Tyle sekund musi dać zjazd podczas neutralizacji, żeby rywal zmienił dla niego plan. */
+const CHEAP_GAIN = 2;
+/**
+ * Tani zjazd podczas neutralizacji: rywal porównuje resztę wyścigu ze swoim najlepszym planem i zjeżdża od razu, gdy to
+ * się opłaca. loss: ile ten postój kosztuje teraz, z tej samej prognozy, którą widzi gracz.
+ */
+export function cheapStop(track: Track, laps: number, car: Stopping, loss: number): BoxOrder | null {
   const lap = Math.max(car.lap, 1);
-  const left = laps - lap;
-  if (left < 1) return null;
-  const planned = ahead(plan, car).some((s) => s.lap >= lap);
-  if (!planned && lapsAt(track, car, 'normal') >= laps - car.distance / track.length + SPARE) return null;
-  const compound = suggested(track, left, 'normal');
-  return lastsTo(track, compound, left, 'save') ? { lap, compound } : null;
+  const now = stopNow(track, laps, car, loss);
+  if (!now) return null;
+  const usual = plansFrom(track, laps, car, 'normal')[0];
+  return !usual || now.time < usual.time - CHEAP_GAIN ? { lap, compound: now.compound } : null;
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   RIVAL_ID,
   setupConfig,
   setupOf,
+  startTyre,
   withTyres,
 } from '../src/sim/setup.ts';
 import type { Compound } from '../src/sim/pit/state.ts';
@@ -69,7 +70,8 @@ interface Member {
   racing: boolean;
   look: Look | null;
   /** Opony na start. */
-  tyres: Compound;
+  /** Pierwsze opony wybrane przez gracza. Null: podpowiedziane do toru i dystansu. */
+  tyres: Compound | null;
   /** Wygląd bolidów, który ta przeglądarka już dostała. */
   seen: Map<string, Look | null>;
 }
@@ -188,7 +190,7 @@ export class Room {
         answers: new Map(),
         racing: false,
         look: null,
-        tyres: 'M',
+        tyres: null,
         seen: new Map(),
       };
       this.members.push(member);
@@ -328,7 +330,8 @@ export class Room {
   private start(): void {
     this.finishRecording('przerwany');
     const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
-    const tyres = Object.fromEntries(this.members.map((x) => [x.driverId, x.tyres]));
+    const usual = startTyre(this.setup);
+    const tyres = Object.fromEntries(this.members.map((x) => [x.driverId, x.tyres ?? usual]));
     const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed()), tyres), seats);
     const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
     const info = { race: ++this.races, config: session.race.config, names };

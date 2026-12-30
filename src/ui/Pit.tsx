@@ -234,10 +234,7 @@ function Call({
           {f.cheap && <span className="good">Teraz postój kosztuje mniej. </span>}
           {advised && !advised[0] && <span>{advised[1]}</span>}
           {pit.short && !committed && (
-            <span className="bad">
-              {pit.choices.at(-1) === 'W' ? 'Deszczowe' : 'Twarde'} nie dojadą do mety: zwolnij albo stań jeszcze
-              raz.{' '}
-            </span>
+            <span className="bad">Opony nie dojadą do mety nawet z dwoma postojami: zwolnij. </span>
           )}
           {f.penalty > 0 && <span className="bad">w tym kara {f.penalty} s. </span>}
           {f.queue > 0.3 && <span className="bad">Kolejka za kolegą z zespołu {seconds(f.queue)}. </span>}

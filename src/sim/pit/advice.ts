@@ -6,21 +6,13 @@ import { lapsAt } from '../forecast.ts';
 import { compoundsOn, type Tempo } from '../params.ts';
 import type { Track } from '../track.ts';
 import { freshTyres, type Tyres } from '../tyres.ts';
+import { plansFrom, startPlans } from './plan.ts';
 import type { Compound } from './state.ts';
 
-/** Krótszy wyścig da się przejechać na jednym komplecie. */
-export const STOP_FROM_LAPS = 6;
 /** Zapas w okrążeniach: w walce i za rywalem opony zużywają się trochę szybciej niż w samotnej jeździe. */
 const RESERVE = 0.3;
 /** Nowy komplet ma przed sobą dłuższą drogę, więc i zapas jest większy. */
 const NEW_RESERVE = 0.4;
-
-/** Okrążenia, na których końcu najlepiej zjechać: przy dziesięciu to 5. i 6. Null, gdy postój nie jest potrzebny. */
-export function pitWindow(laps: number): readonly [from: number, to: number] | null {
-  if (laps < STOP_FROM_LAPS) return null;
-  const from = Math.floor(laps / 2);
-  return [from, from + 1];
-}
 
 export interface Worn {
   readonly tyres: Tyres;
@@ -30,7 +22,8 @@ export interface Worn {
 
 /**
  * Zalecane okrążenia zjazdu dla auta na torze. left: na ile okrążeń wystarczą opony w obecnym tempie, saving: w tempie
- * Oszczędzaj. Od środka tego, co zostało, do ostatniego okrążenia, na którego koniec opony na pewno dotrwają.
+ * Oszczędzaj. Od okrążenia z najszybszego planu do ostatniego, na którego koniec opony na pewno dotrwają. Plan na dwa
+ * postoje ma pierwszy zjazd wcześniej niż plan na jeden. planned: okrążenie z planu, jeśli ktoś już go policzył.
  */
 export function stopWindow(
   track: Track,
@@ -38,6 +31,7 @@ export function stopWindow(
   car: Worn,
   left: number,
   saving: number,
+  planned: number | null = plansFrom(track, laps, car, 'normal')[0]?.stops[0]?.lap ?? null,
 ): readonly [from: number, to: number] | null {
   const done = car.distance / track.length;
   const toGo = laps - done;
@@ -45,8 +39,7 @@ export function stopWindow(
   if (left >= toGo || (toGo < 2 && saving >= toGo) || car.lap >= laps) return null;
   const now = Math.max(car.lap, 1);
   const to = Math.min(laps - 1, Math.max(now, Math.floor(done + left - RESERVE)));
-  const since = car.tyres.fittedAt > 0 ? car.tyres.fittedAt / track.length : 0;
-  return [Math.min(to, Math.max(now, Math.floor((since + laps) / 2))), to];
+  return [Math.min(to, Math.max(now, planned ?? now)), to];
 }
 
 const lives = new WeakMap<Track, Map<string, number>>();
@@ -67,9 +60,12 @@ export const lastsTo = (track: Track, compound: Compound, lapsLeft: number, temp
 /** Najtrwalsze opony, jakie wolno założyć na tym torze. */
 export const hardest = (track: Track): Compound => compoundsOn(track).at(-1)!;
 
-/** Zalecane opony: najmiększe, które w tym tempie dotrwają do mety. */
+/**
+ * Zalecane opony na resztę wyścigu: te, od których zaczyna się najszybszy plan. Zwykle dojeżdżają do mety, a gdy bardziej
+ * opłaca się stanąć jeszcze raz, są pierwszym z dwóch kompletów.
+ */
 export const suggested = (track: Track, lapsLeft: number, tempo: Tempo): Compound =>
-  compoundsOn(track).find((c) => lastsTo(track, c, lapsLeft, tempo)) ?? hardest(track);
+  startPlans(track, Math.max(1, lapsLeft), tempo, 1)[0]?.first ?? hardest(track);
 
 /** Czy auto wyjedzie z alei tuż za kimś albo w grupie, więc nie wykorzysta od razu świeżych opon. */
 export const crowded = ({ near, group }: { readonly near: { readonly gap: number } | null; readonly group: boolean }) =>

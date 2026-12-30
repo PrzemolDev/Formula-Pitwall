@@ -2,10 +2,12 @@
 import { lapsAt } from '../sim/forecast.ts';
 import { compoundsOn, DT, type Tempo } from '../sim/params.ts';
 import { pitForecast, type PitForecast } from '../sim/pit/forecast.ts';
-import { hardest, lastsTo, stopWindow, suggested } from '../sim/pit/advice.ts';
+import { stopWindow, suggested } from '../sim/pit/advice.ts';
+import { outlook, type Outlook } from '../sim/pit/plan.ts';
 import type { BoxOrder, Compound, PitPhase, PitRecord, Tyres } from '../sim/pit/state.ts';
 import type { Race } from '../sim/race.ts';
 import type { Track } from '../sim/track.ts';
+import type { CarState } from '../sim/types.ts';
 import { freshTyres } from '../sim/tyres.ts';
 import { missedPass, type PassKind } from '../rules/stewards.ts';
 import type { TyreView } from './tyres.ts';
@@ -50,11 +52,13 @@ export interface PitView {
   readonly earliest: number;
   /** Na ile okrążeń w obecnym tempie wystarczy nowy komplet każdej z tych opon. */
   readonly fresh: Readonly<Partial<Record<Compound, number>>>;
+  /** Plan na resztę wyścigu: bez postoju, z jednym albo z dwoma. Null: opony nie dotrwają żadną drogą albo jest za wcześnie. */
+  readonly plan: Outlook | null;
   /** Zalecane okrążenia zjazdu albo null: postój niepotrzebny. */
   readonly window: readonly [number, number] | null;
   /** Okno kończy się na tym okrążeniu: na następnym opony mogą już pęknąć. */
   readonly lastSafe: boolean;
-  /** Żadna mieszanka nie dojedzie w tym tempie od tego zjazdu do mety. */
+  /** Opony nie dojadą do mety żadną drogą, nawet z dwoma zjazdami. */
   readonly short: boolean;
   /** Dlaczego teraz nie można wezwać auta albo null, gdy można. */
   readonly blocked: string | null;
@@ -67,6 +71,24 @@ export interface PitView {
 }
 
 const SUMMARY_TIME = 9;
+
+const outlooks = new WeakMap<Race, { readonly key: string; readonly plan: Outlook | null }>();
+/** Plan zmienia się powoli, a jego rachunek jest długi, więc liczy się od nowa co ćwierć okrążenia i po każdej zmianie. */
+export function planNow(race: Race, { driverId, tyres, distance, lap, box }: CarState): Outlook | null {
+  const order = box && !box.penalty ? box : null;
+  const quarter = Math.floor((Math.max(0, distance) / race.track.length) * 4);
+  const key = [driverId, tyres.set, quarter, order?.lap, order?.compound].join(' ');
+  let known = outlooks.get(race);
+  if (known?.key !== key)
+    outlooks.set(
+      race,
+      (known = {
+        key,
+        plan: outlook(race.track, race.config.laps, { tyres, distance: Math.max(0, distance), lap }, order),
+      }),
+    );
+  return known.plan;
+}
 
 const lives = new WeakMap<Track, Map<string, number>>();
 /** Ta sama prognoza, z której korzysta rada o oponach. Nowy komplet zużywa się zawsze tak samo, więc liczy się raz. */
@@ -137,25 +159,32 @@ export function pitView(
   const forecast = pitForecast(race, me, wing);
   const last = car.pits.at(-1);
   const lap = forecast?.lap ?? config.laps;
+  const plan = car.pit || car.burst || car.out || car.finishTime !== null ? null : planNow(race, car);
   const window =
     car.pit || car.burst || car.out || car.finishTime !== null
       ? null
-      : stopWindow(race.track, config.laps, car, laps[car.tempo], laps.save);
+      : stopWindow(
+          race.track,
+          config.laps,
+          car,
+          laps[car.tempo],
+          laps.save,
+          (plan?.ordered ? null : plan?.stops[0]?.from) ?? null,
+        );
   return {
     forecast,
     choices: compoundsOn(race.track),
     earliest: pits.nextLap(car),
     fresh: Object.fromEntries(compoundsOn(race.track).map((c) => [c, freshLaps(race.track, c, car.tempo)])),
     order: car.box,
+    plan,
     owed: car.pass && { ...car.pass, missed: missedPass(car.pass.kind) },
     tyres: car.tyres,
     suggestion:
       (car.box?.penalty ? undefined : car.box?.compound) ?? suggested(race.track, config.laps - lap, car.tempo),
     window,
     lastSafe: window !== null && window[1] <= Math.max(car.lap, 1),
-    short:
-      (window !== null || (car.box !== null && !car.box.penalty)) &&
-      !lastsTo(race.track, hardest(race.track), config.laps - lap, car.tempo),
+    short: (window !== null || (car.box !== null && !car.box.penalty)) && plan === null,
     blocked:
       car.finishTime !== null
         ? 'wyścig skończony'

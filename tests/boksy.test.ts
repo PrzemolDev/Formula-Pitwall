@@ -3,7 +3,8 @@ import { pack, unpack } from '../src/net/protocol.ts';
 import { lapsAt } from '../src/sim/forecast.ts';
 import { FixedLoop } from '../src/sim/loop.ts';
 import { DT, STEPS_PER_SECOND } from '../src/sim/params.ts';
-import { pitWindow, stopWindow, suggested } from '../src/sim/pit/advice.ts';
+import { stopWindow, suggested } from '../src/sim/pit/advice.ts';
+import { startPlans } from '../src/sim/pit/plan.ts';
 import { planStop, usualService } from '../src/sim/pit/crew.ts';
 import { pitForecast } from '../src/sim/pit/forecast.ts';
 import { PIT } from '../src/sim/pit/params.ts';
@@ -13,7 +14,7 @@ import { skipToTrial, trial, TRIAL_LAP, type TrialId } from '../src/sim/pit/tria
 import { Race } from '../src/sim/race.ts';
 import { record, stateHash, verify } from '../src/sim/replay.ts';
 import { DEFAULT_SETUP, raceConfig, setupConfig } from '../src/sim/setup.ts';
-import { getTrack } from '../src/sim/track.ts';
+import { getTrack, TRACKS } from '../src/sim/track.ts';
 import { freshTyres } from '../src/sim/tyres.ts';
 import type { EventKind, RaceConfig } from '../src/sim/types.ts';
 import { crowd } from '../tools/boksy.ts';
@@ -297,10 +298,23 @@ describe('zjazd z decyzji gry', () => {
 });
 
 describe('plan rywali i rada dla gracza', () => {
-  it('przy dziesięciu okrążeniach zjazd wypada na 5. albo 6., a krótkie wyścigi go nie potrzebują', () => {
-    expect(pitWindow(10)).toEqual([5, 6]);
-    expect(pitWindow(5)).toBeNull();
-    expect(pitWindow(3)).toBeNull();
+  it('przy dziesięciu okrążeniach zjazd wypada w połowie, a krótkie wyścigi go nie potrzebują', () => {
+    for (const { id } of TRACKS) {
+      for (const laps of [3, 5]) expect(startPlans(getTrack(id, false, laps), laps)[0]!.stops).toEqual([]);
+      const one = startPlans(getTrack(id, false, 10), 10).filter((p) => p.first === 'M' && p.stops.length === 1);
+      expect([5, 6]).toContain(one[0]!.stops[0]!.lap);
+    }
+  });
+
+  it('w pełnym Grand Prix na Monzy najszybszy jest jeden postój, a na Spielbergu dwa', () => {
+    const best = (id: string, laps: number): number[] => {
+      const all = startPlans(getTrack(id, false, laps), laps);
+      const time = (n: number): number => Math.min(...all.filter((p) => p.stops.length === n).map((p) => p.time));
+      return [time(1), time(2)];
+    };
+    const [monza, spielberg] = [best('monza', 53), best('spielberg', 71)];
+    expect(monza[0]!).toBeLessThan(monza[1]! - 3);
+    expect(spielberg[1]!).toBeLessThan(spielberg[0]! - 4);
   });
 
   it.each(['monza', 'monaco', 'spielberg'])(
@@ -313,13 +327,20 @@ describe('plan rywali i rada dla gracza', () => {
       };
       // im ostrzejsze tempo, tym wcześniej kończą się opony; krótkie wyścigi mieszczą się na jednym komplecie
       expect(at('attack', 10)).toEqual([5, 5]);
-      expect(at('normal', 10)).toEqual([5, 6]);
-      expect(at('save', 10)).toEqual([5, 8]);
+      expect([5, 6]).toContain(at('normal', 10)![0]);
+      expect(at('normal', 10)![1]).toBe(6);
+      expect([5, 6]).toContain(at('save', 10)![0]);
+      expect(at('save', 10)![1]).toBe(8);
       for (const tempo of ['save', 'normal', 'attack'] as const)
         for (const laps of [3, 5]) expect(at(tempo, laps)).toBeNull();
       expect([1, 4, 5].map((left) => suggested(track, left, 'normal'))).toEqual(['S', 'S', 'M']);
-      expect(suggested(track, 5, 'attack')).toBe('M');
-      expect(suggested(track, 9, 'normal')).toBe('H');
+      expect(['M', 'H']).toContain(suggested(track, 5, 'attack'));
+      // żaden komplet nie przejedzie dziewięciu okrążeń w tempie Normalnie, więc rada to początek najszybszego planu:
+      // z jeszcze jednym zjazdem albo na twardych i z częścią okrążeń na Oszczędzaj
+      const rest = startPlans(track, 9, 'normal', 1)[0]!;
+      if (rest.stops.length) expect(rest.stops).toHaveLength(1);
+      else expect([rest.first, rest.saving! > 0]).toEqual(['H', true]);
+      expect(suggested(track, 9, 'normal')).toBe(rest.first);
     },
   );
 
@@ -336,7 +357,7 @@ describe('plan rywali i rada dla gracza', () => {
     expect(race.events.filter((e) => e.kind === 'burst').map((e) => e.driverId)).toEqual([ME]);
   });
 
-  it('w wyścigu na 10 okrążeń każdy rywal staje raz, w okienku albo okrążenie później, i dojeżdża do mety', () => {
+  it('w wyścigu na 10 okrążeń każdy rywal staje raz, według swojego planu albo okrążenie później, i dojeżdża do mety', () => {
     const race = new Race(setupConfig({ ...DEFAULT_SETUP, laps: 10 }, 1));
     until(race, () => race.over);
     for (const c of race.cars) {
@@ -353,7 +374,10 @@ describe('plan rywali i rada dla gracza', () => {
     // zjazd można odłożyć o jedno okrążenie, gdy wyjazd wypadłby w korku
     const calls = race.events.filter((e) => e.kind === 'pit-order' && e.driverId !== ME);
     expect(calls).toHaveLength(4);
-    for (const e of calls) expect([5, 6, 7]).toContain(e.lead);
+    for (const e of calls) {
+      const { lap } = race.config.grid.find((g) => g.driverId === e.driverId)!.rival!.stops![0]!;
+      expect([lap, lap + 1]).toContain(e.lead);
+    }
     expect(race.events.some((e) => e.kind === 'burst' && e.driverId !== ME)).toBe(false);
   });
 });
