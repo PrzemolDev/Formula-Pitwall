@@ -31,6 +31,7 @@ import { brakeLimit, gripProfile, lateralLimit, profileSpeed, withGrip, type Spe
 import type { Move } from '../queue.ts';
 import { around, type Seen } from '../seen.ts';
 import { sample, type Lane, type LaneId, type Track } from '../track.ts';
+import { approachSpeed, inTheWay } from '../pit/approach.ts';
 import { standsOn, stopped } from '../stuck.ts';
 import { mistBehind, puddleGrip, underWheels } from '../water.ts';
 import { turnsBack } from '../routes.ts';
@@ -100,6 +101,8 @@ export interface Orders {
   readonly drs: boolean;
   /** Zjazd do boksu: strona, po której leży aleja, albo 0, gdy kierowca ma jechać dalej. */
   readonly pit: -1 | 0 | 1;
+  /** Metry do wjazdu, gdy pit nie jest zerem. */
+  readonly toEntry?: number;
   /** VSC, Safety Car albo restart przed linią: nie wolno wyprzedzać, a pace to wspólne tempo, jeśli obowiązuje. */
   readonly neutral: Neutral | null;
   /** Bateria albo null po mecie: wtedy moc jest typowa. */
@@ -834,6 +837,7 @@ export class BattleDriver {
       // kto zjeżdża do boksu, ten już z nikim nie walczy
       if (this.orders.pit !== 0) this.endDefence();
       this.setMode('free');
+      this.late = 0;
       return;
     }
     let rival = others.find((o) => o.car.driverId === this.rivalId);
@@ -1901,6 +1905,9 @@ export class BattleDriver {
     if (this.orders.pit !== 0) {
       const entry = (6 * this.orders.pit) as LaneId;
       if (this.lane === entry || this.clearTo(me, others, entry)) this.lane = entry;
+      // kto już jedzie od strony alei, ten tam zostaje, a nie wraca na drugą stronę razem z linią wyścigową
+      else if (!others.some((o) => inTheWay(o, sign(entry))) && this.clearTo(me, others, sign(entry)))
+        this.lane = sign(entry);
       else this.lane = sign(me.lateral);
       return;
     }
@@ -2170,6 +2177,8 @@ export class BattleDriver {
     if (wet < 1) limit = { accel: limit.accel > 0 ? limit.accel * wet : limit.accel, brake: limit.brake * wet };
     const between = Math.abs(me.lateral - laneLat) > 0.8;
     const outside = this.outside(others);
+    const { pit, toEntry } = this.orders;
+    const entry = pit !== 0 && toEntry !== undefined ? { side: pit, left: toEntry } : null;
     const allowed = (at: number): number => {
       const from = z.toTurnIn > 0 ? Math.max(at - this.late, s) : at;
       let top = profileSpeed(track, this.profile(pace, this.lane), from);
@@ -2187,6 +2196,7 @@ export class BattleDriver {
         top *= (1 + hold) / 2;
       }
       if (this.orders.yellow || off) top *= BATTLE.yellowPace;
+      if (entry) top = approachSpeed(track, lane, me, entry, at, params.lateral * wet, top);
       if (neutral && neutral.pace !== null) top = Math.min(top, neutralSpeed(track, at, neutral.pace));
       return top;
     };
@@ -2216,9 +2226,10 @@ export class BattleDriver {
     if (taker && z.toBrake > v * 1.2 && taker.gap < CAR.length + 1 && taker.gap > -160)
       wanted = Math.min(wanted, clamp((Math.max(taker.car.speed - 9, v1 * 0.55) - v) * 1.5, -12, 9));
     // zjazd do boksu: gdy ktoś jedzie po stronie alei, kierowca wpuszcza go przed siebie i wjeżdża za nim
-    if (this.orders.pit !== 0 && this.lane !== 6 * this.orders.pit) {
-      const inWay = others.find((o) => o.side * this.orders.pit > 1 && o.gap < CAR.length + 2 && o.gap > -30);
-      if (inWay) wanted = Math.min(wanted, clamp((inWay.car.speed - 9 - v) * 1.5, -14, 9));
+    if (pit !== 0) {
+      const inWay = others.find((o) => inTheWay(o, pit));
+      // nie zwalnia jednak bez końca razem z kimś, kto też czeka: po chwili wjeżdża tuż przed nim albo za nim
+      if (inWay) wanted = Math.min(wanted, clamp((Math.max(inWay.car.speed - 9, v1 * 0.7) - v) * 1.5, -14, 9));
     }
     if (clock.parking !== null && wanted > -clock.parking) wanted = -clock.parking;
 

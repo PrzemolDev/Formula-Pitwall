@@ -71,6 +71,27 @@ describe('boksy w grze sieciowej', () => {
     expect(w.same([host!, guest!])).toBe(true);
   });
 
+  it('opona pękła w alei, a gość wrócił w trakcie postoju: nowe opony kończą sprawę u wszystkich', () => {
+    w = world();
+    const [host, guest] = w.race(new Wire(1), new Wire(30));
+    w.run(20);
+    box(guest!, 'lem', 'H');
+    until(() => server('lem').pit?.phase === 'in');
+    const car = w.room.race!.car('lem');
+    car.tyres = { ...car.tyres, wear: 1e-9 };
+    until(() => server('lem').burst !== null && server('lem').pit?.phase === 'stop');
+    // serwer dostał zmianę spoza gry, więc oba komputery pobierają od niego stan od nowa
+    guest!.refresh();
+    host!.refresh();
+    until(() => server('lem').pits.length === 1);
+    w.run(15);
+    const mine = guest!.session.race.car('lem');
+    expect(mine.tyres).toMatchObject({ compound: 'H', set: 1 });
+    expect(mine).toMatchObject({ burst: null, trouble: null, out: null });
+    expect(server('lem')).toMatchObject({ burst: null, trouble: null, out: null });
+    expect(w.same([host!, guest!])).toBe(true);
+  });
+
   it('gospodarz wybiera zjazdy rywali i błędy mechaników, a rewanż ma inne ziarno', () => {
     w = world();
     const host = w.join(new Wire(1), true);

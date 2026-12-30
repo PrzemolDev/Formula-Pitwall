@@ -14,6 +14,8 @@ export interface BoxOrder {
   readonly penalty?: PassKind;
   /** Nowe przednie skrzydło: wybór gracza. Bez niego decyduje opłacalność w chwili postoju. */
   readonly wing?: boolean;
+  /** Przy samym wjeździe drogę zajął rywal. Znika razem z tym zjazdem. */
+  readonly blocked?: boolean;
 }
 
 /** Odcinek ruchu w bok: łagodne przejście z w0 w miejscu u0 do w1 w miejscu u1. */

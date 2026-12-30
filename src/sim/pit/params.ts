@@ -47,6 +47,17 @@ export const PIT = {
   slowNeeds: 150,
   /** Od szczytu ostatniego zakrętu, najdalej tyle metrów przed wjazdem, kierowca trzyma się strony alei. */
   lineMost: 420,
+  /** Udział przyczepności bocznej, z którym kierowca wchodzi w ostatni zakręt przed wjazdem: reszta to zapas na poprawkę. */
+  approachGrip: 0.93,
+  /** Na takiej drodze, nie krótszej, liczy powrót na oś wjazdu, ale nigdy nie zwalnia bardziej niż do tej części zwykłej prędkości. */
+  lineUp: 30,
+  approachLeast: 0.8,
+  /** Tyle metrów przed ostatnim hamowaniem kończy walkę, jeśli wjazd leży w samym zakręcie. */
+  calm: 350,
+  /** Wpuszcza przed siebie auto od strony alei, które jest obok albo będzie obok w tyle sekund. */
+  yieldTime: 0.7,
+  /** Po straconym zjeździe opony mają dotrwać do następnego z takim zapasem (w okrążeniach). */
+  tyreReserve: 0.15,
   /** Auto na wyjeździe zwalnia za autem z toru, które zajmuje jego miejsce, o tyle względem niego. */
   yieldSpeed: 7,
   /** Światło na końcu alei stoi tyle metrów za końcem ogranicznika. */

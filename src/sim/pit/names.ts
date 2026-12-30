@@ -9,3 +9,10 @@ const NAMES: Readonly<Record<Compound, readonly [name: string, note: string]>> =
 };
 export const compoundName = (c: Compound): string => NAMES[c][0];
 export const compoundNote = (c: Compound): string => NAMES[c][1];
+
+/** Powody straconego zjazdu. */
+export const PIT_MISS = {
+  blocked: 'rywal zajął drogę do wjazdu',
+  wide: 'auto nie zmieściło się we wjeździe',
+  lost: 'auto wypadło z toru jazdy przed wjazdem',
+} as const;

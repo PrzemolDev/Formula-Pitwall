@@ -53,6 +53,8 @@ export interface PitLane {
   /** Ile metrów przed wjazdem mija ostatnia chwila na wezwanie, a od kiedy kierowca trzyma się strony alei. */
   readonly decide: number;
   readonly hug: number;
+  /** Ile metrów przed wjazdem kierowca przestaje walczyć i szykuje się do zjazdu. Nie mniej niż hug. */
+  readonly settle: number;
 }
 
 /** Odczyt próbek alei z interpolacją liniową. Poza końcami obowiązuje ostatnia próbka. */
@@ -268,6 +270,7 @@ export function buildLane(track: Shape, data: PitData): PitLane {
     exit: mod(s[leave]!, track.length),
     decide: PIT.decideLeast,
     hug: PIT.decideLeast - 60,
+    settle: PIT.decideLeast - 60,
   };
 }
 
@@ -293,5 +296,7 @@ function withMoments(track: Track, lane: PitLane): PitLane {
   }
   const decide = Math.max(PIT.decideLeast, Math.min(PIT.decideMost, least));
   const hug = Math.min(PIT.lineMost, toApex > 150 ? toApex : decide - 60);
-  return { ...lane, decide, hug };
+  // wjazd leży w samym ostatnim zakręcie: kto wejdzie w niego złym torem, ten już nie zdąży tego naprawić
+  const settle = toApex > 150 ? hug : Math.max(hug, least + PIT.calm);
+  return { ...lane, decide, hug, settle };
 }

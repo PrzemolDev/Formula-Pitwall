@@ -780,7 +780,8 @@ export class Race {
   /** Jedyne miejsce, w którym auto dostaje nowy komplet opon. */
   private fitTyres(car: CarState, compound: Compound): void {
     fitTyres(car, compound);
-    car.burst = null;
+    // auto stoi na podnośnikach: stary poślizg nie może dokończyć się na nowych oponach
+    Object.assign(car, { burst: null, trouble: null });
   }
 
   /**
@@ -1260,6 +1261,7 @@ export class Race {
         giveTo,
         drs: car.drs,
         pit,
+        ...(pit !== 0 && { toEntry: this.pits!.entryOn(car.box!.lap) - car.distance }),
         neutral,
         energy,
         hurt: car.damage === INTACT ? null : handling(car.damage),
@@ -1371,7 +1373,8 @@ export class Race {
     const first = nextLuck(car.lockLuck);
     const second = nextLuck(first);
     car.lockLuck = second;
-    const slide = slideOf(this.track, car, [first / 4294967296, second / 4294967296]);
+    // w alei auto prowadzi aleja i ogranicznik: opona pęka, ale obrotu, który miałby się skończyć już na torze, nie ma
+    const slide = car.pit ? null : slideOf(this.track, car, [first / 4294967296, second / 4294967296]);
     this.found.push({
       step: this.step,
       time,

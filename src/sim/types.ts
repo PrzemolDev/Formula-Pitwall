@@ -329,6 +329,7 @@ export type EventKind =
   | 'tyres-low'
   /**
    * Boksy. Wezwanie (reason: opony, lead: okrążenie), odwołanie i odmowa (reason: powód), zjazd z toru, ogranicznik,
+   * po straconym zjeździe lead odmowy to ryzyko opon: 0 dotrwają, 1 tylko w tempie Oszczędzaj, 2 raczej nie;
    * czekanie na zajęte stanowisko, zatrzymanie, początek kary (lead: sekundy) i pracy, wstrzymanie wyjazdu
    * (rivalId: kto nadjeżdża), zielone światło, koniec ogranicznika i powrót na tor (lead: strata w sekundach).
    */
