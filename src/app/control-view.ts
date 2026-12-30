@@ -10,6 +10,8 @@ export interface ControlView {
   readonly note: string;
   /** Najkrótsza wersja na telefon w pionie: zakaz wyprzedzania ma być widoczny także bez dźwięku. */
   readonly brief: string;
+  /** Neutralizacja już się kończy, ale wyprzedzać wolno dopiero za linią mety. */
+  readonly atLine?: true;
 }
 
 /** Safety Car poza swoim miejscem postoju. */
@@ -43,10 +45,13 @@ export function controlView(race: Race, me: string): ControlView | null {
       if (control.onTrack) return sc('Safety Car zjeżdża', 'na końcu tego okrążenia, nadal nie wyprzedzaj');
       return control.leader(race.cars) === car
         ? sc('Ty wznawiasz wyścig', 'na Atakuj ruszysz najwcześniej', 'ruszaj na Atakuj')
-        : sc('Zaraz restart', 'wyprzedzaj dopiero za linią mety', 'wyprzedzaj za metą');
+        : { ...sc('Zaraz restart', 'wyprzedzaj dopiero za linią mety', 'wyprzedzaj za metą'), atLine: true };
     default:
       if (held && !car.out && !car.burst && car.finishTime === null)
-        return { kind: 'green', title: 'Zielona flaga', note: 'wyprzedzaj za linią mety', brief: 'wyprzedzaj za metą' };
+        return {
+          ...{ kind: 'green', title: 'Zielona flaga', note: 'wyprzedzaj za linią mety', brief: 'wyprzedzaj za metą' },
+          atLine: true,
+        };
       return resumed(race)
         ? { kind: 'green', title: 'Zielona flaga', note: 'znów wolno wyprzedzać', brief: 'wolno wyprzedzać' }
         : null;

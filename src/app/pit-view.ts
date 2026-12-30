@@ -1,9 +1,12 @@
 /** Stan boksów dla interfejsu, widziany oczami jednego gracza. Tylko odczyt: niczego nie rozstrzyga. */
-import { compoundsOn, DT } from '../sim/params.ts';
+import { lapsAt } from '../sim/forecast.ts';
+import { compoundsOn, DT, type Tempo } from '../sim/params.ts';
 import { pitForecast, type PitForecast } from '../sim/pit/forecast.ts';
 import { hardest, lastsTo, stopWindow, suggested } from '../sim/pit/advice.ts';
 import type { BoxOrder, Compound, PitPhase, PitRecord, Tyres } from '../sim/pit/state.ts';
 import type { Race } from '../sim/race.ts';
+import type { Track } from '../sim/track.ts';
+import { freshTyres } from '../sim/tyres.ts';
 import { missedPass, type PassKind } from '../rules/stewards.ts';
 import type { TyreView } from './tyres.ts';
 
@@ -43,6 +46,10 @@ export interface PitView {
   readonly choices: readonly Compound[];
   /** Opony, które wskazuje przycisk BOX. */
   readonly suggestion: Compound;
+  /** Najbliższe okrążenie, na którego końcu można jeszcze zjechać. */
+  readonly earliest: number;
+  /** Na ile okrążeń w obecnym tempie wystarczy nowy komplet każdej z tych opon. */
+  readonly fresh: Readonly<Partial<Record<Compound, number>>>;
   /** Zalecane okrążenia zjazdu albo null: postój niepotrzebny. */
   readonly window: readonly [number, number] | null;
   /** Okno kończy się na tym okrążeniu: na następnym opony mogą już pęknąć. */
@@ -60,6 +67,17 @@ export interface PitView {
 }
 
 const SUMMARY_TIME = 9;
+
+const lives = new WeakMap<Track, Map<string, number>>();
+/** Ta sama prognoza, z której korzysta rada o oponach. Nowy komplet zużywa się zawsze tak samo, więc liczy się raz. */
+function freshLaps(track: Track, compound: Compound, tempo: Tempo): number {
+  const known = lives.get(track) ?? new Map<string, number>();
+  lives.set(track, known);
+  const key = compound + tempo;
+  const laps = known.get(key) ?? lapsAt(track, { tyres: freshTyres(compound, 0, 0), distance: 0 }, tempo);
+  known.set(key, laps);
+  return laps;
+}
 
 export function pitLive(race: Race, driverId: string): PitLive | null {
   const car = race.car(driverId);
@@ -126,6 +144,8 @@ export function pitView(
   return {
     forecast,
     choices: compoundsOn(race.track),
+    earliest: pits.nextLap(car),
+    fresh: Object.fromEntries(compoundsOn(race.track).map((c) => [c, freshLaps(race.track, c, car.tempo)])),
     order: car.box,
     owed: car.pass && { ...car.pass, missed: missedPass(car.pass.kind) },
     tyres: car.tyres,

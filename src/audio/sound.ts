@@ -402,6 +402,13 @@ export class GameSound implements Speaker {
       () => undefined,
     );
   }
+  /** Głośność głosu w radiu (0..1) albo null, gdy go nie słychać: dźwięk wyłączony, wyciszony albo czeka na kliknięcie. */
+  get voiceLevel(): number | null {
+    const { on, volume, radio } = this.settings;
+    if (!this.mixer || !on || !volume || !radio || this.ctx?.state !== 'running' || document.hidden) return null;
+    // fala pokazuje rytm mowy, a nie ustawienie suwaka
+    return Math.min(1, this.mixer.voiceLevel / Math.max(0.2, radio));
+  }
   hush(): void {
     this.spoken++;
     this.mixer?.hush();

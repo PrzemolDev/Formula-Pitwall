@@ -13,6 +13,7 @@ export const ACTIONS = [
   'shot',
   'film',
   'hud',
+  'detail',
   'sound',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -30,6 +31,7 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = {
   shot: 'Cały tor',
   film: 'Ujęcia filmowe',
   hud: 'Ukryj panele',
+  detail: 'Prosty albo pełny HUD',
   sound: 'Wycisz dźwięk',
 };
 export const DEFAULT_KEYS: Keys = {
@@ -44,6 +46,7 @@ export const DEFAULT_KEYS: Keys = {
   shot: 'KeyM',
   film: 'KeyF',
   hud: 'KeyH',
+  detail: 'KeyZ',
   sound: 'KeyG',
 };
 const KEY = 'pitwall-klawisze';
@@ -68,10 +71,21 @@ export function keyName(code: string): string | null {
   return plain ?? (pad ? `Num ${pad}` : (NAMES[code] ?? null));
 }
 
+/** Klawisze zapasowe: jest ich więcej niż poleceń, więc zawsze któryś jest wolny. */
+const SPARE = [...'ZXCVNKLPTYUIOJARS'].map((x) => `Key${x}`);
+
 export function readKeys(v: unknown = load(KEY)): Keys {
   if (!isRecord(v)) return DEFAULT_KEYS;
   const out = { ...DEFAULT_KEYS };
-  for (const a of ACTIONS) if (typeof v[a] === 'string' && keyName(v[a])) out[a] = v[a];
+  const added: Action[] = [];
+  for (const a of ACTIONS)
+    if (typeof v[a] === 'string' && keyName(v[a])) out[a] = v[a];
+    else if (v[a] === undefined) added.push(a);
+  // zapis ze starszej wersji nie zna nowych poleceń, a gracz mógł już zająć ich klawisz: wtedy dostają pierwszy wolny
+  for (const a of added) {
+    const taken = ACTIONS.filter((x) => x !== a).map((x) => out[x]);
+    if (taken.includes(out[a])) out[a] = SPARE.find((code) => !taken.includes(code))!;
+  }
   // dwa polecenia na jednym klawiszu: zapis jest uszkodzony
   return new Set(Object.values(out)).size === ACTIONS.length ? out : DEFAULT_KEYS;
 }
