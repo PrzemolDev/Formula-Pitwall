@@ -108,6 +108,9 @@ const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = {
 };
 const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998, sor: 1 };
 
+/** Jaka część różnicy od wspólnej bazy zostaje przy każdym ustawieniu osiągów. */
+const SPREAD: Readonly<Record<RaceSetup['carPace'], number>> = { equal: 0, near: 0.5, varied: 1 };
+
 /** Plan do zaproponowania: najszybszy, a gdy postój niepotrzebny, zwykłe pośrednie, o ile są prawie tak samo szybkie. */
 const USUAL_MARGIN = 1;
 const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
@@ -171,6 +174,7 @@ const grid = (
   seed = 0,
   rain = false,
   characters: RaceSetup['characters'] = 'equal',
+  carPace: RaceSetup['carPace'] = 'varied',
 ): GridEntry[] =>
   DRIVERS.map(({ id }, i) => {
     const own = withPlans ? plan(id, laps, trackInfo(trackId).length) : undefined;
@@ -179,7 +183,7 @@ const grid = (
     const entry = {
       driverId: id,
       slot: SLOTS[layout][i]!,
-      pace: PACE[id]!,
+      pace: 1 + (PACE[id]! - 1) * SPREAD[carPace],
       tempo: 'normal' as const,
       box: boxOf(id),
       ...(chosen && { tyres: chosen.first }),
@@ -260,6 +264,10 @@ export interface RaceSetup {
   readonly scenario: NonNullable<RaceConfig['scenario']>;
   /** Kierowcy równi albo z różnymi charakterami. Domyślnie równi, żeby o wyniku nie decydował wybór bolidu. */
   readonly characters: 'equal' | 'varied';
+  /** Osiągi bolidów: równe, z połową różnic albo z całymi. Domyślnie równe, bo różnica 0,5% rozstrzygała prawie każdy wyścig. */
+  readonly carPace: NonNullable<RaceConfig['carPace']>;
+  /** Wyrównywanie rywalizacji, domyślnie wyłączone. */
+  readonly help: NonNullable<RaceConfig['help']>;
 }
 export const LAYOUT_CHOICES: readonly StartLayout[] = ['close', 'spread'];
 export const DRS_CHOICES: ReadonlyArray<RaceSetup['drs']> = ['on', 'long', 'off'];
@@ -270,6 +278,8 @@ export const TIME_CHOICES: ReadonlyArray<RaceSetup['timeOfDay']> = ['day', 'nigh
 export const WEATHER_CHOICES: ReadonlyArray<RaceSetup['weather']> = ['dry', 'rain'];
 export const SCENARIO_CHOICES: ReadonlyArray<RaceSetup['scenario']> = ['none', 'crash'];
 export const CHARACTER_CHOICES: ReadonlyArray<RaceSetup['characters']> = ['equal', 'varied'];
+export const CAR_PACE_CHOICES: ReadonlyArray<RaceSetup['carPace']> = ['equal', 'near', 'varied'];
+export const HELP_CHOICES: ReadonlyArray<RaceSetup['help']> = ['off', 'light', 'friendly'];
 export const DEFAULT_SETUP: RaceSetup = {
   track: 'monza',
   laps: 3,
@@ -282,16 +292,22 @@ export const DEFAULT_SETUP: RaceSetup = {
   weather: 'dry',
   scenario: 'none',
   characters: 'equal',
+  carPace: 'equal',
+  help: 'off',
 };
 /** Same wybory, bez niczego, co przyszło razem z nimi: wspólne dla przeglądarki i serwera. */
 export const setupOf = (from: RaceSetup): RaceSetup => {
-  const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters } = from;
-  return { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters };
+  const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario } = from;
+  const { characters, carPace, help } = from;
+  return {
+    ...{ track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario },
+    ...{ characters, carPace, help },
+  };
 };
 
 /** seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do zapisu. */
 export const setupConfig = (
-  { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters }: RaceSetup,
+  { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, ...rest }: RaceSetup,
   seed = 0,
 ): RaceConfig => ({
   trackId: track,
@@ -299,7 +315,9 @@ export const setupConfig = (
   timeOfDay,
   weather,
   scenario,
-  grid: grid(track, laps, layout, true, stops, seed, weather === 'rain', characters),
+  grid: grid(track, laps, layout, true, stops, seed, weather === 'rain', rest.characters, rest.carPace),
+  carPace: rest.carPace,
+  help: rest.help,
   drs,
   contacts,
   crew,

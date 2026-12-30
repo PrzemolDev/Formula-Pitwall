@@ -38,6 +38,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - W walce kierowca korzysta z niskiej części tarek, gdy to skraca drogę albo poprawia wyjście.
 - Za Safety Carem kierowcy dogrzewają opony łagodnymi skrętami, każdy w swojej chwili, i trzymają równy odstęp.
 - 60 nowych kwestii radiowych inżyniera i kierowcy: kolejka za Safety Carem, restart, VSC, żółta flaga, ulewa, zimne opony i walka z rywalem, który stale się broni. Częste sytuacje mają kilka różnych zdań.
+- Dwa nowe wybory przed wyścigiem, solo i w pokoju. „Osiągi bolidów”: równe, zbliżone albo zróżnicowane. „Wyrównywanie rywalizacji”: wyłączone, lekkie albo towarzyskie, czyli dłuższy, słaby cień za najbliższym rywalem na prostej. W pokoju wybiera gospodarz, wszyscy widzą oba ustawienia przed startem i w wynikach.
 - Plan opon na cały wyścig. Ekran „Pola startowe” i panel „Strategia” pokazują wprost, ile postojów się opłaca, na których okrążeniach i po jakie opony, na przykład „M → H · 1 postój”. Pierwsza propozycja jest gotowa od razu, a po każdym postoju plan liczy się od nowa. Nic nie dzieje się bez Twojego polecenia.
 - Rywale naprawdę robią dwa postoje, gdy to szybsze, i liczą plan od nowa po wcześniejszym zjeździe albo za Safety Carem.
 - Gdy opony nie dojadą do mety w tempie Normalnie, plan może zaproponować jazdę bez postoju z częścią okrążeń na Oszczędzaj i mówi, ile to okrążeń.
@@ -46,6 +47,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Lider rzadziej ucieka po pierwszej szykanie. Auta jadące za kimś nie przegrzewają już opon w wolnych zakrętach, a rywale nie zaczynają oszczędzać tuż za autem, które gonią. Dobry start i lepsza jazda nadal pozwalają odjechać.
+- Nowy wyścig zaczyna się z równymi osiągami bolidów. Dotąd jeden z rywali był odrobinę szybszy i z pierwszego pola wygrywał prawie zawsze.
 - Opony dopasowują się do wybranego dystansu i toru tak samo dla wszystkich. Jeden komplet pośrednich starcza na podobną część wyścigu co w prawdziwym Grand Prix, dlatego w długim wyścigu nie trzeba już zjeżdżać co kilka okrążeń, a krótkie wyścigi nie są rozciągane.
 - Miękkie opony zużywają się szybciej, a twarde wolniej niż dotąd, więc wybór mieszanki ma większe znaczenie.
 - Kierowca, który ma zjechać do boksu, wcześniej kończy walkę i ustawia się po stronie alei. W ostatni zakręt wchodzi z małym zapasem, a rywala jadącego od strony wjazdu wpuszcza przed siebie. Na Spielbergu auta prawie przestały tracić zjazd i jechać dodatkowe okrążenie na zużytych oponach.

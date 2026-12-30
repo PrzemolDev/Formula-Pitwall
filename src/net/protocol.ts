@@ -13,6 +13,8 @@ import {
   lapsOn,
   STOP_CHOICES,
   TIME_CHOICES,
+  HELP_CHOICES,
+  CAR_PACE_CHOICES,
   SCENARIO_CHOICES,
   WEATHER_CHOICES,
   type RaceSetup,
@@ -21,7 +23,7 @@ import { TRACKS } from '../sim/track.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
@@ -215,7 +217,9 @@ export function readClient(text: string): FromClient | null {
           one(m.timeOfDay, TIME_CHOICES) &&
           one(m.weather, WEATHER_CHOICES) &&
           one(m.scenario, SCENARIO_CHOICES) &&
-          one(m.characters, CHARACTER_CHOICES)
+          one(m.characters, CHARACTER_CHOICES) &&
+          one(m.carPace, CAR_PACE_CHOICES) &&
+          one(m.help, HELP_CHOICES)
         );
       case 'start':
         return int(m.after);

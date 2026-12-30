@@ -4,7 +4,7 @@
  */
 import type { Compound } from '../sim/pit/state.ts';
 import type { Race } from '../sim/race.ts';
-import { startTyres } from '../sim/types.ts';
+import { startTyres, type RaceConfig } from '../sim/types.ts';
 import { trackInfo } from '../sim/track.ts';
 import type { People } from './people.ts';
 import { isRecord, load, save } from './storage.ts';
@@ -51,6 +51,9 @@ export interface RaceRecord {
   readonly laps: number;
   readonly timeOfDay: 'day' | 'night';
   readonly weather: 'dry' | 'rain';
+  /** Osiągi bolidów i wyrównywanie rywalizacji. Starsze wpisy ich nie mają. */
+  readonly carPace?: RaceConfig['carPace'];
+  readonly help?: RaceConfig['help'];
   readonly me: string;
   /** W kolejności na mecie. */
   readonly rows: readonly ResultRow[];
@@ -90,6 +93,8 @@ export function recordOf(race: Race, x: RecordContext): RaceRecord {
     laps: config.laps,
     timeOfDay: config.timeOfDay ?? 'day',
     weather: config.weather ?? 'dry',
+    ...(config.carPace && { carPace: config.carPace }),
+    ...(config.help && { help: config.help }),
     me: x.me,
     rows: race.order().map((c) => {
       const { name, number, team, look } = x.people[c.driverId]!;
@@ -140,6 +145,8 @@ export const readRecord = (v: unknown): RaceRecord | null =>
   ['solo', 'siec', 'sezon'].includes(String(v['where'])) &&
   ['day', 'night'].includes(String(v['timeOfDay'])) &&
   ['dry', 'rain'].includes(String(v['weather'])) &&
+  [undefined, 'equal', 'near', 'varied'].includes(v['carPace'] as undefined) &&
+  [undefined, 'off', 'light', 'friendly'].includes(v['help'] as undefined) &&
   list(v['rows'], rowOk) &&
   (v['rows'] as ResultRow[]).some((r) => r.id === v['me']) &&
   list(v['moments'], momentOk)

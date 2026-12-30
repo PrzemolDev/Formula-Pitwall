@@ -2,11 +2,12 @@
  * Pierwsza strefa hamowania po starcie: gdzie grupa traci do lidera i ile z tego to walka, a ile sam start z dalszego pola.
  * Każde auto najpierw jedzie samo ze swojego pola, więc strata z próby jest liczona ponad tę, którą daje samo pole.
  *
- *   npm run poczatek -- [--tor monza] [--okr 3] [--obsada rowne|gra|atak] [--proba grupa|para|spokojna-para|bez-ataku]
+ *   npm run poczatek -- [--tor monza] [--okr 3] [--obsada rowne|gra|atak] [--proba grupa|para|spokojna-para|bez-ataku|kolejka]
  *                       [--ziarna 0-9] [--pogoda dry|rain] [--zapis plik] [--cicho]
  *
  * rowne: te same osiągi i tempo Normalnie; gra: ustawienia z gry; atak: pierwszy Normalnie, a reszta Atakuj.
  * bez-ataku to próba diagnostyczna: do wyjścia z pierwszej strefy nikt nie zaczyna ataku, ale kontaktu unika jak zwykle.
+ * kolejka: to samo aż do mety.
  */
 import { appendFileSync } from 'node:fs';
 import { NOTEBOOK, WITHOUT, type Skill } from '../src/sim/battle/skills.ts';
@@ -70,7 +71,11 @@ interface CarLine {
   finish: number | null;
 }
 
-function drive(config: RaceConfig, calm: boolean): { cars: CarLine[]; events: Record<string, number>; leads: number } {
+function drive(
+  config: RaceConfig,
+  calm: boolean,
+  always = false,
+): { cars: CarLine[]; events: Record<string, number>; leads: number } {
   const race = new Race(config);
   const lines = race.cars.map((_, i): CarLine => ({
     ...{ id: config.grid[i]!.driverId, slot: config.grid[i]!.slot, times: [], brakes: {}, least: 999, exit: 0 },
@@ -112,7 +117,7 @@ function drive(config: RaceConfig, calm: boolean): { cars: CarLine[]; events: Re
       Object.assign(old, { distance: car.distance, lane: car.lane });
       line.finish = car.finishTime;
     });
-    if (calm && race.cars.every((c) => c.distance > exit)) WITHOUT.delete('attack' as Skill);
+    if (calm && !always && race.cars.every((c) => c.distance > exit)) WITHOUT.delete('attack' as Skill);
     if (race.phase === 'racing' && race.step % 30 === 0) {
       const now = race.order()[0]!.driverId;
       if (leader && now !== leader) leads++;
@@ -172,7 +177,7 @@ const cars: Array<CarLine & { place: number }> = [];
 const totals: Record<string, number> = {};
 for (let seed = from; seed <= to; seed++) {
   const whole = config(seed);
-  const got = drive(whole, kind === 'bez-ataku');
+  const got = drive(whole, kind === 'bez-ataku' || kind === 'kolejka', kind === 'kolejka');
   const free = whole.grid.map((g) => solo(whole, g));
   const gaps = MARKS.map((_, m) => {
     const times = got.cars.map((c) => c.times[m] ?? Infinity).sort((a, b) => a - b);

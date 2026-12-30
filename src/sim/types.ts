@@ -1,6 +1,7 @@
 import type { Compound, Tempo } from './params.ts';
 import type { LaneId } from './track.ts';
 import type { Persona } from './battle/traits.ts';
+import type { HelpKind } from './battle/help.ts';
 import type { CrewStyle } from './pit/crew.ts';
 import type { BoxOrder, PitRecord, PitState } from './pit/state.ts';
 import type { Burst, Retired } from './burst.ts';
@@ -59,6 +60,10 @@ export interface RaceConfig {
    * zachowana jako wzorzec do porównań.
    */
   readonly style?: 'battle' | 'queue';
+  /** Osiągi bolidów wybrane przed startem, do opisu wyścigu: same liczby są w grid. Bez tego pola (stare zapisy): zróżnicowane. */
+  readonly carPace?: 'equal' | 'near' | 'varied';
+  /** Wyrównywanie rywalizacji (battle/help.ts). Bez tego pola: wyłączone. */
+  readonly help?: HelpKind;
   /** 'on' (domyślnie): strefy jak w Monzy 2025. 'off': wyścig bez DRS. 'long': próbna, dłuższa strefa na starcie. */
   readonly drs?: 'on' | 'off' | 'long';
   /** false: kontakty nie zostawiają szkód. Tylko do prób porównawczych. */

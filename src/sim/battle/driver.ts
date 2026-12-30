@@ -49,6 +49,7 @@ import { rollout, type Actor } from './rollout.ts';
 import { NOTEBOOK, able, type BrakeCause, type Option, type Skill } from './skills.ts';
 import { queued, weaknessOf, type Weakness } from './weakness.ts';
 import { answered, feintTime, type Feint } from './feint.ts';
+import { longTow, type HelpKind } from './help.ts';
 import { threats, way, type Escape, type Threat } from './hazard.ts';
 import {
   blend,
@@ -138,6 +139,8 @@ export interface Orders {
   readonly hurt?: Handling | null;
   /** Meta, zjazd i opony tego auta; null po mecie. */
   readonly situation?: Situation | null;
+  /** Wyrównywanie rywalizacji: za kim cień jest teraz dłuższy; null, gdy pomoc jest wyłączona albo nie przysługuje. */
+  readonly help?: { readonly rivalId: string; readonly kind: Exclude<HelpKind, 'off'> } | null;
 }
 export const NO_ORDERS: Orders = { yellow: false, giveTo: null, drs: false, pit: 0, neutral: null, energy: null };
 
@@ -163,6 +166,7 @@ export interface DriverMemory {
   readonly gaveUp: boolean;
   readonly held: boolean;
   readonly towNow: number;
+  readonly longNow: number;
   readonly late: number;
   readonly lateRival: string | null;
   readonly mistakes: number;
@@ -372,6 +376,8 @@ export class BattleDriver {
   private now = 0;
   private held = false;
   private towNow = 0;
+  /** Cień razem z wyrównywaniem rywalizacji; bez niego równy zwykłemu. */
+  private longNow = 0;
   /** O ile metrów później kierowca hamuje w tym ataku. */
   private late = 0;
   /** Rywal, który był z przodu, gdy zaczęło się to późne hamowanie. */
@@ -475,7 +481,8 @@ export class BattleDriver {
 
   save(): DriverMemory {
     const { lane, mode, rivalId, defendUntil, guarding, asked, zone, moves, defendZone } = this;
-    const { judged, settled, declared, gaveUp, held, towNow, late, lateRival, mistakes, claim, movedAt } = this;
+    const { judged, settled, declared, gaveUp, held, towNow, longNow, late, lateRival, mistakes, claim, movedAt } =
+      this;
     const {
       switched,
       planned,
@@ -507,6 +514,7 @@ export class BattleDriver {
       gaveUp,
       held,
       towNow,
+      longNow,
       late,
       lateRival,
       mistakes,
@@ -687,6 +695,8 @@ export class BattleDriver {
     // rywal może zniknąć sprzed auta w jednej chwili (zjazd do alei), ale powietrze zmienia się płynnie
     const most = (BATTLE.tow * DT) / BATTLE.towFade;
     this.towNow += clamp(this.tow(others) - this.towNow, -most, most);
+    // pomoc zmienia tylko opór: nie grzeje opon i nie odbiera docisku, bo to nie jest prawdziwe brudne powietrze
+    this.longNow += clamp(this.longTow(others) - this.longNow, -most, most);
     if (clock.step % this.every === 0) {
       this.watch(me, others, z);
       this.study(me, others, z);
@@ -2106,7 +2116,7 @@ export class BattleDriver {
       this.track,
       {
         ...runner(me.distance, me.speed, this.profile(pace, route), route),
-        tow: this.towNow,
+        tow: Math.max(this.towNow, this.longNow),
         drs: me.drs ? BATTLE.drs : 0,
       },
       {
@@ -2598,20 +2608,21 @@ export class BattleDriver {
 
     // 2. prędkość: profil własnego toru jazdy, a w trakcie przejścia także toru, z którego auto zjeżdża
     const tow = this.towNow;
+    const less = Math.max(tow, this.longNow);
     const off = Math.abs(me.lateral) > track.halfWidth + CAR.width / 2;
     // wsparcie z baterii: bez niego moc jest trochę mniejsza od typowej
     const { energy } = this.orders;
     const fighting = this.mode === 'attack' || this.guarding;
     const given = energy && !this.orders.yellow && !neutral ? support(energy, v, z.toBrake, fighting) : 0;
     const extra = energy ? given - ENERGY.base : 0;
-    let limit = limits(v, load, params, lessDrag(tow, me.drs ? BATTLE.drs : 0), this.grip, extra);
+    let limit = limits(v, load, params, lessDrag(less, me.drs ? BATTLE.drs : 0), this.grip, extra);
     const { hurt = null } = this.orders;
     if (hurt && hurt.traction < 1)
       limit = limits(
         v,
         load,
         { ...params, traction: params.traction * hurt.traction },
-        lessDrag(tow, me.drs ? BATTLE.drs : 0),
+        lessDrag(less, me.drs ? BATTLE.drs : 0),
         this.grip,
         extra,
       );
@@ -2871,6 +2882,12 @@ export class BattleDriver {
     let best = 0;
     for (const { ahead, gap, side } of others) if (ahead) best = Math.max(best, slipstream(gap, side));
     return best * BATTLE.tow;
+  }
+
+  private longTow(others: readonly Neighbour[]): number {
+    const { help } = this.orders;
+    const rival = help && others.find((o) => o.ahead && o.car.driverId === help.rivalId);
+    return rival ? longTow(rival.gap, rival.side, help.kind) * BATTLE.tow : 0;
   }
 
   /**

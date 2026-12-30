@@ -5,7 +5,8 @@
 import { puddleGrip, underWheels } from './water.ts';
 import { textMark } from './mark.ts';
 import { compareMoments, forbid, type Moment, type RuleId, type Verdict } from '../rules/types.ts';
-import { type Choice, BattleDriver, type Clock, type DriverMemory, type Intent } from './battle/driver.ts';
+import { type Choice, BattleDriver, type Clock, type DriverMemory, type Intent, type Orders } from './battle/driver.ts';
+import { helpedBy } from './battle/help.ts';
 import { fromOutside } from './battle/observe.ts';
 import type { Situation } from './battle/situation.ts';
 import {
@@ -15,6 +16,7 @@ import {
   rivalStop,
   stopsAfter,
   rivalTempo,
+  timeAhead,
   wantsBoost,
   wantsToDefend,
 } from './battle/rivals.ts';
@@ -679,7 +681,10 @@ export class Race {
       if (!entry.rival || car.out) return;
       if (this.config.style === 'queue') car.tempo = plannedTempo(entry.rival, car.distance, entry.tempo);
       else if (this.step % STEPS_PER_SECOND === 0 && car.finishTime === null)
-        car.tempo = rivalTempo(this.track, this.config.laps, entry.rival, car, entry.tempo);
+        car.tempo = rivalTempo(
+          ...([this.track, this.config.laps, entry.rival, car, entry.tempo] as const),
+          timeAhead(this.cars, i, this.track.length),
+        );
     });
     this.front = this.control?.leader(this.cars) ?? null;
     const seen = this.look();
@@ -1280,6 +1285,7 @@ export class Race {
         energy,
         hurt: car.damage === INTACT ? null : handling(car.damage),
         situation: car.finishTime === null ? this.situation(car) : null,
+        help: this.helped(i, neutral !== null || yellow),
       });
     }
     const finished = car.finishTime !== null;
@@ -1296,6 +1302,14 @@ export class Race {
       },
       clock,
     );
+  }
+
+  /** Dłuższy cień z wyrównywania rywalizacji. Pod flagami i w czasie neutralizacji nie działa. */
+  private helped(i: number, flags: boolean): Orders['help'] {
+    const { help = 'off' } = this.config;
+    if (help === 'off' || flags || this.control?.neutral) return null;
+    const rivalId = helpedBy(this.cars, i, this.track, help);
+    return rivalId === null ? null : { rivalId, kind: help };
   }
 
   /** To, co kierowca wie o własnym wyścigu: meta, zaplanowany zjazd i opony. */

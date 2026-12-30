@@ -1,13 +1,16 @@
 /** Zasady wyścigu w wyglądzie prototypu. Te same wybory ma gracz solo i gospodarz pokoju. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BATTLE, HELP } from '../../sim/params.ts';
 import { PIT_DATA } from '../../sim/pit/data.ts';
 import {
   CHARACTER_CHOICES,
   CONTACT_CHOICES,
   CREW_CHOICES,
   DRS_CHOICES,
+  HELP_CHOICES,
   LAP_CHOICES,
   LAYOUT_CHOICES,
+  CAR_PACE_CHOICES,
   SCENARIO_CHOICES,
   STOP_CHOICES,
   TIME_CHOICES,
@@ -51,6 +54,31 @@ const CHARACTERS: Readonly<Record<RaceSetup['characters'], string>> = {
   equal: 'Równe szanse',
   varied: 'Różne charaktery',
 };
+/** Osiągi bolidów i wyrównywanie: nazwa i jedno zdanie, które mówi dokładnie, co się dzieje. */
+export const CAR_PACES: Names<'carPace'> = {
+  equal: ['Równe', 'Wszystkie bolidy są tak samo szybkie. Decyduje jazda, opony i strategia.'],
+  near: [
+    'Zbliżone',
+    'Bolidy różnią się o połowę mniej niż przy ustawieniu Zróżnicowane, najwyżej o około 0,3% prędkości.',
+  ],
+  varied: ['Zróżnicowane', 'Bolidy mają pełne różnice osiągów, najwyżej około 0,5% prędkości.'],
+};
+export const HELPS: Names<'help'> = {
+  off: ['Wyłączone', 'Nikt nie dostaje pomocy za miejsce ani stratę.'],
+  light: [
+    'Lekkie',
+    `Na prostej cień za najbliższym rywalem sięga ${HELP.light.reach} m zamiast ${BATTLE.towEnd} m, ale daleko jest słaby. Z bliska nie zmienia się nic.`,
+  ],
+  friendly: [
+    'Towarzyskie',
+    `Na prostej słaby cień za najbliższym rywalem sięga ${HELP.friendly.reach} m, żeby łatwiej było odzyskać kontakt. Z bliska nie zmienia się nic.`,
+  ],
+};
+const first = <T extends string>(all: Readonly<Record<T, readonly [string, string]>>): Record<T, string> =>
+  Object.fromEntries(Object.entries<readonly [string, string]>(all).map(([id, [name]]) => [id, name])) as Record<
+    T,
+    string
+  >;
 
 export interface RulesProps {
   readonly setup: RaceSetup;
@@ -215,6 +243,8 @@ function Select<T extends string>(p: {
   names: Readonly<Record<T, string>>;
   set: (v: T) => void;
   disabled: boolean | undefined;
+  /** Jedno zdanie o wybranej wartości. */
+  note?: string;
 }) {
   return (
     <label htmlFor={p.id}>
@@ -226,6 +256,7 @@ function Select<T extends string>(p: {
           </option>
         ))}
       </select>
+      {p.note && <small>{p.note}</small>}
     </label>
   );
 }
@@ -258,6 +289,20 @@ export function MoreRules({ setup, change, disabled }: RulesProps) {
         value={setup.characters}
         set={(characters) => change({ characters })}
       />
+      <Select
+        {...{ id: 'pick-pace', name: 'Osiągi bolidów', list: CAR_PACE_CHOICES, disabled: off }}
+        names={first(CAR_PACES)}
+        value={setup.carPace}
+        set={(carPace) => change({ carPace })}
+        note={CAR_PACES[setup.carPace][1]}
+      />
+      <Select
+        {...{ id: 'pick-help', name: 'Wyrównywanie rywalizacji', list: HELP_CHOICES, disabled: off }}
+        names={first(HELPS)}
+        value={setup.help}
+        set={(help) => change({ help })}
+        note={HELPS[setup.help][1]}
+      />
       {PIT_DATA[setup.track] && (
         <>
           <Select
@@ -285,6 +330,8 @@ export function RulesList({ setup }: { setup: RaceSetup }) {
     ['DRS', setup.weather === 'rain' ? 'Wyłączony na czas ulewy' : DRS[setup.drs]],
     ['Zderzenia', CONTACTS[setup.contacts]],
     ['Kierowcy', CHARACTERS[setup.characters]],
+    ['Osiągi bolidów', CAR_PACES[setup.carPace][0]],
+    ['Wyrównywanie', HELPS[setup.help][0]],
     ['Postoje rywali', STOPS[setup.stops]],
     ['Mechanicy', CREWS[setup.crew]],
     ['Safety Car', 'Włączony'],

@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 20;
+export const MODEL_VERSION = 21;
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -181,6 +181,8 @@ export const TYRES = {
   coolingAir: 0.00014,
   /** O ile mocniej grzeje się opona tuż za rywalem, w jego zawirowaniach. */
   dirtyHeat: 0.12,
+  /** Od tej prędkości (m/s) brudne powietrze działa w całości, a wolniej tym słabiej, im mniej jest docisku. */
+  dirtyFull: 70,
   /** Strata przyczepności na każdy °C poza oknem pracy i największa. */
   coldLoss: 0.0025,
   coldMost: 0.04,
@@ -525,6 +527,17 @@ export const HAZARD = {
   behindTime: 0.8,
 } as const;
 
+/**
+ * Wyrównywanie rywalizacji (src/sim/battle/help.ts). part: jaką część zwykłego cienia daje jego słaby koniec, hold: do
+ * ilu metrów za rywalem trzyma się bez zmian, reach: gdzie znika. Na prostej i od prędkości from (m/s).
+ */
+export const HELP = {
+  light: { part: 0.2, hold: 60, reach: 100 },
+  friendly: { part: 0.4, hold: 90, reach: 160 },
+  from: 45,
+  straight: 0.002,
+} as const;
+
 /** Jazda obok siebie, wyprzedzanie i obrona. To wybory gry, dobrane pomiarami, a nie przepisy. */
 export const BATTLE = {
   /** Zjechanie w bok przed stojącym autem: tyle metrów na sekundę i tyle sekund na sam początek ruchu. */
@@ -604,6 +617,8 @@ export const BATTLE = {
   /** Żółta flaga: udział zwykłej prędkości i najwyższa prędkość na prostej (m/s). */
   yellowPace: 0.85,
   yellowTop: 66,
+  /** Bliżej niż tyle sekund za autem kierowca nie oszczędza: straciłby jego cień i cały dotychczasowy pościg. */
+  contact: 1.5,
   /** Brudne powietrze: o ile wolniej tuż za rywalem w szybkim zakręcie. */
   dirtyAir: 0.02,
   /**
