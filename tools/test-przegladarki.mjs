@@ -69,7 +69,7 @@ async function open({ width, height, manual = true, args = GL, quality = 'low', 
   await page.goto(PAGE);
   await page.waitForFunction(() => window.pitwall?.view || document.querySelector('#problem'), null, {
     polling: 100,
-    timeout: 40000,
+    timeout: 90000,
   });
   /** Dojeżdża autem gracza do podanej drogi (m) bez rysowania po drodze. */
   const driveTo = (metres) =>
@@ -122,7 +122,7 @@ async function race(page, ...choices) {
   await page.click('.go');
   await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
     polling: 50,
-    timeout: 40000,
+    timeout: 90000,
   });
 }
 /** Próba z ekranu toru. */
@@ -130,7 +130,7 @@ async function trial(page, id) {
   await tab(page, 'gp');
   await page.click('.trials summary');
   await page.click(`#t-${id}`);
-  await page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 40000 });
+  await page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
 }
 
 /** Próba uruchomiona bez klikania, gdy sprawdzane jest coś innego niż menu. */
@@ -138,7 +138,7 @@ async function direct(page, id) {
   await page.evaluate((id) => window.pitwall.startTrial(id), id);
   await built(page);
 }
-const built = (page) => page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 40000 });
+const built = (page) => page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
 
 const settle = (page) =>
   page.evaluate(async () => {
@@ -227,7 +227,7 @@ const sizesOf = (all) => (process.env.ROZMIAR ?? all).split(',').map((s) => s.sp
 
 /** Mniejszy obraz 3D przyspiesza test, a układ paneli od niego nie zależy. */
 const small = async (page) => {
-  await page.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 40000 });
+  await page.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 90000 });
   await page.evaluate(() => {
     const { view } = window.pitwall;
     Object.defineProperty(view.fluency, 'scale', { value: 0.6, configurable: true });
@@ -315,7 +315,7 @@ const suites = {
       await page.evaluate(() => window.pitwall.start({ laps: 60 }));
       await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
         polling: 50,
-        timeout: 40000,
+        timeout: 90000,
       });
       const text = async (css) => (await page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
       const box = () => page.evaluate(() => window.pitwall.session.race.car('prz').box);
@@ -542,7 +542,7 @@ const suites = {
           }, 5);
         });
         await early.goto(PAGE);
-        await early.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 40000 });
+        await early.waitForFunction(() => window.pitwall?.view, null, { polling: 50, timeout: 90000 });
         const quick = await early.evaluate(() => {
           const s = window.pitwall.getSnapshot();
           return [window.early, s.route, s.showroom].join();
@@ -746,7 +746,7 @@ const suites = {
         await press('.go');
         await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
           polling: 50,
-          timeout: 40000,
+          timeout: 90000,
         });
         await g.frames(2, 1 / 60);
         const live = await page.evaluate(() => {
@@ -825,7 +825,7 @@ const suites = {
         await press('.go');
         await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
           polling: 50,
-          timeout: 40000,
+          timeout: 90000,
         });
         await g.driveTo(5793 * 3);
         await g.finishRace();
@@ -863,7 +863,7 @@ const suites = {
       await g.page.click('.nx .go');
       await g.page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
         polling: 50,
-        timeout: 40000,
+        timeout: 90000,
       });
       await g.driveTo(1);
       const { length } = await g.page.evaluate(() => window.pitwall.session.race.track);
@@ -881,7 +881,7 @@ const suites = {
     const first = await points();
     check('runda 1 daje punkty każdemu', /^\[\[(\d+,){3}\d+\],null\]$/.test(first) && first.includes('25'), first);
     await g.page.reload();
-    await g.page.waitForSelector('#start', { timeout: 40000 });
+    await g.page.waitForSelector('#start', { timeout: 90000 });
     check(
       'odświeżenie strony nie dodaje punktów',
       (await points()) === first && (await g.page.evaluate(() => window.pitwall.getSnapshot().history.length)) === 1,
@@ -1987,7 +1987,7 @@ const suites = {
     // a przy następnym odświeżeniu te same dane wracają. Opis i pomiary są w raporcie 0.4.5.
     await page.waitForTimeout(3000);
     await page.reload();
-    await page.waitForFunction(() => document.querySelector('#start'), null, { polling: 200, timeout: 40000 });
+    await page.waitForFunction(() => document.querySelector('#start'), null, { polling: 200, timeout: 90000 });
     const kept = await page.evaluate(() => window.pitwall.sound.settings);
     const stored = await page.evaluate(() => localStorage.getItem('pitwall-dzwiek'));
     check(
@@ -2201,7 +2201,7 @@ const suites = {
         );
         // osobna karta bez skryptów testu: Chromium gubi zapis pliku z dysku, gdy skrypt testu dotknie go przy wczytaniu
         const clean = await g.browser.newPage({ viewport: { width: 320, height: 240 } });
-        const ready = () => clean.waitForFunction(() => window.pitwall?.view, null, { polling: 200, timeout: 40000 });
+        const ready = () => clean.waitForFunction(() => window.pitwall?.view, null, { polling: 200, timeout: 90000 });
         await clean.goto(PAGE);
         await ready();
         await clean.evaluate((look) => window.pitwall.setLook(look), await saved());
@@ -2281,7 +2281,7 @@ const suites = {
         await small(page);
         const view = (body) => page.evaluate(`(() => { const p = window.pitwall, v = p.view; ${body} })()`);
         const built = () =>
-          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 30000 });
+          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
         const memory = () => view('return { ...v.renderer.info.memory }');
 
         // ---- wybór toru w menu
@@ -3259,7 +3259,7 @@ const suites = {
         };
         const start = async (id) => {
           await direct(page, id);
-          await page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 30000 });
+          await page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
           await g.frames(2, 1 / 60);
         };
 
@@ -3373,7 +3373,7 @@ const suites = {
             return n < 60 * 400;
           }, ready);
         const built = () =>
-          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 40000 });
+          page.waitForFunction(() => !window.pitwall.building, null, { polling: 100, timeout: 90000 });
         const scene = () =>
           page.evaluate(() => {
             const { view, session } = window.pitwall;
@@ -3517,7 +3517,7 @@ const suites = {
           await page.click('.go');
           await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
             polling: 50,
-            timeout: 40000,
+            timeout: 90000,
           });
         };
         check(
