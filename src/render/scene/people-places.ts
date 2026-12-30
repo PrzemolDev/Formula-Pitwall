@@ -37,6 +37,8 @@ const ROLES = {
   rear: 'podnosnik-tyl',
   steady: 'trzyma',
   control: 'kontroler',
+  newNose: 'nowy-przod',
+  oldNose: 'stary-przod',
 } as const;
 
 export function peoplePlaces(track: Track, path: ScenePath): PeoplePlace[] {
@@ -83,7 +85,7 @@ export function peoplePlaces(track: Track, path: ScenePath): PeoplePlace[] {
         count.set(role, n);
         // w układzie stanowiska z rośnie w prawo, a w alei odległość rośnie w stronę garaży
         const p = inLane(path, lane, u + x, PIT.stall + z * side);
-        const alone = role === 'front' || role === 'rear' || role === 'control';
+        const alone = ['front', 'rear', 'control', 'newNose', 'oldNose'].includes(role);
         const id = `obsluga-${stall + 1}-${ROLES[role]}${alone ? '' : `-${n}`}`;
         const s = path.near(p.x, p.z)[1] * path.ds;
         out.push({ id, kind: 'obsluga', s, side, x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.tz, p.tx) + face });

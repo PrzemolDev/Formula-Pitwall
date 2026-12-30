@@ -3,6 +3,7 @@
  * dokładnie wtedy, gdy mechanik trzyma go przy kole, a poprawkę słychać tylko po tej stronie, po której się dzieje.
  */
 import type { Stop } from '../sim/pit/crew.ts';
+import { noseLoose, noseSet } from '../render/pit/nose.ts';
 import type { Knock, Mixer } from './mixer.ts';
 import type { Scene } from './sound.ts';
 
@@ -73,6 +74,23 @@ export function stopMarks(stop: Stop): Mark[] {
     if (w.retry) gun(w.retry, 0.84, 0.34);
     latch(w.done);
   });
+  if (stop.nose) {
+    // zatrzaski starego nosa, odstawienie, a potem nowy nos na prowadnicach i jego mocowania
+    const [loose, set] = [noseLoose(stop.nose), noseSet(stop.nose)];
+    for (const k of [0.3, 0.6, 0.85])
+      out.push({
+        ...{ at: Math.round(stop.nose.off[0] + k * (loose - stop.nose.off[0])), place: NOSE },
+        ...{ sound: 'click', level: 0.2, rate: 0.7 + 0.2 * k },
+      });
+    out.push({ at: loose, place: NOSE, sound: 'rub', level: 0.16, rate: 0.9, length: 0.3 });
+    out.push({ at: set, place: NOSE, sound: 'thud', level: 0.36, rate: 1.2 });
+    out.push({ at: set + 2, place: NOSE, sound: 'clank', level: 0.2, rate: 1.4 });
+    for (const k of [0.25, 0.5, 0.75, 1])
+      out.push({
+        ...{ at: Math.round(set + k * (stop.nose.on[1] - set)), place: NOSE },
+        ...{ sound: 'click', level: 0.2, rate: 0.62 + 0.12 * k },
+      });
+  }
   return out.sort((a, b) => a.at - b.at);
 }
 

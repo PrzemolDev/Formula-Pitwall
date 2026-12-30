@@ -5,3 +5,8 @@ prywatne
 node_modules
 src/render/scene/city/monaco.data.js
 src/render/scene/city/spielberg.data.js
+src/render/scene/city/monza.data.js
+tory/*/zrodla
+tory/*/raport.json
+tory/*/*.data.js
+src/render/scene/city/houses.data.js

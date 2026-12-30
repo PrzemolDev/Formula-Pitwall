@@ -1,0 +1,96 @@
+{
+  "id": "przyklad",
+  "nazwa": "Tor Przykładowy (zmyślony)",
+  "sezon": 2026,
+  "konfiguracja": "zmyślona pętla do sprawdzania narzędzi; nie ma jej w menu gry",
+  "rodzaj": "park",
+  "ziarno": 7,
+  "wynik": "tory/przyklad/przyklad.data.js",
+  "linia": {
+    "z_gry": false,
+    "polszerokosc": 6,
+    "punkty": [
+      [-60, -150],
+      [60, -152],
+      [170, -150],
+      [255, -120],
+      [285, -50],
+      [240, 10],
+      [160, 20],
+      [110, 60],
+      [120, 125],
+      [60, 175],
+      [-50, 180],
+      [-120, 140],
+      [-150, 70],
+      [-215, 30],
+      [-275, -30],
+      [-265, -105],
+      [-190, -148]
+    ]
+  },
+  "uklad": {
+    "opis": "x na wschód, z na południe, metry; s to droga od pierwszego punktu linii zgodnie z jazdą, w bok dodatnio w prawo",
+    "srodek": [0, 0],
+    "skala": 1,
+    "obszar": [-450, -450, 450, 450]
+  },
+  "zrodla": {
+    "wysokosci": {
+      "krok": 10
+    }
+  },
+  "wysokosci": {
+    "okno_m": 120,
+    "kwantyl": 22,
+    "wygladzenie_m": 45,
+    "drzewa_m": 40,
+    "zasieg_m": 300,
+    "poprawki": [
+      {
+        "od": 560,
+        "do": 640,
+        "o": 0.8,
+        "przejscie": 60,
+        "powod": "przykład ręcznej poprawki: garb, którego siatka co 10 m nie widzi"
+      }
+    ]
+  },
+  "budynki": {
+    "zapas_m": 2.2,
+    "zasieg_m": 400,
+    "wysokosc_m": 7,
+    "najwiecej": 50
+  },
+  "trybuny": {
+    "zapas_m": 4,
+    "najmniej_m2": 90,
+    "najdalej_m": 32,
+    "dach": ["Trybuna Główna"]
+  },
+  "drzewa": {
+    "ile": 500,
+    "zasieg_m": 200,
+    "zapas_m": 6,
+    "proby": 20000
+  },
+  "tory_betonowe": [
+    {
+      "nazwa": "stary łuk nad prostą",
+      "szerokosc": 10,
+      "pochylenie_m": 3,
+      "nad_torem_m": 6.4,
+      "punkty": [
+        [215, -395],
+        [150, -350],
+        [105, -285],
+        [85, -215],
+        [80, -150],
+        [78, -85],
+        [60, -20],
+        [15, 30],
+        [-45, 60]
+      ]
+    }
+  ]
+}

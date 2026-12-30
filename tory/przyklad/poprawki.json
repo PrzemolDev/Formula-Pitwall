@@ -1,0 +1,44 @@
+{
+  "usun": [
+    {
+      "id": "przyklad-zbedny",
+      "powod": "szopa z mapy stoi na jezdni"
+    }
+  ],
+  "zmien": [
+    {
+      "id": "przyklad-dom-1",
+      "height": 9,
+      "name": "Dom Kierownika",
+      "powod": "mapa ma złą wysokość"
+    }
+  ],
+  "dodaj": [
+    {
+      "id": "przyklad-wieza",
+      "rodzaj": "tower",
+      "wysokosc": 16,
+      "nazwa": "Wieża",
+      "punkty": [
+        [-140, -20],
+        [-132, -20],
+        [-132, -12],
+        [-140, -12],
+        [-140, -20]
+      ],
+      "powod": "nowa wieża, której mapa jeszcze nie ma"
+    }
+  ],
+  "pobocza": [
+    {
+      "od": 300,
+      "do": 430,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 14,
+      "dalej": 29,
+      "powod": "żwirowa pułapka po zewnętrznej"
+    }
+  ],
+  "kladki": []
+}

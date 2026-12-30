@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { deinterleaveGeometry } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../../look/look.ts';
 import type { HeldWheels } from '../pit/crew.ts';
+import { NOSE, type LooseNose } from '../pit/moves.ts';
 import type { Suspension } from '../suspension.ts';
 import { WHEELS, type WheelMotion } from '../wheels.ts';
 import contactMap from './bolid/cien.png?url';
@@ -24,7 +25,20 @@ import { ContactShadow, loadContact, mixShadows } from './contact.ts';
 import { canvasTex } from './geo.ts';
 import { helmetTexture, numberTexture, readPictures, type LiveryPainter, type Paintable } from './livery.ts';
 import type { Compound } from '../../sim/pit/state.ts';
-import { scratched, shape, shellOf, WHOLE_CAR, type Scratches, type Shell, type Wreck } from './wreck.ts';
+import {
+  bentLights,
+  flapSag,
+  flapShape,
+  noHurt,
+  noseShape,
+  scratched,
+  setHurt,
+  shape,
+  shellOf,
+  WHOLE_CAR,
+  type Shell,
+  type Wreck,
+} from './wreck.ts';
 import { litByLamps } from './mood.ts';
 import { closeWheel } from './rim.ts';
 import { TYRES, tyreMaterial, tyreTexture, type TyreMaterial } from './tyre.ts';
@@ -185,16 +199,29 @@ interface Body {
   readonly paint: Material;
   readonly solid: THREE.Mesh;
   readonly lamps: THREE.Mesh;
-  readonly scratches: Scratches;
   readonly flap: THREE.Object3D;
   readonly hubs: readonly THREE.Object3D[];
   readonly wheels: readonly THREE.Object3D[];
+  /** Lakier nowego nosa w rękach mechaników: to samo malowanie, ale bez rys. Powstaje przy pierwszej wymianie. */
+  clean: Material | null;
   /** Malowanie gracza na karcie graficznej; null, zanim powstanie. */
   livery: THREE.WebGLRenderTarget | null;
 }
 
+const step = new THREE.Matrix4();
+
 export class Car {
   readonly g = new THREE.Group();
+  /** Przody bolidu w rękach mechaników, w układzie stanowiska: stary i nowy. */
+  readonly noses = new THREE.Group();
+  private readonly held = [false, true].map((fresh) => {
+    const mesh = new THREE.Mesh<THREE.BufferGeometry, Material>();
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.userData['fresh'] = fresh;
+    this.noses.add(mesh);
+    return mesh;
+  });
   /** Czy malowanie czeka na narysowanie. */
   private dirty = true;
   /** Czy na karcie graficznej nie ma jeszcze żadnego malowania. */
@@ -207,6 +234,10 @@ export class Car {
   private readonly bodies = new Map<Detail, Body>();
   private flat: number | null = null;
   private wreck: Wreck = WHOLE_CAR;
+  /** Uszkodzenia tego auta dla karty graficznej, wspólne dla wszystkich jego wersji. */
+  private readonly hurt = noHurt();
+  /** Skręt kół z jazdy, do którego dochodzi skręcenie od uszkodzonego zawieszenia. */
+  private steer: readonly number[] = [0, 0];
   private readonly tyres: TyreMaterial[];
   /** Co jest teraz na kołach; null to zdjęte koło. */
   private fitted: ReadonlyArray<Compound | null> = ['M', 'M', 'M', 'M'];
@@ -236,6 +267,7 @@ export class Car {
     this.lights = own('RainLight');
     this.lights.emissiveMap = this.lights.map; // świecą same diody z tekstury
     this.lights.emissiveIntensity = 2.5;
+    bentLights(this.lights, this.hurt);
     this.helmet = own('Helmet');
     this.digits = own('Number');
     this.camera = own('TCam');
@@ -269,7 +301,7 @@ export class Car {
     };
     /** Kopia węzła z dziećmi; bryły i tekstury zostają wspólne. */
     const copy = (name: string): THREE.Object3D => root.getObjectByName(name)!.clone();
-    const scratches = scratched(paint);
+    scratched(paint, this.hurt);
     litByLamps(paint);
     const shell = new THREE.Mesh(solid.whole, paint);
     put(shell).castShadow = true;
@@ -295,10 +327,10 @@ export class Car {
       paint,
       solid: shell,
       lamps,
-      scratches,
       flap,
       hubs,
       wheels,
+      clean: null,
       livery: null,
     };
     this.bodies.set(detail, body);
@@ -341,6 +373,8 @@ export class Car {
     this.g.remove(body.group);
     body.livery?.dispose();
     body.paint.dispose();
+    body.clean?.dispose();
+    for (const mesh of this.held) mesh.visible = false;
     this.bodies.delete('close');
     this.show('race');
   }
@@ -394,10 +428,10 @@ export class Car {
   }
 
   setWheels({ angle, steer, blur }: Pick<WheelMotion, 'angle' | 'steer' | 'blur'>): void {
+    this.steer = steer;
     for (const { hubs, wheels } of this.bodies.values()) {
       wheels.forEach((w, i) => (w.rotation.z = -angle[i]!));
-      hubs[0]!.rotation.y = -steer[0]!;
-      hubs[1]!.rotation.y = -steer[1]!;
+      this.aim(hubs);
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
     // obraz kręcącej się felgi jest już rozmyty, a wypukłe szprychy migałyby na nim jak w lampie stroboskopowej
@@ -405,7 +439,16 @@ export class Car {
       const { geometry } = w as THREE.Mesh;
       geometry.setDrawRange(0, blur[i]! < 1 ? Infinity : (w.userData['plain'] as number));
     });
-    this.contact.setSteer(steer);
+    this.contact.setSteer(this.aimed());
+  }
+
+  /** Uszkodzone koło ucieka przodem na zewnątrz. */
+  private aimed(): readonly [left: number, right: number] {
+    const { toe } = this.wreck;
+    return [this.steer[0]! - toe[0], this.steer[1]! + toe[1]];
+  }
+  private aim(hubs: readonly THREE.Object3D[]): void {
+    this.aimed().forEach((angle, i) => (hubs[i]!.rotation.y = -angle));
   }
 
   /** Praca zawieszenia: uniesienie kół i ruch nadwozia względem asfaltu, siła 0..1. */
@@ -429,6 +472,47 @@ export class Car {
     this.fitted = [...fitted];
   }
 
+  /** Pokazuje nosy trzymane przez mechaników, w malowaniu tego auta i z tą samą dokładnością co samo auto. */
+  holdNoses(
+    noses: readonly LooseNose[],
+    frame: THREE.Matrix4 | null,
+    ground: (ahead: number, right: number) => number = () => 0,
+  ): void {
+    this.noses.visible = noses.length > 0 && !!frame;
+    if (!frame || !noses.length) return;
+    const body = [...this.bodies.values()].find((b) => b.group.visible)!;
+    const climb = Math.atan((ground(1.7, 0) - ground(-1.7, 0)) / 3.4);
+    for (const mesh of this.held) {
+      const fresh = mesh.userData['fresh'] as boolean;
+      const nose = noses.find((n) => n.fresh === fresh);
+      mesh.visible = !!nose;
+      if (!nose) continue;
+      mesh.geometry = noseShape(body.level.solid, fresh ? [0, 0] : this.wreck.front);
+      mesh.material = fresh ? this.cleanPaint(body) : body.paint;
+      mesh.layers.mask = body.solid.layers.mask;
+      // bryła ma zero w środku modelu, a obraca się wokół środka nosa i razem z autem pochyla się na wzniesieniu
+      const [x, y, z] = [NOSE[0] + nose.at[0], NOSE[1] + nose.at[1], NOSE[2] + nose.at[2]];
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix
+        .copy(frame)
+        .multiply(step.makeTranslation(x, y + ground(x, z), z))
+        .multiply(step.makeRotationZ(climb))
+        .multiply(step.makeRotationY(-nose.turn))
+        .multiply(step.makeTranslation(-CENTRE - NOSE[0], -NOSE[1], -NOSE[2]));
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+  }
+  private cleanPaint(body: Body): Material {
+    if (!body.clean) {
+      body.clean = body.paint.clone();
+      scratched(body.clean, noHurt());
+      litByLamps(body.clean);
+    }
+    body.clean.map = body.paint.map;
+    body.clean.envMapIntensity = body.paint.envMapIntensity;
+    return body.clean;
+  }
+
   /** Koło z pękniętą oponą siada na obręczy; null: wszystkie całe. */
   setFlat(wheel: number | null): void {
     if (wheel === this.flat) return;
@@ -440,17 +524,25 @@ export class Car {
   setWreck(wreck: Wreck): void {
     if (wreck === this.wreck) return;
     this.wreck = wreck;
+    setHurt(this.hurt, wreck);
+    this.contact.setSteer(this.aimed());
+    this.contact.setTilt(-wreck.tilt[0], wreck.tilt[1]);
     for (const body of this.bodies.values()) this.damage(body);
   }
-  private damage({ level, solid, lamps, scratches, hubs, flap }: Body): void {
+  private damage({ level, solid, lamps, hubs, flap }: Body): void {
     const { wreck } = this;
     solid.geometry = shape(level.solid, wreck);
     lamps.geometry = shape(level.lights, wreck);
-    scratches.value.set(...wreck.scratches);
     // koło odchyla się górą na zewnątrz, a lewa strona auta ma ujemne z
     hubs[0]!.rotation.x = -wreck.tilt[0];
     hubs[1]!.rotation.x = wreck.tilt[1];
+    this.aim(hubs);
     flap.visible = wreck.rear[0] < 2 || wreck.rear[1] < 2;
+    const own = level.root.getObjectByName('RearWingFlap')!;
+    if (isMesh(flap) && isMesh(own)) flap.geometry = flapShape(own.geometry, wreck.rear);
+    const { roll, down } = flapSag(wreck);
+    flap.rotation.x = roll;
+    flap.position.y = own.position.y - down;
   }
 
   /** rear: jasność czerwonych tylnych lamp, 0..1. */
@@ -466,7 +558,7 @@ export class Car {
     this.painting++;
     this.contact.dispose();
     const own = [this.lights, this.helmet, this.digits, this.camera, this.shadow.material, this.shadow.geometry];
-    for (const x of [...own, ...this.tyres, ...this.painted, ...[...this.bodies.values()].map((b) => b.paint)])
-      x.dispose();
+    const paints = [...this.bodies.values()].flatMap(({ paint, clean }) => (clean ? [paint, clean] : [paint]));
+    for (const x of [...own, ...this.tyres, ...this.painted, ...paints]) x.dispose();
   }
 }

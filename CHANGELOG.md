@@ -9,16 +9,30 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
 - Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
 - Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.
+- Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
+- Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
 - Nowy HUD wyścigu na komputerze: kolejność ze znakami drużyn, mapa z sektorami i strefami DRS, radio z falą głosu i historią, skośny pasek poleceń i panel bolidu. Środek obrazu zostaje wolny. Telefon i małe okno zachowują prosty HUD.
 - Dwa tryby HUD-u, uproszczony i zaawansowany. Zmienia je klawisz Z, przełącznik pod mapą albo ustawienia, także w trakcie wyścigu, a gra pamięta wybór. Zaawansowany pokazuje telemetrię, zasięg opon dla każdego tempa oraz to, jak szybko maleje odstęp do rywala.
 - Strategia boksów na jednej osi: wybierasz okrążenie zjazdu, także późniejsze, i widzisz, które opony wystarczą do mety.
 - Polecenia pokazują, czy zostały wysłane, przyjęte albo odrzucone, a zablokowane podają krótki powód. HUD osobno mówi, co kierowca robi i czy wolno teraz wyprzedzać.
+- Przy wymianie przedniego skrzydła widać całą pracę: jeden mechanik zdejmuje uszkodzony przód i zanosi go do garażu, drugi przynosi nowy, zakłada go i mocuje. Oba przody mają malowanie bolidu.
+- Garaże przy stanowiskach mają wnętrza w barwach zespołów, a pod ścianą stoją stojaki z oponami, wózki i butle. Klucze mechaników mają węże z wysięgnika nad autem.
+- Tablica nad stanowiskiem oglądanego auta pokazuje miejsce, okrążenie, opony i czas postoju, a przy dłuższym postoju jego powód: poprawkę koła, nowe skrzydło albo ruch w alei.
+- Filmowe ujęcia postoju działają na wszystkich torach. Gdy postój się wydłuża, kamera pokazuje dlaczego: poprawiane koło, zakładane skrzydło albo nadjeżdżające auto. Klawisz i przycisk widoku z góry działają jak dotąd.
+- Uszkodzenia bolidu widać od najlżejszych: po małym uderzeniu skrzydło albo krawędź podłogi lekko się wygina, po mocniejszym brakuje kawałka, a w miejscu pęknięcia widać ciemny laminat. Uszkodzone koło jest przechylone i skręcone.
 
 ### Zmienione
 
 - Zjazd zaplanowany na dalsze okrążenie kierowca tylko przyjmuje, a inżynier zapowiada go okrążenie wcześniej.
 - Pilne ostrzeżenie przerywa radę inżyniera, a rada o ataku przepada, gdy pojawi się żółta flaga albo neutralizacja. Nie wraca po wznowieniu.
+- Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
+- Odłamki lecą z tej części i tej strony auta, która ucierpiała, toczą się po pochyleniu drogi i wyglądają jak kawałki nadwozia. Klapa tylnego skrzydła opada razem z nim.
+- Nowe przednie skrzydło nie ma już rys po starym, a przy przechylonym kole nie ma jasnej plamy na asfalcie.
+- W Monako plac przed garażami jest równy. Wcześniej auto i mechanicy stali jednym bokiem w ziemi.
+- Stary owal na Monzy leży na ziemi i ma pochylone łuki, a nad tor przechodzi tylko raz, jako wiadukt z podporami. Wcześniej jego koniec wisiał w powietrzu.
+- Na Monzy trzy budki sędziów stały na skraju alei serwisowej, a jedna w schodach kładki. Mają nowe miejsca.
+- Dane toru wczytują się dopiero po jego wybraniu.
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.
 - Trawa i asfalt ciemnieją lekko tuż przy bandach i garażach.
 - Cienie są miękkie pod chmurami i pod wieloma lampami, a ostre w pełnym słońcu.

@@ -1,0 +1,9 @@
+# Te same wersje dają te same bajty w pliku toru.
+numpy==2.6.0
+scipy==1.18.1
+shapely==2.2.0
+pillow==13.0.0
+# tylko do npm run tor -- pobierz
+requests==2.34.2
+pyarrow==27.0.0
+rasterio==1.5.2
