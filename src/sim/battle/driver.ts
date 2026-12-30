@@ -2596,10 +2596,11 @@ export class BattleDriver {
       v * (target === aim ? 0.22 : 0.3),
     );
     let sideways = error > 0 ? -fastest : fastest;
-    if (!onLane) {
+    if (!onLane && bound * sideways > 0) {
       // za rywalem, który sam ucieka w bok, kierowca nie rozpędza się w bok szybciej, niż zdąży wyhamować przed krawędzią
-      const [right, left] = [edge - me.lateral, edge + me.lateral].map((r) => Math.max(r, 0)) as [number, number];
-      sideways = clamp(sideways, -Math.sqrt(1.1 * toRight * left) - bound, Math.sqrt(1.1 * toLeft * right) - bound);
+      const rest = Math.max(edge - me.lateral * sign(bound), 0);
+      const most = Math.max(Math.sqrt(1.1 * (bound > 0 ? toLeft : toRight) * rest) - Math.abs(bound), 0);
+      sideways = clamp(sideways, -most, most);
     }
     let push = clamp((sideways - rate) * 6, -toLeft, toRight);
     const moving = far > 0.02 || Math.abs(rate) > 0.02;

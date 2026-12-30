@@ -200,7 +200,7 @@ describe('sędziowie: w wyścigu', () => {
 
   it('kierowca sam oddaje pozycję zdobytą poza torem i nie dostaje kary', () => {
     // spóźnienie jest częścią sceny: czy kierowca sam się na nie zdecyduje, zależy od jego jazdy, a nie od sędziów
-    const { race, events } = lateChase(3.12, CUT);
+    const { race, events } = lateChase(3.12, { ...CUT, gap: 0.325 });
     const kinds = events.map((e) => e.kind);
     expect(kinds).toContain('wide');
     expect(kinds.indexOf('gaveback')).toBeGreaterThan(kinds.indexOf('giveback'));
@@ -225,7 +225,7 @@ describe('sędziowie: w wyścigu', () => {
 
   it('polecenie „Nie oddawaj” zatrzymuje pozycję i kosztuje 10 s, także gdy auto odjedzie rywalowi', () => {
     // spóźnienie należy do sceny, bo od 0.4.7 kierowca sam nie hamuje już tak późno, żeby ściąć szykanę
-    const { race, events } = lateChase(3.12, { ...CUT, keep: true, gap: 0.475, rival: 'normal', paceMe: 1.004 });
+    const { race, events } = lateChase(3.12, { ...CUT, keep: true, gap: 0.375, rival: 'normal', paceMe: 1.004 });
     while (race.officials.state.incidents.find((x) => x.kind === 'advantage')!.ruling === null) race.advance();
     expect(events.map((e) => e.kind)).toContain('giveback');
     expect(race.car('gracz').penalty).toBe(10);
