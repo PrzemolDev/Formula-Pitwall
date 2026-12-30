@@ -28,6 +28,31 @@ export interface Camera {
   /** Ile procent punktów może się różnić od wzorca, zanim próba zgłosi zmianę obrazu. */
   readonly tolerance?: number;
 }
+/**
+ * Krótki ruch zamiast jednej chwili: kolejne klatki z jednego wyścigu. Praca kół, przełączanie dokładności bolidu, iskry
+ * i powrót z całego toru są widoczne dopiero jedna po drugiej.
+ */
+export interface Sequence {
+  readonly id: string;
+  readonly about: string;
+  readonly track: string;
+  /** Scenariusz z porą dnia i pogodą. */
+  readonly scenario: string;
+  readonly step: number;
+  readonly count: number;
+  /** Ile kroków między klatkami. 0: czas stoi, a rusza się tylko kamera. */
+  readonly every: number;
+  readonly camera?: Omit<Camera, 'id' | 'about' | 'step'>;
+  /** Odległość kamery w ostatniej klatce; zmienia się równo od dist. */
+  readonly distTo?: number;
+  /** Kamera gry w kolejnych klatkach: cały tor albo własne auto. */
+  readonly shots?: readonly ('full' | 'own')[];
+  /** Próbne przesunięcie auta z miejsca follow na obrazie, na przykład na tarkę. Wyścig o nim nie wie. */
+  readonly lateral?: number;
+}
+export const loadSequences = (): Sequence[] =>
+  JSON.parse(readFileSync(join(SCENARIOS, 'sekwencje.json'), 'utf8')) as Sequence[];
+
 export const loadCameras = (): Camera[] => JSON.parse(readFileSync(join(SCENARIOS, 'kamery.json'), 'utf8')) as Camera[];
 
 export type Renderer = 'sprzętowy' | 'programowy' | 'brak';
@@ -50,6 +75,8 @@ export interface GameOptions {
   readonly live?: boolean;
   readonly unlimited?: boolean;
   readonly visible?: boolean;
+  /** Plik gry, gdy nie chodzi o tę zbudowaną obok. */
+  readonly html?: string;
 }
 
 export class GameWindow {
@@ -72,6 +99,7 @@ export class GameWindow {
     live = false,
     unlimited = false,
     visible = false,
+    html = GAME_HTML,
   }: GameOptions = {}): Promise<GameWindow> {
     const browser = await Browser.open({ width, height, visible, unlimited });
     try {
@@ -82,8 +110,23 @@ export class GameWindow {
         Math.random = () => (number = (number * 16807) % 2147483647) / 2147483647;
         if (${live}) return;
         window.requestAnimationFrame = () => 1;
+        // bez karty graficznej narysowanie klatki trwa sekundę, a droga do ujęcia to dziesiątki klatek, których nikt nie ogląda
+        window.probaRysuje = (on) => {
+          const { renderer } = window.pitwall.view;
+          const gl = renderer.getContext();
+          // własne tekstury gry, na przykład malowanie bolidu, powstają raz i zostają na później, więc rysują się zawsze
+          const passing = () => {
+            const to = renderer.getRenderTarget();
+            return !to || (to.width === gl.drawingBufferWidth && to.height === gl.drawingBufferHeight);
+          };
+          for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+            delete gl[n];
+            const draw = gl[n];
+            if (!on) gl[n] = (...args) => (passing() ? undefined : draw.apply(gl, args));
+          }
+        };
       })()`);
-      await browser.goto(GAME_HTML);
+      await browser.goto(html);
       await browser.until('ekran startowy gry', () => !!document.querySelector('#start, #problem'), 90);
       const found = await browser.run(() => {
         if (document.querySelector('#problem')) return null;
@@ -108,8 +151,17 @@ export class GameWindow {
     }
   }
 
+  /** Jaka to przeglądarka i kto rysuje obraz, bez zaczynania wyścigu. */
+  static async probe(html: string): Promise<Graphics> {
+    const game = await GameWindow.open({ width: 320, height: 240, quality: 'low', html });
+    await game.close();
+    return game.graphics;
+  }
+
   /** Start bez menu. Polecenia z zapisu wyścigu bez obrazu trafiają do kolejki i działają w swoich krokach. */
   async start(setup: RaceSetup, seed: number, commands: readonly Command[] = []): Promise<void> {
+    // dokładny bolid doczytuje się w tle i zużywa losy tak samo jak mgła, więc budowa toru rusza dopiero po nim
+    await this.browser.until('dokładny bolid', () => window.pitwall.view && window.pitwall.view.assets?.close !== null);
     await this.browser.run(
       ({ setup, seed, commands }) => {
         const g = window.pitwall;
@@ -237,6 +289,14 @@ export class GameWindow {
     }
   }
 
+  /**
+   * Czy klatki trafiają na ekran. Dym, mgła, ślady i kamera liczą się tak samo także bez rysowania, a malowania
+   * i cienie rysują się dalej, więc zdjęcie na końcu drogi jest co do punktu takie samo.
+   */
+  async drawing(on: boolean): Promise<void> {
+    await this.browser.run((on: boolean) => (window as any).probaRysuje(on), on); // eslint-disable-line
+  }
+
   /** Jazda do kroku nierównymi klatkami, jak na przeciążonym komputerze. Co dwusetna klatka jest naprawdę rysowana. */
   async unevenly(step: number): Promise<void> {
     for (;;) {
@@ -264,9 +324,35 @@ export class GameWindow {
   }
 
   /** Obraz z wybranej kamery w bieżącej chwili wyścigu. Czas stoi, a kamera nie płynie. */
-  async shot(camera: Camera): Promise<Buffer> {
-    await this.aim(camera);
+  async shot(camera: Camera, sparing = false): Promise<Buffer> {
+    await this.aim(camera, sparing);
     return this.browser.shot();
+  }
+  /** Kamera gry na cały tor albo na auto gracza, tak jak po naciśnięciu przycisku „Cały tor”. Dalej płynie z czasem. */
+  async gameShot(shot: 'full' | 'own'): Promise<void> {
+    await this.browser.run((shot) => {
+      const g = window.pitwall;
+      delete g.view.rig.update;
+      g.setShot(shot);
+      g.follow = g.me;
+    }, shot);
+  }
+  /** Próbne przesunięcie jednego auta tylko na obrazie; null przywraca prawdziwe miejsce. */
+  async pose(follow: number, lateral: number | null): Promise<void> {
+    await this.browser.run(
+      ({ follow, lateral }) => {
+        const { view, session } = window.pitwall;
+        delete view.render;
+        delete view.where;
+        if (lateral === null) return;
+        const id = session.race.order()[follow - 1].driverId;
+        const { render, where } = view;
+        const placed = (p: { id: string }): unknown => (p.id === id ? { ...p, lateral } : p);
+        view.where = (p: { id: string }) => where.call(view, placed(p));
+        view.render = (racing: { id: string }[], ...rest: unknown[]) => render.call(view, racing.map(placed), ...rest);
+      },
+      { follow, lateral },
+    );
   }
   /** Obraz taki, jaki widzi gracz: jego kamera i panele. */
   async view(): Promise<Buffer> {
@@ -298,49 +384,57 @@ export class GameWindow {
       return { panels, missing: [...missing] };
     });
   }
-  async aim(camera: Camera): Promise<void> {
-    await this.browser.run((c: Camera) => {
-      const g = window.pitwall;
-      const { race } = g.session;
-      const { view } = g;
-      const car = race.order()[Math.min(c.follow, race.cars.length) - 1];
-      g.follow = car.driverId;
-      g.hud = c.hud;
-      const { rig } = view;
-      delete rig.update;
-      if (c.dist !== undefined) {
-        const own = rig.update.bind(rig);
-        const rad = Math.PI / 180;
-        rig.update = (...args: unknown[]) => {
-          own(...args);
-          const at = view.where({ distance: car.distance, lateral: car.lateral, pit: null, id: car.driverId });
-          const next = view.where({ distance: car.distance + 3, lateral: car.lateral, pit: null, id: car.driverId });
-          const heading = Math.atan2(next.z - at.z, next.x - at.x);
-          const [ahead, side] = [c.ahead ?? 0, c.side ?? 0];
-          return Object.assign(rig.state, {
-            x: at.x + Math.cos(heading) * ahead - Math.sin(heading) * side,
-            y: at.y + 0.4,
-            z: at.z + Math.sin(heading) * ahead + Math.cos(heading) * side,
-            ...{ dist: c.dist, tilt: (c.tilt ?? 45) * rad, head: heading + (c.turn ?? 0) * rad },
-          });
-        };
-      }
-      // własna kamera patrzy na środek obrazu, a nie na środek miejsca wolnego od paneli
-      if (c.dist !== undefined) view.free = { x: 0, y: 0, w: innerWidth, h: innerHeight };
-      g.snapCamera = false;
-      g.publish();
-      // bez paneli zostaje sam obraz 3D, także bez podpowiedzi o dźwięku
-      let style = document.querySelector('#proba-styl');
-      if (!style) document.head.append((style = Object.assign(document.createElement('style'), { id: 'proba-styl' })));
-      const hint = [...document.querySelectorAll('body *')].find(
-        (e) => !e.children.length && /włączyć dźwięk/.test(e.textContent ?? ''),
-      );
-      hint?.setAttribute('data-proba', 'ukryj');
-      style.textContent = c.hud
-        ? '[data-proba=ukryj]{display:none!important}'
-        : '#root *:not(canvas):not(:has(canvas)){visibility:hidden!important}';
-      for (let i = 0; i < 3; i++) g.update(0);
-    }, camera);
+  /** sparing: rysuje tylko ostatnią klatkę, bo wcześniejsze tylko ustawiają kamerę. follow 0 to auto, za którym jest gra. */
+  async aim(camera: Camera, sparing = false): Promise<void> {
+    await this.browser.run(
+      (c: Camera & { sparing: boolean }) => {
+        const g = window.pitwall;
+        const { race } = g.session;
+        const { view } = g;
+        const car = c.follow ? race.order()[Math.min(c.follow, race.cars.length) - 1] : race.car(g.follow);
+        g.follow = car.driverId;
+        g.hud = c.hud;
+        const { rig } = view;
+        delete rig.update;
+        if (c.dist !== undefined) {
+          const own = rig.update.bind(rig);
+          const rad = Math.PI / 180;
+          rig.update = (...args: unknown[]) => {
+            own(...args);
+            const at = view.where({ distance: car.distance, lateral: car.lateral, pit: null, id: car.driverId });
+            const next = view.where({ distance: car.distance + 3, lateral: car.lateral, pit: null, id: car.driverId });
+            const heading = Math.atan2(next.z - at.z, next.x - at.x);
+            const [ahead, side] = [c.ahead ?? 0, c.side ?? 0];
+            return Object.assign(rig.state, {
+              x: at.x + Math.cos(heading) * ahead - Math.sin(heading) * side,
+              y: at.y + 0.4,
+              z: at.z + Math.sin(heading) * ahead + Math.cos(heading) * side,
+              ...{ dist: c.dist, tilt: (c.tilt ?? 45) * rad, head: heading + (c.turn ?? 0) * rad },
+            });
+          };
+        }
+        // własna kamera patrzy na środek obrazu, a nie na środek miejsca wolnego od paneli
+        if (c.dist !== undefined) view.free = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+        g.snapCamera = false;
+        g.publish();
+        // bez paneli zostaje sam obraz 3D, także bez podpowiedzi o dźwięku
+        let style = document.querySelector('#proba-styl');
+        if (!style)
+          document.head.append((style = Object.assign(document.createElement('style'), { id: 'proba-styl' })));
+        const hint = [...document.querySelectorAll('body *')].find(
+          (e) => !e.children.length && /włączyć dźwięk/.test(e.textContent ?? ''),
+        );
+        hint?.setAttribute('data-proba', 'ukryj');
+        style.textContent = c.hud
+          ? '[data-proba=ukryj]{display:none!important}'
+          : '#root *:not(canvas):not(:has(canvas)){visibility:hidden!important}';
+        for (let i = 0; i < 3; i++) {
+          if (c.sparing) (window as any).probaRysuje(i === 2); // eslint-disable-line
+          g.update(0);
+        }
+      },
+      { ...camera, sparing },
+    );
     // dwie klatki przeglądarki: panele i obraz trafiają na ekran razem
     await this.browser.run(() => new Promise<void>((r) => setTimeout(r, 120)));
   }

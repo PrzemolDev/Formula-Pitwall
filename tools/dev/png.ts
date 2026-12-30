@@ -194,3 +194,70 @@ export function difference(
     },
   };
 }
+
+const LUMA = [0.2126, 0.7152, 0.0722] as const;
+/**
+ * Podobieństwo budowy obrazu (SSIM) w kwadratach 8 × 8: 1 to ten sam obraz. Zmiana samej jasności prawie go nie rusza,
+ * a zniknięcie kształtu tak. Służy tylko do ustawienia zmian w kolejności, nigdy do ich odrzucenia.
+ */
+export function ssim(a: Picture, b: Picture): { mean: number; worst: number } {
+  if (a.width !== b.width || a.height !== b.height) throw new Error('Obrazy mają różne rozmiary.');
+  const SIDE = 8;
+  const n = SIDE * SIDE;
+  const grey = (p: Picture, i: number): number =>
+    p.rgb[i]! * LUMA[0] + p.rgb[i + 1]! * LUMA[1] + p.rgb[i + 2]! * LUMA[2];
+  let [sum, count, worst] = [0, 0, 1];
+  for (let y = 0; y + SIDE <= a.height; y += SIDE)
+    for (let x = 0; x + SIDE <= a.width; x += SIDE) {
+      let [ma, mb, aa, bb, ab] = [0, 0, 0, 0, 0];
+      for (let v = 0; v < SIDE; v++)
+        for (let u = 0; u < SIDE; u++) {
+          const i = ((y + v) * a.width + x + u) * 3;
+          const [p, q] = [grey(a, i), grey(b, i)];
+          ma += p;
+          mb += q;
+          aa += p * p;
+          bb += q * q;
+          ab += p * q;
+        }
+      ma /= n;
+      mb /= n;
+      const [va, vb, cov] = [aa / n - ma * ma, bb / n - mb * mb, ab / n - ma * mb];
+      const s = ((2 * ma * mb + 6.5) * (2 * cov + 58.5)) / ((ma * ma + mb * mb + 6.5) * (va + vb + 58.5));
+      sum += s;
+      count++;
+      worst = Math.min(worst, s);
+    }
+  return { mean: +(sum / Math.max(1, count)).toFixed(4), worst: +worst.toFixed(3) };
+}
+
+/**
+ * Najmocniej zmieniony mały kwadrat obrazu. Tylne światło albo numer to kilkadziesiąt punktów, więc w procencie całego
+ * obrazu ich zniknięcia nie widać, a tutaj tak.
+ */
+export function smallest(
+  a: Picture,
+  b: Picture,
+  tolerance = 12,
+  side = 12,
+): { percent: number; x: number; y: number; count: number } {
+  const columns = Math.ceil(a.width / side);
+  const places = new Uint16Array(columns * Math.ceil(a.height / side));
+  for (let i = 0, n = 0; i < a.rgb.length; i += 3, n++)
+    if (
+      Math.abs(a.rgb[i]! - b.rgb[i]!) > tolerance ||
+      Math.abs(a.rgb[i + 1]! - b.rgb[i + 1]!) > tolerance ||
+      Math.abs(a.rgb[i + 2]! - b.rgb[i + 2]!) > tolerance
+    )
+      places[Math.floor(Math.floor(n / a.width) / side) * columns + Math.floor((n % a.width) / side)]!++;
+  let most = 0;
+  let count = 0;
+  for (let i = 0; i < places.length; i++) {
+    if (places[i]! > places[most]!) most = i;
+    if (places[i]! >= (side * side) / 4) count++;
+  }
+  return {
+    percent: +((100 * places[most]!) / (side * side)).toFixed(1),
+    ...{ x: (most % columns) * side, y: Math.floor(most / columns) * side, count },
+  };
+}

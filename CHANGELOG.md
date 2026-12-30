@@ -4,6 +4,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
+
 ### Zmienione
 
 - Koła i podłoga bolidu mają cień styku z asfaltem, liczony z kształtu auta. Na sucho zostaje ostry także przy dużej prędkości, gdy asfalt się rozmywa, a mgła i dym go zasłaniają.

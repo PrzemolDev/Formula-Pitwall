@@ -26,6 +26,7 @@
     "test-standard": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dev/auto.ts test-standard",
     "test-full": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dev/auto.ts test-full",
     "test-soak": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dev/auto.ts test-soak",
+    "audit": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dev/audit.ts",
     "paczka-testy": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/dev/paczka.ts",
     "typecheck": "tsc --noEmit",
     "boksy": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/boksy.ts",

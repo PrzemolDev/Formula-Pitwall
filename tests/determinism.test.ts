@@ -169,7 +169,7 @@ describe('uprawnienia', () => {
 it('symulacja nie używa grafiki, przeglądarki, losowości ani funkcji zależnych od silnika', () => {
   const files = ['../src/sim/', '../src/rules/'].flatMap((dir) =>
     readdirSync(new URL(dir, import.meta.url), { recursive: true })
-      .map(String)
+      .map((f) => String(f).replaceAll('\\', '/')) // na Windowsie lista ma ukośniki wsteczne
       .filter((f) => f.endsWith('.ts'))
       .map((f) => dir + f),
   );

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { configMark, verify } from '../../src/sim/replay.ts';
 import { grid22 } from '../stawka.ts';
 import { Browser } from './browser.ts';
-import { GameWindow, loadCameras, type Camera } from './picture.ts';
+import { GameWindow, loadCameras, loadSequences, type Camera } from './picture.ts';
 import type { Photo } from './compare.ts';
 import { badPicture, look, readPng } from './png.ts';
 import { runRace, type Problem, type Status } from './race.ts';
@@ -28,6 +28,10 @@ export interface PhotoOptions {
   readonly inOrder?: boolean;
   /** Kolejne klatki co 0,1 s z ujęcia za grupą: ruch deszczu i wody widać dopiero w serii. */
   readonly series?: number;
+  /** Krótkie sekwencje ruchu z sekwencje.json dla tego toru i scenariusza. */
+  readonly motion?: boolean;
+  /** Rysuje każdą klatkę po drodze, jak dawniej. Tylko do sprawdzenia, że skrót niczego nie zmienia w obrazie. */
+  readonly drawAll?: boolean;
   /** Czy brak funkcji w grze czyni zestaw niepełnym. */
   readonly required?: boolean;
 }
@@ -66,34 +70,63 @@ export async function photos(report: Report, s: Scenario, options: PhotoOptions 
     const cameras = options.inOrder ? inTime.slice(0, inTime.findLastIndex(chosen) + 1) : inTime.filter(chosen);
     if (!cameras.length) throw new Error(`Nie ma ujęcia ${options.cameras?.join(', ')}.`);
     // autopilot jedzie bez obrazu, a gra dostaje jego polecenia
-    const plan = runRace(s, s.seed, { stopAt: Math.max(...cameras.map((c) => c.step)) + 600 });
+    const motion = options.motion
+      ? loadSequences()
+          .filter((q) => q.track === s.track && q.scenario === s.id)
+          .sort((a, b) => a.step - b.step)
+      : [];
+    const steps = [...cameras.map((c) => c.step), ...motion.map((q) => q.step + q.every * q.count)];
+    const plan = runRace(s, s.seed, { stopAt: Math.max(...steps) + 600 });
     game = await GameWindow.open({ width, height, quality });
     report.graphics = game.graphics;
     if (game.graphics.kind === 'brak') throw new Error('Przeglądarka nie ma WebGL, więc obrazu nie da się sprawdzić.');
     await game.start(setupOf(s), s.seed, plan.recording!.commands);
+    const sparing = !options.drawAll;
+    /** Dojazd do chwili zdjęcia. Bez rysowania, chyba że ktoś chce sprawdzić sam skrót. */
+    const go = async (step: number, drawn: number, fps: number): Promise<number> => {
+      if (sparing) await game!.drawing(false);
+      return game!.advance({ step }, drawn, fps);
+    };
     const save = async (c: Camera, name: string): Promise<void> => {
-      const file = await game!.shot(c);
+      const file = await game!.shot(c, sparing);
       const why = badPicture(file, width, height);
       if (why) problems.push(problem(`obraz ${name}`, 'prawidłowa klatka', why, c.step));
       names.push(report.write(`${s.id}-${name}.png`, file));
-      details[name] = { krok: c.step, ...(why ? {} : look(readPng(file))), ...(await game!.stats()) };
       const { panels, missing } = await game!.health();
+      details[name] = { krok: c.step, ...(why ? {} : look(readPng(file))), ...(await game!.stats()), panele: panels };
       if (missing.length) problems.push(problem(`tekstury ${name}`, 'wszystkie wczytane', missing.join(', '), c.step));
       if (c.hud && !panels.length) problems.push(problem(`panele ${name}`, 'widoczne', 'nie ma żadnego', c.step));
       if (name === c.id) files.set(name, { file, panels });
     };
     for (const c of cameras) {
-      const step = await game.advance({ step: c.step }, 0.6, 15);
+      const step = await go(c.step, 0.6, 15);
       if (step !== c.step) problems.push(problem(`chwila zdjęcia ${c.id}`, `krok ${c.step}`, `krok ${step}`, step));
       if (chosen(c)) await save(c, c.id);
-      else await game.aim(c);
+      else await game.aim(c, sparing);
     }
     // kolejne klatki dopiero na końcu, bo przesuwają wyścig, a zdjęcia wszystkich wariantów mają być z tej samej chwili
     const group = cameras.find((c) => c.id === 'za-grupa');
     const last = cameras.at(-1)?.step ?? 0;
     for (let k = 1; group && k <= (options.series ?? 0); k++) {
-      await game.advance({ step: last + k * 6 }, 1, 10);
+      await go(last + k * 6, 1, 10);
       await save({ ...group, step: last + k * 6 }, `za-grupa-klatka-${k}`);
+    }
+    for (const q of motion) {
+      const { hud, follow, dist = 0, ...view } = q.camera ?? { hud: true, follow: 0 };
+      for (let k = 0; k < q.count; k++) {
+        const step = q.step + q.every * k;
+        // pierwsza klatka ma rozbieg, dalej czas płynie równo co dwa kroki, żeby sprężyny i dym nie skakały
+        await game.pose(follow, q.lateral ?? null);
+        const shot = q.shots?.[k];
+        if (shot) await game.gameShot(shot);
+        const at = await go(step, k ? q.every / 60 : 1.5, 30);
+        if (at !== step) problems.push(problem(`chwila klatki ${q.id}`, `krok ${step}`, `krok ${at}`, at));
+        // równe kroki powiększenia, a nie odległości, bo o wymianie modelu decyduje wielkość auta na obrazie
+        const far = dist * ((q.distTo ?? dist) / dist) ** (k / Math.max(1, q.count - 1));
+        const c: Camera = { id: q.id, about: q.about, step, hud, follow, ...view, ...(dist ? { dist: far } : {}) };
+        await save(c, `ruch-${q.id}-${k + 1}`);
+      }
+      await game.pose(follow, null);
     }
     for (const e of game.browser.errors) problems.push(problem('bez błędów w konsoli', 'brak błędów', e));
     if (problems.length) status = 'FAIL';

@@ -4,14 +4,15 @@ Jedno narzędzie, `tools/dev/auto.ts`, uruchamia wyścigi bez obrazu, prawdziwą
 
 ## Co kiedy uruchomić
 
-| Polecenie                          | Kiedy                 | Co robi                                                                            |
-| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `npm run doctor`                   | na nowym komputerze   | co da się tu sprawdzić, próbna klatka, rodzaj renderera                            |
-| `npm run test-quick`               | po małej poprawce     | typy, testy najbliższe zmienionym plikom, dwa krótkie wyścigi                      |
-| `npm run test-standard`            | po skończonej funkcji | to samo szerzej, wszystkie scenariusze, powtarzalność, zgodność obrazu z symulacją |
-| `npm run test-full`                | przed oddaniem wersji | komplet Vitest, scenariusze, 100 wyścigów, menu, zdjęcia, karta graficzna          |
-| `npm run test-full -- --wszystko`  | raz na wydanie        | jeszcze 43 próby w przeglądarce i cztery próby sieci                               |
-| `npm run test-soak -- --minuty 60` | w nocy                | wyścigi aż do limitu czasu                                                         |
+| Polecenie                           | Kiedy                 | Co robi                                                                            |
+| ----------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `npm run doctor`                    | na nowym komputerze   | co da się tu sprawdzić, próbna klatka, rodzaj renderera                            |
+| `npm run test-quick`                | po małej poprawce     | typy, testy najbliższe zmienionym plikom, dwa krótkie wyścigi                      |
+| `npm run test-standard`             | po skończonej funkcji | to samo szerzej, wszystkie scenariusze, powtarzalność, zgodność obrazu z symulacją |
+| `npm run test-full`                 | przed oddaniem wersji | komplet Vitest, scenariusze, 100 wyścigów, menu, zdjęcia, karta graficzna          |
+| `npm run test-full -- --wszystko`   | raz na wydanie        | jeszcze 43 próby w przeglądarce i cztery próby sieci                               |
+| `npm run test-soak -- --minuty 60`  | w nocy                | wyścigi aż do limitu czasu                                                         |
+| `npm run audit -- --sha … --baza …` | końcowa weryfikacja   | wskazany commit, cały zakres naraz, porównanie obrazu z odniesieniem, jeden raport |
 
 Pojedyncze rzeczy: `npm run auto -- pomoc` wypisuje polecenia, a `npm run auto -- lista` scenariusze i ujęcia.
 
@@ -82,7 +83,7 @@ Plik JSON w `scenariusze/`. Nazwy ustawień są takie jak w `RaceSetup`, więc n
 - Zmieniasz sens scenariusza: podnieś `version`.
 - Dopóki gra nie zna ustawienia, scenariusz jest pomijany z nazwą brakującej funkcji.
 
-Ujęcia są w `scenariusze/kamery.json`: krok symulacji, auto według miejsca, kierunek (`turn`), pochylenie od pionu (`tilt`), odległość i panele. Bez `dist` zostaje zwykła kamera gry. Próbę menu dla pory dnia i pogody umożliwiają przyciski z atrybutami `data-timeofday="night"` i `data-weather="rain"`, tak jak tory mają `data-track`.
+Ujęcia są w `scenariusze/kamery.json`: krok symulacji, auto według miejsca, kierunek (`turn`), pochylenie od pionu (`tilt`), odległość i panele. Bez `dist` zostaje zwykła kamera gry. Krótkie sekwencje ruchu są w `scenariusze/sekwencje.json`: praca kół na tarce, przełączanie dokładności bolidu, iskry spod podłogi, cały tor i powrót. Próbę menu dla pory dnia i pogody umożliwiają przyciski z atrybutami `data-timeofday="night"` i `data-weather="rain"`, tak jak tory mają `data-track`.
 
 ## Porównywanie obrazu z wzorcem
 
@@ -97,6 +98,59 @@ Wzorce leżą tylko na komputerze, na którym je zatwierdzono: Git ich nie wysy�
 ## Obraz przed zmianą i po niej
 
 `node --experimental-strip-types tools/obraz/ujecia.ts <gra.html> <plan.json> <folder>` robi zdjęcia tej samej chwili wyścigu z różną siłą dodatków graficznych. Plan, na przykład `tools/obraz/plan-etap-1.json`, podaje tor, pogodę, krok wyścigu i kamerę. Zamiast kroku można podać okrążenie i miejsce (`at`), a krok policzy się sam. Obok zdjęć powstaje `ujecia.json` z kamerą, krokiem, rozdzielczością i kosztem klatki. Ułożenie `poses` zmienia tylko obraz, na przykład stawia auto kołem na tarce, więc takie zdjęcie nie jest chwilą z wyścigu.
+
+## Audyt: końcowa weryfikacja w osobnym wątku
+
+```
+npm run audit -- --sha <pełny SHA> --baza <pełny SHA zaakceptowanej wersji> --pr <link> --zmiany "co się miało zmienić"
+```
+
+Wątek, który programował, przekazuje: repozytorium, pełny SHA badanego commita, SHA ostatniej zaakceptowanej wersji, link do pull requesta i krótką listę zamierzonych zmian. Wątek testujący pobiera repozytorium raz i uruchamia to polecenie. `node_modules` doinstaluje się samo.
+
+Co się dzieje po kolei:
+
+1. Badany commit i wersja odniesienia trafiają do osobnych kopii w `.testy/audyt/kopie`. Narzędzie sprawdza SHA i czystość źródeł, a pliki w folderze projektu zostawia w spokoju. Nowszy `develop` nic w trakcie nie zmienia.
+2. Każda potrzebna wersja gry buduje się raz. Obie sprawdza ten sam kod narzędzi i te same scenariusze. Jeśli w badanym commicie są inne niż w tym folderze, raport o tym mówi.
+3. Na ekranie jest liczba wzorców obrazu: gotowych, brakujących i niezgodnych (inna przeglądarka albo nazwy z folderu `prywatne/`).
+4. Zadania idą naraz jako osobne procesy z własnymi folderami. Awaria jednego nie zatrzymuje innych. Pomiar karty graficznej idzie sam na końcu. Liczbę zadań naraz ograniczają rdzenie (`--rownolegle`) i wolna pamięć bez jednego gigabajta (`--pamiec-gb`).
+5. Raport `raporty/audyt-<sha>-…/audyt.md`, ten sam wynik w `audyt.json` i arkusz miniatur `arkusz.html` z obrazami `arkusz-*.png`.
+
+Przerwany audyt dokończysz tym samym poleceniem. Czasy wszystkich przebiegów zostają w `przebiegi.json` i w raporcie. Gotowe zadanie jest użyte ponownie tylko wtedy, gdy zgadza się commit, narzędzia, scenariusze, Node, przeglądarka i renderer, a jego obrazy mają te same skróty. `--od-zera` liczy wszystko od nowa. `--zadania monza/noc-ulewa` powtarza jedno.
+
+### Wzorce i porównanie z odniesieniem
+
+- Gotowy wzorzec z `wzorce-obrazu/` ma pierwszeństwo. Różnica to `inne niż wzorzec` i wynik FAIL, jak dotąd.
+- Bez wzorca to samo ujęcie powstaje także w wersji odniesienia: ta sama przeglądarka, renderer, rozmiar, kamera, pogoda, ziarno i krok, z nazwami demonstracyjnymi. To porównanie dwóch wersji (A/B). Daje `bez zmian względem odniesienia` albo `zmiana do oceny`, nigdy `zgodne ze wzorcem`.
+- Bez wzorca i bez odniesienia zdjęcie ma stan `niepełne`, a cały wynik to NIEPEŁNY.
+- Pusta klatka, brak tekstury i zniknięty panel są błędem zawsze, także po ocenie.
+- Drobny element: gdy w którymś polu 24 × 24 punkty zmieniła się co najmniej czwarta część, jest alarm, nawet jeśli cały obraz mieści się w tolerancji.
+- Łagodna zmiana barwy: gdy żaden punkt nie przekracza tolerancji, ale ponad 1% powierzchni przesunęło średni kolor o więcej niż 5 z 255, też jest alarm. Tak wychodzi na przykład inny odcień tarki.
+- SSIM służy tylko do ustawienia kolejności oglądania. Niskie SSIM oznacza zmianę kształtu, a duży procent przy SSIM bliskim 1 zwykle zmianę światła albo barwy.
+
+Ocenę wpisuje się po obejrzeniu arkusza. Skopiuj `ocena-do-wypelnienia.json` jako `ocena.json`, wpisz `"wynik": "dobrze"` albo `"usterka"` i opis, a potem powtórz polecenie. Klucz może być krótszy, na przykład `monza/noc-ulewa` albo `*`. Ocena nie tworzy wzorców: te nadal zatwierdza tylko `obraz --zapisz "powód"`.
+
+`wzorce-obrazu/` i `prywatne/` nie są w repozytorium. Kto je ma, kładzie oba foldery w swoim klonie przed audytem. Bez nich audyt działa na nazwach demonstracyjnych i potrzebuje `--baza`.
+
+Na drodze do ujęcia gra liczy ruch, ale nie rysuje klatek, których nikt nie ogląda. Obraz 3D na zdjęciu jest przez to taki sam co do punktu, a zdjęcia powstają ponad dwa razy szybciej. `npm run auto -- zdjecia … --kazda-klatka` rysuje wszystko i pozwala to sprawdzić po zmianie w `src/render`.
+
+### Co robi GitHub Actions, a co audyt
+
+| Zakres                                                                       | Actions         | Audyt                                            |
+| ---------------------------------------------------------------------------- | --------------- | ------------------------------------------------ |
+| Typy                                                                         | `Typy i format` | bierze wynik z Actions albo liczy sam            |
+| Komplet Vitest w sześciu częściach                                           | `Testy 1–6 z 6` | każda część osobno: z Actions albo liczona tutaj |
+| Format, prywatność, budowanie serwera, uruchomienie serwera                  | tak             | nie powtarza                                     |
+| Jeden wyścig z obrazem i bez                                                 | `krotki-wyscig` | liczy sam, bo przeglądarka jest inna             |
+| Wszystkie scenariusze z powtórką, 100 wyścigów, Monako z obrazem i bez, menu | nie             | tak                                              |
+| Bandy narysowane i policzone                                                 | nie             | tak                                              |
+| 60 zdjęć z trzech torów i sekwencje ruchu                                    | nie             | tak                                              |
+| Karta graficzna                                                              | nie             | tylko na komputerze z kartą, inaczej NIEPEŁNY    |
+
+Wynik Actions zastępuje zadanie tylko dla przebiegu `push` albo ręcznego z dokładnie tym samym SHA, gdy udało się właściwe zadanie i jego krok z poleceniem, a Node i system są te same. Zielony przebieg pull requesta nie wystarcza: sprawdza próbne scalenie, czyli inny commit niż ten na `develop`. Gdy przebieg jeszcze trwa, audyt robi w tym czasie resztę, a potem czeka najwyżej 5 minut i brakujące części liczy sam.
+
+### Karta graficzna
+
+Na laptopie `npm run audit -- --sha <ten sam SHA> --zadania karta`, około 80 sekund. Potem w chmurze to samo polecenie co wcześniej z dopiskiem `--laptop <raport.json>`, gdzie plik pochodzi z folderu `zadania/karta`. Raport z innego commita albo ze zmienionymi źródłami gry jest odrzucany. Podczas pomiaru nic innego nie może rysować na tym laptopie.
 
 ## Zgłoszenie błędu z gry (F8)
 
@@ -118,6 +172,7 @@ Z pliku usuwane są nazwy graczy, foldery, adresy i kod pokoju (`src/app/bug-rep
 | `auto.ts`                                         | polecenia i zestawy                                                                                         |
 | `scenario.ts`, `race.ts`, `pool.ts`               | scenariusze, wyścig bez obrazu z kontrolą, wyścigi w wątkach z limitem czasu                                |
 | `browser.ts`, `picture.ts`, `visual.ts`, `png.ts` | Edge albo Chrome bez dodatkowych bibliotek, prowadzenie gry przez `window.pitwall`, zdjęcia, menu, zgodność |
+| `audit.ts`, `ci.ts`, `obrazy.ts`, `arkusz.ts`     | audyt: kopie commitów, zadania naraz, wznawianie, wyniki GitHub Actions, porównanie zdjęć, arkusz miniatur  |
 | `suites.ts`                                       | typy, Vitest, próby w przeglądarce i sieci, wybór po zmianach                                               |
 | `report.ts`, `env.ts`, `zip.ts`                   | raport, wersja kodu, komputer                                                                               |
 | `paczka.ts`, `paczka-testy/`                      | folder na laptop z `Testuj-Gre.cmd`                                                                         |

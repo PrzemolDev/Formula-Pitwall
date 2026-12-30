@@ -94,7 +94,7 @@ export function readScenario(raw: Record<string, unknown>, file: string): Scenar
 
 export function loadScenarios(dir: string): Scenario[] {
   const all = readdirSync(dir)
-    .filter((f) => f.endsWith('.json') && f !== 'kamery.json')
+    .filter((f) => f.endsWith('.json') && !['kamery.json', 'sekwencje.json'].includes(f))
     .sort()
     .map((f) => {
       const s = readScenario(JSON.parse(readFileSync(join(dir, f), 'utf8')) as Record<string, unknown>, f);
