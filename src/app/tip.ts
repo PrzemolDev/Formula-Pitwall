@@ -68,7 +68,9 @@ export function strategyTip(race: Race, me: string, tyres: TyreView, pit: PitVie
     enough(to, range) ? null : tip(enough(to, laps.save) ? 'ease' : 'too-late', to);
 
   if (order && !order.penalty) return reach(order.lap);
-  if (range < toGo && (window === null || laps.normal >= toGo + SURE)) {
+  // plan bez postoju, choć w zwykłym tempie opon by zabrakło: trzeba je oszczędzać, a nie zjeżdżać
+  const nursed = pit.plan !== null && !pit.plan.ordered && !pit.plan.stops.length;
+  if (range < toGo && (window === null || nursed || laps.normal >= toGo + SURE)) {
     if (car.tempo === 'attack' && laps.normal >= toGo + SURE) return tip('end-normal', 'meta');
     if (car.tempo !== 'save' && laps.save >= toGo + SURE) return tip('end-save', 'meta');
   }

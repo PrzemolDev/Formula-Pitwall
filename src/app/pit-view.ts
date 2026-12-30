@@ -2,7 +2,7 @@
 import { lapsAt } from '../sim/forecast.ts';
 import { compoundsOn, DT, type Tempo } from '../sim/params.ts';
 import { pitForecast, type PitForecast } from '../sim/pit/forecast.ts';
-import { stopWindow, suggested } from '../sim/pit/advice.ts';
+import { firstStop, stopWindow, suggested } from '../sim/pit/advice.ts';
 import { outlook, type Outlook } from '../sim/pit/plan.ts';
 import type { BoxOrder, Compound, PitPhase, PitRecord, Tyres } from '../sim/pit/state.ts';
 import type { Race } from '../sim/race.ts';
@@ -169,7 +169,7 @@ export function pitView(
           car,
           laps[car.tempo],
           laps.save,
-          (plan?.ordered ? null : plan?.stops[0]?.from) ?? null,
+          plan?.ordered ? null : firstStop(plan?.stops.map(({ from }) => ({ lap: from }))),
         );
   return {
     forecast,

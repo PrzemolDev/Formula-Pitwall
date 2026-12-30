@@ -75,7 +75,8 @@ describe('pełny wyścig', () => {
 
   it('10 okrążeń ze zjazdem gracza: każdy kończy dokładnie raz i dojeżdża do mety', () => {
     const race = fullRace(10);
-    race.submit({ type: 'pit', step: race.step, driverId: 'prz', compound: 'S', lap: 5 });
+    // miękkie nie przejadą pięciu okrążeń, a pośrednie tak
+    race.submit({ type: 'pit', step: race.step, driverId: 'prz', compound: 'M', lap: 5 });
     everyoneFinishes(race, 10);
     expect(race.events.some((e) => e.kind === 'burst' || e.kind === 'retired')).toBe(false);
   });

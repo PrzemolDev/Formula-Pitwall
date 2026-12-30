@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { trial } from '../../src/sim/pit/trials.ts';
-import { DEFAULT_SETUP, setupConfig, type RaceSetup } from '../../src/sim/setup.ts';
+import { DEFAULT_SETUP, PLAYER_ID, setupConfig, startTyre, withTyres, type RaceSetup } from '../../src/sim/setup.ts';
 import { TRACKS } from '../../src/sim/track.ts';
 import { TEMPOS, type Tempo } from '../../src/sim/params.ts';
 import type { RaceConfig } from '../../src/sim/types.ts';
@@ -127,7 +127,9 @@ export const setupOf = (s: Scenario): RaceSetup => {
 /** Konfiguracja wyścigu dla podanego ziarna: ta sama w Node.js i w oknie gry. */
 export function configOf(s: Scenario, seed: number): RaceConfig {
   if (s.field === 'proba') return { ...trial(s.trial!)!.config, seed };
-  const base = setupConfig(setupOf(s), seed);
+  // gracz rusza na oponach z pierwszej propozycji, tak jak w oknie gry
+  const setup = setupOf(s);
+  const base = withTyres(setupConfig(setup, seed), { [PLAYER_ID]: startTyre(setup) });
   if (s.field === 'gra') return base;
   const grid = s.field === 'duza' ? grid22(s.cars) : randomRace(s.cars, seed, s.track).config.grid;
   return { ...base, grid };

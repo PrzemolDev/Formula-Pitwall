@@ -31,7 +31,7 @@ export function stopWindow(
   car: Worn,
   left: number,
   saving: number,
-  planned: number | null = plansFrom(track, laps, car, 'normal')[0]?.stops[0]?.lap ?? null,
+  planned: number | null = firstStop(plansFrom(track, laps, car, 'normal')[0]?.stops),
 ): readonly [from: number, to: number] | null {
   const done = car.distance / track.length;
   const toGo = laps - done;
@@ -41,6 +41,10 @@ export function stopWindow(
   const to = Math.min(laps - 1, Math.max(now, Math.floor(done + left - RESERVE)));
   return [Math.min(to, Math.max(now, planned ?? now)), to];
 }
+
+/** Okrążenie pierwszego zjazdu z planu. Plan bez postoju nie każe zjeżdżać, dopóki opony trzymają, a bez planu: zaraz. */
+export const firstStop = (stops: ReadonlyArray<{ readonly lap: number }> | undefined): number | null =>
+  stops ? (stops[0]?.lap ?? Infinity) : null;
 
 const lives = new WeakMap<Track, Map<string, number>>();
 /** Na ile okrążeń wystarcza nowy komplet. */

@@ -227,10 +227,13 @@ describe('Safety Car', () => {
   });
 
   it('S6-03: auta między Safety Carem a liderem dostają zielone światło i doganiają koniec stawki', () => {
-    // dublowane auto jedzie tuż przed liderem, a Safety Car wyjeżdża jeszcze przed nie
-    const race = new Race(field(4, 8));
+    // dublowane auto jedzie tuż przed liderem, a Safety Car jest już na torze, zanim do niego dojedzie: gdy dopiero
+    // wyjeżdża z alei, auto mija go i zielone światło nie jest potrzebne
+    // bez planów rywali nikt nie zjeżdża po tani postój, więc kolejność na torze jest zawsze taka, jak ustawia ją próba
+    const config = field(4, 8);
+    const race = new Race({ ...config, grid: config.grid.map(({ rival: _, ...own }) => own) });
     const [leader, late] = [race.car('d00'), race.car('d03')];
-    until(race, () => leader.distance > race.track.length * 2.3);
+    until(race, () => leader.distance > race.track.length * 2.7);
     late.distance = leader.distance + 220 - race.track.length;
     late.lap -= 1;
     late.lapTimes = late.lapTimes.slice(0, -1);

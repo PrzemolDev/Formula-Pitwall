@@ -79,6 +79,15 @@ describe('ostatni bezpieczny zjazd', () => {
     },
   );
 
+  it('plan bez postoju: inżynier każe oszczędzać opony, zamiast wzywać na zbędny zjazd', () => {
+    // twarde w Monako nie dojadą do mety w tempie Normalnie, ale z częścią okrążeń na Oszczędzaj już tak
+    const { player, race } = trial('monaco', 'H', 'normal');
+    expect(player.heard.some((h) => h.id === 'koncowka-oszczedzaj')).toBe(true);
+    expect(player.boxAt).toEqual([]);
+    expect(race.car('ja').finishTime).not.toBeNull();
+    expect(race.events.some((e) => e.kind === 'burst')).toBe(false);
+  });
+
   it('jedna sytuacja to jedna rada: w całym wyścigu żadna nie powtarza się na tym samym okrążeniu', () => {
     const { player, race } = trial('monza', 'M', 'normal');
     const lapOf = (time: number): number =>
