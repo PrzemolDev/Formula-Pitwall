@@ -9,6 +9,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Damage } from '../../src/sim/damage.ts';
 import type { Command } from '../../src/sim/types.ts';
 import { DEFAULT_SETUP } from '../../src/sim/setup.ts';
 import { GameWindow } from '../dev/picture.ts';
@@ -22,6 +23,8 @@ interface View {
   readonly look: V3;
   readonly fov?: number;
   readonly on?: 'stall' | 'car';
+  /** Uszkodzenia tylko na czas tego zdjęcia, według id kierowcy: ta sama chwila w kilku stanach auta. */
+  readonly damage?: Readonly<Record<string, Partial<Damage>>>;
 }
 interface Stop {
   readonly id: string;
@@ -32,6 +35,8 @@ interface Stop {
   readonly commands?: readonly Command[];
   /** Wezwanie gracza w pierwszym kroku próby. */
   readonly call?: { readonly compound: string; readonly lap: number; readonly wing?: boolean };
+  /** Zderzenie na życzenie: w tym kroku auto gracza jest tuż za rywalem i o tyle m/s szybsze. Resztę liczy symulacja. */
+  readonly bump?: { readonly step: number; readonly into: string; readonly faster: number; readonly aside: number };
   readonly metres?: readonly number[];
   readonly seconds?: readonly number[];
   readonly steps?: readonly number[];
@@ -105,7 +110,16 @@ for (const stop of stops.filter(({ id }) => only.length === 0 || only.includes(i
         if (done) return;
       }
     };
-    const moments = (['metres', 'seconds', 'steps'] as const).flatMap((kind) =>
+    if (stop.bump) {
+      await drive('steps', stop.bump.step);
+      await browser.run(({ into, faster, aside }: { into: string; faster: number; aside: number }) => {
+        const g = window.pitwall;
+        const { race } = g.session;
+        const { distance, lateral, speed } = race.car(into);
+        Object.assign(race.car(g.me), { distance: distance - 6, lateral: lateral + aside, speed: speed + faster });
+      }, stop.bump);
+    }
+    const moments = (['steps', 'metres', 'seconds'] as const).flatMap((kind) =>
       (stop[kind] ?? []).map((goal) => [kind, goal] as const),
     );
     await w.drawing(false);
@@ -118,7 +132,13 @@ for (const stop of stops.filter(({ id }) => only.length === 0 || only.includes(i
             const g = window.pitwall;
             const { view: v } = g;
             delete v.filmed;
-            if (view) v.filmed = () => ({ name: 'change', on: 'stall', fov: 46, ...view });
+            if (view?.eye) v.filmed = () => ({ name: 'change', on: 'stall', fov: 46, ...view });
+            const { race } = g.session;
+            const real = Object.keys(view?.damage ?? {}).map((id) => [race.car(id), race.car(id).damage] as const);
+            for (const [car] of real) {
+              const none = { wing: [0, 0], rear: [0, 0], floor: [0, 0], arm: [0, 0], paint: [0, 0] };
+              car.damage = { ...none, ...view!.damage![car.driverId] };
+            }
             document.querySelector('#root')?.toggleAttribute('data-proba', !hud);
             if (!hud && !document.querySelector('#proba-styl')) {
               const style = document.createElement('style');
@@ -132,8 +152,8 @@ for (const stop of stops.filter(({ id }) => only.length === 0 || only.includes(i
             g.update(0);
             g.update(0);
             v.free = free;
-            const { race } = g.session;
             const { pit, damage } = race.car(g.me);
+            for (const [car, was] of real) car.damage = was;
             return { krok: race.step, pit, damage, ...v.stats };
           },
           { view, hud: stop.hud ?? false },

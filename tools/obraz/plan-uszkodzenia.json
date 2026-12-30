@@ -1,0 +1,183 @@
+{
+  "width": 960,
+  "height": 540,
+  "stops": [
+    {
+      "id": "stany",
+      "setup": { "track": "monza" },
+      "steps": [300],
+      "views": {
+        "calosc-przod-lewy": {
+          "on": "car",
+          "eye": [4.3, 1.3, -2.3],
+          "look": [1.6, 0.35, -0.2],
+          "fov": 42,
+          "damage": { "prz": {} }
+        },
+        "calosc-tyl-lewy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, -2.4],
+          "look": [-1.3, 0.5, -0.2],
+          "fov": 42,
+          "damage": { "prz": {} }
+        },
+        "calosc-przod-prawy": {
+          "on": "car",
+          "eye": [4.3, 1.3, 2.3],
+          "look": [1.6, 0.35, 0.2],
+          "fov": 42,
+          "damage": { "prz": {} }
+        },
+        "calosc-tyl-prawy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, 2.4],
+          "look": [-1.3, 0.5, 0.2],
+          "fov": 42,
+          "damage": { "prz": {} }
+        },
+        "lekkie-przod-lewy": {
+          "on": "car",
+          "eye": [4.3, 1.3, -2.3],
+          "look": [1.6, 0.35, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.2, 0], "rear": [0.2, 0], "floor": [0.2, 0], "arm": [0.2, 0], "paint": [0.35, 0] }
+          }
+        },
+        "lekkie-tyl-lewy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, -2.4],
+          "look": [-1.3, 0.5, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.2, 0], "rear": [0.2, 0], "floor": [0.2, 0], "arm": [0.2, 0], "paint": [0.35, 0] }
+          }
+        },
+        "lekkie-przod-prawy": {
+          "on": "car",
+          "eye": [4.3, 1.3, 2.3],
+          "look": [1.6, 0.35, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.2], "rear": [0, 0.2], "floor": [0, 0.2], "arm": [0, 0.2], "paint": [0, 0.35] }
+          }
+        },
+        "lekkie-tyl-prawy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, 2.4],
+          "look": [-1.3, 0.5, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.2], "rear": [0, 0.2], "floor": [0, 0.2], "arm": [0, 0.2], "paint": [0, 0.35] }
+          }
+        },
+        "srednie-przod-lewy": {
+          "on": "car",
+          "eye": [4.3, 1.3, -2.3],
+          "look": [1.6, 0.35, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.5, 0], "rear": [0.5, 0], "floor": [0.5, 0], "arm": [0.45, 0], "paint": [1, 0] }
+          }
+        },
+        "srednie-tyl-lewy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, -2.4],
+          "look": [-1.3, 0.5, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.5, 0], "rear": [0.5, 0], "floor": [0.5, 0], "arm": [0.45, 0], "paint": [1, 0] }
+          }
+        },
+        "srednie-przod-prawy": {
+          "on": "car",
+          "eye": [4.3, 1.3, 2.3],
+          "look": [1.6, 0.35, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.5], "rear": [0, 0.5], "floor": [0, 0.5], "arm": [0, 0.45], "paint": [0, 1] }
+          }
+        },
+        "srednie-tyl-prawy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, 2.4],
+          "look": [-1.3, 0.5, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.5], "rear": [0, 0.5], "floor": [0, 0.5], "arm": [0, 0.45], "paint": [0, 1] }
+          }
+        },
+        "powazne-przod-lewy": {
+          "on": "car",
+          "eye": [4.3, 1.3, -2.3],
+          "look": [1.6, 0.35, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.9, 0], "rear": [0.9, 0], "floor": [0.9, 0], "arm": [0.8, 0], "paint": [1, 0] }
+          }
+        },
+        "powazne-tyl-lewy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, -2.4],
+          "look": [-1.3, 0.5, -0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0.9, 0], "rear": [0.9, 0], "floor": [0.9, 0], "arm": [0.8, 0], "paint": [1, 0] }
+          }
+        },
+        "powazne-przod-prawy": {
+          "on": "car",
+          "eye": [4.3, 1.3, 2.3],
+          "look": [1.6, 0.35, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.9], "rear": [0, 0.9], "floor": [0, 0.9], "arm": [0, 0.8], "paint": [0, 1] }
+          }
+        },
+        "powazne-tyl-prawy": {
+          "on": "car",
+          "eye": [-4.4, 1.5, 2.4],
+          "look": [-1.3, 0.5, 0.2],
+          "fov": 42,
+          "damage": {
+            "prz": { "wing": [0, 0.9], "rear": [0, 0.9], "floor": [0, 0.9], "arm": [0, 0.8], "paint": [0, 1] }
+          }
+        }
+      }
+    },
+    {
+      "id": "kilka-aut",
+      "setup": { "track": "monza" },
+      "steps": [300],
+      "views": {
+        "stawka": {
+          "on": "car",
+          "eye": [16, 4, -6],
+          "look": [-2, 0.4, 0],
+          "fov": 40,
+          "damage": {
+            "prz": { "wing": [0.9, 0], "rear": [0.9, 0], "floor": [0.9, 0], "arm": [0.8, 0], "paint": [1, 0] },
+            "fer": { "wing": [0, 0.5], "rear": [0, 0.5], "floor": [0, 0.5], "arm": [0, 0.45], "paint": [0, 1] },
+            "lem": {}
+          }
+        },
+        "gra": {
+          "damage": {
+            "prz": { "wing": [0.9, 0], "rear": [0.9, 0], "floor": [0.9, 0], "arm": [0.8, 0], "paint": [1, 0] },
+            "fer": { "wing": [0, 0.5], "rear": [0, 0.5], "floor": [0, 0.5], "arm": [0, 0.45], "paint": [0, 1] }
+          }
+        }
+      }
+    },
+    {
+      "id": "kontakt",
+      "setup": { "track": "monza" },
+      "bump": { "step": 1500, "into": "fer", "faster": 16, "aside": 0.6 },
+      "commands": [{ "type": "pit", "step": 1760, "driverId": "prz", "compound": "H", "lap": 1 }],
+      "steps": [1500, 1507, 1514, 1720],
+      "metres": [15],
+      "seconds": [8.2, 10.5, 15],
+      "views": { "bok": { "on": "car", "eye": [4.6, 1.6, -3], "look": [1.2, 0.4, 0], "fov": 46 }, "gra": null }
+    }
+  ]
+}

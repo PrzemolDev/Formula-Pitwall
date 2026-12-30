@@ -151,7 +151,7 @@ Wybór wynika z prognozy (`foresee.ts`) i nigdy z losowania. Auto obok zawsze ma
 
 `pit/repair.ts` odpowiada, ile sekund na okrążeniu zabiera szkoda i czy nowe skrzydło zdąży się zwrócić. Tę samą liczbę widzi gracz (`app/damage-view.ts`), mówi inżynier i stosują rywale. Mechanicy wymieniają przednie skrzydło i koła. Podłoga, tylne skrzydło i zawieszenie zostają do mety. Auta, którego nie da się prowadzić, nie ratuje nikt: `Race.wreck` wycofuje je, a flagę, VSC albo Safety Car wybiera dyrekcja.
 
-Obraz (`render/scene/wreck.ts`) tylko pokazuje stan: z modelu znikają końcówki po właściwej stronie, koło się przechyla, a na bokach są rysy. Iskry i odłamki są ozdobą, mają limit i nie są przeszkodą. Nowe skrzydło pojawia się w tym samym kroku, w którym zakładają je mechanicy.
+Obraz (`render/scene/wreck.ts`) tylko pokazuje stan: lekko uszkodzona część się wygina, przy większej szkodzie z modelu znikają kawałki po właściwej stronie i widać laminat, koło się przechyla i skręca, a na bokach są rysy. Iskry i odłamki są ozdobą, mają limit i nie są przeszkodą. Tabela stanów: `docs/USZKODZENIA.md`. Nowe skrzydło pojawia się w tym samym kroku, w którym zakładają je mechanicy.
 
 `npm run szkody` liczy szkody w zwykłych wyścigach, a `npm run okrazenie` czas okrążenia przed szkodą, po niej i po naprawie.
 

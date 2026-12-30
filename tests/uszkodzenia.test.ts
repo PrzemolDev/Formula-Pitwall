@@ -5,7 +5,19 @@ import { messageFor } from '../src/app/messages.ts';
 import { pitView } from '../src/app/pit-view.ts';
 import { tyreView } from '../src/app/tyres.ts';
 import { pack, readClient, unpack } from '../src/net/protocol.ts';
-import { shape, shellOf, WHOLE_CAR, wreckOf } from '../src/render/scene/wreck.ts';
+import {
+  Debris,
+  flapSag,
+  flapShape,
+  noHurt,
+  noseSwap,
+  scratched,
+  setHurt,
+  shape,
+  shellOf,
+  WHOLE_CAR,
+  wreckOf,
+} from '../src/render/scene/wreck.ts';
 import {
   crippled,
   gradeOf,
@@ -425,6 +437,135 @@ describe('co widać', () => {
     const d = { ...INTACT, wing: [0, 0.5] } as Damage;
     expect(wreckOf(d)).toBe(wreckOf(d));
     expect(whole(newWing(d))).toBe(true);
+  });
+
+  it('każda część i strona ma osobny wygląd, a każdy wyższy stopień widać mocniej', () => {
+    const parts = { wing: 'front', rear: 'rear', floor: 'floor' } as const;
+    for (const [part, name] of Object.entries(parts))
+      for (const side of [0, 1] as const) {
+        const at = (harm: number) => wreckOf({ ...INTACT, [part]: side ? [0, harm] : [harm, 0] });
+        const looks = [0.05, 0.2, 0.5, 0.9].map((harm) => at(harm).bend[name][side]);
+        expect(looks[0]).toBe(0);
+        expect(looks[1]).toBeGreaterThan(0);
+        expect(looks[2]).toBeGreaterThan(looks[1]!);
+        expect(looks[3]).toBeGreaterThan(looks[2]!);
+        // lekkie uszkodzenie niczego nie urywa, a druga strona i inne części są całe
+        expect(at(0.2)[name]).toEqual([0, 0]);
+        const w = at(0.9);
+        expect([w.bend[name][1 - side], w[name][1 - side]]).toEqual([0, 0]);
+        for (const other of Object.values(parts)) if (other !== name) expect(w.bend[other]).toEqual([0, 0]);
+        expect([w.tilt, w.toe]).toEqual([WHOLE_CAR.tilt, WHOLE_CAR.toe]);
+      }
+    // same rysy nie udają uszkodzenia żadnej części, a koło krzywi się tylko przy uszkodzonym zawieszeniu
+    expect(wreckOf({ ...INTACT, paint: [1, 0] }).bend).toEqual(WHOLE_CAR.bend);
+    const arm = [0.2, 0.45, 0.8].map((harm) => wreckOf({ ...INTACT, arm: [harm, 0] }));
+    expect(arm.map((w) => w.tilt[1] + w.toe[1])).toEqual([0, 0, 0]);
+    for (const k of [1, 2]) expect(arm[k]!.toe[0]).toBeGreaterThan(arm[k - 1]!.toe[0]);
+  });
+
+  it('w boksie z obrazu znika tylko uszkodzenie przodu', () => {
+    const d: Damage = { wing: [0.9, 0.2], rear: [0.5, 0], floor: [0, 0.8], arm: [0.45, 0], paint: [1, 0.35] };
+    const before = wreckOf(d);
+    const rest = ({ rear, floor, tilt, toe, scratches, bend }: typeof before) => ({
+      ...{ rear, floor, tilt, toe, scratches, bent: [bend.rear, bend.floor] },
+    });
+    for (const w of [noseSwap(before, false), noseSwap(before, true), wreckOf(newWing(d))])
+      expect(rest(w)).toEqual(rest(before));
+    expect(noseSwap(before, false).noNose).toBe(true);
+    // nowy przód w rękach mechaników wygląda tak samo jak po ich odejściu
+    expect(noseSwap(before, true)).toEqual(wreckOf(newWing(d)));
+    expect(noseSwap(before, true)).toBe(noseSwap(before, true));
+  });
+
+  it('uszkodzenie jednego auta nie zmienia innych, choć mają wspólne bryły i program karty graficznej', () => {
+    const cars = [noHurt(), noHurt()].map((hurt) => {
+      const paint = new THREE.MeshStandardMaterial();
+      scratched(paint, hurt);
+      const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+      const program = { vertexShader, fragmentShader, uniforms: {} as Record<string, { value: unknown }> };
+      paint.onBeforeCompile(program as never, null as never);
+      return { hurt, paint, program };
+    });
+    const [a, b] = cars as [(typeof cars)[0], (typeof cars)[0]];
+    setHurt(a.hurt, wreckOf({ ...INTACT, wing: [0.9, 0], rear: [0, 0.5], paint: [1, 0] }));
+    expect(a.program.uniforms['uHurtL']!.value).toEqual(new THREE.Vector3(1, 0, 0));
+    expect(a.program.uniforms['uHurtR']!.value).toEqual(new THREE.Vector3(0, 0.7, 0));
+    for (const name of ['uHurtL', 'uHurtR'])
+      expect(b.program.uniforms[name]!.value, name).toEqual(new THREE.Vector3(0, 0, 0));
+    expect(b.program.uniforms['uScratches']!.value).toEqual(new THREE.Vector2(0, 0));
+    expect(a.program.vertexShader).toBe(b.program.vertexShader);
+    expect(a.paint.customProgramCacheKey()).toBe(b.paint.customProgramCacheKey());
+    // każda podmiana trafiła w program three.js, także po jego aktualizacji
+    for (const part of ['crumple(position)', 'vCar = position'])
+      expect(a.program.vertexShader.split(part), part).toHaveLength(2);
+    for (const part of ['float bare =', 'roughnessFactor, 0.85, bare'])
+      expect(a.program.fragmentShader.split(part), part).toHaveLength(2);
+    setHurt(a.hurt, WHOLE_CAR);
+    expect(a.program.uniforms['uHurtL']!.value).toEqual(new THREE.Vector3());
+  });
+
+  it('klapa tylnego skrzydła opada razem z nim i traci połowę, której nie ma na czym zawiesić', () => {
+    const flap = new THREE.PlaneGeometry(1.1, 0.1, 10, 1).rotateY(Math.PI / 2);
+    const rear = (l: number, r: number) => wreckOf({ ...INTACT, rear: [l, r] });
+    expect(flapShape(flap, rear(0.5, 0).rear)).toBe(flap);
+    const left = flapShape(flap, rear(0.9, 0).rear);
+    expect(flapShape(flap, rear(0.9, 0).rear)).toBe(left);
+    const z = Array.from(left.index!.array, (v) => left.attributes['position']!.getZ(v));
+    expect(Math.max(...z)).toBeCloseTo(0.55);
+    expect(Math.min(...z)).toBeGreaterThan(-0.3);
+    expect(flapSag(WHOLE_CAR)).toEqual({ roll: 0, down: 0 });
+    expect(flapSag(rear(0.5, 0)).roll).toBeGreaterThan(0);
+    expect(flapSag(rear(0, 0.5)).roll).toBeLessThan(0);
+  });
+
+  it('odłamki kładą się na pochyłej drodze, mają limit i po chwili znikają', () => {
+    const debris = new Debris();
+    const road = (x: number): number => x * 0.1;
+    for (let k = 0; k < 9; k++) debris.burst({ x: 0, y: 0, z: 0 }, 40, 0, 11, '#ff0000', 1, road);
+    expect(debris.mesh.count).toBe(48);
+    const at = new THREE.Matrix4();
+    for (let t = 0; t < 5; t += 1 / 30) debris.update(1 / 30);
+    for (let i = 0; i < debris.mesh.count; i++) {
+      debris.mesh.getMatrixAt(i, at);
+      const { x, y } = new THREE.Vector3().setFromMatrixPosition(at);
+      expect(Math.abs(y - road(x))).toBeLessThan(0.2);
+    }
+    for (let t = 0; t < 5; t += 1 / 30) debris.update(1 / 30);
+    expect(debris.mesh.visible).toBe(false);
+  });
+
+  it('odłamki lecą tylko ze zdarzeń: najwyżej trzy na część w całym wyścigu, bo tyle jest stopni', () => {
+    const race = drive(crash({ speed: 72 }), 20);
+    for (const id of ['a', 'b'])
+      for (const part of ['wing', 'rear', 'floor']) {
+        const seen = race.events.filter(
+          (e) => e.kind === 'damage' && e.driverId === id && e.reason.startsWith(`${part}|`),
+        );
+        expect(seen.length).toBeLessThanOrEqual(3);
+        expect(new Set(seen.map((e) => e.reason.split('|')[2])).size).toBe(seen.length);
+      }
+  });
+
+  it('zwykła jazda, także po tarkach, nie zostawia na aucie żadnego śladu', () => {
+    const race = solo(null, 2);
+    drive(race, 20);
+    // środek auta na białej linii: koła z jednej strony jadą po tarce
+    const wide = race.track.halfWidth;
+    for (let k = 0; k < 6; k++) {
+      const car = race.car(ME);
+      Object.assign(car, { lateral: (k % 2 ? 1 : -1) * wide });
+      drive(race, 2);
+    }
+    expect(race.events.some((e) => e.kind === 'wall')).toBe(false);
+    expect(wreckOf(race.car(ME).damage)).toBe(WHOLE_CAR);
+  });
+
+  it('zapis, powrót i nowy wyścig: auto wygląda tak, jak mówi stan, a nie jak pamięta obraz', () => {
+    const race = drive(crash({ speed: 72 }), 3);
+    const look = wreckOf(race.car('a').damage);
+    expect(look).not.toEqual(WHOLE_CAR);
+    expect(wreckOf(load(race).car('a').damage)).toEqual(look);
+    expect(wreckOf(new Race(race.config).car('a').damage)).toBe(WHOLE_CAR);
   });
 });
 

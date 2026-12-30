@@ -25,7 +25,20 @@ import { ContactShadow, loadContact, mixShadows } from './contact.ts';
 import { canvasTex } from './geo.ts';
 import { helmetTexture, numberTexture, readPictures, type LiveryPainter, type Paintable } from './livery.ts';
 import type { Compound } from '../../sim/pit/state.ts';
-import { noseShape, scratched, shape, shellOf, WHOLE_CAR, type Scratches, type Shell, type Wreck } from './wreck.ts';
+import {
+  bentLights,
+  flapSag,
+  flapShape,
+  noHurt,
+  noseShape,
+  scratched,
+  setHurt,
+  shape,
+  shellOf,
+  WHOLE_CAR,
+  type Shell,
+  type Wreck,
+} from './wreck.ts';
 import { litByLamps } from './mood.ts';
 import { closeWheel } from './rim.ts';
 import { TYRES, tyreMaterial, tyreTexture, type TyreMaterial } from './tyre.ts';
@@ -186,7 +199,6 @@ interface Body {
   readonly paint: Material;
   readonly solid: THREE.Mesh;
   readonly lamps: THREE.Mesh;
-  readonly scratches: Scratches;
   readonly flap: THREE.Object3D;
   readonly hubs: readonly THREE.Object3D[];
   readonly wheels: readonly THREE.Object3D[];
@@ -222,6 +234,10 @@ export class Car {
   private readonly bodies = new Map<Detail, Body>();
   private flat: number | null = null;
   private wreck: Wreck = WHOLE_CAR;
+  /** Uszkodzenia tego auta dla karty graficznej, wspólne dla wszystkich jego wersji. */
+  private readonly hurt = noHurt();
+  /** Skręt kół z jazdy, do którego dochodzi skręcenie od uszkodzonego zawieszenia. */
+  private steer: readonly number[] = [0, 0];
   private readonly tyres: TyreMaterial[];
   /** Co jest teraz na kołach; null to zdjęte koło. */
   private fitted: ReadonlyArray<Compound | null> = ['M', 'M', 'M', 'M'];
@@ -251,6 +267,7 @@ export class Car {
     this.lights = own('RainLight');
     this.lights.emissiveMap = this.lights.map; // świecą same diody z tekstury
     this.lights.emissiveIntensity = 2.5;
+    bentLights(this.lights, this.hurt);
     this.helmet = own('Helmet');
     this.digits = own('Number');
     this.camera = own('TCam');
@@ -284,7 +301,7 @@ export class Car {
     };
     /** Kopia węzła z dziećmi; bryły i tekstury zostają wspólne. */
     const copy = (name: string): THREE.Object3D => root.getObjectByName(name)!.clone();
-    const scratches = scratched(paint);
+    scratched(paint, this.hurt);
     litByLamps(paint);
     const shell = new THREE.Mesh(solid.whole, paint);
     put(shell).castShadow = true;
@@ -310,7 +327,6 @@ export class Car {
       paint,
       solid: shell,
       lamps,
-      scratches,
       flap,
       hubs,
       wheels,
@@ -412,10 +428,10 @@ export class Car {
   }
 
   setWheels({ angle, steer, blur }: Pick<WheelMotion, 'angle' | 'steer' | 'blur'>): void {
+    this.steer = steer;
     for (const { hubs, wheels } of this.bodies.values()) {
       wheels.forEach((w, i) => (w.rotation.z = -angle[i]!));
-      hubs[0]!.rotation.y = -steer[0]!;
-      hubs[1]!.rotation.y = -steer[1]!;
+      this.aim(hubs);
     }
     this.tyres.forEach((m, i) => (m.blur.value = blur[i]!));
     // obraz kręcącej się felgi jest już rozmyty, a wypukłe szprychy migałyby na nim jak w lampie stroboskopowej
@@ -423,7 +439,16 @@ export class Car {
       const { geometry } = w as THREE.Mesh;
       geometry.setDrawRange(0, blur[i]! < 1 ? Infinity : (w.userData['plain'] as number));
     });
-    this.contact.setSteer(steer);
+    this.contact.setSteer(this.aimed());
+  }
+
+  /** Uszkodzone koło ucieka przodem na zewnątrz. */
+  private aimed(): readonly [left: number, right: number] {
+    const { toe } = this.wreck;
+    return [this.steer[0]! - toe[0], this.steer[1]! + toe[1]];
+  }
+  private aim(hubs: readonly THREE.Object3D[]): void {
+    this.aimed().forEach((angle, i) => (hubs[i]!.rotation.y = -angle));
   }
 
   /** Praca zawieszenia: uniesienie kół i ruch nadwozia względem asfaltu, siła 0..1. */
@@ -480,7 +505,7 @@ export class Car {
   private cleanPaint(body: Body): Material {
     if (!body.clean) {
       body.clean = body.paint.clone();
-      scratched(body.clean);
+      scratched(body.clean, noHurt());
       litByLamps(body.clean);
     }
     body.clean.map = body.paint.map;
@@ -499,17 +524,25 @@ export class Car {
   setWreck(wreck: Wreck): void {
     if (wreck === this.wreck) return;
     this.wreck = wreck;
+    setHurt(this.hurt, wreck);
+    this.contact.setSteer(this.aimed());
+    this.contact.setTilt(-wreck.tilt[0], wreck.tilt[1]);
     for (const body of this.bodies.values()) this.damage(body);
   }
-  private damage({ level, solid, lamps, scratches, hubs, flap }: Body): void {
+  private damage({ level, solid, lamps, hubs, flap }: Body): void {
     const { wreck } = this;
     solid.geometry = shape(level.solid, wreck);
     lamps.geometry = shape(level.lights, wreck);
-    scratches.value.set(...wreck.scratches);
     // koło odchyla się górą na zewnątrz, a lewa strona auta ma ujemne z
     hubs[0]!.rotation.x = -wreck.tilt[0];
     hubs[1]!.rotation.x = wreck.tilt[1];
+    this.aim(hubs);
     flap.visible = wreck.rear[0] < 2 || wreck.rear[1] < 2;
+    const own = level.root.getObjectByName('RearWingFlap')!;
+    if (isMesh(flap) && isMesh(own)) flap.geometry = flapShape(own.geometry, wreck.rear);
+    const { roll, down } = flapSag(wreck);
+    flap.rotation.x = roll;
+    flap.position.y = own.position.y - down;
   }
 
   /** rear: jasność czerwonych tylnych lamp, 0..1. */
