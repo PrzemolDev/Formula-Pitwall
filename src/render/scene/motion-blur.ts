@@ -16,8 +16,8 @@ export const KEPT_SHARP = 2;
 /** Od tej prędkości (m/s) ruch zaczyna się rozmywać i przy tej jest rozmyty w pełni: około 110 i 290 km/h. */
 const FROM = 30;
 const FULL = 80;
-/** Czas otwarcia migawki przy pełnej prędkości (s). */
-const SHUTTER = 1 / 40;
+/** Czas otwarcia migawki przy pełnej prędkości (s): krótki, żeby faktura jezdni i trawy była widoczna także w pędzie. */
+const SHUTTER = 1 / 110;
 /** Najdłuższa smuga jako część wysokości obrazu, żeby przy zbliżeniu dało się czytać tor. */
 const LONGEST = 0.07;
 const TAPS = 12;

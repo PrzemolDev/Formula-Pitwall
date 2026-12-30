@@ -6,19 +6,23 @@ import { PIT } from '../../../sim/pit/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { DEMO, FX } from '../../effects.ts';
+import { crownGeometry, LEAF, LEAF_GLSL, leafShadow, prepareLeaves } from '../foliage.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
+import { bakeSurfaces, SURFACE, SURFACE_GLSL, TARMAC_TILE, TURF_TILE } from '../surface.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
 import { KERB_GLSL, Kerbs } from '../kerbs.ts';
 import { sway } from '../../life/wind.ts';
 import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
+import { BUILD } from './facade.js';
 import { landmarks } from './land.js';
 import { MONACO_META } from './monaco.js';
 import { MONZA_META } from './monza.js';
 import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, paddock, underpass } from './open.js';
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
+import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
 import { SPIELBERG_META } from './spielberg.js';
 
 /* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
@@ -170,12 +174,14 @@ const U = {
   uCar: { value: new T.Vector4(0, 0, 0, 0) },
   uFoot: FX.walls,
   ...WEAR,
+  ...SURFACE,
 };
 /** Znikanie tego, co zasłania jezdnię; korzystają z niego też kibice na trybunach (src/render/life). Potrzebuje vW. */
 export const REVEAL_GLSL = `
     /* Odsłanianie jezdni: znika tylko to, co zasłaniałoby kamerze pas toru w pobliżu bolidu, a reszta budynku zostaje.
        uCar.w > 0: promień wokół bolidu; uCar.w < 0: oglądanie bolidu z bliska, znika wszystko między nim a kamerą. */
     float bayer(){vec2 q=floor(gl_FragCoord.xy);return fract(52.9829189*fract(.06711056*q.x+.00583715*q.y));}
+    float gHide=0.;
     void reveal(){
       if(uCar.w==0.)return; vec3 a=cameraPosition,v=vW-a; float k;
       if(uCar.w<0.){ vec3 d=uCar.xyz-a; float L=length(d); d/=L; float t=dot(v,d); if(t>L-1.5)return; k=smoothstep(-uCar.w,-uCar.w*.8,length(v-d*t)); }
@@ -184,7 +190,7 @@ export const REVEAL_GLSL = `
         vec2 g=a.xz+v.xz*((uCar.y-a.y)/v.y);
         k=smoothstep(uCar.w,uCar.w*.8,length(g-uCar.xz))*smoothstep(.3,.7,texture2D(uWay,(g-uOB.xy)/uOB.zw).r);
       }
-      if(bayer()<k*1.01)discard;
+      gHide=k; if(bayer()<k*1.01)discard;
     }
   `;
 /** To samo dla poświaty lampy, która jest szeroka: liczy się też jezdnia 9 m od jej środka. */
@@ -197,11 +203,39 @@ export const HALO = `
     float road=max(way(g),max(max(way(g+vec2(9.,0.)),way(g-vec2(9.,0.))),max(way(g+vec2(0.,9.)),way(g-vec2(0.,9.)))));
     return smoothstep(uCar.w,uCar.w*.7,length(g-uCar.xz))*smoothstep(.15,.5,road);
   }`;
+/**
+ * Trawa, żwir i asfalt w prawdziwej skali. px: ile metrów ma tu jeden piksel, żeby faktura gasła, zanim zacznie migotać.
+ * turf bierze barwę z miejsca (c) i dokłada kępy, źdźbła, suche placki i ziemię, a mow to pasy koszenia (-1..1).
+ */
+const LAND = `
+    vec3 turf(vec3 c,vec2 p,float mow,float bald){
+      float px=length(fwidth(p)),near_=1.-smoothstep(.12,.55,px); vec4 big=texture2D(uN,p*.013),t=loose(uTurf,p,${TURF_TILE.toFixed(1)},big.g);
+      float l=dot(c,vec3(.3,.6,.1)); vec3 g=mix(vec3(l),c,.80)*vec3(.97,.94,.86);
+      g*=(.66+.34*big.b+.30*big.g)*(1.+.13*mow);
+      g=mix(g,vec3(.62,.54,.30)*l*2.1,clamp(t.b*(.16+.5*smoothstep(.45,.75,big.b))+bald*.35,0.,.7));
+      float lit=mix(1.,(.50+.62*t.g)*(.52+.96*t.r),near_);
+      g*=lit; g=mix(g,vec3(.225,.165,.105)*(.6+.8*t.r)*(.35+l*2.4),clamp(t.a*smoothstep(.62,.80,big.r*.4+big.b*.6)+bald*smoothstep(.25,.8,bald+t.r-.5),0.,1.)*.8);
+      return g;
+    }
+    vec3 pebbles(vec2 p,float along){
+      vec4 t=loose(uTarmac,p*4.6,${TARMAC_TILE.toFixed(1)},texture2D(uN,p*.05).g); float px=length(fwidth(p)),near_=1.-smoothstep(.05,.3,px);
+      return cGravel*(.74+.30*texture2D(uN,p*.037).b)*(1.+(t.r-.5)*1.5*near_)*(.92+.13*sin(along*8.5+3.*texture2D(uN,p*.06).g)*(1.-smoothstep(.1,.35,px)));
+    }
+    /* asfalt albo beton: base to jego barwa, lane numer pasa układanego jednym przejazdem maszyny, s droga (m) */
+    vec3 tarmac(vec3 base,vec2 p,float lane,float s,float aged){
+      vec4 big=texture2D(uN,p*.017),t=loose(uTarmac,p,${TARMAC_TILE.toFixed(1)},big.g);
+      float span=floor(s/190.+lane*.37),laid=rnd(vec2(lane*3.7+1.,span*1.9)),joint=abs(fract(s/190.+lane*.37)-.5)*190.;
+      vec3 c=base*(.88+.14*big.b+.10*big.g)*(.91+.18*laid)*(1.+(t.r-.5)*.95);
+      c=mix(c,c*vec3(1.05,1.,.93),laid);
+      c*=1.-.34*t.b*aged; c*=1.-.13*t.a*aged;
+      c*=1.-.30*(1.-smoothstep(.04,.16,95.-joint))*step(.3,laid);
+      return c;
+    }`;
 const GLSL = `
     uniform sampler2D uN,uCan,uGI,uGO,uMA,uWay; uniform vec4 uIB,uOB,uCar; uniform float uNight,uLen,uOff,uTime,uPool,uStreet,uOpen,uFoot; uniform vec2 uTun,uDipL[${DIPS}]; uniform vec4 uDip[${DIPS}]; uniform vec3 cAsph,cGravel,cPaved,cStripe,cGrass,cFog,cWater;
     varying vec3 vW; varying vec4 vR; varying vec4 vQ; varying vec2 vV;
     float gRough=.95,gWet=0.; vec3 gEmi=vec3(0.);
-    ${MOOD_GLSL} ${WEAR_GLSL}
+    ${MOOD_GLSL} ${WEAR_GLSL} ${SURFACE_GLSL} ${LAND}
     /* droga schodząca pod tor potrzebuje dziury w ziemi */
     void dips(){for(int i=0;i<${DIPS};i++){vec2 q=vW.xz-uDip[i].xy,a=vec2(dot(q,uDip[i].zw),abs(q.x*uDip[i].w-q.y*uDip[i].z));if(a.x>0.&&a.x<uDipL[i].y&&a.y<uDipL[i].x)discard;}}
     /* pod dachem tunelu nie pada, ale koła wnoszą trochę wody na pierwsze metry */
@@ -268,11 +302,16 @@ const ROAD = `
     float lat=vR.x,s=vR.y,line=vR.z,brk=vR.w,H=vQ.y,aw=max(fwidth(lat),.015);
     vec3 f=texture2D(uN,vW.xz*.42).rgb,g=texture2D(uN,vec2(lat*.07,s*.0045)).rgb,h=texture2D(uN,vW.xz*.017).rgb;
     vec3 f2=texture2D(uN,vW.xz*2.3).rgb; vec3 c=cAsph*(.66+.42*f.r+.30*f2.r)*(.78+.42*g.g)*(.86+.28*h.b);
+    float third=(lat+H)/(H*.6667),lane=floor(third),seams=(1.-smoothstep(.02,.02+aw*1.4,abs(fract(third+.5)-.5)*H*.6667))*step(.5,third)*step(third,2.5);
+    if(uSurfK>0.){ vec3 t=tarmac(cAsph*vec3(1.05,1.,.95)*1.02,vW.xz,lane,s,.35+.65*smoothstep(.4,.7,h.g)); c=mix(c,t*(.93+.14*g.g),uSurfK); }
     float patch_=step(.80,texture2D(uN,vec2(floor(s/38.)*.137,floor((lat+7.)/4.7)*.31)).r); c*=1.-.13*patch_;
-    float seam=1.-smoothstep(.03,.03+aw*1.5,abs(lat-1.1)); c*=1.-.22*seam;
+    float seam=1.-smoothstep(.03,.03+aw*1.5,abs(lat-1.1)); c*=1.-mix(.22*seam,.30*seams,uSurfK);
     float d=lat-line,ru=exp(-d*d/3.4)*(.30+.34*brk)*(.6+.8*g.r);
     float tw=exp(-pow((abs(d)-.8)/.2,2.))*(.12+.42*brk)*smoothstep(.3,.62,g.r+.12);
     float mb=smoothstep(1.8,3.6,abs(d))*(.25+.75*brk)*smoothstep(.52,.72,texture2D(uN,vW.xz*4.1).r);
+    /* guma: szeroki ciemny pas i pojedyncze smugi opon, bo z góry to one pokazują linię jazdy */
+    if(uSurfK>0.){ vec2 trail=vec2(texture2D(uN,vec2(d*.23,s*.0016)).g,texture2D(uN,vec2(d*.61,s*.0031)).r); float body=exp(-d*d/5.2);
+      ru=mix(ru,(ru*.95+body*(.10+.10*brk))*(.55+1.05*smoothstep(.34,.66,trail.x)),uSurfK); tw*=1.+.5*uSurfK*smoothstep(.4,.6,trail.y); }
     gRough=.93; ${worn('soakAt(s)', 0.7, 0.32)} ${soaked('soakAt(s)')}
     float ew=smoothstep(aw,-aw,abs(abs(lat)-(H-.22))-.11); c=mix(c,vec3(.86,.85,.81)*(.75+.35*f.r),ew*.92);
     if(vQ.x>.5){
@@ -291,10 +330,13 @@ const VERGE = `dips();
     vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb,f2=texture2D(uN,vW.xz*2.3).rgb;
     float in_=max(0.,24.-ad)*step(ad,24.); vec3 c=mix(groundCol(vW.xz),mapB(vW.xz+vV*min(in_,max(0.,ext-ad)),3.5)*(.72+.35*f.r+.3*f2.r)*mix(1.,.46,uNight),smoothstep(24.,15.,ad));
     float gn=smoothstep(.0,.03,c.g-max(c.r*.98,c.b)); vec3 gr=cGrass*(.55+.42*f.r+.5*f2.r)*(.86+.28*h.g)*(.94+.10*sin(s*.32)); c=mix(c,gr*pool(s,ad)*mix(1.,.8,uNight),(.35+.4*gn)*smoothstep(24.,12.,ad)*inb*(1.-uStreet));
+    if(uSurfK>0.){ float green=max(smoothstep(-.02,.02,c.g-max(c.r*.96,c.b)),(1.-uStreet)*smoothstep(bd+1.,bd-1.,ad)*smoothstep(32.,24.,ad)),band=sin(ad*1.05+.6*sin(s*.011)),mow=smoothstep(-.25,.25,band)*2.-1.;
+      float bald=exp(-max(ad-H,0.)*.85)*(.35+.65*vR.w)*(1.-uStreet); vec3 lawn=mix(c,gr*pool(s,ad)*mix(1.,.8,uNight),(1.-uStreet)*smoothstep(bd+1.,bd-1.,ad)*smoothstep(32.,24.,ad)*.75); c=mix(c,turf(lawn,vW.xz,mow*(1.-uStreet)*smoothstep(40.,22.,ad),bald),green*uSurfK); }
     float n=(h.b-.5)*.5+(f.g-.5)*.25;
     float gv=smoothstep(.42,.52,vQ.x+n)*smoothstep(H+2.2,H+3.2,ad+n*3.)*inb; vec3 gc=cGravel*(.42+.5*f.r+.62*texture2D(uN,vW.xz*2.6).r)*(.85+.3*texture2D(uN,vec2(ad*.16,s*.02)).g);
+    if(uSurfK>0.)gc=mix(gc,pebbles(vW.xz,ad),uSurfK);
     c=mix(c,gc*mix(1.,.75,uNight),gv);
-    float pv=smoothstep(.45,.5,vQ.y+n*.6)*inb; vec3 pc=cPaved*(.72+.52*f.r)*(.85+.3*h.g)*mix(1.,.9,uNight);
+    float pv=smoothstep(.45,.5,vQ.y+n*.6)*inb; vec3 pc=cPaved*(.72+.52*f.r)*(.85+.3*h.g)*mix(1.,.9,uNight); if(uSurfK>0.)pc=mix(pc,tarmac(cPaved*vec3(1.04,1.,.95)*1.08,vW.xz,floor(ad/4.2),s+60.,.8)*mix(1.,.9,uNight),uSurfK);
     float st=step(.5,fract((ad*.7+s)/16.))*smoothstep(.35,.7,vR.w)*step(H+2.,ad)*(1.-uStreet); pc=mix(pc,cStripe*(.7+.5*f.r)*mix(1.,.8,uNight),st*.34);
     c=mix(c,pc*mix(1.,pool(s,ad),smoothstep(40.,16.,ad)),pv);
     gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)*mix(1.,smoothstep(ext,ext-14.,ad),uOpen)); ${soaked('sw*pv')}
@@ -306,21 +348,7 @@ const WCOL =
 const TERRAIN =
   'dips();' +
   WCOL +
-  'float wm=smoothstep(.42,.58,mk.r); diffuseColor.rgb=mix(groundCol(vW.xz),wc,wm); gRough=mix(.97,.5,wm); gEmi=vec3(1.,.72,.42)*mk.g*.22*uNight*wm;';
-/* budynki: aR = u wzdłuż ściany, wysokość nad ziemią, wysokość budynku, ziarno; aQ.x = ściana, aQ.y = szkło */
-const BUILD = `
-    vec3 bc=diffuseColor.rgb,f=texture2D(uN,vW.xz*.12).rgb;
-    if(vQ.x>.5){
-      vec2 q=vec2(vR.x/mix(3.1,2.2,vQ.y),vR.y/3.4),c=fract(q),aw=fwidth(q); float bl=clamp(max(aw.x,aw.y)*1.4,0.,1.);
-      vec2 lo=mix(vec2(.26,.30),vec2(.07,.18),vQ.y),hi=mix(vec2(.74,.80),vec2(.93,.92),vQ.y);
-      float w=smoothstep(lo.x-aw.x,lo.x+aw.x,c.x)*smoothstep(hi.x+aw.x,hi.x-aw.x,c.x)*smoothstep(lo.y-aw.y,lo.y+aw.y,c.y)*smoothstep(hi.y+aw.y,hi.y-aw.y,c.y);
-      w=mix(w,(hi.x-lo.x)*(hi.y-lo.y),bl)*step(vR.z,900.)*step(4.,vR.z)*step(vR.y,vR.z-.7);
-      float hs=fract(sin(dot(floor(q)+floor(vR.w*91.),vec2(12.9898,78.233)))*43758.5453),on=mix(step(.52,hs),.48,bl);
-      vec3 gl=mix(vec3(.10,.13,.16),vec3(.17,.25,.31),vQ.y); bc=mix(bc*(.9+.2*f.r),gl,w); gRough=mix(.86,.22,w);
-      vec3 wc=mix(vec3(1.,.72,.38),vec3(.85,.92,1.),step(.72,fract(vR.w*7.3+hs*.35))); gEmi=wc*w*on*uNight*(.55+.5*vQ.y);
-      bc*=.80+.20*smoothstep(0.,7.,vR.y);
-    }else{ bc=pow(bc,vec3(1.12))*(.68+.3*f.g); float gx=step(.955,fract(vW.x/9.+f.b*.02))+step(.955,fract(vW.z/9.)); bc*=1.-.07*min(gx,1.); gRough=.92; }
-    diffuseColor.rgb=bc*mix(1.,.6,uNight);`;
+  'vec3 gc=groundCol(vW.xz); if(uSurfK>0.){ float green=smoothstep(-.015,.02,gc.g-max(gc.r*.96,gc.b)); gc=mix(gc,turf(gc,vW.xz,0.,0.),green*uSurfK); } float wm=smoothstep(.42,.58,mk.r); diffuseColor.rgb=mix(gc,wc,wm); gRough=mix(.97,.5,wm); gEmi=vec3(1.,.72,.42)*mk.g*.22*uNight*wm;';
 const CROWD = `
     vec2 q=vec2(vR.x/.55,vR.y/.82),id=floor(q),c=fract(q)-.5; float aw=clamp(max(fwidth(q.x),fwidth(q.y))*1.1,0.,1.);
     float a=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453),b=fract(a*91.7),e=step(a,.86);
@@ -537,6 +565,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       disp.push(o);
       return o;
     };
+  disp.push(bakeSurfaces(renderer));
   const { ds, len, N, EXT } = P,
     ob = D.ob,
     ib = D.ib,
@@ -1197,7 +1226,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     return a.y;
   };
   {
-    const PIT = `float lat=vR.x,s=vR.y;vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb;vec3 c=cPaved*(.66+.46*f.r)*(.85+.3*h.g);float aw=max(fwidth(lat),.02);c=mix(c,vec3(.88),(1.-smoothstep(.09,.09+aw,abs(abs(lat)-vR.z)))*.9);gRough=.93;${soaked('uSoak')}c*=pool(s,lat);diffuseColor.rgb=c;`;
+    const PIT = `float lat=vR.x,s=vR.y;vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb;vec3 c=cPaved*(.66+.46*f.r)*(.85+.3*h.g);if(uSurfK>0.)c=mix(c,tarmac(cPaved*vec3(1.03,1.,.96)*.98,vW.xz,floor(lat/4.),s+31.,.5),uSurfK);float aw=max(fwidth(lat),.02);c=mix(c,vec3(.88),(1.-smoothstep(.09,.09+aw,abs(abs(lat)-vR.z)))*.9);gRough=.93;${soaked('uSoak')}c*=pool(s,lat);diffuseColor.rgb=c;`;
     /* szerokość alei; tam, gdzie zachodzi na jezdnię toru, jest przycięta do jej krawędzi */
     const cut = (k) => {
       const w = laneW + 0.2,
@@ -1654,7 +1683,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       wal = new T.Color(),
       pal = (M.pal || ['#d6cdbd', '#c9bfae', '#d9d6cf', '#bdb6aa', '#cfc3b2']).map((c) => new T.Color(c));
     const tall = M.glass || 42,
-      face_ = (ring, cw, y0, y1, h0, seed, gl) => {
+      face_ = (ring, cw, y0, y1, h0, seed, gl, roof = y1) => {
         let u = 0;
         for (let k = 0; k < ring.length; k++) {
           const a = ring[k],
@@ -1670,21 +1699,13 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
             n.c.push(wal.r, wal.g, wal.b);
             n.q.push(1, gl, 0, 0);
           }
-          const H = y1 - h0;
-          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, H, H, seed, u, H, H, seed);
+          const H = roof - h0,
+            E = y1 - h0;
+          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, E, H, seed, u, E, H, seed);
           n.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
           u += L;
         }
       };
-    const area = (r) => {
-      let s = 0;
-      for (let k = 0; k < r.length; k++) {
-        const a = r[k],
-          b = r[(k + 1) % r.length];
-        s += a[0] * b[1] - b[0] * a[1];
-      }
-      return s / 2;
-    };
     /* budynek z mapy stoi czasem metr bliżej niż bramy garaży i zasłaniałby je, więc jego ściana cofa się za nie */
     const behindGarages = ([x, z]) => {
       const [q, i] = near(x, z, 60, true);
@@ -1715,15 +1736,22 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         top = gy + h,
         y0 = mh ? gy + mh : lo - 2.5,
         seed = R(),
-        gl = h > tall && seed < 0.75 ? 1 : 0;
+        gl = h > tall && seed < 0.75 ? 1 : 0,
+        /* z kamery wyścigu widać dachy tylko przy torze, więc tylko tam są dopracowane */
+        dressed = detail > 0 && !mh && near(ring[0][0], ring[0][1], 130)[0] < 130;
       col.set('#' + hex);
       const l = col.r * 0.3 + col.g * 0.6 + col.b * 0.1;
       if (l < 0.06) col.lerp(new T.Color('#6d6a66'), 0.4);
       wal.copy(pal[(seed * pal.length) | 0]).lerp(col, 0.28);
       if (gl) wal.set('#7f8f9c').lerp(pal[(seed * 3) | 0], 0.25);
-      const A = area(ring),
-        vv = n.p.length / 3;
-      face_(ring, 1, y0, top, gy, seed, gl);
+      const hip = dressed && hipped(ring, h, seed),
+        rim = dressed && !hip && !(holes || []).length;
+      face_(ring, 1, y0, rim ? top + RIM : top, gy, seed, gl, top);
+      if (hip) {
+        hipRoof(n, ring, top, seed);
+        continue;
+      }
+      if (rim) flatRoof(n, ring, top, seed, wal);
       const pts = ring.map((q) => new T.Vector2(q[0], q[1])),
         hs = (holes || []).map((q) => {
           const r = ringOf(q);
@@ -2517,6 +2545,29 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     );
     sway(tm, 'tree');
     track(tm);
+    /* poza profilem Niskim korony składają się z kępek liści, a palmy zostają bez zmian */
+    const leafy = detail > 0;
+    let lm, ld;
+    if (leafy) {
+      prepareLeaves();
+      lm = inject(
+        new T.MeshStandardMaterial({
+          vertexColors: true,
+          side: T.DoubleSide,
+          alphaToCoverage: true,
+          // bez mieszania, ale z zachowaną przezroczystością: tylko wtedy wygładzanie krawędzi obejmuje liście
+          blending: T.NoBlending,
+        }),
+        `float cut=leafCut(vR); if(cut<.02||(vR.z<.5&&gHide>.04))discard; diffuseColor.a=clamp(cut,0.,1.);
+         float lump=texture2D(uN,(vW.xz+vW.y*.6)*.021).b; vec3 leaf=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.84)*leafLight*(.82+.42*lump);
+         leaf=mix(leaf,leaf*vec3(1.16,1.04,.72),smoothstep(.6,1.,leafLight)*.7); diffuseColor.rgb=leaf*mix(1.,.5,uNight); gRough=.86;`,
+        // karta z drugiej strony świeci tak samo jak z przodu, bo to ta sama korona
+        { reveal: true, uniforms: LEAF, head: LEAF_GLSL, normal: 'normal*=faceDirection;' },
+      );
+      sway(lm, 'tree');
+      track(lm);
+      ld = track(leafShadow());
+    }
     const cr = (
         M.crown ||
         (M.con > 0.5 ? ['#3f5a36', '#4b6640', '#36502f', '#5d6e40'] : ['#4f6630', '#43592b', '#66753a', '#5b6a35'])
@@ -2526,8 +2577,10 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       gs = {};
     for (const k in ch) {
       const { kind, a } = ch[k],
-        g = gs[kind] || (gs[kind] = track(mkTree(kind))),
-        m = new T.InstancedMesh(g, tm, a.length);
+        cards = leafy && kind !== 'palm',
+        g = gs[kind] || (gs[kind] = track(cards ? crownGeometry(kind) : mkTree(kind))),
+        m = new T.InstancedMesh(g, cards ? lm : tm, a.length);
+      if (cards) m.customDepthMaterial = ld;
       a.forEach(([x, y, z, s, r, c], i) => {
         o.position.set(x, y, z);
         o.rotation.y = r;

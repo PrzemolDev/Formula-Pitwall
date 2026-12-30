@@ -12,6 +12,7 @@ export const EFFECTS = {
   tone: 'Światło na ekranie: jasne i ciemne szczegóły, barwy',
   ride: 'Praca zawieszenia i kół',
   wear: 'Guma, brud i ślady opon na jezdni',
+  surface: 'Faktura asfaltu, trawy, żwiru i betonu',
   bits: 'Dym, iskry i krople',
   close: 'Dokładny bolid z bliska',
   clouds: 'Cienie chmur',

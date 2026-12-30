@@ -70,7 +70,7 @@ export const RED_GLSL = `
   const vec3 RED=vec3(1.,.07,.03);
   float facing(int i,vec2 way){ return smoothstep(-.25,.5,dot(way,uGlowC[i].xy)); }`;
 export const MOOD_GLSL = `
-  uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK; uniform float uShine;
+  uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK; uniform float uShine,uSurfK;
   ${RED_GLSL}
   float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
   /* kałuże leżą zawsze w tych samych miejscach toru, a łagodny szum tylko lekko faluje im brzegi */
@@ -80,12 +80,12 @@ export const MOOD_GLSL = `
     float n=texture2D(uN,p*.07,2.5).g*.5+texture2D(uN,p*.031,1.5).b*.5;
     return smoothstep(.36,.68,m+(n-.5)*.4);
   }
-  /* rozchodzące się kółka od kropel: tylko z bliska, gdzie są większe niż piksel */
+  /* rozchodzące się kółka od kropel, do kilkunastu centymetrów: tylko z bliska, gdzie są większe niż piksel */
   float drops(vec2 p){
-    float px=length(fwidth(p)),near=1.-smoothstep(.05,.14,px); if(near<=0.)return 0.;
+    float px=length(fwidth(p)),near=1.-smoothstep(mix(.05,.012,uSurfK),mix(.14,.045,uSurfK),px); if(near<=0.)return 0.;
     float r=0.;
     for(int k=0;k<2;k++){
-      vec2 q=p*(k==0?1.15:1.9)+float(k)*7.3,id=floor(q),f=fract(q)-.5;
+      vec2 q=p*(k==0?1.15:1.9)*mix(1.,2.8,uSurfK)+float(k)*7.3,id=floor(q),f=fract(q)-.5;
       float h=rnd(id),t=fract(uRainT*(1.1+.5*h)+h*7.),d=length(f-(vec2(rnd(id+3.1),rnd(id+9.7))-.5)*.45);
       r+=(1.-smoothstep(.0,.055+px,abs(d-t*.42)))*(1.-t)*step(.2,h);
     }
@@ -96,13 +96,17 @@ export const MOOD_GLSL = `
     vec3 R=reflect(normalize(P-cameraPosition),normalize(vec3(wave.x,1.,wave.y))),sum=vec3(0.);
     /* w poprzek smuga jest wąska, a w stronę kamery długa */
     vec2 tight=mix(vec2(120.,8.),vec2(420.,16.),smoothWater);
+    /* drobne fale tną smugę na poprzeczne błyski, zamiast zostawiać gładką plamę */
+    float px=length(fwidth(P.xz)),cut=1.-smoothstep(.05,.3,px);
+    float chop=texture2D(uN,P.xz*vec2(1.7,1.7)+uRainT*vec2(.5,.37)).r*.6+texture2D(uN,P.zx*.83-uRainT*vec2(.21,.4)).r*.4; chop=mix(1.,smoothstep(.40,.64,chop)*1.9,.85*cut*uSurfK);
     for(int i=0;i<${LIGHTS};i++){
       if(uGlow[i].w<=0.)continue;
       vec3 L=uGlow[i].xyz-P; float d2=dot(L,L);
       L/=sqrt(d2); float flat_=max(length(L.xz),1e-3); vec2 l=L.xz/flat_;
       float across=R.x*l.y-R.z*l.x,along=dot(R.xz,l)-flat_;
       float a=exp(-across*across*tight.x-along*along*tight.y)*uGlow[i].w*(.35+.65*smoothWater);
-      if(i<${FLOODS})sum+=uGlowC[i].rgb*(a*1.7/(1.+d2*.00022));
+      float core=exp(-across*across*tight.x*5.-along*along*tight.y*1.6)*uGlow[i].w*uSurfK;
+      if(i<${FLOODS})sum+=uGlowC[i].rgb*((a*mix(1.7,.95,uSurfK)+core*2.6)*chop/(1.+d2*.00022));
       else sum+=RED*(a*facing(i,-l)/(1.+d2*.02));
     }
     /* mocne odbicie nie przepala się na białą plamę, nawet gdy w jednym miejscu spotyka się kilka lamp */
@@ -228,7 +232,7 @@ export const soaked = (w: string): string => `
       c+=uSheen*skim*(film*.4+pud*.7);
       c+=uSheen*dr*(.05+.13*pud);
       gWet=max(gWet,max(w*.35,pud)); gRough=mix(gRough,mix(mix(.50,.30,film),.09,pud),w);
-      if(uShine>0.)gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*(.20+.28*film+.42*pud);
+      if(uShine>0.)gEmi+=glints(vW,wave+dr*.05,max(pud,film*.45))*w*mix(.20+.28*film+.42*pud,.05+.42*film+.62*pud,uSurfK);
       if(uMirrorK.x>0.){
         vec4 q=uMirrorM*vec4(vW,1.); vec2 at=q.xy/q.w+wave*vec2(.10,.22)+dr*.004,down=vec2(0.,.012+.02*(1.-pud)); vec4 seen=vec4(0.);
         /* cienka warstwa wody rozciąga odbicie w pionie, a gładka kałuża prawie nie */

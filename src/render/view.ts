@@ -1717,7 +1717,7 @@ export class RaceView {
     // szersza krawędź sięga dalej, więc potrzebuje większego odsunięcia, żeby bryła nie cieniowała samej siebie
     sun.shadow.normalBias = size * 0.0011 * (0.6 + 0.4 * wide);
     // rozmyty asfalt rozmywa też cień auta, więc im mocniejsze rozmycie, tym wyraźniejszy ostry cień na wierzchu
-    setSun(sun, 0.6 * (sun.userData['shade'] as number) * smooth(0.15, 0.9, this.streak), this.carScale);
+    setSun(sun, 0.6 * (sun.userData['shade'] as number) * smooth(0.05, 0.33, this.streak), this.carScale);
     const u = world.line.material.uniforms;
     u['uW']!.value = Math.max(7, c.dist * 0.0042);
     u['uA']!.value = smooth(620, 1300, c.dist);
