@@ -8,7 +8,7 @@ import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './c
 import { FX } from '../../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { WEAR, WEAR_GLSL, worn } from '../wear.ts';
-import { Kerbs } from '../kerbs.ts';
+import { KERB_GLSL, Kerbs } from '../kerbs.ts';
 import { landmarks } from './land.js';
 import { MONACO } from './monaco.data.js';
 import { MONACO_META } from './monaco.js';
@@ -1393,9 +1393,14 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
             const p = P.at(s, d * side, y);
             return [p.x, p.y, p.z];
           };
-        g.quad(q(a, h - 0.05, 0.04), q(b, h - 0.05, 0.04), q(b, h + w, 0.1), q(a, h + w, 0.1), c);
+        const u = i / seg;
+        g.quad(q(a, h - 0.05, 0.04), q(b, h - 0.05, 0.04), q(b, h + w, 0.1), q(a, h + w, 0.1), c, [
+          ...[u, 0, u + 1, 0, u + 1, 1, u, 1],
+        ]);
         if (inn && M.kerb2)
-          g.quad(q(a, h + w, 0.1), q(b, h + w, 0.1), q(b, h + w + 1, 0.05), q(a, h + w + 1, 0.05), M.kerb2);
+          g.quad(q(a, h + w, 0.1), q(b, h + w, 0.1), q(b, h + w + 1, 0.05), q(a, h + w + 1, 0.05), M.kerb2, [
+            ...[u, 0.6, u + 1, 0.6, u + 1, 1, u, 1],
+          ]);
       }
     add(
       g.build(),
@@ -1406,8 +1411,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
           polygonOffset: true,
           polygonOffsetFactor: -6,
           polygonOffsetUnits: -24,
+          defines: { STANDARD: '', USE_UV: '' },
         }),
-        'float s=1.;vec3 f=texture2D(uN,vW.xz*.42).rgb;diffuseColor.rgb*=(.78+.35*f.r)*mix(1.,.8,uNight);gRough=.75;',
+        `vec3 f=texture2D(uN,vW.xz*.42).rgb;diffuseColor.rgb*=(.78+.35*f.r)*mix(1.,.8,uNight);${KERB_GLSL}gRough=.75;`,
       ),
       { order: 6 },
     );
@@ -1420,6 +1426,7 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
+  const rails = (P.rails = []);
   for (const side of [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
@@ -1492,7 +1499,9 @@ export function buildCity(id, renderer, { hi, ground, guide, clear = [], mood })
       );
       solid.quad(v(a, 0, H), v(b, 0, H), v(b, t, H), v(a, t, H), corner ? '#2a2b2e' : wallC[q % 2]);
       solid.quad(v(b, t, -0.4), v(a, t, -0.4), v(a, t, H), v(b, t, H), '#a7aaae');
-      if (street || (corner && !(M.snug && P.K[i] * side > 0.004)))
+      const net = street || (corner && !(M.snug && P.K[i] * side > 0.004));
+      rails.push({ front: [v(a, 0, 0), v(b, 0, 0)], back: [v(a, t, 0), v(b, t, 0)], height: H, corner, net });
+      if (net)
         fence.quad(v(a, t, H), v(b, t, H), v(b, t, H + 2.4), v(a, t, H + 2.4), '#fff', [
           0,
           0,

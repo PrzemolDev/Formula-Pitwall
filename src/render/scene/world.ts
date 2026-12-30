@@ -12,7 +12,7 @@ import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './g
 import { FX } from '../effects.ts';
 import { MOOD, MOOD_GLSL, shadowOf, soaked } from './mood.ts';
 import { WEAR, WEAR_GLSL, worn } from './wear.ts';
-import { Kerbs } from './kerbs.ts';
+import { KERB_GLSL, Kerbs } from './kerbs.ts';
 import { HALF } from './path.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
@@ -780,6 +780,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
         if (!inn && !out) continue;
         if (side > 0 && isPit(i) && Math.abs(P.KS[i]) < 0.004) continue;
         const w = inn ? 1.5 : 1.25,
+          u = i / seg,
           a = i * P.ds,
           b = a + seg * P.ds,
           c = kr[((i / seg) | 0) % 2],
@@ -799,6 +800,7 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
           [m2.x, m2.y, m2.z],
           [m1.x, m1.y, m1.z],
           c.clone().multiplyScalar(worn * 0.72),
+          [u, 0, u + 1, 0, u + 1, 0.3, u, 0.3],
         );
         g.quad(
           [m1.x, m1.y, m1.z],
@@ -806,26 +808,30 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
           [C.x, C.y, C.z],
           [D.x, D.y, D.z],
           c.clone().multiplyScalar(worn),
+          [u, 0.3, u + 1, 0.3, u + 1, 1, u, 1],
         );
         if (inn) {
           const w2 = w + 1.1,
             E = P.at(b, side * (HALF + w2), 0.05),
             F = P.at(a, side * (HALF + w2), 0.05);
-          g.quad([D.x, D.y, D.z], [C.x, C.y, C.z], [E.x, E.y, E.z], [F.x, F.y, F.z], th.kerb2);
+          g.quad([D.x, D.y, D.z], [C.x, C.y, C.z], [E.x, E.y, E.z], [F.x, F.y, F.z], th.kerb2, [
+            ...[u, 0.6, u + 1, 0.6, u + 1, 1, u, 1],
+          ]);
         }
       }
     const m = new T.MeshStandardMaterial({
       vertexColors: true,
-      roughness: rain ? 0.32 : 0.75,
       side: T.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -6,
       polygonOffsetUnits: -24,
     });
-    add(g.build(), m, { order: 6 });
+    m.defines = { ...m.defines, USE_UV: '' };
+    add(g.build(), inject(m, `${KERB_GLSL} gRough=${rain ? '.32' : '.75'};`), { order: 6 });
   }
 
-  /* bariery z reklamami, opony ochronne, siatki */
+  /* bariery z reklamami, opony ochronne, siatki; rails: ich odcinki dla szczegółów z trackside/barriers.ts */
+  const rails = (P.rails = []);
   const solid = new Geo(),
     ads = new Geo(),
     lit = new Geo(),
@@ -890,6 +896,13 @@ export function buildWorld(P, quality, renderer, { night, rain }) {
         q(a, d0 + tk * from, H),
         corner ? '#1d1f22' : '#a7aaae',
       );
+      rails.push({
+        front: [q(a, d0, 0), q(b, d1, 0)],
+        back: [q(a, d0 + tk * from, 0), q(b, d1 + tk * from, 0)],
+        height: H,
+        corner,
+        net: false,
+      });
     }
   const adM = new T.MeshStandardMaterial({
     map: track(adTex()),

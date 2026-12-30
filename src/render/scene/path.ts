@@ -4,10 +4,11 @@
  */
 import { MONACO_X, MONACO_Y, MONACO_Z } from '../../sim/monacoLine.ts';
 import { TEMPO } from '../../sim/params.ts';
+import { pitLane } from '../../sim/pit/lane.ts';
 import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.ts';
 import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
-import { clearings } from '../trackside/places.ts';
+import { clearings } from '../trackside/objects.ts';
 
 /** Połowa szerokości jezdni na Monzy; ta sama wartość jest w danych toru. */
 export const HALF = 6.6;
@@ -20,6 +21,18 @@ export interface PathPoint {
   tz: number;
   i: number;
 }
+
+/** Odcinek bandy: dolne krawędzie od strony toru i z tyłu, w kierunku jazdy. */
+export interface Rail {
+  readonly front: readonly [Point, Point];
+  readonly back: readonly [Point, Point];
+  readonly height: number;
+  /** Osłona z opon zamiast muru. */
+  readonly corner: boolean;
+  /** Nad bandą jest już siatka. */
+  readonly net: boolean;
+}
+type Point = readonly [number, number, number];
 
 export interface ScenePath {
   readonly id: string;
@@ -43,6 +56,8 @@ export interface ScenePath {
   readonly EXT: readonly [Float64Array, Float64Array];
   /** Odległość band od osi toru po lewej i prawej; wpisuje ją budowanie otoczenia. */
   BD?: readonly [Float32Array, Float32Array];
+  /** Odcinki narysowanych band: na nich opierają się spoiny, opony i słupy z trackside/barriers.ts. */
+  rails?: readonly Rail[];
   /** Wysokość ziemi pod bandą; bez niej banda stoi na poziomie jezdni. Czyta ją tools/bariery.mjs. */
   BG?: readonly [Float32Array, Float32Array];
   /** Wysokość ziemi w dowolnym punkcie obok toru, tylko na torze na zboczu; bez niej znaki stoją na poziomie jezdni. */
@@ -115,6 +130,12 @@ const SETTINGS: Readonly<
   monaco: { city: true, film: false, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: false, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
 };
+
+/** Tor bez własnych ustawień, na przykład w trakcie budowy: zwykłe pobocza, bez trybun, a aleja tylko z danych toru. */
+function newTrack(track: Track): (typeof SETTINGS)[string] {
+  const lane = pitLane(track);
+  return { city: false, film: false, pitIn: lane?.entry ?? track.length, pitOut: lane?.exit ?? 0, stands: [] };
+}
 
 /** Tory z prawdziwymi wysokościami: nitka z danych (x, wysokość, z). */
 const HILLS: Readonly<Record<string, readonly [readonly number[], readonly number[], readonly number[]]>> = {
@@ -231,7 +252,7 @@ export function scenePath(track: Track): ScenePath {
     line: (s) => sample(track, track.lineLat, s),
     cfg: {
       theme: 'day',
-      ...SETTINGS[track.id]!,
+      ...(SETTINGS[track.id] ?? newTrack(track)),
       corners: track.corners.map((c) => [c.name, c.s] as const),
       clear: clearings(track),
     },

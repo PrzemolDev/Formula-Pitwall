@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Geo } from '../scene/geo.ts';
 import type { Frame } from './kit.ts';
-import { placed, type Place } from './places.ts';
+import type { Place } from './places.ts';
 import { SIGNALS, type Signal } from './signals.ts';
 import type { Cells, Kit } from './signs.ts';
 
@@ -64,13 +64,10 @@ export class Posts {
   private readonly people: THREE.InstancedMesh[];
 
   constructor(kit: Kit, cells: Cells) {
-    const { ground, solids, faces, plan } = kit;
+    const { ground, solids, faces } = kit;
     const marshals: THREE.Matrix4[] = [];
     const flags: THREE.Matrix4[] = [];
-    const sorted = [...plan.posts].sort((a, b) => a.s - b.s);
-    for (const post of sorted) {
-      const at = placed(plan, `posterunek-${post.name}`, post);
-      if (!at) continue;
+    for (const at of [...kit.of('posterunek')].sort((a, b) => a.s - b.s)) {
       this.places.push(at);
       const wall = ground.barrier(at.s, at.side);
       const base = ground.frame(at.s, at.side * (at.away ?? wall + (ground.path.cfg.city ? 1.9 : 2.7)), {
@@ -79,15 +76,13 @@ export class Posts {
       this.hut(kit, base, at.side);
       const plate = base.tilted(0, 2.62, -0.72, 0.95);
       solids.box(plate, [-0.72, 0.72], [-0.04, 0.68], [0, 0.07], STEEL);
-      faces.face(plate, [-0.68, 0.68], [0, 0.6], -0.02, cells.post(post.name));
+      faces.face(plate, [-0.68, 0.68], [0, 0.6], -0.02, cells.post(at.text));
       // pierwszy sędzia stoi przy bandzie z flagą, drugi pod daszkiem
       const front = -at.side * 1.05;
       marshals.push(base.matrix(1, 1, front, 0.35, -1.5), base.matrix(1, 1, -front * 0.3, 0.35, 0.2));
       flags.push(base.matrix(1, 1, front + 0.42, 1.45, -1.85));
     }
-    const photographers = plan.photographers.flatMap((p, i) => {
-      const at = placed(plan, `fotograf-${i + 1}`, p);
-      if (!at) return [];
+    const photographers = kit.of('fotograf').flatMap((at) => {
       const wall = ground.barrier(at.s, at.side) + 1.1;
       return [0, 1.3].map((along) => {
         const f = ground.frame(at.s + along, at.side * wall, { yaw: at.side * 0.35 });

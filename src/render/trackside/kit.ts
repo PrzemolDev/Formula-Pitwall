@@ -32,6 +32,10 @@ export class Frame {
   at(r: number, u: number, f: number): V3 {
     return add(add(add(this.origin, this.r, r), this.u, u), this.f, f);
   }
+  /** Rogi prostokąta na ścianie tablicy, od lewego dolnego, patrząc na przód. */
+  corners([r0, r1]: Range, [u0, u1]: Range, f: number): readonly [V3, V3, V3, V3] {
+    return [this.at(r0, u0, f), this.at(r1, u0, f), this.at(r1, u1, f), this.at(r0, u1, f)];
+  }
   /** Układ tablicy odchylonej od pionu: u biegnie w górę po tablicy, a -f wychodzi z jej przodu. */
   tilted(r: number, u: number, f: number, tilt: number): Frame {
     const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
@@ -196,7 +200,7 @@ export class Decals {
   }
   /** Prostokąt na przedniej ścianie tablicy. */
   face(at: Frame, [r0, r1]: Range, [u0, u1]: Range, f: number, cell: string): void {
-    this.quad(at.at(r0, u0, f), at.at(r1, u0, f), at.at(r1, u1, f), at.at(r0, u1, f), cell);
+    this.quad(...at.corners([r0, r1], [u0, u1], f), cell);
   }
   get empty(): boolean {
     return this.index.length === 0;

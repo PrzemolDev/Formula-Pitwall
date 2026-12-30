@@ -2,12 +2,16 @@
 import { along, uOf, type PitLane } from '../../sim/pit/lane.ts';
 import type { Track } from '../../sim/track.ts';
 import type { PathPoint, ScenePath } from '../scene/path.ts';
-import { Frame } from './kit.ts';
+import { Frame, type V3 } from './kit.ts';
+import { houseAt } from './houses.ts';
 import type { Place, Side } from './places.ts';
 
 /** Znak na poboczu stoi tyle metrów za krawędzią jezdni, a na ulicy wisi na bandzie tyle metrów nad nią. */
 const VERGE = 4.2;
 export const WALL_MOUNT = 1.35;
+/** Znak nie dotyka ściany budynku i nie wystaje nad jezdnię (m). */
+const FROM_HOUSE = 0.12;
+const FROM_ROAD = 0.3;
 
 export interface Stand {
   /** Odległość środka obiektu od osi toru, zawsze dodatnia. */
@@ -20,11 +24,13 @@ export class Ground {
   readonly path: ScenePath;
   readonly half: number;
   readonly lane: PitLane | null;
+  private readonly track: Track;
 
   constructor(path: ScenePath, track: Track, lane: PitLane | null) {
     this.path = path;
     this.half = track.halfWidth;
     this.lane = lane;
+    this.track = track;
   }
   /** Oś alei serwisowej obok tego miejsca toru (m od osi toru, ze znakiem strony) albo null. */
   laneAt(s: number): number | null {
@@ -45,6 +51,22 @@ export class Ground {
     // przy wjeździe i wyjeździe nie ma muru: znak stoi dopiero za aleją
     return Math.abs(lane) + (city ? 4.7 : 7.4);
   }
+  /**
+   * Odsuwa znak wiszący na bandzie od ściany budynku. Gdy między ścianą a jezdnią jest za ciasno, znak się zmniejsza:
+   * scale mówi, jaka część szerokości się mieści. face: narożniki znaku w zwykłym miejscu, bo tablica stoi skosem
+   * i jest odchylona, więc sama szerokość nie wystarcza. over: ile metrów wolno jej wisieć nad skrajem jezdni.
+   */
+  beforeHouse(stand: Stand, { s, side }: Place, face: readonly V3[], over = 0): { away: number; scale: number } {
+    if (!stand.wall) return { away: stand.away, scale: 1 };
+    const p = this.path.at(s);
+    const across = face.map(([x, , z]) => ((z - p.z) * p.tx - (x - p.x) * p.tz) * side - stand.away);
+    const [from, to] = [Math.min(...across), Math.max(...across)];
+    const most = houseAt(this.track, s, side) - FROM_HOUSE;
+    if (stand.away + to <= most) return { away: stand.away, scale: 1 };
+    const least = this.half + FROM_ROAD - over;
+    const scale = Math.min(1, Math.max(0, most - least) / (to - from));
+    return { away: most - to * scale, scale };
+  }
   /** Miejsce na tablicę o podanej szerokości, która nie wchodzi ani na jezdnię, ani w bandę. */
   board({ s, side, away, inset = 0 }: Place, width: number): Stand {
     if (away !== undefined) return { away, wall: false };
@@ -53,6 +75,13 @@ export class Ground {
     const to = wall - width / 2 - 0.5;
     if (to >= from) return { away: Math.min(this.half + VERGE + width / 2, to), wall: false };
     return { away: wall + Math.min(0.35, width / 6) - inset, wall: true };
+  }
+  /** Miejsce małej tabliczki na bandzie. Za szerokim poboczem byłaby za daleko, więc tam stoi na własnych nogach. */
+  onBarrier({ s, side, away, inset = 0 }: Place): Stand {
+    if (away !== undefined) return { away, wall: false };
+    const wall = this.barrier(s, side) + 0.3;
+    const far = this.half + 7;
+    return wall <= far ? { away: wall - inset, wall: true } : { away: far, wall: false };
   }
   /**
    * O ile kierunek kamery różni się od kierunku toru w tym miejscu (rad). Kamera wygładza kierunek i spóźnia się

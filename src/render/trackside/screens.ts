@@ -1,12 +1,14 @@
 /**
  * Telebimy. Wszystkie pokazują jeden wspólny obraz malowany 4 razy na sekundę, więc kolejny ekran prawie nic nie
  * kosztuje. Światła startowe i ostrzeżenia odświeżają obraz od razu.
+ *
+ * Ekran mija się w sekundę, więc każda strona ma jeden duży komunikat, a ostrzeżenia mają pierwszeństwo przed resztą.
  */
 import * as THREE from 'three';
+import { KEPT_SHARP } from '../scene/motion-blur.ts';
 import type { ScenePath } from '../scene/path.ts';
 import type { Entry, TracksideFacts } from './facts.ts';
-import { FONT } from './kit.ts';
-import { placed } from './places.ts';
+import { FONT, type V3 } from './kit.ts';
 import { TILT, type Kit } from './signs.ts';
 
 const [WIDTH, HEIGHT] = [1024, 512];
@@ -19,15 +21,30 @@ const BACK = '#0b1220';
 const PANEL = '#152138';
 const YELLOW = '#ffc400';
 const STEEL = '#3a3e45';
+const RIM = '#7d838c';
+const ZINC = '#8e949c';
+/** Jasność ekranu w dzień i w nocy: biel nigdy nie wychodzi na całkiem przepaloną. */
+const GAIN = { day: 1, night: 0.8 };
 const PAINT_EVERY = 0.25;
+/** Pasek pod obrazem z toru (px). */
+const STRIP = 84;
 /** Co tyle sekund zmienia się strona: walka, mapa, walka, klasyfikacja. */
 const PAGE = 7;
 
-export type Page = 'grid' | 'lights' | 'race' | 'map' | 'fight' | 'swap' | 'incident' | 'result';
+export type Page = 'grid' | 'lights' | 'safety' | 'race' | 'map' | 'fight' | 'swap' | 'incident' | 'result';
+
+/** Ostrzeżenie dla całego toru albo jego odcinka: ważniejsze niż wyniki i walka. */
+export function warningOf({ flags }: TracksideFacts): 'red' | 'sc' | 'vsc' | 'yellow' | null {
+  if (flags.red) return 'red';
+  if (flags.sc) return 'sc';
+  if (flags.vsc) return 'vsc';
+  return flags.yellow.some((until) => until > flags.time) ? 'yellow' : null;
+}
 
 /** Co ma być na ekranie. Czysta funkcja stanu wyścigu, bez pamięci. */
 export function pageOf(f: TracksideFacts): Page {
   if (f.phase === 'countdown') return f.lights ? 'lights' : 'grid';
+  if (warningOf(f)) return 'safety';
   if (f.result) return 'result';
   if (f.time < 2.5) return 'lights';
   if (f.incident) return 'incident';
@@ -36,6 +53,10 @@ export function pageOf(f: TracksideFacts): Page {
   if (f.fight && turn % 2 === 0) return 'fight';
   return turn === 1 ? 'map' : 'race';
 }
+
+/** Kogo pokazuje obraz z toru: goniącego w walce, a bez walki lidera. */
+export const subject = (f: TracksideFacts): Entry | undefined =>
+  f.order.find((e) => e.id === f.fight?.behind) ?? f.order[0];
 
 const seconds = (v: number): string => v.toFixed(1).replace('.', ',');
 /** Czytelny kolor napisu na barwie zespołu. */
@@ -137,16 +158,34 @@ class Painter {
     });
   }
 
-  paint(f: TracksideFacts): void {
+  paint(f: TracksideFacts, live = false): void {
     const c = this.x;
     c.save();
     this.rect(0, 0, WIDTH, HEIGHT, BACK);
     c.beginPath();
     c.rect(0, 0, MAIN.w, MAIN.h);
     c.clip();
-    this.main(f, pageOf(f));
+    if (live) this.strip(f);
+    else this.main(f, pageOf(f));
     c.restore();
     this.tower(f);
+  }
+
+  /** Pod obrazem z toru: kogo widać i które to okrążenie. */
+  private strip(f: TracksideFacts): void {
+    const y = MAIN.h - STRIP;
+    this.rect(0, y, MAIN.w, STRIP, PANEL);
+    const shown = subject(f);
+    if (shown) this.car(shown, 24, y + STRIP / 2, 56);
+    this.text(
+      `${Math.max(1, Math.min(f.lap, f.laps))}/${f.laps}`,
+      MAIN.w - 28,
+      y + STRIP / 2 + 3,
+      56,
+      INK,
+      'right',
+      240,
+    );
   }
 
   private main(f: TracksideFacts, page: Page): void {
@@ -175,9 +214,16 @@ class Painter {
         this.x.fillStyle = go ? '#123c22' : i < f.lights ? '#ff1e14' : '#2b1414';
         this.x.fill();
       }
+    } else if (page === 'safety') {
+      this.warn(f, warningOf(f)!);
     } else if (page === 'race') {
-      this.head('WYŚCIG', lap);
-      top(3, 150, 110, 76);
+      const [first, second] = f.order;
+      this.head('LIDER', lap);
+      if (first) this.car(first, 40, 204, 176);
+      if (second?.gap != null) {
+        this.text(`+${seconds(second.gap)} s`, 40, 372, 78, DIM, 'left', 330);
+        this.car(second, 400, 370, 78);
+      }
     } else if (page === 'map') {
       this.head(f.trackName.toLocaleUpperCase('pl'), lap);
       this.map(20, 100, MAIN.w - 40, 316, f.order);
@@ -200,11 +246,7 @@ class Painter {
       if (b) this.car(b, 160, 326, 72);
     } else if (page === 'incident') {
       const { corner, cars, note } = f.incident!;
-      const yellow = f.flags.yellow.some((until) => until > f.time);
-      const { sc, vsc } = f.flags;
-      const bright = yellow || sc || vsc;
-      const title = sc ? 'SAFETY CAR' : vsc ? 'VSC' : yellow ? 'ŻÓŁTA FLAGA' : 'DYREKCJA WYŚCIGU';
-      this.head(title, '', bright ? YELLOW : PANEL, bright ? '#0c0d0f' : INK);
+      this.head('DYREKCJA WYŚCIGU', '');
       this.text(corner, 28, 150, 68, INK, 'left', 710);
       cars
         .flatMap((id) => by(id) ?? [])
@@ -216,6 +258,21 @@ class Painter {
       this.head(provisional ? 'WYNIKI WSTĘPNE' : 'WYNIKI KOŃCOWE', '', provisional ? '#7a5a00' : '#0a8a3c');
       top(4, 134, 82, 60);
     }
+  }
+
+  /** Całe pole w barwie sygnału i jedno hasło; pod nim zakręt, jeśli wiadomo, gdzie jest zagrożenie. */
+  private warn(f: TracksideFacts, kind: NonNullable<ReturnType<typeof warningOf>>): void {
+    const lines = { red: ['CZERWONA', 'FLAGA'], sc: ['SAFETY', 'CAR'], vsc: ['VSC'], yellow: ['ŻÓŁTA', 'FLAGA'] }[kind];
+    const [back, ink] = kind === 'red' ? ['#c4160a', '#ffffff'] : [YELLOW, '#0c0d0f'];
+    this.rect(0, 0, MAIN.w, MAIN.h, back);
+    this.rect(16, 16, MAIN.w - 32, MAIN.h - 32, ink);
+    this.rect(28, 28, MAIN.w - 56, MAIN.h - 56, back);
+    const size = lines.length > 1 ? 158 : 250;
+    lines.forEach((t, i) =>
+      this.text(t, MAIN.w / 2, (lines.length > 1 ? 112 : 176) + i * 138, size, ink, 'center', 670),
+    );
+    const where = f.incident?.corner ?? 'Zwolnij';
+    this.text(where, MAIN.w / 2, 358, 62, ink, 'center', 670);
   }
 
   /** Pionowa klasyfikacja na wieży. */
@@ -248,11 +305,15 @@ export class Screens {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly painter: Painter;
   private readonly texture: THREE.CanvasTexture;
+  /** Przednie ściany ekranów, bez wież z klasyfikacją. */
+  readonly faces: Array<readonly V3[]> = [];
   private painted = '';
   private wait = 0;
+  private readonly on = { value: 0 };
+  private readonly gain = { value: GAIN.day };
 
-  constructor(kit: Kit) {
-    const { ground, solids, plan } = kit;
+  constructor(kit: Kit, live: THREE.Texture) {
+    const { ground, sharp: solids, fine } = kit;
     this.painter = new Painter(ground.path);
     const position: number[] = [];
     const uv: number[] = [];
@@ -269,19 +330,10 @@ export class Screens {
     const main = [0, 1 - MAIN.h / HEIGHT, MAIN.w / WIDTH, 1] as const;
     const side = [TOWER.x / WIDTH, 0, 1, 1] as const;
     const city = ground.path.cfg.city;
-    const all = [
-      ...plan.screens.map((p, i) => ({
-        id: `telebim-${i + 1}`,
-        p,
-        w: p.width,
-        h: (p.width * MAIN.h) / MAIN.w,
-        uv: main,
-      })),
-      ...plan.towers.map((p, i) => ({ id: `wieza-${i + 1}`, p, w: 2.9, h: 5.8, uv: side })),
-    ];
-    for (const { id, p, w, h, uv: part } of all) {
-      const at = placed(plan, id, p);
-      if (!at) continue;
+    for (const at of [...kit.of('telebim'), ...kit.of('wieza')]) {
+      const tower = at.kind === 'wieza';
+      const w = at.width;
+      const h = tower ? w * 2 : (w * MAIN.h) / MAIN.w;
       const wall = ground.barrier(at.s, at.side);
       const foot = (city ? 3.4 : 2.6) + (at.up ?? 0);
       // ekran patrzy na kamerę i na tor, a jego bliższy brzeg zostaje za bandą
@@ -291,8 +343,20 @@ export class Screens {
       const tilt = TILT * 0.72;
       const face = base.tilted(0, foot, 0, tilt);
       const a = w / 2;
-      show([face.at(-a, 0, -0.03), face.at(a, 0, -0.03), face.at(a, h, -0.03), face.at(-a, h, -0.03)], part);
+      const corners = face.corners([-a, a], [0, h], -0.03);
+      show(corners, tower ? side : main);
+      if (!tower) this.faces.push(corners);
+      kit.spots.push({ id: at.id, s: at.s, side: at.side, face: corners, glyph: tower ? 0.05 : 0.16 });
       solids.box(face, [-a - 0.22, a + 0.22], [-0.22, h + 0.22], [0, 0.45], '#15171b');
+      // jaśniejsza rama odcina ciemny obraz od drzew, a daszek i boki osłaniają go od słońca
+      for (const r of [-a - 0.22, a + 0.06]) solids.box(face, [r, r + 0.16], [-0.22, h + 0.22], [-0.12, 0], RIM);
+      for (const u of [-0.22, h + 0.06]) solids.box(face, [-a - 0.22, a + 0.22], [u, u + 0.16], [-0.12, 0], RIM);
+      solids.box(face, [-a - 0.3, a + 0.3], [h + 0.22, h + 0.32], [-0.6, 0.5], '#24272d', RIM);
+      // pomost obsługi z barierką pod ekranem
+      fine.box(face, [-a, a], [-0.62, -0.54], [-0.7, 0.3], '#8b9098');
+      for (let r = -a; r <= a + 0.01; r += w / 6)
+        fine.rod(face.at(r, -0.54, -0.68), face.at(r, -0.1, -0.68), 0.03, ZINC, 4);
+      fine.rod(face.at(-a, -0.1, -0.68), face.at(a, -0.1, -0.68), 0.03, ZINC, 4);
       // tył: moduły, pomost obsługi i przewody
       for (let k = 0; k < 4; k++) {
         const u = (h * (k + 0.5)) / 4;
@@ -316,34 +380,44 @@ export class Screens {
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        uniforms: { uImage: { value: this.texture } },
+        uniforms: { uImage: { value: this.texture }, uLive: { value: live }, uOn: this.on, uGain: this.gain },
         vertexShader:
           'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         // z bliska widać siatkę diod, z daleka gładki obraz
-        fragmentShader: `uniform sampler2D uImage; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D uImage; uniform sampler2D uLive; uniform float uOn; uniform float uGain; varying vec2 vUv;
           void main() {
             vec2 led = vUv * vec2(${WIDTH}.0, ${HEIGHT}.0) * 0.5;
             float size = max(fwidth(led.x), fwidth(led.y));
             float dot_ = 1.0 - smoothstep(0.32, 0.5, length(fract(led) - 0.5));
-            vec3 c = texture2D(uImage, vUv).rgb * 1.08 + 0.006;
+            vec3 c = texture2D(uImage, vUv).rgb;
+            vec2 at = vec2(vUv.x / ${MAIN.w / WIDTH}, 1.0 - (1.0 - vUv.y) / ${MAIN.h / HEIGHT});
+            // obraz z toru ma już barwy ekranu, a dolny pasek zostaje na numer i okrążenie
+            if (uOn > 0.5 && at.x < 1.0 && at.y > ${STRIP / MAIN.h}) c = pow(texture2D(uLive, vec2(at.x, (at.y - ${STRIP / MAIN.h}) / ${1 - STRIP / MAIN.h})).rgb, vec3(2.2));
+            c = c * uGain + 0.006;
             gl_FragColor = vec4(c * mix(0.45 + 0.75 * dot_, 1.0, smoothstep(0.25, 0.6, size)), 1.0);
             #include <colorspace_fragment>
           }`,
       }),
     );
     this.mesh.frustumCulled = false;
+    this.mesh.layers.enable(KEPT_SHARP);
   }
 
   /** dt: czas obrazu. Zdarzenia (światła, flaga, nowa strona) odświeżają ekran od razu. */
-  update(f: TracksideFacts, dt: number, every = PAINT_EVERY): void {
+  update(f: TracksideFacts, dt: number, every = PAINT_EVERY, live = false): void {
     if (!this.mesh.geometry.index!.count) return;
     this.wait -= dt;
-    const event = `${pageOf(f)}|${f.lights}|${f.trackName}|${f.incident?.note}|${f.result?.provisional}`;
+    this.on.value = live ? 1 : 0;
+    const event = `${live}|${pageOf(f)}|${f.lights}|${f.trackName}|${f.incident?.note}|${f.result?.provisional}`;
     if (this.wait > 0 && event === this.painted) return;
     this.wait = every;
     this.painted = event;
-    this.painter.paint(f);
+    this.painter.paint(f, live);
     this.texture.needsUpdate = true;
+  }
+
+  setNight(night: boolean): void {
+    this.gain.value = night ? GAIN.night : GAIN.day;
   }
 
   dispose(): void {

@@ -18,6 +18,14 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Dym spod opon jest gęstszy i postrzępiony, a w nocy nie świeci. Iskry są krótkimi smugami i lecą też spod podłogi, gdy auto szybko wjeżdża w zagłębienie drogi albo na wysoką tarkę. W ulewie widać krople rozbijające się o asfalt i odrywające się od kół.
 - W garażu, podczas filmowego postoju i po dużym przybliżeniu bolid ma dokładniejszą bryłę: gładsze skrzydła, lusterka, zawieszenie i boki oraz felgi z prawdziwymi szprychami. Mechanicy trzymają równie dokładne koła.
 - Czystsze barwy drużyn: żółty nie blednie w słońcu, a czerwony nie wpada w róż w nocy. W czarnych bolidach widać kształt także po zmroku.
+- Tablice 150, 100 i 50 są większe i zostają ostre przy pełnej prędkości, a czerwone pola pod liczbą odliczają do zakrętu. Wcześniej rozmycie ruchu zjadało cyfry.
+- POMIAR i DRS da się rozróżnić z daleka: pomiar jest czarny i ma tarczę stopera, a strefa DRS jest zielona ze strzałkami. Gdy DRS jest wyłączony, tablice są szare i przekreślone.
+- Tabliczki sektorów mają barwy z minimapy. Znaki, panele i ekrany mają ramy, nogi, podstawy albo uchwyty na bandzie.
+- Panele LED mają daszki i moduły diod widoczne z bliska, a z daleka czysty sygnał. W nocy świecą spokojniej.
+- Telebimy pokazują jedną dużą informację naraz. Czerwona flaga, samochód bezpieczeństwa i żółta flaga zajmują cały ekran i mają pierwszeństwo.
+- Bandy mają spoiny, opony, uchwyty i słupy siatek, a tarki żebra, spoiny i wytartą farbę.
+- W Monako i na Spielbergu znaki i ekrany, które chowały się za budynkiem, budką albo poza kadrem, stoją w widocznych miejscach.
+- W Monako tablice i panele przy samych domach nie wchodzą już w ściany, między innymi przed Sainte-Dévote i Mirabeau, a budki sędziów stoją w lukach między budynkami.
 
 ## 0.4.8, 29 grudnia 2026
 

@@ -77,6 +77,6 @@ Najpierw `npm ci` (Node.js 22.12 lub nowszy). Szczegóły są w `docs/TESTY-AUTO
 - Nie luzuj progów, nie wyłączaj testów i nie nadpisuj wzorców tylko po to, żeby było zielono.
 - W chmurze i w GitHub Actions nie ma karty graficznej, więc `test-full` kończy się tam wynikiem NIEPEŁNY (kod 3). To celowe. Płynność i prawdziwy obraz sprawdza się na komputerze właściciela.
 - Zmianę grafiki obejrzyj na zrzutach (`npm run auto -- zdjecia …`), zanim uznasz ją za gotową.
-- Po zmianie otoczenia toru: `npm run build:plik`, potem `npm run bariery` i `npm run czysty-tor -- <id toru>`.
+- Po zmianie otoczenia toru: `npm run otoczenie -- <id toru>`, `npm run build:plik`, potem `npm run bariery` i `npm run czysty-tor -- <id toru>`. Zasady: `docs/OTOCZENIE-TORU.md`.
 
 GitHub Actions (`.github/workflows/testy.yml`) uruchamia przy każdej zmianie naraz: typy i format, strażnika prywatności z całą historią, testy w kilku częściach, budowanie gry i serwera oraz wyścig w prawdziwej przeglądarce. Gotowej gry nigdzie nie wysyła.

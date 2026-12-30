@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mod } from '../../sim/track.ts';
 import { rng } from '../scene/geo.ts';
 import type { V3 } from './kit.ts';
-import { placed, type EscapeRoad } from './places.ts';
+import type { EscapeRoad } from './places.ts';
 import { TILT, TURN, type Cells, type Kit } from './signs.ts';
 
 const STEEL = '#3a3e45';
@@ -80,14 +80,14 @@ export function escapes(kit: Kit, c: Cells): void {
 }
 
 /** Lampy w tunelu co 12 m po obu stronach. Przy wyjeździe są coraz rzadsze, bo wpada tam światło dzienne. */
-export function tunnelLights({ ground, solids, glow, plan }: Kit): void {
+export function tunnelLights({ ground, solids, glow, plan, of }: Kit): void {
   if (!plan.tunnel) return;
   const [from, to] = plan.tunnel;
   for (let s = Math.ceil(from / 12) * 12 + 6, k = 0; s < to; s += 12, k++) {
     if (s > to - 48 && k % 2) continue;
     for (const side of [-1, 1] as const) {
       // lampa ustępuje miejsca panelowi świetlnemu
-      if (plan.lights.some((p) => p.side === side && Math.abs(p.s - s) < 5)) continue;
+      if (of('panel').some((p) => p.side === side && Math.abs(p.s - s) < 5)) continue;
       const b = ground.frame(s, side * (ground.barrier(s, side) + 0.1));
       solids.box(b, [-0.22, 0.22], [2.55, 2.75], [-1.7, 1.7], '#2b2f36');
       const r = -side * 0.12;
@@ -99,7 +99,7 @@ export function tunnelLights({ ground, solids, glow, plan }: Kit): void {
 
 /** Siatka ochronna nad bandą: jedna półprzezroczysta wstęga i słupki. */
 export function fences(kit: Kit): THREE.Mesh | null {
-  const { ground, solids, plan } = kit;
+  const { ground, solids, fine, plan } = kit;
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
@@ -120,7 +120,7 @@ export function fences(kit: Kit): THREE.Mesh | null {
     }
     for (const up of [2.5, 4.1])
       for (let s = from; s < to; s += 5)
-        solids.rod(
+        fine.rod(
           point(s, up, up > 3 ? 0.4 : 0.2),
           point(Math.min(to, s + 5), up, up > 3 ? 0.4 : 0.2),
           0.03,
@@ -164,10 +164,8 @@ export function fences(kit: Kit): THREE.Mesh | null {
 }
 
 /** Rusztowanie z kamerą telewizyjną; na ulicy niski podest za bandą. */
-export function cameras({ ground, solids, plan }: Kit): void {
-  plan.cameras.forEach((p, i) => {
-    const at = placed(plan, `kamera-${i + 1}`, p);
-    if (!at) return;
+export function cameras({ ground, solids, of }: Kit): void {
+  for (const at of of('kamera')) {
     const city = ground.path.cfg.city;
     const wall = ground.barrier(at.s, at.side);
     const H = city ? 2.2 : 4.6;
@@ -185,16 +183,14 @@ export function cameras({ ground, solids, plan }: Kit): void {
     solids.rod(b.at(0, H + 1.42, -0.65), b.at(0, H + 1.36, -1.3), 0.17, '#2b2f36', 8);
     solids.rod(b.at(0, H + 0.1, 0.62), b.at(0, H + 1.45, 0.55), 0.22, '#33363c', 7);
     solids.box(b, [-0.13, 0.13], [H + 1.5, H + 1.78], [0.42, 0.68], '#d9a784', '#1d3f66');
-  });
+  }
 }
 
 /** Wóz techniczny z wysięgnikiem, brama serwisowa i zegar. */
 export function equipment(kit: Kit): void {
-  const { ground, solids, faces, atlas, plan } = kit;
+  const { ground, solids, faces, atlas } = kit;
   const city = ground.path.cfg.city;
-  plan.vehicles.forEach((p, i) => {
-    const at = placed(plan, `woz-${i + 1}`, p);
-    if (!at) return;
+  for (const at of kit.of('woz')) {
     const wall = ground.barrier(at.s, at.side);
     const b = ground.frame(at.s, at.side * (at.away ?? wall + 3.4), { up: at.up ?? 0 });
     solids.box(b, [-1.1, 1.1], [0.55, 1.3], [-2.4, 2.4], '#f2b21c', '#f7c43a');
@@ -204,10 +200,8 @@ export function equipment(kit: Kit): void {
     for (const r of [-1.05, 1.05])
       for (const f of [-1.55, 1.55]) solids.rod(b.at(r - 0.18, 0.55, f), b.at(r + 0.18, 0.55, f), 0.55, '#1b1c20', 9);
     solids.box(b, [-0.5, -0.3], [2.5, 2.68], [0.1, 0.3], '#f0762b');
-  });
-  plan.gates.forEach((p, i) => {
-    const at = placed(plan, `brama-${i + 1}`, p);
-    if (!at) return;
+  }
+  for (const at of kit.of('brama')) {
     // skrzydło bramy w bandzie: żółto-czarne krawędzie i pomarańczowe pole miejsca usuwania aut
     const wall = ground.barrier(at.s, at.side);
     const b = ground.frame(at.s, at.side * (wall - 0.07));
@@ -218,7 +212,7 @@ export function equipment(kit: Kit): void {
       const u = 0.05 + k * 0.18;
       for (const f of [-3, 2.6]) solids.box(b, [r0, r1], [u, u + 0.18], [f, f + 0.4], k % 2 ? '#17181b' : '#f2cf2e');
     }
-  });
+  }
   const clock = atlas.cell('zegar', 128, 128, '#f7f6f2', (x, w, h) => {
     x.strokeStyle = '#17181b';
     x.lineWidth = 7;
@@ -246,16 +240,14 @@ export function equipment(kit: Kit): void {
       x.stroke();
     }
   });
-  plan.clocks.forEach((p, i) => {
-    const at = placed(plan, `zegar-${i + 1}`, p);
-    if (!at) return;
+  for (const at of kit.of('zegar')) {
     const wall = ground.barrier(at.s, at.side);
     const b = ground.frame(at.s, at.side * (at.away ?? wall + 1.6), { yaw: TURN });
     const face = b.tilted(0, city ? 3.2 : 4, 0, TILT);
     solids.rod(b.at(0, 0, 0.5), b.at(0, city ? 3.6 : 4.4, 0.5), 0.12, STEEL, 7);
     solids.box(face, [-1, 1], [-0.05, 1.95], [0.02, 0.2], STEEL);
     faces.face(face, [-0.93, 0.93], [0.02, 1.88], -0.02, clock);
-  });
+  }
 }
 
 /** Numery trybun na ich przednich ścianach, od strony toru. */

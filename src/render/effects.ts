@@ -14,11 +14,20 @@ export const EFFECTS = {
   wear: 'Guma, brud i ślady opon na jezdni',
   bits: 'Dym, iskry i krople',
   close: 'Dokładny bolid z bliska',
+  live: 'Obraz z toru na telebimach (próba)',
+  labels: 'Nazwy i metry obiektów przy torze (podgląd)',
 } as const;
 
 export type Effect = keyof typeof EFFECTS;
 export const EFFECT_NAMES = Object.keys(EFFECTS) as Effect[];
-export const FX = Object.fromEntries(EFFECT_NAMES.map((e) => [e, { value: 1 }])) as Record<Effect, { value: number }>;
+/** Domyślnie wyłączone: próba, która dokłada koszt, i podgląd dla autora toru. */
+const OFF: ReadonlySet<Effect> = new Set(['live', 'labels']);
+/** Siła, z którą efekt działa u gracza. */
+export const usual = (e: Effect): 0 | 1 => (OFF.has(e) ? 0 : 1);
+export const FX = Object.fromEntries(EFFECT_NAMES.map((e) => [e, { value: usual(e) as number }])) as Record<
+  Effect,
+  { value: number }
+>;
 
 /** Ustawia wybrane siły; reszta zostaje. */
 export function setLevels(levels: Partial<Record<Effect, number>>): void {

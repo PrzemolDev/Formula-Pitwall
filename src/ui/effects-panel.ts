@@ -2,7 +2,7 @@
  * Tryb deweloperski: suwaki siły dodatków graficznych. Pokazuje się tylko wtedy, gdy adres gry ma dopisek ?obraz,
  * więc gracz go nie widzi, a w wyścigu nie ma nowych przycisków. Nic nie jest zapamiętywane.
  */
-import { EFFECT_NAMES, EFFECTS, FX, levels, setLevels, type Effect } from '../render/effects.ts';
+import { EFFECT_NAMES, EFFECTS, FX, levels, setLevels, usual, type Effect } from '../render/effects.ts';
 
 declare global {
   interface Window {
@@ -29,16 +29,16 @@ export function effectsPanel(): void {
     box.append(row);
   }
   for (const [text, value] of [
-    ['Obraz wyjściowy', 0],
-    ['Wszystko', 1],
+    ['Obraz wyjściowy', () => 0],
+    ['Jak u gracza', usual],
   ] as const) {
     const button = document.createElement('button');
     button.textContent = text;
     button.style.cssText = 'margin:6px 6px 0 0;padding:3px 8px;color:#000;background:#fff;border:0;border-radius:4px';
     button.addEventListener('click', () => {
       for (const [e, slider] of rows) {
-        slider.value = String(value);
-        setLevels({ [e]: value });
+        slider.value = String(value(e));
+        setLevels({ [e]: value(e) });
       }
     });
     box.append(button);
