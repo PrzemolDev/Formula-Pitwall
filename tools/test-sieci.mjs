@@ -125,14 +125,15 @@ const locked = async (p, ...buttons) => {
 };
 
 async function setup(port, delays, extra = '') {
-  // układ plików taki jak w paczce dla gospodarza
+  // układ plików taki jak w paczce dla gospodarza; PACZKA: folder „program” rozpakowanej paczki zamiast nowej budowy
+  const from = process.env.PACZKA;
   const dir = mkdtempSync(join(tmpdir(), 'pitwall-'));
   mkdirSync(join(dir, 'program'));
   writeFileSync(
     join(dir, 'program/serwer.mjs'),
-    `${readFileSync(join(root, 'dist-serwer/serwer.mjs'), 'utf8')}\n${extra}`,
+    `${readFileSync(from ? join(from, 'serwer.mjs') : join(root, 'dist-serwer/serwer.mjs'), 'utf8')}\n${extra}`,
   );
-  cpSync(join(root, 'dist-plik/index.html'), join(dir, 'program/gra.html'));
+  cpSync(from ? join(from, 'gra.html') : join(root, 'dist-plik/index.html'), join(dir, 'program/gra.html'));
   const ports = delays.map((_, i) => port + 1 + i);
   const args = ['--adres', '127.0.0.1', '--port', port, '--bez-przegladarki'];
   args.push('--posrednik', ports.map((p) => `127.0.0.1:${p}`).join());

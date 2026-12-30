@@ -6,6 +6,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Dodane
 
+- Jeden plik `START.cmd` do gry solo i ze znajomymi. Solo otwiera grę w przeglądarce bez WireGuarda, a „Ze znajomymi” podpowiada adres tunelu i pokazuje gotowy link. Gdy port jest zajęty, okno mówi, czy to gra uruchomiona drugi raz, czy inny program, i pozwala wpisać inny.
+- Numer wersji w menu głównym, w pokoju i w zgłoszeniu błędu.
 - Powtórka po wyścigu. W wynikach i w historii jest przycisk „Obejrzyj powtórkę”: lista najważniejszych chwil, pasek czasu, pauza, przewijanie, prędkości od 0,25× do 2× i wybór kamery. Gra pamięta sześć ostatnich wyścigów. Zapis z innej wersji gry nie otworzy się, a obok przycisku jest powód.
 - Trzy nowe kamery w wyścigu i w powtórce: z pobocza, znad głowy kierowcy i szerokie ujęcie z góry. Zmienia je klawisz C. Gdy ściana, tunel albo drzewa zasłaniają auto, wraca zwykły widok ze śmigłowca.
 - Reżyser (klawisz V): gra sama wybiera auto i kamerę tam, gdzie coś się dzieje. Działa dopiero po włączeniu, a własny wybór auta lub kamery od razu go wyłącza.
@@ -34,6 +36,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Odświeżenie strony u znajomego nie pobiera całej gry drugi raz, a pierwsze pobranie jest mniejsze o około 40%.
 - Średnia grafika naprawdę jest lżejsza od wysokiej. Wcześniej przez pomyłkę miała te same cienie i tyle samo drzew.
 - Telebimy malują nowy obraz tylko wtedy, gdy je widać, więc rzadziej trafia się dłuższa klatka.
 - Nowa Monza buduje się o około jedną trzecią szybciej.

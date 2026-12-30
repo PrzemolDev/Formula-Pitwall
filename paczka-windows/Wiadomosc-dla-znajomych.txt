@@ -1,0 +1,9 @@
+Cześć! Gramy w Formula Pitwall, {WERSJA}.
+
+1. Włącz tunel WireGuard.
+2. Otwórz ten link w Chrome, Edge albo Firefoxie na komputerze:
+   [TU WKLEJ LINK Z GRY]
+3. Wpisz nick, kliknij "Dołącz do pokoju", wybierz bolid i kliknij "Jestem gotowy do startu".
+
+Nic nie instalujesz. Gdy strona się zatnie, naciśnij F5: wrócisz do swojego bolidu.
+Gdy zobaczysz błąd, naciśnij F8, zapisz plik i wyślij mi go.

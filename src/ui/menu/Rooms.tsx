@@ -6,6 +6,7 @@ import { TEAM_LOOKS } from '../../render/teams.ts';
 import { NAME_LENGTH, type Player, type RoomState } from '../../net/protocol.ts';
 import { DRIVERS } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
+import { versionText } from '../../version.ts';
 import { copyText } from '../copy.ts';
 import { JoinForm } from './Join.tsx';
 import { colorsOf, Drv, FlagMark, Foot, Ic, Outline, Screen, shown, Ty } from './parts.tsx';
@@ -183,10 +184,10 @@ export function RoomSetup({ game, s }: { game: Game; s: Snapshot }) {
             <h2>Załóż pokój</h2>
             <ol className="steps">
               <li>
-                Na swoim komputerze otwórz folder <b>1-Gra\Wyscig-ze-znajomymi</b>.
+                Włącz swój tunel WireGuard i uruchom <b>START.cmd</b> z folderu gry.
               </li>
               <li>
-                Uruchom <b>Uruchom-serwer.cmd</b> i wybierz adres swojego tunelu. Zostaw to okno otwarte.
+                Wybierz <b>Ze znajomymi</b> i adres swojego tunelu. Zostaw to okno otwarte.
               </li>
               <li>Pokój otworzy się sam w przeglądarce. Wybierz zasady i wyślij znajomym link.</li>
             </ol>
@@ -337,6 +338,7 @@ export function Lobby({ game, s }: { game: Game; s: Snapshot }) {
               <p className="hint">
                 Znajomi otwierają ten link w przeglądarce, z włączonym tunelem WireGuard. Nic nie instalują.
               </p>
+              <p className="hint wersja">Gra u wszystkich: {versionText}</p>
             </div>
           </section>
         </div>

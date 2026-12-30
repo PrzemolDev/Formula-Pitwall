@@ -1,5 +1,6 @@
 import type { Game, Snapshot } from '../../app/game.ts';
 import { duelOf, type RaceRecord, type ResultRow } from '../../app/history.ts';
+import { GAME, versionText } from '../../version.ts';
 import { JoinForm } from './Join.tsx';
 import { Screen } from './parts.tsx';
 import { seconds, when } from './words.ts';
@@ -19,6 +20,9 @@ export function Menu({ game, s }: { game: Game; s: Snapshot }) {
           <br />
           Pitwall
         </h1>
+        <p className="wersja" title={GAME.commit && `Budowa ${GAME.commit}`}>
+          {versionText}
+        </p>
         <nav aria-label="Menu główne">
           <a href={s.net ? '#lobby' : '#pokoj'} className="m1">
             {s.net ? 'Wróć do pokoju' : 'Graj ze znajomymi'}
