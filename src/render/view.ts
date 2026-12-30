@@ -31,6 +31,7 @@ import { SafetyCar, type SafetyCarAssets, type Signal } from './safety-car/safet
 import { SafetyCarWheels } from './safety-car/wheels.ts';
 import { Showroom } from './showroom.ts';
 import { Studio } from './studio.ts';
+import { Life } from './life/index.ts';
 import { NO_FACTS, type TracksideFacts } from './trackside/facts.ts';
 import { Trackside, type DrsMarks } from './trackside/index.ts';
 import { FloorContact } from './floor.ts';
@@ -227,6 +228,8 @@ export class RaceView {
   private readonly skids = new Skids();
   private readonly wear = new Wear();
   private trackside: Trackside | null = null;
+  /** Kibice, wiatr i ludzie przy torze. Powstaje razem z otoczeniem, bo siada na jego trybunach. */
+  private life: Life | null = null;
   private facts: TracksideFacts = NO_FACTS;
   /** Gracz prosi system o spokojny obraz: panele świecą stale, a flagi nie powiewają. */
   private readonly quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -363,6 +366,7 @@ export class RaceView {
     if (this.trackside) this.scene.remove(this.trackside.group);
     this.trackside?.dispose();
     this.trackside = null;
+    this.endLife();
     this.facts = NO_FACTS;
     for (const { el } of this.cornerTags) el.remove();
     this.smoke.clear();
@@ -465,6 +469,7 @@ export class RaceView {
       calm: this.still,
       screenEvery: QUALITY[this.quality].screens,
     });
+    this.enliven(poses, dt);
     this.lightAndLine(c, world);
     const pixels = (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360);
     this.smoke.update(raceDt, pixels);
@@ -485,6 +490,28 @@ export class RaceView {
    * tor z góry, ekipy w alei, Safety Cara, bolid gracza w wersji na zbliżenia, wodę spod kół, dym i rozmycie. Dalsza
    * część klatki ustawia wszystko od nowa.
    */
+  /** Publiczność, wiatr i ludzie przy torze: z położeń aut na obrazie, faktów o wyścigu i czasu symulacji. */
+  private enliven(poses: readonly CarPose[], dt: number): void {
+    const { life, facts } = this;
+    if (!life || !poses.length) return;
+    const over = new Set(facts.order.filter((e) => e.finished).map((e) => e.id));
+    life.update({
+      time: poses[0]!.step / STEPS_PER_SECOND,
+      dt,
+      finished: facts.phase === 'finished',
+      cars: poses
+        .filter((p) => !p.cleared)
+        .map((p) => {
+          const { x, z } = this.where(p);
+          return { x, z, distance: p.distance, racing: !p.pit && !p.spinning && !p.crash && !over.has(p.id) };
+        }),
+      facts: facts.crowd,
+      calm: this.still,
+      eye: this.camera.position,
+      pixels: (this.size.h * this.renderer.getPixelRatio()) / 2 / Math.tan((FOV * Math.PI) / 360),
+    });
+  }
+
   private prepare(world: World, followed: CarPose): void {
     this.cold = false;
     const c = this.rig.whole(this.free, this.size);
@@ -520,7 +547,8 @@ export class RaceView {
     if (!able || this.streak < 0.03) this.renderer.render(this.scene, this.camera);
     else {
       const { y, tx, tz } = this.where(followed);
-      this.blur.render(this.renderer, this.scene, this.camera, { y, tx, tz, metres: this.streak });
+      const motion = { y, tx, tz, metres: this.streak };
+      this.blur.render(this.renderer, this.scene, this.camera, motion, this.life?.crowd.veil);
     }
   }
 
@@ -1001,6 +1029,9 @@ export class RaceView {
     const world = buildVenue(this.path, this.track, q, this.renderer, this.images, this.mood);
     this.world = world;
     this.scene.add(world.G);
+    this.endLife();
+    this.life = new Life(this.path, this.mood);
+    this.scene.add(this.life.group);
     // światła jednakowe w każdym przebiegu, inaczej karta składałaby materiały od nowa co klatkę
     world.G.traverse((o) => {
       if (o instanceof THREE.Light) o.layers.enableAll();
@@ -1014,6 +1045,12 @@ export class RaceView {
     this.floods = night ? [...world.floods, ...this.garageLights()] : [];
     this.light(this.scene.children);
     this.cold = true;
+  }
+
+  private endLife(): void {
+    if (this.life) this.scene.remove(this.life.group);
+    this.life?.dispose();
+    this.life = null;
   }
 
   private setDrops(): void {

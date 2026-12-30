@@ -14,6 +14,8 @@ export const EFFECTS = {
   wear: 'Guma, brud i ślady opon na jezdni',
   bits: 'Dym, iskry i krople',
   close: 'Dokładny bolid z bliska',
+  crowd: 'Ruchomi kibice na trybunach',
+  wind: 'Wiatr: flagi, drzewa i trawa',
   live: 'Obraz z toru na telebimach (próba)',
   labels: 'Nazwy i metry obiektów przy torze (podgląd)',
 } as const;
