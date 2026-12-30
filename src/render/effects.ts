@@ -14,6 +14,12 @@ export const EFFECTS = {
   wear: 'Guma, brud i ślady opon na jezdni',
   bits: 'Dym, iskry i krople',
   close: 'Dokładny bolid z bliska',
+  clouds: 'Cienie chmur',
+  air: 'Przymglenie w oddali i niebo',
+  eye: 'Jaśniej w tunelu i krótkie olśnienie po wyjeździe',
+  shafts: 'Smugi światła pod reflektorami',
+  heat: 'Drganie gorącego powietrza nad jezdnią (niskie ujęcia)',
+  mirror: 'Odbicia bolidów i tablic w kałużach (próba, tylko niskie ujęcia)',
   crowd: 'Ruchomi kibice na trybunach',
   wind: 'Wiatr: flagi, drzewa i trawa',
   staff: 'Ruch ludzi zza band: sędziowie, fotografowie, kamery, ekipy',
@@ -22,10 +28,16 @@ export const EFFECTS = {
   labels: 'Nazwy i metry obiektów przy torze (podgląd)',
 } as const;
 
+/**
+ * Pokazowe światło do prób w narzędziach graficznych: 'wschod' albo 'zachod' (adres gry z dopiskiem ?obraz&swiatlo=zachod).
+ * W wyścigu jest puste, bo pora dnia należy do symulacji, a ta zna tylko dzień i noc.
+ */
+export const DEMO: { light: '' | 'wschod' | 'zachod' } = { light: '' };
+
 export type Effect = keyof typeof EFFECTS;
 export const EFFECT_NAMES = Object.keys(EFFECTS) as Effect[];
 /** Domyślnie wyłączone: próby i podgląd dla autora toru. */
-const OFF: ReadonlySet<Effect> = new Set(['live', 'labels', 'helicopter']);
+const OFF: ReadonlySet<Effect> = new Set(['live', 'labels', 'helicopter', 'mirror']);
 /** Siła, z którą efekt działa u gracza. */
 export const usual = (e: Effect): 0 | 1 => (OFF.has(e) ? 0 : 1);
 export const FX = Object.fromEntries(EFFECT_NAMES.map((e) => [e, { value: usual(e) as number }])) as Record<

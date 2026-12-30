@@ -9,6 +9,9 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trybuny żyją: siedzą na nich kibice w różnych strojach i grupach, z wolnymi miejscami. Wodzą głowami za autami, część wstaje przy walce koło w koło, a po prawdziwym wyprzedzeniu i na mecie przechodzi przez trybunę krótki wiwat. Po wypadku i w neutralizacji nikt nie świętuje, a w ulewie widać peleryny.
 - Sędzia na posterunku podnosi flagę, gdy pojawia się sygnał. Kolor jest ważny od pierwszej chwili. Fotografowie, operatorzy kamer i ekipy przy wozach technicznych odwracają się za najbliższymi autami.
 - Wiatr: flagi na masztach i transparenty przy trybunach, korony drzew i trawa poruszają się w jednym kierunku, w ulewie mocniej. Flagi mają symbole gry i nie przypominają sygnałów dla kierowców.
+- W suchy dzień po torze suną łagodne cienie chmur, a w niskich ujęciach widać niebo, przymglenie w oddali i lekkie drganie gorącego powietrza nad jezdnią. Zwykły widok wyścigu zostaje czysty.
+- W tunelu w Monako obraz lekko się rozjaśnia, a po wyjeździe światło dzienne przez chwilę razi.
+- Nocą pod reflektorami widać delikatne smugi światła, w ulewie mocniejsze.
 - Monza stoi w prawdziwym miejscu: park, las, budynki i 29 trybun pod prawdziwymi nazwami, boksy przy alei, kładki, zjazdy dróg pod tor i różnice wysokości do 14,5 m. Przebieg toru i jazda się nie zmieniły.
 - Jedno narzędzie do dodawania i sprawdzania torów (`npm run tor`), opisane w `docs/NOWY-TOR.md`.
 - Końcowa weryfikacja wybranego commita jednym poleceniem (`npm run audit`): trzy tory, porównanie z poprzednią wersją i jeden raport.
@@ -26,6 +29,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Zjazd zaplanowany na dalsze okrążenie kierowca tylko przyjmuje, a inżynier zapowiada go okrążenie wcześniej.
 - Pilne ostrzeżenie przerywa radę inżyniera, a rada o ataku przepada, gdy pojawi się żółta flaga albo neutralizacja. Nie wraca po wznowieniu.
+- Blask reflektora nie zasłania już bolidów, gdy lampa wypada na jezdni przy oglądanym aucie. Odbicia lamp na mokrej nawrotce w Monako są słabsze i nie zlewają się w białą plamę.
 - Mechanicy mają pełniejsze sylwetki, stoją na pochyłej alei całymi stopami, a zdejmowane koło nie przeskakuje przy piaście.
 - Odłamki lecą z tej części i tej strony auta, która ucierpiała, toczą się po pochyleniu drogi i wyglądają jak kawałki nadwozia. Klapa tylnego skrzydła opada razem z nim.
 - Nowe przednie skrzydło nie ma już rys po starym, a przy przechylonym kole nie ma jasnej plamy na asfalcie.
