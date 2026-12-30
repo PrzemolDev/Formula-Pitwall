@@ -92,7 +92,7 @@ for (const { id: trackId, stop: lost } of only ? [trackInfo(only)] : ['monza', '
     `| zjazd lidera | ruch | ${SHIFTS.map((s) => (s ? `${Math.abs(s)} okr. ${s < 0 ? 'wcześniej' : 'później'}` : 'razem')).join(' | ')} |\n|---|---|${SHIFTS.map(() => '---|').join('')}`,
   );
   for (const stop of [6, 9, 12]) {
-    const states = history(trackId, stop - 3.2);
+    const states = history(trackId, stop - 3.6);
     for (const traffic of [undefined, lost - 3, lost, lost + 3]) {
       const cells = SHIFTS.map((shift) => {
         const got = attempt({ trackId, stop, shift, traffic }, states);
@@ -101,6 +101,7 @@ for (const { id: trackId, stop: lost } of only ? [trackInfo(only)] : ['monza', '
             process.env.ZAPIS,
             `${JSON.stringify({ trackId, weather, laps: LAPS, stop, shift, traffic: traffic ?? null, ...got })}\n`,
           );
+        if (got.stops.some((own) => !own)) return 'postój się nie udał';
         return `${n(got.lead)} s${got.contacts ? ' (kontakt)' : ''}`;
       });
       console.log(

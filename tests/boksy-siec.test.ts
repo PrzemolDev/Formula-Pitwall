@@ -55,6 +55,25 @@ describe('boksy w grze sieciowej', () => {
     expect(w.same([host!, guest!])).toBe(true);
   });
 
+  it('drugi postój gościa z jego własnego polecenia: dwa komplety, ten sam plan i stan u wszystkich', () => {
+    w = world();
+    const [host, guest] = w.race(new Wire(1), new Wire(40, 20));
+    w.run(20);
+    box(guest!, 'lem', 'M', 1);
+    until(() => server('lem').pits.length === 1);
+    // po pierwszym postoju nic nie zjeżdża samo: drugi zjazd jest dopiero po poleceniu
+    expect(server('lem').box).toBeNull();
+    box(guest!, 'lem', 'S', 2);
+    w.run(1);
+    expect(server('lem').box).toEqual({ compound: 'S', lap: 2 });
+    until(() => server('lem').pits.length === 2);
+    w.run(1);
+    expect(server('lem').pits.map((p) => p.compound)).toEqual(['M', 'S']);
+    expect(server('lem').tyres).toMatchObject({ compound: 'S', set: 2 });
+    expect(guest!.session.race.car('lem').pits).toEqual(server('lem').pits);
+    expect(w.same([host!, guest!])).toBe(true);
+  });
+
   it('odświeżenie strony podczas postoju wraca do tej samej chwili pracy mechaników', () => {
     w = world();
     const [host, guest] = w.race(new Wire(1), new Wire(30));
