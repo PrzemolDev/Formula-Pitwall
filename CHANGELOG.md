@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.5.0, Playtest 1, 30 grudnia 2026
+
 ### Dodane
 
 - W każdym wyścigu jedzie pięć bolidów. Piąty to Sorel z numerem 52 w turkusowych barwach zespołu Halcyon, z własnym stanowiskiem w boksach. Przez sieć może nim pojechać piąta osoba, a bez niej prowadzi go komputer.
