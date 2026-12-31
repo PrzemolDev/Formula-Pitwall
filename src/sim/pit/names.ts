@@ -5,7 +5,8 @@ const NAMES: Readonly<Record<Compound, readonly [name: string, note: string]>> =
   S: ['Miękkie', 'na krótki, szybki odcinek'],
   M: ['Pośrednie', 'równe tempo i trwałość'],
   H: ['Twarde', 'na długi przejazd do mety'],
-  W: ['Deszczowe', 'pełne deszczowe, jedyne na ulewę'],
+  I: ['Przejściowe', 'na wilgotny tor i lekki deszcz'],
+  W: ['Deszczowe', 'na ulewę i dużo wody'],
 };
 export const compoundName = (c: Compound): string => NAMES[c][0];
 export const compoundNote = (c: Compound): string => NAMES[c][1];

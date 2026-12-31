@@ -10,7 +10,7 @@ Symulacja liczy zawsze krok 1/60 s (`FixedLoop`). Liczba klatek obrazu wpływa t
 
 ## Polecenia i uprawnienia
 
-Jedyną drogą do auta są metody `RaceSession`: `setTempo`, `defend` i ogólna `order` (także DRS i wstrzymanie oddania pozycji), każda z identyfikatorem gracza i kierowcy. Sesja sprawdza, czy gracz prowadzi to auto, i nadaje poleceniu numer kroku. `Race` zapisuje wykonane polecenia. Konfiguracja, lista poleceń i liczba kroków wystarczą do odtworzenia wyścigu co do bitu. `stateHash` obejmuje stan aut, pamięć kierowców, ślad ruchu i oczekujące polecenia. Zapis ma numer wersji modelu (`MODEL_VERSION`), nazwę pakietu przepisów i polecenia, które jeszcze nie zadziałały. Zapis z niemożliwą liczbą kroków kończy się czytelnym błędem. Zgodny skrót 32-bitowy to bardzo mocna wskazówka, a nie dowód.
+Jedyną drogą do auta są metody `RaceSession`: `setTempo`, `defend` i ogólna `order` (także DRS i wstrzymanie oddania pozycji), każda z identyfikatorem gracza i kierowcy. Sesja sprawdza, czy gracz prowadzi to auto, i nadaje poleceniu numer kroku. `Race` zapisuje wykonane polecenia. Konfiguracja, lista poleceń i liczba kroków wystarczą do odtworzenia wyścigu co do bitu. `stateHash` obejmuje stan aut, pamięć kierowców, ślad ruchu i oczekujące polecenia. Zapis ma numer wersji modelu (`MODEL_VERSION`; starsze numery z `SAME_MODELS` nadal się odtwarzają, bo wyścig jest w nich taki sam), nazwę pakietu przepisów i polecenia, które jeszcze nie zadziałały. Zapis z niemożliwą liczbą kroków kończy się czytelnym błędem. Zgodny skrót 32-bitowy to bardzo mocna wskazówka, a nie dowód.
 
 Dokładną chwilę minięcia dowolnej linii liczy `src/sim/crossing.ts`. `Timing.gap` służy tylko do wyświetlania, bo podaje stratę z ostatniego punktu pomiaru co około 50 m.
 
@@ -251,7 +251,7 @@ Wartość ujemna oznacza miejsce bez bandy, na przykład wjazd do alei albo wnę
 
 ## Pora dnia i pogoda
 
-Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc jest tylko obrazem: te same polecenia dają w dzień i w nocy ten sam wyścig co do bitu. Ulewa zmienia tor przy budowie (`WET` w `params.ts`): jedna wartość przyczepności dla całego toru, inne nagrzewanie opon i odzysk energii, do tego wspólne opony W i wyłączony DRS. Opona W po przegrzaniu traci przyczepność trzy razy szybciej niż sucha (`melt`), żeby stały Atakuj także w ulewie miał cenę, a `Asphalt.rain` mówi, jaka część zużycia zostaje na danym torze w deszczu. Mapa kałuż jest jedna dla jazdy, obrazu i dźwięku (`src/sim/water.ts`), a obraz tylko łagodzi jej brzegi.
+Obie rzeczy wybiera się przed startem. Pogoda „Sucho” i „Ulewa” nie zmienia się do mety, a „Dynamiczną” opisuje następna część. Noc jest tylko obrazem: te same polecenia dają w dzień i w nocy ten sam wyścig co do bitu. Stała ulewa zmienia tor przy budowie (`WET` w `params.ts`): jedna wartość przyczepności dla całego toru, inne nagrzewanie opon i odzysk energii, do tego wspólne opony W i wyłączony DRS. Opona W po przegrzaniu traci przyczepność trzy razy szybciej niż sucha (`melt`), żeby stały Atakuj także w ulewie miał cenę, a `Asphalt.rain` mówi, jaka część zużycia zostaje na danym torze w deszczu. Mapa kałuż jest jedna dla jazdy, obrazu i dźwięku (`src/sim/water.ts`), a obraz tylko łagodzi jej brzegi.
 
 - `src/render/scene/mood.ts` trzyma kolory i światła czterech nastrojów, a materiały toru czytają wspólne wartości.
 - `rain.ts` rysuje krople i mokry asfalt, a `spray.ts` mgłę wodną za autami. Mgła rzednie, gdy obok jest inny bolid, żeby z góry było widać walkę.
@@ -282,6 +282,26 @@ Oba wybory są częścią ustawień wyścigu i nie zmieniają się do mety. Noc 
 - `src/render/fluency.ts` obniża jakość, gdy klatki są za wolne: najpierw ozdoby, potem rozmycie, na końcu ostrość. Gdy obraz jest płynny, przywraca wszystko po stopniu.
 - `src/app/checkup.ts` to test komputera: przebieg i ocena bez rysowania. Klatki rysuje `Game.measureScene` z osobnego wyścigu o stałym ziarnie, schowanego za menu, i czeka na kartę po każdej klatce. Po teście tor znika, a wybór gracza wraca.
 - `src/ui/MoodPicker.tsx` ma trzy wybory: porę dnia, pogodę i scenariusz.
+
+## Zmienna pogoda (od 0.6.0)
+
+Wyścig ze stałą pogodą liczy się tak jak dawniej, co do bitu: wszystko poniżej działa tylko wtedy, gdy w konfiguracji jest `sky`.
+
+**Kto co wie** (`src/sim/weather.ts`). Cały przebieg opadu losuje `SkySource` z osobnego ziarna `skySeed`. Zna je tylko strona prowadząca wyścig: serwer, a w grze solo ta przeglądarka. Serwer usuwa ziarno z konfiguracji, zanim ją wyśle, i losuje je raz na wyścig, więc zmiana ustawień w tę i z powrotem nie daje wygodniejszej pogody. Co dziesięć sekund strona prowadząca wydaje polecenie `sky`: opad i chmury na następne dziesięć sekund oraz prognozę. Polecenie trafia do zapisu jak każde inne, dlatego zapis, powtórka i dołączenie w deszczu odtwarzają tę samą pogodę. Rywale, inżynier i ekran znają tylko tę samą prognozę: przedział czasu, moc i pewność, tym dokładniejsze, im bliżej zmiany. Czas zjawisk rośnie z długością wyścigu.
+
+**Woda to nie opad** (`src/sim/water-state.ts`). Tor ma odcinki po około 250 m, a każdy pamięta wodę na linii jazdy i obok niej. Front dochodzi do odcinków po kolei, zagłębienia odpływają wolniej, przejeżdżające auta wycierają linię, a w tunelu w Monako jest sucho. Stan wody należy do `Race`: jest w zapisie i w skrócie kontrolnym. Temperatury asfaltu nie ma.
+
+**Jazda.** Przyczepność zależy od wody pod autem i opon (`grip` w `DYNAMIC` i krzywe w `tyres.ts`), a z niej wynikają prędkość w zakrętach, droga hamowania, przyspieszenie, ryzyko pomyłki, ciepło i zużycie. Kierowca hamuje według najgorszego miejsca przed sobą, porównuje linię z torem obok i wraca na nią, gdy ma miejsce. Obraz i cząstki niczego tu nie liczą. Kary za wodę nie dodają się drugi raz do stałej kary za ulewę, bo ta działa tylko przy pogodzie „Ulewa”.
+
+**Opony i strategia.** Przejściówki (`I`) są między slickami a pełnymi deszczówkami (`W`). `src/sim/pit/weather-plan.ts` liczy dla kilku możliwych przebiegów prognozy najszybszy dojazd do mety i porównuje zjazd teraz z jazdą dalej, razem z kosztem postoju. Ten sam rachunek mają rywale, inżynier i panel strategii, więc nie ma jednej granicy wody dla wszystkich torów. Potwierdzonego kompletu nikt nie podmienia. Krzywe czasu okrążenia od wody pilnuje `tests/pogoda.test.ts`.
+
+**DRS** wyłącza dyrekcja, gdy tor jest za mokry, i przywraca przy wyraźnie mniejszej wodzie, żeby nie migał. Powód na ekranie: „mokry tor”.
+
+**Ekran i radio.** `src/app/weather-view.ts` zamienia stan i prognozę na opis warunków i jedną radę, z histerezą. Czytają go HUD, menu i radio, więc mówią to samo. Zdania radia: `SKY` w `src/audio/radio.ts`.
+
+**Obraz.** Mokry asfalt, kałuże, mgła i chmury idą za wodą i opadem płynnie (`mood.changing`, `uFlowK`). Przy stałej pogodzie te ścieżki są wyłączone, a obraz jest taki jak we wzorcach.
+
+**Powtarzalne próby.** W ustawieniach i w `npm run seria -- --niebo …` są przebiegi `cycle`, `drying`, `shower`, `finale` i `clear`.
 
 ## HUD wyścigu
 

@@ -11,12 +11,18 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Tabela wyścigu mieści całą dziesiątkę. Na małym ekranie pokazuje lidera, Ciebie i najbliższych rywali, a jeden przycisk otwiera pełną kolejność.
 - Czwarty tor: Spa-Francorchamps w skali 1:1, z najdłuższym okrążeniem w grze (7 km) i wzniesieniami z prawdziwych danych. Aleja zaczyna się w Bus Stop i kończy za La Source, a DRS działa na Kemmel i na prostej startowej, tak jak w sezonie 2025. Tor jest w szybkim wyścigu, w pokoju, w sezonie i w powtórkach.
 - Na kartach torów w menu są flaga kraju i liczba okrążeń pełnego Grand Prix.
+- Pogoda „Dynamiczna” obok „Sucho” i „Ulewa”. Chmury, mżawka, deszcz i ulewa przychodzą i odchodzą płynnie, a czasem mimo prognozy nie spada nic. Zmiany pasują do długości wyścigu, także krótkiego. W ustawieniach możesz wybrać dużą zmienność albo powtarzalną próbę, na przykład krótki deszcz albo start w ulewie.
+- Woda na torze. Deszcz dochodzi do sektorów po kolei, w zagłębieniach woda stoi dłużej, auta wycierają suchą linię, a w tunelu w Monako jest sucho. Od wody zależą prędkość, droga hamowania, uślizgi oraz ciepło i zużycie opon. Kierowcy omijają mokre miejsca, gdy mają wolną drogę.
+- Zielone opony przejściowe „I”, najszybsze na mokrym torze bez głębokiej wody. Są w wyborze na start, w boksach, w tabeli i w podpowiedziach strategii.
+- Prognoza: na mapie widzisz warunki i to, czy pada coraz mocniej, a w panelu strategii spodziewaną wodę na kolejnych okrążeniach. Rywale znają tę samą prognozę co Ty.
+- Inżynier mówi o pogodzie po polsku (22 nowe nagrania): uprzedza o deszczu, proponuje przejściówki, deszczówki albo powrót na slicki i mówi też, kiedy zjazd się nie opłaci. Decydujesz Ty: zamówionego kompletu nikt nie podmienia.
+- Na mokrym torze dyrekcja wyłącza DRS, a po wyschnięciu linii go przywraca. Powód widać na przycisku.
 
 ### Zmienione
 
 - Luźny start dziesięciu aut ustawia je co 24 metry, więc cała stawka mieści się na prostej startowej.
-- Gra przez sieć ma nową wersję wiadomości (17). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
-- Model jazdy ma numer 23. Powtórki i zapisy z wersji 0.5.2 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Model jazdy ma numer 24. Powtórki i zapisy z wersji 0.5.2 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Gra przez sieć ma nową wersję wiadomości (18). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
 
 ### Poprawione
 

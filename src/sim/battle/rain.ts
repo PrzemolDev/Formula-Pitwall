@@ -2,9 +2,9 @@
  * Jazda w ulewie: gdzie na prostej jest najmniej wody i skąd coś widać. Kierowca patrzy na te same kałuże, które leżą na
  * torze, i na mgłę zza aut, liczoną z ich położenia i prędkości. Nie wie nic o obrazie, kamerze ani jakości grafiki.
  */
-import { BATTLE, WATER } from '../params.ts';
+import { BATTLE, DYNAMIC, WATER } from '../params.ts';
 import { sample, type Lane, type Track } from '../track.ts';
-import { puddleGrip, underWheels } from '../water.ts';
+import { puddleGrip, underWheels, wetAt } from '../water.ts';
 
 /** O ile metrów w bok od swojego toru jedzie auto, żeby ominąć wodę, i od kiedy. */
 export interface Dodge {
@@ -20,8 +20,12 @@ const EVERY = 4;
 export function waterOn(track: Track, lane: Lane, from: number, to: number, off: number, speed: number): number {
   let lost = 0;
   let n = 0;
-  for (let s = from; s < to; s += EVERY, n++)
-    lost += 1 - puddleGrip(underWheels(track, s, sample(track, lane.lat, s) + off), speed);
+  for (let s = from; s < to; s += EVERY, n++) {
+    const at = sample(track, lane.lat, s) + off;
+    lost += 1 - puddleGrip(underWheels(track, s, at), speed);
+    // tor schnie nierówno, więc poza linią bywa wyraźnie mniej przyczepności także bez kałuż
+    if (track.water) lost += DYNAMIC.damp * wetAt(track, s, at);
+  }
   return n ? lost / n : 0;
 }
 

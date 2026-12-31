@@ -7,6 +7,7 @@ import type { Race } from '../sim/race.ts';
 import { startTyres, type RaceConfig } from '../sim/types.ts';
 import { trackInfo } from '../sim/track.ts';
 import type { People } from './people.ts';
+import { WEATHER_CHOICES, type RaceSetup } from '../sim/setup.ts';
 import { isRecord, load, save } from './storage.ts';
 
 export interface ResultRow {
@@ -50,7 +51,7 @@ export interface RaceRecord {
   readonly trackName: string;
   readonly laps: number;
   readonly timeOfDay: 'day' | 'night';
-  readonly weather: 'dry' | 'rain';
+  readonly weather: RaceSetup['weather'];
   /** Osiągi bolidów i wyrównywanie rywalizacji. Starsze wpisy ich nie mają. */
   readonly carPace?: RaceConfig['carPace'];
   readonly help?: RaceConfig['help'];
@@ -131,7 +132,7 @@ const rowOk = (v: unknown): boolean =>
   (v['out'] === null || text(v['out'])) &&
   typeof v['human'] === 'boolean' &&
   list(v['laps'], finite) &&
-  list(v['tyres'], (t) => text(t) && /^[SMHW]$/.test(t));
+  list(v['tyres'], (t) => text(t) && /^[SMHIW]$/.test(t));
 const momentOk = (v: unknown): boolean =>
   isRecord(v) &&
   [v['kind'], v['corner'], v['who']].every(text) &&
@@ -144,7 +145,7 @@ export const readRecord = (v: unknown): RaceRecord | null =>
   [v['at'], v['laps']].every(finite) &&
   ['solo', 'siec', 'sezon'].includes(String(v['where'])) &&
   ['day', 'night'].includes(String(v['timeOfDay'])) &&
-  ['dry', 'rain'].includes(String(v['weather'])) &&
+  (WEATHER_CHOICES as readonly string[]).includes(String(v['weather'])) &&
   [undefined, 'equal', 'near', 'varied'].includes(v['carPace'] as undefined) &&
   [undefined, 'off', 'light', 'friendly'].includes(v['help'] as undefined) &&
   list(v['rows'], rowOk) &&

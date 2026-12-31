@@ -332,7 +332,11 @@ export function Lobby({ game, s }: { game: Game; s: Snapshot }) {
                 <Ty c={room.weather === 'rain' ? 'W' : s.startTyre} big />
                 <span>
                   <b>Opony na start</b>
-                  {room.weather === 'rain' ? 'w ulewie wszyscy mają deszczowe' : 'i pola startowe'}
+                  {room.weather === 'rain'
+                    ? 'w ulewie wszyscy mają deszczowe'
+                    : room.weather === 'dynamic'
+                      ? 'prognoza i pola startowe'
+                      : 'i pola startowe'}
                 </span>
                 <u>{room.weather === 'rain' ? 'Zobacz' : 'Zmień'}</u>
               </a>

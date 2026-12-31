@@ -1,9 +1,12 @@
 import type { Game, Snapshot } from '../../app/game.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName, compoundNote } from '../../sim/pit/names.ts';
-import { roster, startOrder } from '../../sim/setup.ts';
+import type { Compound } from '../../sim/pit/state.ts';
+import { steadyOn } from '../../sim/forecast.ts';
+import { roster, skyRoad, skyStarts, startOrder } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
 import { lapsText } from '../format.ts';
+import { Forecast } from './Forecast.tsx';
 import { CarTop, Foot, Screen, Ty } from './parts.tsx';
 import { life, plansFor } from './plans.ts';
 import { RoomStart } from './Rooms.tsx';
@@ -14,9 +17,13 @@ import picture from './img/monza.jpg';
 export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
   const plan = s.net?.room ?? s.plan;
   const track = getTrack(plan.track, plan.weather === 'rain', plan.laps);
-  const tyres = compoundsOn(track);
+  const sky = plan.weather === 'dynamic' ? s.forecast : null;
+  const wet = sky && skyRoad(plan.track, plan.laps, sky);
+  const road = wet ? wet.road : track;
+  const tyres = compoundsOn(road);
   const chosen = plan.weather === 'rain' ? 'W' : s.startTyre;
-  const plans = plansFor(track, plan.laps);
+  const plans = plansFor(road, plan.laps, sky ? skyStarts(plan.track, plan.laps, sky) : undefined);
+  const lasting = (c: Compound): number => (wet ? steadyOn(road, c, wet.level).life : life(track, c));
   const all = roster(plan.cars).map((d) => d.id);
   const order = s.net ? all : startOrder(s.me, s.startPlace, all);
   const choice = [!s.net && 'pole startowe', tyres.length > 1 && 'pierwsze opony'].filter(Boolean).join(' i ');
@@ -72,6 +79,7 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
             </ol>
           </section>
           <section className="card">
+            <Forecast s={s} />
             <h2>Pierwsze opony</h2>
             <div className={`tyr n${tyres.length}`}>
               {tyres.map((c) => (
@@ -81,11 +89,11 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
                   data-tyre={c}
                   className={chosen === c ? 'on' : ''}
                   aria-pressed={chosen === c}
-                  onClick={() => c !== 'W' && game.chooseTyre(c)}
+                  onClick={() => plan.weather !== 'rain' && game.chooseTyre(c)}
                 >
                   <Ty c={c} big />
                   <b>{compoundName(c)}</b>
-                  <span>ok. {lapsText(life(track, c))}</span>
+                  <span>ok. {lapsText(lasting(c))}</span>
                 </button>
               ))}
             </div>
@@ -114,6 +122,7 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
             <p className="hint">
               Szacunek dla normalnego tempa i wolnej drogi. W walce opony zużywają się szybciej.
               {plan.weather === 'rain' && ' Ulewa trwa przez cały wyścig.'}
+              {sky && ' Plany zakładają, że prognoza się sprawdzi, a w wyścigu inżynier liczy je od nowa.'}
             </p>
           </section>
         </div>
@@ -140,4 +149,4 @@ const Character = ({ of }: { of: readonly [string, string] | null }) => of && <s
 const planName = (names: readonly string[]): string =>
   new Set(names).size === 1
     ? `${names[0]}${names.length > 1 ? `, ${names.length} komplety` : ''}`
-    : names.map((n, i) => (i ? n.toLowerCase() : n)).join(', potem ');
+    : names.map((n, i) => (i ? n.toLowerCase() : n)).join(names.length > 2 ? ', ' : ', potem ');

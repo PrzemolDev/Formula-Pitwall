@@ -154,7 +154,7 @@ export class Crowd {
     uLifeReach: { value: 0.001 },
     uLifeHush: { value: 0 },
     uLifeCalm: { value: 0 },
-    uLifeRain: MOOD.uSoak,
+    uLifeRain: MOOD.uFall,
     uLifeCars: { value: vectors(CARS) },
     uLifeFights: { value: vectors(FIGHTS) },
     uLifeCheers: { value: vectors(CHEERS) },

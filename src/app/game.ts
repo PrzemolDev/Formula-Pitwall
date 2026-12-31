@@ -5,6 +5,7 @@
 import type { Rect, Shot } from '../render/camera.ts';
 import { cleanText, readLook, type Look, type Place } from '../look/look.ts';
 import { TEAM_LOOKS, TEAMS } from '../render/teams.ts';
+import type { Mood } from '../render/scene/mood.ts';
 import { RaceView, type CarPose, type SafetyCarPose } from '../render/view.ts';
 import { changed, PRESETS, type Graphics, type Preset, type Quality } from '../render/graphics.ts';
 import type { SafetyCarAssets } from '../render/safety-car/safety-car.ts';
@@ -27,6 +28,7 @@ import {
   CAR_CHOICES,
   PLAYER_ID,
   setupConfig,
+  skyFor,
   withPlace,
   startTyre,
   withTyres,
@@ -66,8 +68,9 @@ import { CHECK_SEED, checkup, type CheckScene, type CheckState } from './checkup
 import { controlView, type ControlView } from './control-view.ts';
 import { Motion } from './poses.ts';
 import { mapView, SectorLog, type MapView } from './map-view.ts';
-import { pitLive, pitView, type PitView } from './pit-view.ts';
-import { outlook, type Outlook } from '../sim/pit/plan.ts';
+import { pitLive, pitView, planWith, type PitView } from './pit-view.ts';
+import type { Outlook } from '../sim/pit/plan.ts';
+import type { SkyStart } from '../sim/weather.ts';
 import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
@@ -78,6 +81,7 @@ import { GameSound, type SoundSettings } from '../audio/sound.ts';
 import { peopleFrom, type Looks, type People } from './people.ts';
 import { radioFacts } from './radio-facts.ts';
 import { strategyTip, type Tip } from './tip.ts';
+import { weatherView, type WeatherView } from './weather-view.ts';
 import { gapTrends, type Trends } from './trend.ts';
 import { tyreView, type TyreView } from './tyres.ts';
 import { addLivery, readLiveries, readNick, removeLivery, saveLiveries, saveNick, type Livery } from './garage.ts';
@@ -305,6 +309,10 @@ export interface Snapshot {
   readonly setup: RaceSetup;
   /** Pora dnia i pogoda bieżącego wyścigu. */
   readonly mood: Pick<RaceSetup, 'timeOfDay' | 'weather'>;
+  /** Zmienna pogoda i rada inżyniera albo null, gdy warunki są stałe. */
+  readonly weather: WeatherView | null;
+  /** Prognoza najbliższego wyścigu przed startem, gdy pogoda ma się zmieniać. */
+  readonly forecast: SkyStart | null;
   readonly drs: DrsView;
   readonly energy: EnergyView;
   /** null, gdy auto jest całe albo ma same rysy. */
@@ -692,6 +700,19 @@ export class Game {
     const { track, timeOfDay, weather } = round;
     return { ...DEFAULT_SETUP, cars: carsIn(season), track, timeOfDay, weather, laps: lapsOn(track, season.laps) };
   }
+  /** Ziarno pogody najbliższego wyścigu solo: losuje się wcześniej, żeby prognoza przed startem dotyczyła tego wyścigu. */
+  private skyLuck: number | null = null;
+  private get skySeed(): number {
+    return (this.skyLuck ??= newSeed());
+  }
+  private skyShown: { key: string; sky: SkyStart } | null = null;
+  private get forecast(): SkyStart | null {
+    const { track, laps, weather, sky } = this.plan;
+    if (weather !== 'dynamic') return null;
+    const key = `${track} ${laps} ${sky} ${this.skySeed}`;
+    if (this.skyShown?.key !== key) this.skyShown = { key, sky: skyFor(track, laps, sky, this.skySeed).sky };
+    return this.skyShown.sky;
+  }
   chooseTyre(compound: Compound): void {
     this.startTyre = compound;
     this.net?.setTyres(compound);
@@ -708,9 +729,9 @@ export class Game {
     this.publish();
   }
   /** Światło i pogoda tego wyścigu. */
-  private get mood(): { night: boolean; rain: boolean } {
+  private get mood(): Mood {
     const { timeOfDay, weather } = this.replay?.source.recording.config ?? this.session.race.config;
-    return { night: timeOfDay === 'night', rain: weather === 'rain' };
+    return { night: timeOfDay === 'night', rain: weather === 'rain', changing: weather === 'dynamic' };
   }
   /** Stawia na ekranie tor bieżącego wyścigu. Budowanie zajmuje chwilę, więc najpierw pojawia się napis. */
   private showTrack(): void {
@@ -1264,7 +1285,7 @@ export class Game {
     const { race } = this.session;
     const { tyres, distance, lap: now } = race.car(this.me);
     const car = { tyres, distance: Math.max(0, distance), lap: now };
-    return outlook(race.track, race.config.laps, car, { compound, lap });
+    return planWith(race, car, { compound, lap });
   }
   /** Wybór gracza, czy mechanicy mają wymienić przednie skrzydło. Bez wyboru decyduje rachunek: co odda więcej do mety. */
   private wing: boolean | null = null;
@@ -1739,7 +1760,7 @@ export class Game {
     await pause(60);
     if (!current()) return null;
     view.setGraphics(PRESETS[preset]);
-    const mood = { night: timeOfDay === 'night', rain: weather === 'rain' };
+    const mood = { night: timeOfDay === 'night', rain: weather === 'rain', changing: weather === 'dynamic' };
     if (!(await view.setTrack(race.race.track, mood, current))) return null;
     this.snapCamera = true;
     const times: number[] = [];
@@ -1860,8 +1881,11 @@ export class Game {
 
   // ---- pętla ----
   private newSession(): void {
-    const chosen = { [PLAYER_ID]: this.startTyre ?? startTyre(this.plan) };
-    const grid = withPlace(setupConfig(this.plan, newSeed()), PLAYER_ID, this.place);
+    const chosen = { [PLAYER_ID]: this.startTyre ?? startTyre(this.plan, this.forecast) };
+    const sky = this.plan.weather === 'dynamic' ? this.skySeed : 0;
+    const grid = withPlace(setupConfig(this.plan, newSeed(), undefined, sky), PLAYER_ID, this.place);
+    // następny wyścig dostaje własną pogodę
+    this.skyLuck = null;
     const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
     this.recorded = null;
@@ -1993,6 +2017,7 @@ export class Game {
     view.setFacts(
       tracksideFacts(race, replay?.source.people ?? this.people, this.follow, !replay && this.screen !== 'race'),
     );
+    view.setSky(race.skyView);
     view.film = this.pitFilm && !this.prefs.calm;
     view.angle = this.angle;
     view.intro = this.intro && !replay ? introAt(this.intro.t, this.intro.live) : null;
@@ -2133,7 +2158,19 @@ export class Game {
       );
   }
   private radioNow(): RadioFacts {
-    return radioFacts(this.session.race, this.me, this.people, this.tip(), this.hurt());
+    return radioFacts(this.session.race, this.me, this.people, this.tip(), this.hurt(), this.weather());
+  }
+  /** Pogoda oczami gracza, liczona najwyżej co pół sekundy wyścigu. */
+  private weatherShown: { race: Race; key: string; view: WeatherView | null } | null = null;
+  private weather(): WeatherView | null {
+    const { race } = this.session;
+    if (!race.water) return null;
+    const { box, pit, tyres } = race.car(this.me);
+    const key = `${this.me} ${tyres.set} ${box?.lap} ${box?.compound} ${pit?.phase} ${Math.floor(race.step / 30)}`;
+    const old = this.weatherShown?.race === race ? this.weatherShown : null;
+    if (old?.key !== key)
+      this.weatherShown = { race, key, view: weatherView(race, race.car(this.me), old?.view ?? null) };
+    return this.weatherShown!.view;
   }
   /** Rada strategiczna, tak jak prognozy liczona najwyżej co pół sekundy wyścigu. */
   private tip(): Tip | null {
@@ -2308,6 +2345,7 @@ export class Game {
     const net = this.netState();
     const drs = race.drsView(this.me);
     const pit = this.pitNow();
+    const forecast = net ? (net.room?.forecast ?? null) : this.forecast;
     this.snapshot = {
       screen: this.screen,
       route: this.route,
@@ -2323,7 +2361,8 @@ export class Game {
       career: this.career,
       plan: this.net ? this.setup : this.plan,
       round: this.round,
-      startTyre: this.startTyre ?? startTyre(net?.room ?? this.plan),
+      startTyre: this.startTyre ?? startTyre(net?.room ?? this.plan, forecast),
+      forecast,
       startPlace: this.place,
       record:
         this.screen === 'race'
@@ -2340,6 +2379,7 @@ export class Game {
       showroom: this.inGarage,
       net,
       laps: race.config.laps,
+      weather: this.weather(),
       mood: { timeOfDay: race.config.timeOfDay ?? 'day', weather: race.config.weather ?? 'dry' },
       track: trackInfo(race.track.id),
       building: this.building,

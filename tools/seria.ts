@@ -3,7 +3,7 @@
  * Wszystkimi autami kieruje gra. Każdy wyścig trafia do pliku jako jeden wiersz JSON z ziarnem i ustawieniami.
  *
  *   npm run seria -- [--tor monza,monaco,spielberg] [--okr 5,10] [--auta 5,10] [--pogoda dry,rain,dynamic]
- *                    [--pora day,night] [--ziarna 0-9] [--korzen folder] [--nazwa opis] [--zapis plik]
+ *                    [--niebo natural,cycle] [--pora day,night] [--ziarna 0-9] [--korzen folder] [--nazwa opis] [--zapis plik]
  *   npm run seria -- --raport plik[,plik]
  *
  * Powtórzone polecenie dolicza tylko brakujące wyścigi. Pola startowe przesuwają się z ziarna na ziarno o jedno miejsce,
@@ -31,6 +31,8 @@ interface Job {
   readonly cars: number;
   readonly weather: string;
   readonly timeOfDay: string;
+  /** Przebieg zmiennej pogody. Przy stałej go nie ma. */
+  readonly sky?: string;
   readonly seed: number;
 }
 interface Line extends Job {
@@ -70,8 +72,11 @@ interface Line extends Job {
   /** Zmienna pogoda: udziały kroków z opadem i z mokrym torem oraz przejścia DRS. */
   readonly rainy?: number;
   readonly wettest?: number;
+  /** Sekundy na slickach przy wyraźnie mokrym torze i na oponach na deszcz przy suchym, razem dla stawki. */
+  readonly wrong?: readonly [number, number];
 }
-const idOf = (j: Job): string => [label, j.track, j.weather, j.timeOfDay, j.laps, j.cars, j.seed].join(' ');
+const idOf = (j: Job): string =>
+  [label, j.track, j.sky ? `${j.weather}:${j.sky}` : j.weather, j.timeOfDay, j.laps, j.cars, j.seed].join(' ');
 
 async function runner(): Promise<(job: Job) => Line> {
   const load = (path: string): Promise<unknown> => import(pathToFileURL(`${root}/${path}`).href);
@@ -102,6 +107,7 @@ async function runner(): Promise<(job: Job) => Line> {
     const out: (number | null)[] = cars.map(() => null);
     const still = cars.map(() => 0);
     const laneTime = cars.map(() => 0);
+    const wrong: [number, number] = [0, 0];
     let [jam, stuck, lane, waiting, overlap, wet, rain] = [0, 0, 0, 0, 0, 0, 0];
     const limit = (trackInfo(job.track).lap * (job.laps + 3) * 2.5 + 600) * 60;
     while (!race.over && race.step < limit) {
@@ -131,10 +137,16 @@ async function runner(): Promise<(job: Job) => Line> {
             touching = true;
         }
       if (touching) overlap++;
-      const { weather } = race as { weather?: { rain: number; wetness: number } };
-      if (weather && running) {
-        if (weather.rain > 0.02) rain++;
-        wet = Math.max(wet, weather.wetness);
+      const { conditions } = race as { conditions?: { rain: number; water: number } | null };
+      if (conditions && running && race.step % 15 === 0) {
+        if (conditions.rain > 0.02) rain += 15;
+        wet = Math.max(wet, conditions.water);
+        for (const c of cars) {
+          if (c.pit || c.out || c.finishTime !== null) continue;
+          const slick = 'SMH'.includes(c.tyres.compound);
+          if (slick && conditions.water > 0.4) wrong[0] += 0.25;
+          if (!slick && conditions.water < 0.08 && !conditions.rain) wrong[1] += 0.25;
+        }
       }
     }
     const { events } = race;
@@ -174,7 +186,7 @@ async function runner(): Promise<(job: Job) => Line> {
         overlap,
       },
       step: [at(0.5), at(0.95), at(0.99)],
-      ...(job.weather === 'dynamic' && { rainy: +(rain / cost.length).toFixed(3), wettest: +wet.toFixed(3) }),
+      ...(job.weather === 'dynamic' && { rainy: +(rain / cost.length).toFixed(3), wettest: +wet.toFixed(3), wrong }),
     };
   };
 }
@@ -184,7 +196,8 @@ const middle = (values: readonly number[], part = 0.5): number =>
   values.length ? [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * part)]! : NaN;
 
 function report(lines: readonly Line[]): void {
-  const keyOf = (l: Line): string => [l.track, l.weather, l.timeOfDay, l.laps, l.cars, l.label].join(' | ');
+  const keyOf = (l: Line): string =>
+    [l.track, l.sky ? `${l.weather} ${l.sky}` : l.weather, l.timeOfDay, l.laps, l.cars, l.label].join(' | ');
   const head = [
     ...['tor', 'pogoda', 'pora', 'okr.', 'auta', 'wersja', 'wyścigi', 'dojechało', 'odpadło', 'bez mety'],
     ...['P2 na mecie s (mediana / 90%)', 'ostatni s', 'mijanki 1. okr.', 'mijanki dalej', 'kontakty 1/2/3', 'obroty'],
@@ -279,14 +292,12 @@ else {
       many('okr', '10').flatMap((laps) =>
         many('auta', '10').flatMap((cars) =>
           many('pogoda', 'dry').flatMap((weather) =>
-            many('pora', 'day').map((timeOfDay): Job => ({
-              track,
-              laps: +laps,
-              cars: +cars,
-              weather,
-              timeOfDay,
-              seed,
-            })),
+            many('pora', 'day').flatMap((timeOfDay) =>
+              (weather === 'dynamic' ? many('niebo', 'natural') : [undefined]).map((sky): Job => ({
+                ...{ track, laps: +laps, cars: +cars, weather, timeOfDay, seed },
+                ...(sky && { sky }),
+              })),
+            ),
           ),
         ),
       ),

@@ -160,6 +160,9 @@ function Call({
     );
   const near = f.near && s.people[f.near.driverId];
   const advised = s.damage && !f.pass && !committed ? repairAdvice(s.damage) : null;
+  // na dwa krótkie wiersze mieści się jedna rada: o zjeździe po inne opony, a o samej pogodzie tylko wtedy, gdy nic nie nagli
+  const news = s.weather?.advice;
+  const sky = news && !committed && !order && !owed && (news.compound || !(pit.window && pit.lastSafe)) ? news : null;
   const left = order ? f.toCommit : f.toDecide;
   return (
     <div className={`call${order ? ' ordered' : ''}`}>
@@ -218,19 +221,22 @@ function Call({
             </span>
           )}
           {advised?.[0] && <span className="bad">{advised[1]}</span>}
-          {committed
-            ? 'Zjazd zatwierdzony, nie można go już zmienić.'
-            : left !== null && left < 60 && !order && pit.window && pit.lastSafe
-              ? `Zjedź teraz, następnego kółka opony mogą nie wytrzymać. Decyzja: jeszcze ${Math.ceil(left)} s.`
-              : left !== null && left < 60
-                ? `${order ? 'Zmiana możliwa' : 'Decyzja na to okrążenie'}: jeszcze ${Math.ceil(left)} s.`
-                : left === null && !order
-                  ? `Zjazd dopiero na końcu okrążenia ${f.lap}.`
-                  : pit.window && !order
-                    ? pit.lastSafe
-                      ? 'Ostatni bezpieczny zjazd: koniec tego okrążenia.'
-                      : `Opony każą zjechać: koniec okr. ${windowText(pit.window)}.`
-                    : ''}{' '}
+          {sky && <span className={sky.compound ? 'bad' : ''}>{sky.text}. </span>}
+          {sky
+            ? ''
+            : committed
+              ? 'Zjazd zatwierdzony, nie można go już zmienić.'
+              : left !== null && left < 60 && !order && pit.window && pit.lastSafe
+                ? `Zjedź teraz, następnego kółka opony mogą nie wytrzymać. Decyzja: jeszcze ${Math.ceil(left)} s.`
+                : left !== null && left < 60
+                  ? `${order ? 'Zmiana możliwa' : 'Decyzja na to okrążenie'}: jeszcze ${Math.ceil(left)} s.`
+                  : left === null && !order
+                    ? `Zjazd dopiero na końcu okrążenia ${f.lap}.`
+                    : pit.window && !order
+                      ? pit.lastSafe
+                        ? 'Ostatni bezpieczny zjazd: koniec tego okrążenia.'
+                        : `Opony każą zjechać: koniec okr. ${windowText(pit.window)}.`
+                      : ''}{' '}
           {f.cheap && <span className="good">Teraz postój kosztuje mniej. </span>}
           {advised && !advised[0] && <span>{advised[1]}</span>}
           {pit.short && !committed && (
@@ -238,7 +244,7 @@ function Call({
           )}
           {f.penalty > 0 && <span className="bad">w tym kara {f.penalty} s. </span>}
           {f.queue > 0.3 && <span className="bad">Kolejka za kolegą z zespołu {seconds(f.queue)}. </span>}
-          {near && `Na wyjeździe blisko #${s.people[f.near!.driverId]!.number} ${near.code}. `}
+          {near && !sky && `Na wyjeździe blisko #${s.people[f.near!.driverId]!.number} ${near.code}. `}
         </small>
       </p>
       {order && !committed && (

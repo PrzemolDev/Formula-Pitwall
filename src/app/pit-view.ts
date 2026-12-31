@@ -1,10 +1,12 @@
 /** Stan boksów dla interfejsu, widziany oczami jednego gracza. Tylko odczyt: niczego nie rozstrzyga. */
-import { lapsAt } from '../sim/forecast.ts';
-import { compoundsOn, DT, type Tempo } from '../sim/params.ts';
+import { lapsAt, steadyOn } from '../sim/forecast.ts';
+import { compoundsOn, DT, STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
 import { pitForecast, type PitForecast } from '../sim/pit/forecast.ts';
-import { firstStop, stopWindow, suggested } from '../sim/pit/advice.ts';
+import { firstStop, stopWindow } from '../sim/pit/advice.ts';
 import { outlook, type Outlook } from '../sim/pit/plan.ts';
+import { wetAfter } from '../sim/pit/weather-plan.ts';
 import type { BoxOrder, Compound, PitPhase, PitRecord, Tyres } from '../sim/pit/state.ts';
+import type { Worn } from '../sim/pit/advice.ts';
 import type { Race } from '../sim/race.ts';
 import type { Track } from '../sim/track.ts';
 import type { CarState } from '../sim/types.ts';
@@ -52,6 +54,8 @@ export interface PitView {
   readonly earliest: number;
   /** Na ile okrążeń w obecnym tempie wystarczy nowy komplet każdej z tych opon. */
   readonly fresh: Readonly<Partial<Record<Compound, number>>>;
+  /** Przy zmiennej pogodzie: o ile sekund na okrążeniu każde nowe opony są teraz wolniejsze od najlepszych. */
+  readonly slower: Readonly<Partial<Record<Compound, number>>> | null;
   /** Plan na resztę wyścigu: bez postoju, z jednym albo z dwoma. Null: opony nie dotrwają żadną drogą albo jest za wcześnie. */
   readonly plan: Outlook | null;
   /** Zalecane okrążenia zjazdu albo null: postój niepotrzebny. */
@@ -72,19 +76,42 @@ export interface PitView {
 
 const SUMMARY_TIME = 9;
 
+/**
+ * Plan na resztę wyścigu, także z rozważanym zjazdem (order). Przy zmiennej pogodzie liczy go ten sam rachunek, z którego
+ * korzystają rywale.
+ */
+export function planWith(race: Race, car: Worn, order: BoxOrder | null): Outlook | null {
+  const { track, config, conditions } = race;
+  if (!conditions) return outlook(track, config.laps, car, order);
+  const stops = order ? wetAfter(track, config.laps, car, conditions, order) : (race.weatherPlan(car)?.stops ?? null);
+  if (!stops) return null;
+  const last = config.laps - 1;
+  return {
+    // dalsze zjazdy zależą od prognozy, więc mają zakres
+    stops: stops.map((s, i) => ({
+      ...s,
+      from: s.lap,
+      to: i || (!order && s.lap > car.lap) ? Math.min(last, s.lap + 1) : s.lap,
+    })),
+    ...{ other: null, saving: 0, ordered: order !== null, sky: true as const },
+  };
+}
+
 const outlooks = new WeakMap<Race, { readonly key: string; readonly plan: Outlook | null }>();
 /** Plan zmienia się powoli, a jego rachunek jest długi, więc liczy się od nowa co ćwierć okrążenia i po każdej zmianie. */
 export function planNow(race: Race, { driverId, tyres, distance, lap, box }: CarState): Outlook | null {
   const order = box && !box.penalty ? box : null;
   const quarter = Math.floor((Math.max(0, distance) / race.track.length) * 4);
-  const key = [driverId, tyres.set, quarter, order?.lap, order?.compound].join(' ');
+  // decyzje o pogodzie zapadają co dziesięć sekund
+  const sky = race.water ? Math.floor(race.step / (5 * STEPS_PER_SECOND)) : 0;
+  const key = [driverId, tyres.set, quarter, order?.lap, order?.compound, sky].join(' ');
   let known = outlooks.get(race);
   if (known?.key !== key)
     outlooks.set(
       race,
       (known = {
         key,
-        plan: outlook(race.track, race.config.laps, { tyres, distance: Math.max(0, distance), lap }, order),
+        plan: planWith(race, { tyres, distance: Math.max(0, distance), lap }, order),
       }),
     );
   return known.plan;
@@ -171,17 +198,22 @@ export function pitView(
           laps.save,
           plan?.ordered ? null : firstStop(plan?.stops.map(({ from }) => ({ lap: from }))),
         );
+  const choices = compoundsOn(race.track);
+  const steady = race.water && choices.map((c) => [c, steadyOn(race.track, c, race.water!.level)] as const);
+  const quickest = steady && Math.min(...steady.map(([, { lap }]) => lap));
   return {
     forecast,
-    choices: compoundsOn(race.track),
+    choices,
+    slower: steady && Object.fromEntries(steady.map(([c, { lap: time }]) => [c, time - quickest!])),
     earliest: pits.nextLap(car),
-    fresh: Object.fromEntries(compoundsOn(race.track).map((c) => [c, freshLaps(race.track, c, car.tempo)])),
+    fresh: Object.fromEntries(
+      steady ? steady.map(([c, { life }]) => [c, life]) : choices.map((c) => [c, freshLaps(race.track, c, car.tempo)]),
+    ),
     order: car.box,
     plan,
     owed: car.pass && { ...car.pass, missed: missedPass(car.pass.kind) },
     tyres: car.tyres,
-    suggestion:
-      (car.box?.penalty ? undefined : car.box?.compound) ?? suggested(race.track, config.laps - lap, car.tempo),
+    suggestion: (car.box?.penalty ? undefined : car.box?.compound) ?? race.bestTyres(car, lap, car.tempo),
     window,
     lastSafe: window !== null && window[1] <= Math.max(car.lap, 1),
     short: (window !== null || (car.box !== null && !car.box.penalty)) && plan === null,

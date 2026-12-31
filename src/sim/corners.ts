@@ -4,7 +4,8 @@
  */
 import { CAR } from './params.ts';
 import { gripLeft, lateralLimit, resistance, roadTempo, speedProfile } from './profile.ts';
-import { mod, type Track } from './track.ts';
+import { mod, sample, type Track } from './track.ts';
+import { bestGrip } from './tyres.ts';
 
 export interface BrakingZone {
   readonly name: string;
@@ -29,7 +30,8 @@ export function brakingZones(track: Track): readonly BrakingZone[] {
 function find(track: Track): BrakingZone[] {
   const { n, ds } = track;
   const lane = track.lanes[0];
-  const p = roadTempo(track, 'normal');
+  // strefy przy zmiennej pogodzie powstają dla suchego toru, a dłuższe hamowanie na mokrym dolicza zoneAhead
+  const p = roadTempo({ wet: track.wet }, 'normal');
   const top = speedProfile(track, p, lane).speed;
   // prędkość samotnego auta: profil hamowania i zakrętów ograniczony jeszcze mocą i przyczepnością
   const v = new Float64Array(n).fill(20);
@@ -107,10 +109,13 @@ export function zoneAhead(track: Track, distance: number): ZoneAhead {
   }
   const zone = zones[best]!;
   const shift = nearest - zone.exit;
+  const { water } = track;
+  const hold = water ? bestGrip(water.at(zone.turnIn, sample(track, track.lineLat, zone.turnIn))) : 1;
+  const earlier = hold < 1 ? (zone.turnIn - zone.brake) * (1 / hold - 1) : 0;
   return {
     index: best,
     zone,
-    toBrake: zone.brake + shift,
+    toBrake: zone.brake + shift - earlier,
     toTurnIn: zone.turnIn + shift,
     toApex: zone.apex + shift,
     toExit: nearest,

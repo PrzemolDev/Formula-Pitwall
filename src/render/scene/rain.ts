@@ -25,6 +25,7 @@ export interface RainPlace {
 export class Rain {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly roofs = Array.from({ length: ROOFS }, () => new THREE.Vector3());
+  private most = 0;
 
   constructor() {
     const g = new THREE.InstancedBufferGeometry();
@@ -87,9 +88,16 @@ export class Rain {
 
   /** Włącza ulewę z podaną liczbą smug; 0 to sucha pogoda. */
   setup(count: number, night: boolean): void {
-    this.mesh.geometry.instanceCount = Math.min(MOST, count);
+    this.most = Math.min(MOST, count);
+    this.mesh.geometry.instanceCount = this.most;
     this.mesh.visible = count > 0;
     (this.mesh.material.uniforms['uTone']!.value as THREE.Color).set(night ? '#a3afc6' : '#f4f8fb');
+  }
+
+  /** Ile z przygotowanych smug teraz pada (0..1). */
+  fall(part: number): void {
+    this.mesh.geometry.instanceCount = Math.round(this.most * part);
+    this.mesh.visible = this.mesh.geometry.instanceCount > 0;
   }
 
   /** time: sekundy ulewy; roofs: miejsca pod dachem w pobliżu kamery. */
