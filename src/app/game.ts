@@ -83,7 +83,7 @@ import type { SkyStart } from '../sim/weather.ts';
 import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
-import { cardFor, FOR_ALL, messageFor, nextMessage, type Message, type StewardCard } from './messages.ts';
+import { cardFor, messageFor, nextMessage, type Message, type StewardCard } from './messages.ts';
 import { NoticeBoard, yellowView, type Notice, type YellowView } from './notices.ts';
 import { Drive } from '../audio/drive.ts';
 import { Radio, type Caption, type RadioFacts, type RadioNote } from '../audio/radio.ts';
@@ -2375,6 +2375,7 @@ export class Game {
   private readEvents(): void {
     const { race } = this.session;
     const code = (id: string): string => (id ? this.people[id]!.code : 'rywal');
+    let facts: RadioFacts | null = null;
     for (; this.eventsRead < race.events.length; this.eventsRead++) {
       const e = race.events[this.eventsRead]!;
       if (e.kind === 'pass') this.passes.set(e.driverId, (this.passes.get(e.driverId) ?? 0) + 1);
@@ -2387,8 +2388,8 @@ export class Game {
       const { asked } = this;
       if (refused && asked && performance.now() - asked.at < ANSWER_WAIT && race.time - e.time < 1)
         if (asked.key === refused || (refused === 'pit' && asked.key === 'serve')) this.answerTo(asked.key, false);
-      if ((e.driverId === this.me || e.rivalId === this.me || FOR_ALL.has(e.kind)) && race.time - e.time < 1)
-        this.radio.event(e, this.radioNow());
+      // radio samo wybiera to, co dotyczy gracza, także zjazdy i wypadki, które widać z jego auta
+      if (race.time - e.time < 1) this.radio.event(e, (facts ??= this.radioNow()));
       // po powrocie do gry rejestr zaczyna się od początku, a stare zderzenia nie mają już iskrzyć
       if (race.time - e.time < 0.5 && !this.replay) this.effects(e);
     }

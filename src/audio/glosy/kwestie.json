@@ -1323,5 +1323,1555 @@
     "who": "driver",
     "text": "Wiem, gdzie tracę. Poprawię to.",
     "seconds": 1.88
+  },
+  "tr-dlugi-1": {
+    "who": "engineer",
+    "text": "Zaczynamy dłuższy przejazd. Jedź równo.",
+    "seconds": 2.3
+  },
+  "tr-dlugi-2": {
+    "who": "engineer",
+    "text": "Teraz tempo wyścigowe. Szukamy powtarzalności.",
+    "seconds": 2.74
+  },
+  "tr-szybki-1": {
+    "who": "engineer",
+    "text": "Teraz szybkie okrążenie. Sprawdzimy czyste tempo.",
+    "seconds": 2.79
+  },
+  "tr-szybki-2": {
+    "who": "engineer",
+    "text": "Krótki przejazd. Szukamy czasu.",
+    "seconds": 1.72
+  },
+  "tr-rowno-1": {
+    "who": "engineer",
+    "text": "Tempo jest równe. Zróbmy jeszcze jedno na tych oponach.",
+    "seconds": 2.93
+  },
+  "tr-rowno-2": {
+    "who": "engineer",
+    "text": "Bardzo równe okrążenia. Takich danych potrzebujemy.",
+    "seconds": 2.7
+  },
+  "tr-rowno-3": {
+    "who": "engineer",
+    "text": "Powtarzasz czasy co do dziesiątych. Świetnie.",
+    "seconds": 2.45
+  },
+  "tr-ruch-1": {
+    "who": "engineer",
+    "text": "To kółko odrzucimy z porównania. Miałeś ruch w pierwszym sektorze.",
+    "seconds": 3.69
+  },
+  "tr-ruch-2": {
+    "who": "engineer",
+    "text": "To kółko odrzucimy z porównania. Miałeś ruch w drugim sektorze.",
+    "seconds": 3.81
+  },
+  "tr-ruch-3": {
+    "who": "engineer",
+    "text": "To kółko odrzucimy z porównania. Miałeś ruch w trzecim sektorze.",
+    "seconds": 3.57
+  },
+  "tr-blad": {
+    "who": "engineer",
+    "text": "Na tym okrążeniu był błąd. Nie bierzemy go do porównań.",
+    "seconds": 3.47
+  },
+  "tr-flaga": {
+    "who": "engineer",
+    "text": "Żółta flaga zepsuła to okrążenie. Pomijamy je.",
+    "seconds": 2.93
+  },
+  "tr-spadek": {
+    "who": "engineer",
+    "text": "Czasy zaczynają rosnąć. Widać już zużycie opon.",
+    "seconds": 2.86
+  },
+  "tr-trzymaja": {
+    "who": "engineer",
+    "text": "Te opony dobrze trzymają tempo. To cenna wiadomość na wyścig.",
+    "seconds": 3.47
+  },
+  "tr-dane-1": {
+    "who": "engineer",
+    "text": "Mamy już dane do strategii. Możesz wracać.",
+    "seconds": 2.52
+  },
+  "tr-dane-2": {
+    "who": "engineer",
+    "text": "Wystarczy okrążeń. Zjedź, sprawdzimy liczby.",
+    "seconds": 2.59
+  },
+  "tr-zuzyte": {
+    "who": "engineer",
+    "text": "Ten komplet jest już zużyty. Wracaj do garażu.",
+    "seconds": 2.85
+  },
+  "tr-twarde": {
+    "who": "engineer",
+    "text": "Na ten przejazd masz twarde opony.",
+    "seconds": 1.7
+  },
+  "tr-posrednie": {
+    "who": "engineer",
+    "text": "Na ten przejazd masz pośrednie opony.",
+    "seconds": 1.87
+  },
+  "tr-dwie": {
+    "who": "engineer",
+    "text": "Mamy dane z dwóch mieszanek. Plan będzie pewniejszy.",
+    "seconds": 2.93
+  },
+  "tr-malo": {
+    "who": "engineer",
+    "text": "Potrzebujemy jeszcze kilku czystych okrążeń.",
+    "seconds": 2.27
+  },
+  "tr-sektor-1": {
+    "who": "engineer",
+    "text": "Najwięcej tracisz do stawki w pierwszym sektorze.",
+    "seconds": 2.65
+  },
+  "tr-sektor-2": {
+    "who": "engineer",
+    "text": "Najwięcej tracisz do stawki w drugim sektorze.",
+    "seconds": 2.59
+  },
+  "tr-sektor-3": {
+    "who": "engineer",
+    "text": "Najwięcej tracisz do stawki w trzecim sektorze.",
+    "seconds": 2.47
+  },
+  "tr-rekord": {
+    "who": "engineer",
+    "text": "Najszybsze okrążenie treningu. Dobra robota.",
+    "seconds": 2.34
+  },
+  "k-tr-tyl": {
+    "who": "driver",
+    "text": "Na wyjściach zaczyna mi uciekać tył.",
+    "seconds": 1.97
+  },
+  "k-tr-notuj": {
+    "who": "driver",
+    "text": "Dobrze, zbieram dane.",
+    "seconds": 1.12
+  },
+  "k-tr-przod": {
+    "who": "driver",
+    "text": "Znowu blokuję przednie koło.",
+    "seconds": 1.56
+  },
+  "k-tr-dobrze": {
+    "who": "driver",
+    "text": "Auto prowadzi się dobrze.",
+    "seconds": 1.36
+  },
+  "k-tr-siadaja": {
+    "who": "driver",
+    "text": "Czuję, że opony słabną.",
+    "seconds": 1.37
+  },
+  "k-tr-ruch": {
+    "who": "driver",
+    "text": "Tak, miałem kogoś przed sobą.",
+    "seconds": 1.58
+  },
+  "k-tr-blad": {
+    "who": "driver",
+    "text": "Mój błąd. Poprawię to.",
+    "seconds": 1.55
+  },
+  "k-tr-jeszcze": {
+    "who": "driver",
+    "text": "Dobra, robię jeszcze jedno.",
+    "seconds": 1.3
+  },
+  "k-tr-wracam": {
+    "who": "driver",
+    "text": "Jasne, wracam.",
+    "seconds": 0.9
+  },
+  "k-tr-twarde": {
+    "who": "driver",
+    "text": "Twarde wolno łapią temperaturę.",
+    "seconds": 1.72
+  },
+  "k-tr-siedzialo": {
+    "who": "driver",
+    "text": "To okrążenie było dobre.",
+    "seconds": 1.3
+  },
+  "kw-q1": {
+    "who": "engineer",
+    "text": "Zaczynamy Q1. Najpierw bezpieczny czas.",
+    "seconds": 2.57
+  },
+  "kw-q2": {
+    "who": "engineer",
+    "text": "Zaczynamy Q2. Poprzednie czasy już się nie liczą.",
+    "seconds": 2.81
+  },
+  "kw-q3": {
+    "who": "engineer",
+    "text": "Zaczynamy Q3. Walczymy o pierwsze pole.",
+    "seconds": 2.25
+  },
+  "kw-jedno": {
+    "who": "engineer",
+    "text": "Masz tylko jedno okrążenie. Pojedź swoje.",
+    "seconds": 2.41
+  },
+  "kw-czekaj-1": {
+    "who": "engineer",
+    "text": "Poczekaj chwilę. Wypuścimy cię za tą grupą.",
+    "seconds": 2.46
+  },
+  "kw-czekaj-2": {
+    "who": "engineer",
+    "text": "Jeszcze nie teraz. Na torze jest tłoczno.",
+    "seconds": 2.33
+  },
+  "kw-luka": {
+    "who": "engineer",
+    "text": "Jest luka. Wyjeżdżamy.",
+    "seconds": 1.46
+  },
+  "kw-wyjazd": {
+    "who": "engineer",
+    "text": "Spokojne okrążenie na początek. Dogrzej opony.",
+    "seconds": 2.68
+  },
+  "kw-miejsce-1": {
+    "who": "engineer",
+    "text": "Masz miejsce przed sobą. Przygotuj wyjście na prostą.",
+    "seconds": 3.07
+  },
+  "kw-miejsce-2": {
+    "who": "engineer",
+    "text": "Przed tobą jest czysto. Teraz liczy się wyjście.",
+    "seconds": 2.55
+  },
+  "kw-zrob": {
+    "who": "engineer",
+    "text": "Auto przed tobą. Zrób sobie trochę miejsca.",
+    "seconds": 2.4
+  },
+  "kw-prawa-1": {
+    "who": "engineer",
+    "text": "Szybkie auto z tyłu. Trzymamy prawą.",
+    "seconds": 1.9
+  },
+  "kw-prawa-2": {
+    "who": "engineer",
+    "text": "Zostań po prawej. Przepuszczamy.",
+    "seconds": 1.71
+  },
+  "kw-lewa-1": {
+    "who": "engineer",
+    "text": "Szybkie auto z tyłu. Trzymamy lewą.",
+    "seconds": 1.86
+  },
+  "kw-lewa-2": {
+    "who": "engineer",
+    "text": "Zostań po lewej. Przepuszczamy.",
+    "seconds": 1.74
+  },
+  "kw-zaraz": {
+    "who": "engineer",
+    "text": "Szybkie auto za nami. Zjedziemy, gdy będzie miejsce.",
+    "seconds": 2.79
+  },
+  "kw-nastepny-1": {
+    "who": "engineer",
+    "text": "Jeszcze jeden za nim. Zostań po tej stronie.",
+    "seconds": 2.36
+  },
+  "kw-nastepny-2": {
+    "who": "engineer",
+    "text": "Jedzie następny. Nie wracaj jeszcze na linię.",
+    "seconds": 2.52
+  },
+  "kw-czysto-1": {
+    "who": "engineer",
+    "text": "Już czysto.",
+    "seconds": 0.72
+  },
+  "kw-czysto-2": {
+    "who": "engineer",
+    "text": "Minęli nas. Wracaj na linię.",
+    "seconds": 1.78
+  },
+  "kw-spadek-1": {
+    "who": "engineer",
+    "text": "Wypadliśmy z awansu. Mamy czas na jedną próbę.",
+    "seconds": 2.62
+  },
+  "kw-spadek-2": {
+    "who": "engineer",
+    "text": "Wypadliśmy z awansu. Mamy jeszcze czas.",
+    "seconds": 2.37
+  },
+  "kw-spadek-3": {
+    "who": "engineer",
+    "text": "Wypadliśmy z awansu. Czasu na próbę już nie ma.",
+    "seconds": 2.88
+  },
+  "kw-granica": {
+    "who": "engineer",
+    "text": "Jesteśmy na granicy awansu. Zapas jest mały.",
+    "seconds": 2.61
+  },
+  "kw-malo": {
+    "who": "engineer",
+    "text": "Do awansu brakuje bardzo niewiele.",
+    "seconds": 1.53
+  },
+  "kw-zapas": {
+    "who": "engineer",
+    "text": "Zapas jest bezpieczny. Oszczędzamy opony.",
+    "seconds": 2.5
+  },
+  "kw-flaga": {
+    "who": "engineer",
+    "text": "Czas minął, ale to okrążenie jeszcze się liczy.",
+    "seconds": 2.5
+  },
+  "kw-spozniony": {
+    "who": "engineer",
+    "text": "Nie zdążyliśmy przed końcem czasu. Zjeżdżaj.",
+    "seconds": 2.88
+  },
+  "kw-sektor": {
+    "who": "engineer",
+    "text": "Dobry pierwszy sektor. Jedź dalej.",
+    "seconds": 2.14
+  },
+  "kw-dwa-sektory": {
+    "who": "engineer",
+    "text": "Dwa sektory na plus. Dowieź to.",
+    "seconds": 1.72
+  },
+  "kw-chlodz": {
+    "who": "engineer",
+    "text": "Teraz chłodzimy opony. Potem jeszcze jedna próba.",
+    "seconds": 2.89
+  },
+  "kw-nowe": {
+    "who": "engineer",
+    "text": "Zdążymy założyć nowe opony. Zjeżdżaj.",
+    "seconds": 2.45
+  },
+  "kw-koniec-czasu": {
+    "who": "engineer",
+    "text": "Na kolejną próbę nie wystarczy czasu. Wracaj.",
+    "seconds": 2.69
+  },
+  "kw-pierwszy": {
+    "who": "engineer",
+    "text": "Na razie jesteś pierwszy. Dobra robota.",
+    "seconds": 2.04
+  },
+  "kw-przebity": {
+    "who": "engineer",
+    "text": "Rywal poprawił czas. Spadamy z pierwszego miejsca.",
+    "seconds": 2.94
+  },
+  "kw-ruch": {
+    "who": "engineer",
+    "text": "Straciłeś czas w ruchu. Stać cię na więcej.",
+    "seconds": 2.57
+  },
+  "kw-blokada": {
+    "who": "engineer",
+    "text": "Przyblokowaliśmy rywala. Startujemy niżej.",
+    "seconds": 2.65
+  },
+  "k-kw-daje": {
+    "who": "driver",
+    "text": "Teraz albo nigdy.",
+    "seconds": 0.97
+  },
+  "k-kw-lepiej": {
+    "who": "driver",
+    "text": "Mogę pojechać szybciej.",
+    "seconds": 1.24
+  },
+  "k-kw-czekam": {
+    "who": "driver",
+    "text": "Dobra, czekam.",
+    "seconds": 0.83
+  },
+  "k-kw-widze": {
+    "who": "driver",
+    "text": "Widzę go w lusterkach.",
+    "seconds": 1.32
+  },
+  "k-kw-zostaje": {
+    "who": "driver",
+    "text": "Zostaję po tej stronie.",
+    "seconds": 1.3
+  },
+  "k-kw-ruch": {
+    "who": "driver",
+    "text": "Trafiłem na ruch. Szkoda.",
+    "seconds": 1.58
+  },
+  "k-kw-szeroko": {
+    "who": "driver",
+    "text": "Wiem, wyjechałem za szeroko.",
+    "seconds": 1.43
+  },
+  "k-kw-gotowe": {
+    "who": "driver",
+    "text": "Opony gotowe. Jadę.",
+    "seconds": 1.21
+  },
+  "k-kw-zimne": {
+    "who": "driver",
+    "text": "Opony są jeszcze za zimne.",
+    "seconds": 1.52
+  },
+  "k-kw-dobre": {
+    "who": "driver",
+    "text": "Dobrze poszło. Auto trzymało.",
+    "seconds": 1.9
+  },
+  "k-kw-blad": {
+    "who": "driver",
+    "text": "Zepsułem jeden zakręt.",
+    "seconds": 1.28
+  },
+  "k-kw-pole": {
+    "who": "driver",
+    "text": "Tak jest! Pierwsze pole!",
+    "seconds": 1.51
+  },
+  "k-kw-awans": {
+    "who": "driver",
+    "text": "Super. Jedziemy dalej.",
+    "seconds": 1.47
+  },
+  "k-kw-odpadam": {
+    "who": "driver",
+    "text": "Szkoda. Było mnie stać na więcej.",
+    "seconds": 2.2
+  },
+  "za-05": {
+    "who": "engineer",
+    "text": "Pół sekundy za tobą.",
+    "seconds": 1.02
+  },
+  "za-1": {
+    "who": "engineer",
+    "text": "Masz sekundę przewagi.",
+    "seconds": 1.25
+  },
+  "za-15": {
+    "who": "engineer",
+    "text": "Półtorej sekundy przewagi.",
+    "seconds": 1.35
+  },
+  "za-2": {
+    "who": "engineer",
+    "text": "Masz dwie sekundy przewagi.",
+    "seconds": 1.33
+  },
+  "za-3": {
+    "who": "engineer",
+    "text": "Masz trzy sekundy przewagi.",
+    "seconds": 1.29
+  },
+  "za-5": {
+    "who": "engineer",
+    "text": "Masz pięć sekund przewagi.",
+    "seconds": 1.31
+  },
+  "do-05": {
+    "who": "engineer",
+    "text": "Pół sekundy do rywala.",
+    "seconds": 1.07
+  },
+  "do-1": {
+    "who": "engineer",
+    "text": "Sekunda do auta przed tobą.",
+    "seconds": 1.42
+  },
+  "do-15": {
+    "who": "engineer",
+    "text": "Masz do niego półtorej sekundy.",
+    "seconds": 1.52
+  },
+  "do-2": {
+    "who": "engineer",
+    "text": "Dwie sekundy do auta przed tobą.",
+    "seconds": 1.68
+  },
+  "do-3": {
+    "who": "engineer",
+    "text": "Trzy sekundy do rywala.",
+    "seconds": 1.19
+  },
+  "do-5": {
+    "who": "engineer",
+    "text": "Pięć sekund do następnego auta.",
+    "seconds": 1.54
+  },
+  "do-ponizej": {
+    "who": "engineer",
+    "text": "Już poniżej sekundy.",
+    "seconds": 1.16
+  },
+  "doganiasz-2": {
+    "who": "engineer",
+    "text": "Od dwóch okrążeń go doganiasz.",
+    "seconds": 1.57
+  },
+  "doganiasz-s1": {
+    "who": "engineer",
+    "text": "Od dwóch okrążeń go doganiasz. Najwięcej zyskujesz w pierwszym sektorze.",
+    "seconds": 4.23
+  },
+  "doganiasz-s2": {
+    "who": "engineer",
+    "text": "Od dwóch okrążeń go doganiasz. Najwięcej zyskujesz w drugim sektorze.",
+    "seconds": 4.17
+  },
+  "doganiasz-s3": {
+    "who": "engineer",
+    "text": "Od dwóch okrążeń go doganiasz. Najwięcej zyskujesz w trzecim sektorze.",
+    "seconds": 4.1
+  },
+  "odrabia": {
+    "who": "engineer",
+    "text": "Rywal z tyłu odrabia. Był szybszy na dwóch okrążeniach.",
+    "seconds": 3.24
+  },
+  "tracisz-s1": {
+    "who": "engineer",
+    "text": "Do auta z przodu tracisz głównie w pierwszym sektorze.",
+    "seconds": 2.88
+  },
+  "tracisz-s2": {
+    "who": "engineer",
+    "text": "Do auta z przodu tracisz głównie w drugim sektorze.",
+    "seconds": 2.76
+  },
+  "tracisz-s3": {
+    "who": "engineer",
+    "text": "Do auta z przodu tracisz głównie w trzecim sektorze.",
+    "seconds": 2.85
+  },
+  "rowne-tempo": {
+    "who": "engineer",
+    "text": "Jedziecie tym samym tempem. Odstęp się nie zmienia.",
+    "seconds": 3.14
+  },
+  "rekord-wlasny": {
+    "who": "engineer",
+    "text": "To było twoje najlepsze okrążenie.",
+    "seconds": 1.68
+  },
+  "rekord-wyscigu": {
+    "who": "engineer",
+    "text": "Masz najszybsze okrążenie wyścigu!",
+    "seconds": 1.85
+  },
+  "rowne-okrazenia": {
+    "who": "engineer",
+    "text": "Trzy równe okrążenia. Tak trzymaj.",
+    "seconds": 1.9
+  },
+  "pusto": {
+    "who": "engineer",
+    "text": "Masz pusto z przodu i z tyłu. Jedź swoje.",
+    "seconds": 2.6
+  },
+  "k-ile-przede-mna": {
+    "who": "driver",
+    "text": "Ile mam do niego?",
+    "seconds": 0.79
+  },
+  "k-ile-za-mna": {
+    "who": "driver",
+    "text": "Jak daleko jest ten z tyłu?",
+    "seconds": 1.37
+  },
+  "k-zblizam": {
+    "who": "driver",
+    "text": "Widzę, że się zbliżam.",
+    "seconds": 1.18
+  },
+  "k-popracuje": {
+    "who": "driver",
+    "text": "Popracuję nad tym.",
+    "seconds": 1.03
+  },
+  "k-tam-czuje": {
+    "who": "driver",
+    "text": "Tak, tam auto jedzie najlepiej.",
+    "seconds": 1.47
+  },
+  "k-swoje": {
+    "who": "driver",
+    "text": "Dobra, jadę swoje.",
+    "seconds": 0.98
+  },
+  "k-pilnuje": {
+    "who": "driver",
+    "text": "Pilnuję go.",
+    "seconds": 0.65
+  },
+  "k-nie-zblizam": {
+    "who": "driver",
+    "text": "Nie mogę się zbliżyć.",
+    "seconds": 1.17
+  },
+  "k-dobre-tempo": {
+    "who": "driver",
+    "text": "Czuję się dobrze w tym tempie.",
+    "seconds": 1.48
+  },
+  "drs-tak-1": {
+    "who": "engineer",
+    "text": "DRS dozwolony.",
+    "seconds": 1.05
+  },
+  "drs-tak-2": {
+    "who": "engineer",
+    "text": "DRS już działa.",
+    "seconds": 1.15
+  },
+  "drs-masz-1": {
+    "who": "engineer",
+    "text": "Masz DRS na następnej prostej.",
+    "seconds": 1.74
+  },
+  "drs-masz-2": {
+    "who": "engineer",
+    "text": "Pomiar zaliczony. Będziesz miał DRS.",
+    "seconds": 2.33
+  },
+  "drs-otwarte": {
+    "who": "engineer",
+    "text": "Skrzydło otwarte!",
+    "seconds": 0.93
+  },
+  "drs-brak": {
+    "who": "engineer",
+    "text": "Do DRS zabrakło niewiele. Podejdź bliżej.",
+    "seconds": 2.59
+  },
+  "drs-rywal-1": {
+    "who": "engineer",
+    "text": "Rywal za tobą otworzył DRS!",
+    "seconds": 1.67
+  },
+  "drs-rywal-2": {
+    "who": "engineer",
+    "text": "Uważaj, ma otwarte skrzydło.",
+    "seconds": 1.58
+  },
+  "drs-uciekles": {
+    "who": "engineer",
+    "text": "Uciekłeś mu z zasięgu DRS.",
+    "seconds": 1.47
+  },
+  "cien-1": {
+    "who": "engineer",
+    "text": "Jesteś w jego cieniu. Wykorzystaj to na prostej.",
+    "seconds": 2.78
+  },
+  "cien-2": {
+    "who": "engineer",
+    "text": "Masz cień aerodynamiczny. Trzymaj się blisko.",
+    "seconds": 2.74
+  },
+  "boost-pelny": {
+    "who": "engineer",
+    "text": "Bateria jest pełna. Masz Boost na prostą.",
+    "seconds": 2.36
+  },
+  "boost-obrona": {
+    "who": "engineer",
+    "text": "Masz energię do obrony. Zostaw ją na prostą.",
+    "seconds": 2.52
+  },
+  "boost-pusto": {
+    "who": "engineer",
+    "text": "Bateria prawie pusta. Musi się naładować.",
+    "seconds": 2.42
+  },
+  "boost-udany": {
+    "who": "engineer",
+    "text": "Boost się opłacił. Jesteś przed nim.",
+    "seconds": 2.09
+  },
+  "znow-broni-3": {
+    "who": "engineer",
+    "text": "Znów broni środka. Spróbuj lepiej wyjść na prostą.",
+    "seconds": 3.09
+  },
+  "znow-broni-4": {
+    "who": "engineer",
+    "text": "Cały czas pilnuje wewnętrznej. Szukaj innego miejsca.",
+    "seconds": 3.04
+  },
+  "broni-3": {
+    "who": "engineer",
+    "text": "Zjeżdża do wewnętrznej.",
+    "seconds": 1.24
+  },
+  "przed-nim-4": {
+    "who": "engineer",
+    "text": "Czysty manewr. Jedziemy dalej.",
+    "seconds": 1.45
+  },
+  "przed-nim-5": {
+    "who": "engineer",
+    "text": "Pięknie. Teraz następny.",
+    "seconds": 1.26
+  },
+  "za-nim-3": {
+    "who": "engineer",
+    "text": "Minął nas. Zostań z nim.",
+    "seconds": 1.5
+  },
+  "za-nim-4": {
+    "who": "engineer",
+    "text": "Jest przed nami. Szukaj okazji do kontry.",
+    "seconds": 2.38
+  },
+  "obronione-3": {
+    "who": "engineer",
+    "text": "Świetna obrona. Nie dał rady.",
+    "seconds": 1.72
+  },
+  "obronione-4": {
+    "who": "engineer",
+    "text": "Zatrzymałeś go. Dobra robota.",
+    "seconds": 1.62
+  },
+  "tuz-za-3": {
+    "who": "engineer",
+    "text": "Masz towarzystwo za plecami.",
+    "seconds": 1.64
+  },
+  "tuz-za-4": {
+    "who": "engineer",
+    "text": "Rywal jest już bardzo blisko.",
+    "seconds": 1.45
+  },
+  "w-zasiegu": {
+    "who": "engineer",
+    "text": "Masz go w zasięgu. Cierpliwie.",
+    "seconds": 1.62
+  },
+  "odjezdzasz": {
+    "who": "engineer",
+    "text": "Odjeżdżasz mu. Tak trzymaj.",
+    "seconds": 1.72
+  },
+  "dlugo-za-nim": {
+    "who": "engineer",
+    "text": "Jedziesz za nim od kilku okrążeń. Spróbuj czegoś innego.",
+    "seconds": 3.36
+  },
+  "walcza-za": {
+    "who": "engineer",
+    "text": "Za tobą walczą dwa auta. Masz chwilę oddechu.",
+    "seconds": 2.61
+  },
+  "walcza-przed": {
+    "who": "engineer",
+    "text": "Z przodu walczą między sobą. Bądź gotowy.",
+    "seconds": 2.32
+  },
+  "odzyskane": {
+    "who": "engineer",
+    "text": "Miejsce odzyskane. Świetnie!",
+    "seconds": 1.5
+  },
+  "obok-3": {
+    "who": "engineer",
+    "text": "Jest koło ciebie. Zostaw miejsce.",
+    "seconds": 1.57
+  },
+  "atak-wew-2": {
+    "who": "engineer",
+    "text": "Idzie po wewnętrznej!",
+    "seconds": 1.05
+  },
+  "atak-zew-2": {
+    "who": "engineer",
+    "text": "Idzie po zewnętrznej!",
+    "seconds": 1.05
+  },
+  "k-mam-drs": {
+    "who": "driver",
+    "text": "Mam DRS! Próbuję!",
+    "seconds": 1.57
+  },
+  "k-cien": {
+    "who": "driver",
+    "text": "Jestem w jego cieniu.",
+    "seconds": 1.1
+  },
+  "k-odzyskane": {
+    "who": "driver",
+    "text": "I jestem z powrotem!",
+    "seconds": 1.14
+  },
+  "k-nie-dal-rady": {
+    "who": "driver",
+    "text": "Nie dał rady.",
+    "seconds": 0.81
+  },
+  "k-bylo-ciasno": {
+    "who": "driver",
+    "text": "Było ciasno.",
+    "seconds": 0.82
+  },
+  "k-walcze": {
+    "who": "driver",
+    "text": "Walczę dalej.",
+    "seconds": 0.86
+  },
+  "k-uciekam": {
+    "who": "driver",
+    "text": "Staram się odjechać.",
+    "seconds": 1.12
+  },
+  "k-nie-odpuszcze": {
+    "who": "driver",
+    "text": "Nie odpuszczę mu.",
+    "seconds": 0.89
+  },
+  "k-szukam": {
+    "who": "driver",
+    "text": "Szukam miejsca.",
+    "seconds": 0.97
+  },
+  "k-boost": {
+    "who": "driver",
+    "text": "Boost poszedł.",
+    "seconds": 0.89
+  },
+  "k-bateria": {
+    "who": "driver",
+    "text": "Bateria mi się kończy.",
+    "seconds": 1.19
+  },
+  "k-slizga": {
+    "who": "driver",
+    "text": "Za nim auto się ślizga.",
+    "seconds": 1.34
+  },
+  "k-czekam-blad": {
+    "who": "driver",
+    "text": "Czekam na jego błąd.",
+    "seconds": 1.06
+  },
+  "k-przeszedlem": {
+    "who": "driver",
+    "text": "Tak! Przeszedłem!",
+    "seconds": 1.18
+  },
+  "k-odwdziecze": {
+    "who": "driver",
+    "text": "Zaraz mu się odwdzięczę.",
+    "seconds": 1.39
+  },
+  "podcina-1": {
+    "who": "engineer",
+    "text": "Rywal zjechał. Może próbować nas podciąć.",
+    "seconds": 2.61
+  },
+  "podcina-2": {
+    "who": "engineer",
+    "text": "Rywal za tobą zjechał do boksu.",
+    "seconds": 1.67
+  },
+  "przed-zjechal": {
+    "who": "engineer",
+    "text": "Auto przed tobą zjechało. Zyskujemy miejsce.",
+    "seconds": 2.57
+  },
+  "wyjazd-czysto": {
+    "who": "engineer",
+    "text": "Po postoju wyjedziesz na czysty tor.",
+    "seconds": 1.69
+  },
+  "wyjazd-ruch": {
+    "who": "engineer",
+    "text": "Po postoju trafisz na ruch.",
+    "seconds": 1.19
+  },
+  "wyjazd-przed-kims": {
+    "who": "engineer",
+    "text": "Po postoju wyjedziesz tuż przed rywalem.",
+    "seconds": 2.02
+  },
+  "wyjazd-za-kims": {
+    "who": "engineer",
+    "text": "Po postoju wyjedziesz tuż za rywalem.",
+    "seconds": 1.9
+  },
+  "postoj-szybki": {
+    "who": "engineer",
+    "text": "Bardzo szybki postój. Brawa dla mechaników.",
+    "seconds": 2.23
+  },
+  "postoj-wolny": {
+    "who": "engineer",
+    "text": "Postój był wolniejszy. Odrobimy to na torze.",
+    "seconds": 2.74
+  },
+  "podciecie-tak": {
+    "who": "engineer",
+    "text": "Podcięcie się udało. Jesteś przed nim.",
+    "seconds": 2.02
+  },
+  "podciecie-nie": {
+    "who": "engineer",
+    "text": "Podciął nas. Jest teraz przed tobą.",
+    "seconds": 2.18
+  },
+  "okno": {
+    "who": "engineer",
+    "text": "Okno na postój jest otwarte. Zjazd zależy od ciebie.",
+    "seconds": 3.07
+  },
+  "okno-blisko": {
+    "who": "engineer",
+    "text": "Niedługo zacznie się okno na postój.",
+    "seconds": 1.91
+  },
+  "trzymaja-dluzej": {
+    "who": "engineer",
+    "text": "Opony trzymają lepiej. Możemy zostać dłużej.",
+    "seconds": 2.84
+  },
+  "zuzycie-szybsze": {
+    "who": "engineer",
+    "text": "Opony zużywają się szybciej, niż zakładaliśmy.",
+    "seconds": 2.82
+  },
+  "opony-polowa": {
+    "who": "engineer",
+    "text": "Połowa opon za nami. Zużycie zgodne z planem.",
+    "seconds": 2.76
+  },
+  "opony-zapas": {
+    "who": "engineer",
+    "text": "Opony mają jeszcze duży zapas.",
+    "seconds": 1.61
+  },
+  "opony-ponizej": {
+    "who": "engineer",
+    "text": "Zostało mniej niż połowa opon.",
+    "seconds": 1.62
+  },
+  "opony-koncza": {
+    "who": "engineer",
+    "text": "Opony się kończą. Myślimy o zjeździe.",
+    "seconds": 2.18
+  },
+  "swieze-za": {
+    "who": "engineer",
+    "text": "Rywal za tobą ma dużo świeższe opony.",
+    "seconds": 1.98
+  },
+  "stare-przed": {
+    "who": "engineer",
+    "text": "Ten przed tobą jedzie na starszych oponach.",
+    "seconds": 1.94
+  },
+  "rywal-miekkie": {
+    "who": "engineer",
+    "text": "Rywal założył miękkie opony.",
+    "seconds": 1.57
+  },
+  "rywal-twarde": {
+    "who": "engineer",
+    "text": "Rywal założył twarde opony.",
+    "seconds": 1.36
+  },
+  "opony-gotowe": {
+    "who": "engineer",
+    "text": "Opony mają już temperaturę. Możesz przycisnąć.",
+    "seconds": 2.75
+  },
+  "opony-gorace": {
+    "who": "engineer",
+    "text": "Opony się przegrzewają. Daj im odetchnąć.",
+    "seconds": 2.36
+  },
+  "opony-do-mety": {
+    "who": "engineer",
+    "text": "Te opony wystarczą do mety.",
+    "seconds": 1.31
+  },
+  "rywale-zjechali": {
+    "who": "engineer",
+    "text": "Rywale zjechali. Jesteś teraz pierwszy.",
+    "seconds": 2.3
+  },
+  "box-s-2": {
+    "who": "engineer",
+    "text": "Boks, boks. Miękkie są gotowe.",
+    "seconds": 1.79
+  },
+  "box-m-2": {
+    "who": "engineer",
+    "text": "Boks, boks. Czekają pośrednie opony.",
+    "seconds": 2.14
+  },
+  "box-h-2": {
+    "who": "engineer",
+    "text": "Boks, boks. Twarde są gotowe.",
+    "seconds": 1.75
+  },
+  "box-nastepne-2": {
+    "who": "engineer",
+    "text": "Postój na następnym okrążeniu. Przygotuj się.",
+    "seconds": 2.86
+  },
+  "zostan-2": {
+    "who": "engineer",
+    "text": "Zmiana decyzji. Zostań na torze.",
+    "seconds": 1.8
+  },
+  "k-jak-wyjazd": {
+    "who": "driver",
+    "text": "Jak wygląda wyjazd po naszym postoju?",
+    "seconds": 1.97
+  },
+  "k-co-z-oponami": {
+    "who": "driver",
+    "text": "Jak wyglądają moje opony?",
+    "seconds": 1.29
+  },
+  "k-koncza-sie": {
+    "who": "driver",
+    "text": "Opony mi się kończą.",
+    "seconds": 1.11
+  },
+  "k-trzymaja": {
+    "who": "driver",
+    "text": "Opony nadal trzymają.",
+    "seconds": 1.24
+  },
+  "k-dobry-postoj": {
+    "who": "driver",
+    "text": "Świetny postój, dzięki.",
+    "seconds": 1.29
+  },
+  "k-odrobimy": {
+    "who": "driver",
+    "text": "Trudno, odrobimy.",
+    "seconds": 0.95
+  },
+  "k-widze-zjechal": {
+    "who": "driver",
+    "text": "Widzę, że zjechał.",
+    "seconds": 1.03
+  },
+  "k-podciecie": {
+    "who": "driver",
+    "text": "Dobra strategia.",
+    "seconds": 0.89
+  },
+  "k-nic-straconego": {
+    "who": "driver",
+    "text": "Nic straconego.",
+    "seconds": 0.99
+  },
+  "k-nie-trzymaja": {
+    "who": "driver",
+    "text": "Opony jeszcze nie trzymają.",
+    "seconds": 1.45
+  },
+  "k-za-gorace": {
+    "who": "driver",
+    "text": "Opony są za gorące.",
+    "seconds": 1.2
+  },
+  "k-pytam-plan": {
+    "who": "driver",
+    "text": "Pasuje mi to.",
+    "seconds": 0.72
+  },
+  "k-boks": {
+    "who": "driver",
+    "text": "Zrozumiałem, boks.",
+    "seconds": 0.96
+  },
+  "pada-mocniej": {
+    "who": "engineer",
+    "text": "Pada coraz mocniej.",
+    "seconds": 0.95
+  },
+  "deszcz-slabnie": {
+    "who": "engineer",
+    "text": "Deszcz słabnie.",
+    "seconds": 0.87
+  },
+  "przestalo": {
+    "who": "engineer",
+    "text": "Przestało padać. Linia zacznie wysychać.",
+    "seconds": 2.17
+  },
+  "sucha-linia": {
+    "who": "engineer",
+    "text": "Jest już sucha linia. Poza nią nadal ślisko.",
+    "seconds": 2.38
+  },
+  "schnie-1": {
+    "who": "engineer",
+    "text": "Pierwszy sektor już wysycha.",
+    "seconds": 1.38
+  },
+  "schnie-2": {
+    "who": "engineer",
+    "text": "Drugi sektor już wysycha.",
+    "seconds": 1.36
+  },
+  "schnie-3": {
+    "who": "engineer",
+    "text": "Trzeci sektor już wysycha.",
+    "seconds": 1.47
+  },
+  "caly-mokry": {
+    "who": "engineer",
+    "text": "Cały tor jest już mokry.",
+    "seconds": 1.29
+  },
+  "dobre-opony": {
+    "who": "engineer",
+    "text": "Masz dobre opony na te warunki.",
+    "seconds": 1.56
+  },
+  "rywal-slicki": {
+    "who": "engineer",
+    "text": "Ten przed tobą jedzie jeszcze na slickach.",
+    "seconds": 1.98
+  },
+  "rywal-przejsciowki": {
+    "who": "engineer",
+    "text": "Pierwsze auta założyły przejściówki.",
+    "seconds": 1.99
+  },
+  "start-mokro": {
+    "who": "engineer",
+    "text": "Na starcie będzie ślisko. Delikatnie z gazem.",
+    "seconds": 2.53
+  },
+  "woda-obok": {
+    "who": "engineer",
+    "text": "W jego chmurze nic nie widać. Jedź trochę z boku.",
+    "seconds": 2.34
+  },
+  "drs-mokro": {
+    "who": "engineer",
+    "text": "Tor jest za mokry. DRS wyłączony.",
+    "seconds": 2.1
+  },
+  "radar-czysty": {
+    "who": "engineer",
+    "text": "Na radarze jest teraz czysto.",
+    "seconds": 1.46
+  },
+  "k-plywa": {
+    "who": "driver",
+    "text": "Jest bardzo ślisko. Auto pływa.",
+    "seconds": 2.06
+  },
+  "k-lepsza": {
+    "who": "driver",
+    "text": "Przyczepność jest coraz lepsza.",
+    "seconds": 1.79
+  },
+  "k-leje": {
+    "who": "driver",
+    "text": "Leje coraz mocniej.",
+    "seconds": 1.15
+  },
+  "k-dobry-wybor": {
+    "who": "driver",
+    "text": "Te opony to dobry wybór.",
+    "seconds": 1.25
+  },
+  "k-stoi-woda": {
+    "who": "driver",
+    "text": "Na torze stoi woda.",
+    "seconds": 1.08
+  },
+  "k-coraz-mokro": {
+    "who": "driver",
+    "text": "Robi się coraz bardziej mokro.",
+    "seconds": 1.5
+  },
+  "k-uwazam": {
+    "who": "driver",
+    "text": "Dobra, uważam.",
+    "seconds": 0.81
+  },
+  "bolid-na-torze": {
+    "who": "engineer",
+    "text": "Uwaga! Bolid na torze!",
+    "seconds": 1.24
+  },
+  "bolid-obok": {
+    "who": "engineer",
+    "text": "Rozbite auto stoi przy torze. Uważaj.",
+    "seconds": 2.1
+  },
+  "sluzby": {
+    "who": "engineer",
+    "text": "Służby usuwają bolid.",
+    "seconds": 1.1
+  },
+  "wrak-usuniety": {
+    "who": "engineer",
+    "text": "Wrak usunięty.",
+    "seconds": 0.89
+  },
+  "zolta-3": {
+    "who": "engineer",
+    "text": "Żółta flaga. Zdejmij nogę z gazu.",
+    "seconds": 1.91
+  },
+  "zielona-3": {
+    "who": "engineer",
+    "text": "Zielona flaga. Znów wolno wyprzedzać.",
+    "seconds": 2.17
+  },
+  "sc-2": {
+    "who": "engineer",
+    "text": "Safety Car na torze. Trzymaj pozycję.",
+    "seconds": 2.3
+  },
+  "vsc-3": {
+    "who": "engineer",
+    "text": "VSC. Zwolnij, trzymaj tempo.",
+    "seconds": 1.76
+  },
+  "sc-okazja": {
+    "who": "engineer",
+    "text": "Jeśli zjedziemy teraz, stracimy mniej czasu.",
+    "seconds": 2.37
+  },
+  "sc-mechanicy": {
+    "who": "engineer",
+    "text": "Przyjęte. Mechanicy czekają.",
+    "seconds": 1.5
+  },
+  "sc-strata": {
+    "who": "engineer",
+    "text": "Safety Car skasował naszą przewagę.",
+    "seconds": 2.05
+  },
+  "sc-zysk": {
+    "who": "engineer",
+    "text": "Safety Car nam pomógł. Dogoniliśmy stawkę.",
+    "seconds": 2.14
+  },
+  "sc-zjezdza-3": {
+    "who": "engineer",
+    "text": "Restart za chwilę. Pilnuj auta przed sobą.",
+    "seconds": 2.29
+  },
+  "czekamy": {
+    "who": "engineer",
+    "text": "Czekamy, aż służby skończą.",
+    "seconds": 1.68
+  },
+  "rywal-odpadl": {
+    "who": "engineer",
+    "text": "Rywal przed tobą odpadł. Zyskujemy miejsce.",
+    "seconds": 2.5
+  },
+  "opanowane": {
+    "who": "engineer",
+    "text": "Auto opanowane. Wracamy do tempa.",
+    "seconds": 1.75
+  },
+  "szkoda-kosztuje": {
+    "who": "engineer",
+    "text": "Uszkodzenie kosztuje nas czas. Zjazd się opłaci.",
+    "seconds": 2.96
+  },
+  "szkoda-postoj": {
+    "who": "engineer",
+    "text": "Skrzydło wymienimy przy następnym postoju.",
+    "seconds": 2.19
+  },
+  "szkoda-mala": {
+    "who": "engineer",
+    "text": "Uszkodzenie prawie nic nie kosztuje. Jedziemy.",
+    "seconds": 2.27
+  },
+  "kara-ostroznie": {
+    "who": "engineer",
+    "text": "Mamy już ostrzeżenie. Jedź czysto.",
+    "seconds": 2.04
+  },
+  "k-widze-wrak": {
+    "who": "driver",
+    "text": "Widzę go. Uważam.",
+    "seconds": 0.99
+  },
+  "k-skret": {
+    "who": "driver",
+    "text": "Auto gorzej skręca.",
+    "seconds": 1.15
+  },
+  "k-tyl-niespokojny": {
+    "who": "driver",
+    "text": "Tył jest niespokojny.",
+    "seconds": 1.18
+  },
+  "k-da-sie": {
+    "who": "driver",
+    "text": "Da się jechać.",
+    "seconds": 0.8
+  },
+  "k-trzymam-tempo": {
+    "who": "driver",
+    "text": "Jasne, trzymam tempo.",
+    "seconds": 1.26
+  },
+  "k-szkoda-przewagi": {
+    "who": "driver",
+    "text": "Szkoda tej przewagi.",
+    "seconds": 1.23
+  },
+  "k-dobrze-wyszlo": {
+    "who": "driver",
+    "text": "Dobrze nam to wyszło.",
+    "seconds": 1.03
+  },
+  "k-wolno": {
+    "who": "driver",
+    "text": "Tak, zwalniam.",
+    "seconds": 0.88
+  },
+  "k-pod-kontrola": {
+    "who": "driver",
+    "text": "Mam auto pod kontrolą.",
+    "seconds": 1.36
+  },
+  "start-4": {
+    "who": "engineer",
+    "text": "Wszystko gotowe. Skup się na starcie.",
+    "seconds": 2.08
+  },
+  "start-pierwszy": {
+    "who": "engineer",
+    "text": "Startujesz z pierwszego pola. Pilnuj pierwszego zakrętu.",
+    "seconds": 3.43
+  },
+  "start-z-tylu": {
+    "who": "engineer",
+    "text": "Startujemy z tyłu. Mamy co odrabiać.",
+    "seconds": 2.06
+  },
+  "start-monza": {
+    "who": "engineer",
+    "text": "Jesteśmy na Monzy. Tu liczą się proste.",
+    "seconds": 2.46
+  },
+  "start-monako": {
+    "who": "engineer",
+    "text": "Monako. Tu nie ma miejsca na błąd.",
+    "seconds": 1.95
+  },
+  "start-spielberg": {
+    "who": "engineer",
+    "text": "Spielberg. Krótkie okrążenie, mało czasu na oddech.",
+    "seconds": 3.12
+  },
+  "start-spa": {
+    "who": "engineer",
+    "text": "Spa. Długie okrążenie, dużo może się zmienić.",
+    "seconds": 2.78
+  },
+  "start-interlagos": {
+    "who": "engineer",
+    "text": "Interlagos. Pilnuj ostatniego zakrętu.",
+    "seconds": 2.34
+  },
+  "start-duzy-zysk": {
+    "who": "engineer",
+    "text": "Świetny start! Kilka miejsc w górę.",
+    "seconds": 1.86
+  },
+  "start-rowno": {
+    "who": "engineer",
+    "text": "Pozycja utrzymana. Teraz spokojnie.",
+    "seconds": 1.99
+  },
+  "start-lider": {
+    "who": "engineer",
+    "text": "Prowadzisz po starcie!",
+    "seconds": 1.02
+  },
+  "zostalo-5": {
+    "who": "engineer",
+    "text": "Pięć okrążeń do mety.",
+    "seconds": 1.17
+  },
+  "zostaly-3": {
+    "who": "engineer",
+    "text": "Trzy okrążenia do mety.",
+    "seconds": 1.22
+  },
+  "dwa-atak": {
+    "who": "engineer",
+    "text": "Dwa okrążenia do mety. To dobry moment na atak.",
+    "seconds": 2.69
+  },
+  "dwa-obrona": {
+    "who": "engineer",
+    "text": "Dwa okrążenia do mety. Rywal jest blisko.",
+    "seconds": 2.46
+  },
+  "wygrana-spielberg": {
+    "who": "engineer",
+    "text": "Mamy to! Wygrywasz w Spielbergu!",
+    "seconds": 1.75
+  },
+  "wygrana-spa": {
+    "who": "engineer",
+    "text": "Mamy to! Zwycięstwo na Spa!",
+    "seconds": 1.56
+  },
+  "wygrana-interlagos": {
+    "who": "engineer",
+    "text": "Mamy to! Zwycięstwo na Interlagos!",
+    "seconds": 1.93
+  },
+  "wygrana-powrot": {
+    "who": "engineer",
+    "text": "Z końca stawki na pierwsze miejsce! Niesamowite!",
+    "seconds": 2.98
+  },
+  "wygrana-2": {
+    "who": "engineer",
+    "text": "Pierwsze miejsce! Co za wyścig!",
+    "seconds": 1.74
+  },
+  "powrot": {
+    "who": "engineer",
+    "text": "Świetny powrót. Napracowałeś się na ten wynik.",
+    "seconds": 2.81
+  },
+  "meta-strata": {
+    "who": "engineer",
+    "text": "To był ciężki wyścig. Wyciągniemy wnioski.",
+    "seconds": 2.71
+  },
+  "meta-walka": {
+    "who": "engineer",
+    "text": "Obroniłeś się na samej mecie. Brawo!",
+    "seconds": 2.19
+  },
+  "drugi": {
+    "who": "engineer",
+    "text": "Drugie miejsce. Świetny wynik.",
+    "seconds": 1.57
+  },
+  "podium-2": {
+    "who": "engineer",
+    "text": "Jesteś na podium! Wielkie brawa!",
+    "seconds": 1.89
+  },
+  "meta-rowno": {
+    "who": "engineer",
+    "text": "Dowiozłeś swoją pozycję. Czysta jazda.",
+    "seconds": 2.38
+  },
+  "k-wiem-mokro": {
+    "who": "driver",
+    "text": "Wiem, będzie ślisko.",
+    "seconds": 0.97
+  },
+  "k-skupiam": {
+    "who": "driver",
+    "text": "Skupiam się na starcie.",
+    "seconds": 1.2
+  },
+  "k-dobrze-ruszylo": {
+    "who": "driver",
+    "text": "Dobrze ruszyło.",
+    "seconds": 0.91
+  },
+  "k-slaby-start": {
+    "who": "driver",
+    "text": "Słabo ruszyłem.",
+    "seconds": 0.95
+  },
+  "k-daje-wszystko": {
+    "who": "driver",
+    "text": "Daję z siebie wszystko.",
+    "seconds": 1.18
+  },
+  "k-wygralismy": {
+    "who": "driver",
+    "text": "Tak! Wygraliśmy!",
+    "seconds": 1.12
+  },
+  "k-co-za-wyscig": {
+    "who": "driver",
+    "text": "Nie wierzę! Co za wyścig!",
+    "seconds": 1.64
+  },
+  "k-podium": {
+    "who": "driver",
+    "text": "Podium! Dzięki, ekipa!",
+    "seconds": 1.51
+  },
+  "k-dzieki-postoj": {
+    "who": "driver",
+    "text": "Dzięki, dobra robota z tym postojem.",
+    "seconds": 2.04
+  },
+  "k-powrot": {
+    "who": "driver",
+    "text": "Nie poddaliśmy się ani na chwilę.",
+    "seconds": 1.61
+  },
+  "k-zawod": {
+    "who": "driver",
+    "text": "Dałem z siebie wszystko. Dziś się nie udało.",
+    "seconds": 3.02
+  },
+  "k-dowiozlem": {
+    "who": "driver",
+    "text": "Dowiozłem to. Dzięki.",
+    "seconds": 1.49
+  },
+  "start-poznan": {
+    "who": "engineer",
+    "text": "Tor Poznań. Jesteśmy u siebie.",
+    "seconds": 1.74
+  },
+  "wygrana-poznan": {
+    "who": "engineer",
+    "text": "Mamy to! Zwycięstwo w Poznaniu!",
+    "seconds": 1.85
+  },
+  "tr-sektory": {
+    "who": "engineer",
+    "text": "W żadnym sektorze nie odstajesz od stawki.",
+    "seconds": 2.29
+  },
+  "kw-przerwana": {
+    "who": "engineer",
+    "text": "Próba przerwana. Zostań na torze, szykujemy następną.",
+    "seconds": 3.22
   }
 }

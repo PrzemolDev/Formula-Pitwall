@@ -402,7 +402,7 @@ describe('sesja na torze', () => {
       return race.phase === 'finished';
     });
     const talk = said.filter((id) => !/^(proba|k-|zolta-|obrot|rozbity)/.test(id));
-    expect(talk.filter((id) => !id.startsWith('sesja-'))).toEqual([]);
+    expect(talk.filter((id) => !/^(sesja|kw)-/.test(id))).toEqual([]);
     expect(talk).toContain('sesja-na-czas');
     expect(talk.some((id) => ['sesja-awans', 'sesja-odpadamy'].includes(id))).toBe(true);
   });

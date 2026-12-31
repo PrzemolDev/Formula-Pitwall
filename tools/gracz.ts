@@ -77,8 +77,7 @@ export class Player {
     }
     const facts = radioFacts(race, me, this.people, this.tip);
     for (; this.seen < race.events.length; this.seen++) {
-      const e = race.events[this.seen]!;
-      if (e.driverId === me || e.rivalId === me || /^v?sc/.test(e.kind)) radio.event(e, facts);
+      radio.event(race.events[this.seen]!, facts);
     }
     radio.update(facts, 1 / 30);
     const due = this.plans.filter((p) => p.at <= race.time);

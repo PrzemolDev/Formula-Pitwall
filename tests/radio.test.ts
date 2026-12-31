@@ -44,6 +44,9 @@ function setup(mode: RadioMode = 'standard', racing = true) {
   };
   return { radio, said, run, tell };
 }
+const LONG: Readonly<Record<string, number>> = {
+  ...{ 'pogoda-za-2-4': 6, 'doganiasz-s1': 4.6, 'doganiasz-s2': 4.6, 'doganiasz-s3': 4.6 },
+};
 const BASE = (id: string | undefined): string => (id ?? '').replace(/-\d$/, '');
 
 describe('radio', () => {
@@ -54,8 +57,8 @@ describe('radio', () => {
       expect(recorded(id as LineId), id).toMatch(/^data:audio/);
       expect(text.length).toBeGreaterThan(3);
       expect(seconds).toBeGreaterThan(0.3);
-      // prognoza to dwa zdania ze zlecenia i pada tylko wtedy, gdy jest na nią czas
-      expect(seconds).toBeLessThan(id === 'pogoda-za-2-4' ? 6 : 4);
+      // te zdania padają tylko wtedy, gdy jest na nie czas: prognoza i porównanie sektorów w spokojnej jeździe
+      expect(seconds, id).toBeLessThan(LONG[id] ?? 4);
       expect(who).toBe(id.startsWith('k-') ? 'driver' : 'engineer');
     }
   });
@@ -119,12 +122,13 @@ describe('radio', () => {
     tell(event('yield', 'lem', 'prz'));
     expect(run(6)).toEqual([]);
     tell(event('attack', 'lem', 'prz'));
-    expect(run(6)).toEqual(['atak-wew']);
+    expect(run(6).map(BASE)).toEqual(['atak-wew']);
     tell(event('yield', 'lem', 'prz'));
     expect(run(6).map(BASE)).toEqual(['obronione']);
   });
 
   it('tryby: tylko ważne, pełne rozmowy z kierowcą i same napisy bez dźwięku', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const drive = (mode: RadioMode) => {
       const t = setup(mode);
       t.tell(event('attack', 'lem', 'prz'));
@@ -146,6 +150,8 @@ describe('radio', () => {
   });
 
   it('zwycięstwo ogłasza dopiero, gdy sędziowie nie mogą go już odebrać', () => {
+    // pierwszy wariant każdego zdania: o samych wariantach mówi osobny test
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const first = { order: ['prz', 'var', 'lem'], finished: true };
     const clean = setup();
     expect(clean.run(6, first)[0]).toBe('wygrana-monza');
@@ -163,13 +169,15 @@ describe('radio', () => {
     const { radio, run } = setup('standard', false);
     expect(run(4, { time: -5.8, toStart: 5.8, lap: 0 })[0]).toBe('proba');
     radio.reset();
-    expect(BASE(run(3, { time: -5.8, toStart: 5.8 })[0])).toBe('start');
+    expect(run(3, { time: -5.8, toStart: 5.8 })[0]).toMatch(/^start-(\d|monza)$/);
     radio.reset();
     // za późno na całe zdanie
     expect(run(1, { time: -1, toStart: 1 })).toEqual([]);
   });
 
   it('prywatne kwestie z imieniem zastępują zwykłe tylko u osoby o tym imieniu', () => {
+    // pierwszy wariant każdego zdania: o samych wariantach mówi osobny test
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const line = { who: 'engineer', text: 'Marta, zjazd na tym okrążeniu.', seconds: 1.5 } as const;
     Object.assign(LOCAL.lines, { 'box-marta': line, 'proba-marta': line, 'tuz-za-olek': line });
     try {
@@ -245,6 +253,7 @@ describe('radio w alei serwisowej', () => {
   const box = { compound: 'M', lap: 2 } as const;
 
   it('kierowca potwierdza dopiero zjazd przyjęty przez grę, a odwołany nie pada', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { run, tell } = setup();
     tell(event('pit-refused', 'prz', null, { reason: 'za późno na to okrążenie, najbliższy zjazd za okrążenie' }));
     expect(run(6)).toEqual(['box-odmowa']);
@@ -257,6 +266,8 @@ describe('radio w alei serwisowej', () => {
   });
 
   it('zjazd zaplanowany na później jest zapowiedziany i przypomniany, a cudze wezwanie milczy', () => {
+    // pierwszy wariant każdego zdania: o samych wariantach mówi osobny test
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { run, tell } = setup();
     expect(run(8, { box: { compound: 'H', lap: 3 } })).toEqual(['box-nastepne', 'k-przyjalem']);
     expect(run(8, { lap: 3 })).toEqual(['box-h', 'k-zjezdzam']);
@@ -265,6 +276,8 @@ describe('radio w alei serwisowej', () => {
   });
 
   it('zjazd za kilka okrążeń kierowca tylko przyjmuje, a zapowiedź pada okrążenie wcześniej', () => {
+    // pierwszy wariant każdego zdania: o samych wariantach mówi osobny test
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { run } = setup();
     expect(run(8, { box: { compound: 'H', lap: 6 } })).toEqual(['k-przyjalem']);
     expect(run(8, { box: { compound: 'M', lap: 7 } })).toEqual(['k-przyjalem']);
@@ -357,6 +370,8 @@ describe('radio o oponach, wypadku i neutralizacji', () => {
   });
 
   it('o neutralizacji mówi każdemu, także gdy wypadek miał ktoś inny, i nie podaje wtedy odstępów', () => {
+    // pierwszy wariant każdego zdania: o samych wariantach mówi osobny test
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { run, tell } = setup();
     run(1, { yellow: true });
     tell(event('vsc', 'lem', null), { neutral: true });
@@ -709,7 +724,7 @@ describe('radio w neutralizacji, na chłodnych oponach i w ulewie', () => {
       tell(event('vsc', 'lem', null), { neutral: true });
       const said = run(8);
       calls.push(said[0]!);
-      answers.push(said.includes('k-vsc-zwalniam'));
+      answers.push(said.some((id) => id === 'k-vsc-zwalniam' || id === 'k-trzymam-tempo'));
       tell(event('vsc-end', 'lem', null), { neutral: false });
       run(20);
     }

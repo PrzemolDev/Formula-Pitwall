@@ -63,12 +63,6 @@ function damageMessage({ reason, time }: RaceEvent): Message | null {
   };
 }
 
-/** Decyzje dyrekcji dotyczą wszystkich, także tych, którzy w wypadku nie brali udziału. */
-export const FOR_ALL: ReadonlySet<EventKind> = new Set([
-  ...(['hazard', 'cleared', 'vsc', 'vsc-ending', 'vsc-end'] as const),
-  ...(['sc', 'sc-led', 'sc-stays', 'sc-in', 'sc-end'] as const),
-]);
-
 /** 83,456 s to „1:23,456”. Bez końcówki, bo stoi w zdaniu. */
 const clock = (ms: number): string => {
   const s = ms / 1000;

@@ -12,6 +12,9 @@ mkdirSync(out, { recursive: true });
 const site = mkdtempSync(join(tmpdir(), 'probki-'));
 await build({
   ...{ root: import.meta.dirname, base: './', configFile: false, logLevel: 'error' },
+  // próbki powstają zawsze z publicznych nagrań
+  define: { __WERSJA__: '"próbki"', __PRYWATNE__: 'null' },
+  resolve: { alias: { '@prywatne': join(import.meta.dirname, 'prywatne-wylaczone') } },
   build: { outDir: site, emptyOutDir: true, assetsInlineLimit: 1e7 },
 });
 const type = { html: 'text/html', js: 'text/javascript' };
