@@ -122,7 +122,7 @@ export const Duel = quiet(function Duel({ m }: { m: DuelModel }) {
         </i>
         <small>
           {m.holds ? 'Bronisz' : 'Walka o'} P{m.position}
-          {m.drs && ' · DRS otwarty'}
+          {m.drs && ' · DRS aktywny'}
         </small>
       </div>
       <span className="dr">

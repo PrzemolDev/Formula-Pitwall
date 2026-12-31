@@ -54,3 +54,5 @@ Zmiana pozycji przez zjazd rywala do boksu nie jest nazywana wyprzedzeniem.
 ## Brakujące nagrania
 
 Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dozwolony”. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
+
+Porównanie przed zmianą i po niej: `grafika/hud-0-7-5.jpg`.
