@@ -1069,6 +1069,45 @@ const suites = {
       rest.laps !== 0 && rest.result?.length === CARS && rest.result.find((r) => r.id === 'prz').points === 0,
       JSON.stringify(rest.result?.map((r) => [r.id, r.points])),
     );
+
+    // runda jako weekend ze sprintem: punkty z obu wyścigów, każde raz, także po odświeżeniu strony
+    await tab(g.page, 'sezon');
+    await g.page.click('#end-season');
+    await g.page.click('[data-plan=rounds-2]');
+    await g.page.click('[data-plan=format-sprint]');
+    await g.page.fill('#laps-number', '6');
+    await g.page.press('#laps-number', 'Tab');
+    await g.page.click('text=Rozpocznij sezon');
+    await g.page.click('.lh .go');
+    const done = [];
+    for (let i = 0; i < 4; i++) {
+      await g.page.click('.nx .go');
+      await built(g.page);
+      done.push(
+        await g.page.evaluate(() => {
+          const p = window.pitwall;
+          const { view, stage } = p;
+          p.view = null;
+          for (let n = 0; n < 60 * 3000 && !p.results; n++) p.update(1 / 60);
+          p.view = view;
+          p.update(1 / 60);
+          p.publish();
+          return p.results ? (p.getSnapshot().stage ?? stage)?.id : 'bez końca';
+        }),
+      );
+      await g.page.click('#results .go');
+      if (i === 1) {
+        await g.page.reload();
+        await g.page.waitForFunction(() => window.pitwall?.view, null, { polling: 100, timeout: 90000 });
+        await g.page.evaluate(() => (location.hash = '#weekend'));
+        await g.page.waitForSelector('.nx .go');
+      }
+    }
+    check('runda sezonu przechodzi przez cały weekend', done.join() === 'sprint-lap,sprint,quali,race', done.join());
+    const [both] = (await season()).rounds;
+    const summed = both.result?.reduce((n, r) => n + r.points, 0);
+    // 10 aut: sprint 8+7+…+1, wyścig 25+18+15+12+10+8+6+4+2+1; kto odpadł, nie ma swoich punktów
+    check('runda sumuje punkty sprintu i wyścigu raz', summed <= 137 && summed >= 120, String(summed));
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
     rmSync(folder, { recursive: true, force: true });

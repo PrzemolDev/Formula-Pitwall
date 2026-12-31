@@ -1594,6 +1594,9 @@ suites.weekend = async () => {
     sums[0].join(' | '),
   );
   await guest.shot('siec-weekend-koniec');
+  // następny weekend w tym samym pokoju zaczyna z czystą tabelą
+  await go('sprint-lap');
+  check('rewanż: nowy weekend bez starych wyników i punktów', (await look(guest)).done === '');
   check('serwer nie znalazł różnic w stanie', !/inny stan/.test(w.output()));
   check(
     'bez błędów w konsoli',
