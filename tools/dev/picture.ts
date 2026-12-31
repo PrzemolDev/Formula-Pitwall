@@ -253,8 +253,8 @@ export class GameWindow {
     await this.browser.run((moment) => {
       const { race } = window.pitwall.session;
       if (moment === 'zjazd')
-        for (const { driverId, compound } of race.cars)
-          race.submit({ type: 'pit', step: race.step, driverId, compound, lap: 2 });
+        for (const { driverId, tyres } of race.cars)
+          race.submit({ type: 'pit', step: race.step, driverId, compound: tyres.compound, lap: 2 });
     }, moment);
     for (let left = 60 * 400; left > 0; left -= 600) {
       const there = await this.browser.run((moment) => {
