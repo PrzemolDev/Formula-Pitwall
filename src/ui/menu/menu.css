@@ -1583,10 +1583,18 @@
   .pick:disabled button:not(.on) {
     opacity: 0.5;
   }
+  /* dwa kafelki pory dnia obok trzech pogody */
   .half {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 0.9em;
+  }
+  .half .pick.n3,
+  &.L-port .half .pick.n3 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+  .half .pick.n3 button {
+    padding-inline: 0.55em;
   }
   .adv {
     display: grid;
