@@ -33,6 +33,12 @@ export interface DrogaMapy {
   /** Szerokość jezdni z mapy (m). */
   readonly szerokosc?: number;
   readonly nawierzchnia?: string;
+  /** Pasy w stronę przeciwną do linii, gdy mapa podaje je osobno. */
+  readonly pasyWstecz?: number;
+  /** Pas dla rowerów na jezdni, po której stronie linii. */
+  readonly rowery?: 'lewa' | 'prawa' | 'obie';
+  /** Strzałki na pasach przed skrzyżowaniem, od lewej, w zapisie OpenStreetMap: „left|through;right”. */
+  readonly strzalki?: string;
 }
 export interface BudynekMapy {
   readonly id: string;
@@ -44,6 +50,9 @@ export interface BudynekMapy {
   readonly pewnosc?: Pewnosc;
   readonly dach?: 'plaski' | 'spadzisty';
   readonly rodzaj?: string;
+  /** Zmierzone z góry: barwa dachu i kalenica z kierunkiem (stopnie od północy) i spadkiem (m na m). */
+  readonly barwaDachu?: string;
+  readonly kalenica?: { readonly gdzie: LonLat; readonly obrot: number; readonly spad: number };
 }
 export type KlasaObszaru = 'zielen' | 'las' | 'plac' | 'parking' | 'woda' | 'kolej' | 'zabudowa';
 export interface ObszarMapy {
@@ -57,6 +66,41 @@ export interface PrzeszkodaMapy {
   readonly gdzie: LonLat;
   readonly nazwa?: string;
 }
+/** Drobne rzeczy przy ulicach. Stoją w miejscu z mapy; wygląd jest umowny. */
+export type RodzajUrzadzenia =
+  | 'latarnia'
+  | 'przejscie'
+  | 'przystanek'
+  | 'sygnalizacja'
+  | 'lawka'
+  | 'kosz'
+  | 'slupek'
+  | 'hydrant'
+  | 'ustap'
+  | 'stop'
+  | 'trakcja'
+  | 'ogrodzenie'
+  | 'zywoplot'
+  | 'mur';
+export interface UrzadzenieMapy {
+  readonly rodzaj: RodzajUrzadzenia;
+  /** Jeden punkt albo linia ogrodzenia, żywopłotu i muru. */
+  readonly linia: readonly LonLat[];
+}
+/** Rodzaj nawierzchni w oczkach siatki PL-1992, od północnego zachodu, po cztery bity na oczko (gzip, base64). */
+export interface Nawierzchnia extends Trawniki {
+  readonly rodzaje: readonly string[];
+  readonly paleta: readonly string[];
+}
+/** Zmierzone trawniki: siatka w układzie PL-1992, od północnego zachodu, po jednym bicie na oczko (gzip, base64). */
+export interface Trawniki {
+  readonly e0: number;
+  readonly n0: number;
+  readonly krok: number;
+  readonly w: number;
+  readonly h: number;
+  readonly dane: string;
+}
 export interface Mapa {
   readonly format: 'formula-pitwall/mapa';
   readonly wersja: 1;
@@ -65,7 +109,12 @@ export interface Mapa {
   readonly budynki: readonly BudynekMapy[];
   readonly obszary: readonly ObszarMapy[];
   readonly drzewa: readonly LonLat[];
+  /** Wysokości drzew (m), gdy ich miejsca pochodzą z pomiaru: wtedy generator nie dosadza własnych. */
+  readonly wysokosciDrzew?: readonly number[];
+  readonly trawa?: Trawniki;
+  readonly nawierzchnia?: Nawierzchnia;
   readonly przeszkody: readonly PrzeszkodaMapy[];
+  readonly urzadzenia?: readonly UrzadzenieMapy[];
 }
 export const PUSTA_MAPA: Mapa = {
   ...{ format: 'formula-pitwall/mapa', wersja: 1, warstwy: [], drogi: [], budynki: [], obszary: [] },
@@ -76,6 +125,55 @@ export function wczytajMape(dane: unknown): Mapa {
   const m = dane as Partial<Mapa> | null;
   if (m?.format !== 'formula-pitwall/mapa' || m.wersja !== 1) throw new Error('To nie jest mapa projektu.');
   return { ...PUSTA_MAPA, ...m } as Mapa;
+}
+
+/** Pomiary domów i drzew z modelu powierzchni i zdjęcia lotniczego (generator/narzedzia/pomiary.py). */
+export interface Pomiary {
+  readonly format: 'formula-pitwall/pomiary';
+  readonly wersja: 1;
+  readonly warstwa: Warstwa;
+  readonly domy: Readonly<
+    Record<
+      string,
+      {
+        readonly wysokosc: number;
+        readonly dach: string;
+        readonly spad?: number;
+        readonly kalenica?: LonLat;
+        readonly obrot?: number;
+      }
+    >
+  >;
+  readonly drzewa: ReadonlyArray<readonly [lon: number, lat: number, wysokosc: number]>;
+  readonly trawa?: Trawniki;
+  readonly nawierzchnia?: Nawierzchnia;
+}
+/** Mapa z domami i drzewami poprawionymi pomiarem. Pomiar jest ważniejszy niż wysokość wpisana na mapie. */
+export function zPomiarami(mapa: Mapa, dane: unknown): Mapa {
+  const p = dane as Pomiary | null;
+  if (p?.format !== 'formula-pitwall/pomiary' || p.wersja !== 1) throw new Error('To nie są pomiary do mapy.');
+  return {
+    ...mapa,
+    warstwy: [...mapa.warstwy, p.warstwa],
+    budynki: mapa.budynki.map((b) => {
+      const q = p.domy[b.id];
+      if (!q) return b;
+      const kalenica =
+        q.kalenica && q.spad ? { kalenica: { gdzie: q.kalenica, obrot: q.obrot ?? 0, spad: q.spad } } : {};
+      return {
+        ...{ ...b, wysokosc: q.wysokosc, pewnosc: 'potwierdzone' as const, barwaDachu: q.dach },
+        ...{ dach: q.spad ? ('spadzisty' as const) : ('plaski' as const), ...kalenica },
+      };
+    }),
+    ...(p.trawa ? { trawa: p.trawa } : {}),
+    ...(p.nawierzchnia ? { nawierzchnia: p.nawierzchnia } : {}),
+    ...(p.drzewa.length
+      ? {
+          drzewa: p.drzewa.map(([a, b]) => [a, b] as const),
+          wysokosciDrzew: p.drzewa.map(([, , h]) => h),
+        }
+      : {}),
+  };
 }
 
 /** Jezdnia dla samochodów, po której tor może iść bez zmian w mieście. */
@@ -108,6 +206,11 @@ export function drogaZOpisu(id: string, linia: readonly LonLat[], t: Opis): Drog
   const poziom = Number(
     t['layer'] ?? (t['bridge'] && t['bridge'] !== 'no' ? 1 : t['tunnel'] && t['tunnel'] !== 'no' ? -1 : 0),
   );
+  const rower = (s: string): boolean =>
+    /^(lane|track)$/.test(t[`cycleway:${s}`] ?? t['cycleway:both'] ?? t['cycleway'] ?? '');
+  const rowery = rower('left') ? (rower('right') ? 'obie' : 'lewa') : rower('right') ? 'prawa' : null;
+  const strzalki = t['turn:lanes'] ?? t['turn:lanes:forward'];
+  const pasyWstecz = liczba(t['lanes:backward']);
   return {
     ...{ id, klasa, linia: linia.map(([a, b]) => [e7(a), e7(b)] as const) },
     ...(t['name'] ? { nazwa: t['name'] } : {}),
@@ -117,6 +220,9 @@ export function drogaZOpisu(id: string, linia: readonly LonLat[], t: Opis): Drog
     ...(pasy ? { pasy } : {}),
     ...(szerokosc ? { szerokosc } : {}),
     ...(t['surface'] ? { nawierzchnia: t['surface'] } : {}),
+    ...(pasyWstecz ? { pasyWstecz } : {}),
+    ...(rowery ? { rowery } : {}),
+    ...(strzalki ? { strzalki } : {}),
   };
 }
 

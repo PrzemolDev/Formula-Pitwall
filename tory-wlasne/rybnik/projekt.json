@@ -349,7 +349,7 @@
         ]
       },
       "otoczenie": {
-        "pas": 140,
+        "pas": 420,
         "budynki": [],
         "modele": [
           {
@@ -363,6 +363,130 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w288916800"
+          },
+          {
+            "plik": "focus-park.glb",
+            "nazwa": "Focus Park",
+            "gdzie": [
+              18.5432491,
+              50.0943904
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w170046499",
+              "w268142688",
+              "w268142683",
+              "w268142669",
+              "w268142682",
+              "w268142685",
+              "w268142675",
+              "w268142680",
+              "w268142687",
+              "w268142678",
+              "w268142663",
+              "w268142666"
+            ]
+          },
+          {
+            "plik": "rybnik-plaza.glb",
+            "nazwa": "Rybnik Plaza",
+            "gdzie": [
+              18.5376376,
+              50.0962125
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w210309280",
+              "w627261193"
+            ]
+          },
+          {
+            "plik": "dworzec.glb",
+            "nazwa": "Dworzec kolejowy",
+            "gdzie": [
+              18.5472835,
+              50.0892331
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240279537"
+          },
+          {
+            "plik": "teatr.glb",
+            "nazwa": "Teatr Ziemi Rybnickiej",
+            "gdzie": [
+              18.5459659,
+              50.0954806
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270270"
+          },
+          {
+            "plik": "sad.glb",
+            "nazwa": "Sąd Okręgowy",
+            "gdzie": [
+              18.5447682,
+              50.0890433
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001726"
+          },
+          {
+            "plik": "zus.glb",
+            "nazwa": "ZUS",
+            "gdzie": [
+              18.5409195,
+              50.089388
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "2c0b15b9-b710"
+          },
+          {
+            "plik": "franciszkanie.glb",
+            "nazwa": "Kościół franciszkanów",
+            "gdzie": [
+              18.5363316,
+              50.0938681
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105738602"
+          },
+          {
+            "plik": "akademicki.glb",
+            "nazwa": "Kościół akademicki",
+            "gdzie": [
+              18.5450181,
+              50.0995704
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209433735"
+          },
+          {
+            "plik": "krolowej-apostolow.glb",
+            "nazwa": "Kościół Królowej Apostołów",
+            "gdzie": [
+              18.5465686,
+              50.0908947
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w235162663"
           }
         ],
         "trybuny": [
@@ -799,7 +923,7 @@
         ]
       },
       "otoczenie": {
-        "pas": 140,
+        "pas": 420,
         "budynki": [],
         "modele": [
           {
@@ -813,6 +937,130 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w288916800"
+          },
+          {
+            "plik": "focus-park.glb",
+            "nazwa": "Focus Park",
+            "gdzie": [
+              18.5432491,
+              50.0943904
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w170046499",
+              "w268142688",
+              "w268142683",
+              "w268142669",
+              "w268142682",
+              "w268142685",
+              "w268142675",
+              "w268142680",
+              "w268142687",
+              "w268142678",
+              "w268142663",
+              "w268142666"
+            ]
+          },
+          {
+            "plik": "rybnik-plaza.glb",
+            "nazwa": "Rybnik Plaza",
+            "gdzie": [
+              18.5376376,
+              50.0962125
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w210309280",
+              "w627261193"
+            ]
+          },
+          {
+            "plik": "dworzec.glb",
+            "nazwa": "Dworzec kolejowy",
+            "gdzie": [
+              18.5472835,
+              50.0892331
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240279537"
+          },
+          {
+            "plik": "teatr.glb",
+            "nazwa": "Teatr Ziemi Rybnickiej",
+            "gdzie": [
+              18.5459659,
+              50.0954806
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270270"
+          },
+          {
+            "plik": "sad.glb",
+            "nazwa": "Sąd Okręgowy",
+            "gdzie": [
+              18.5447682,
+              50.0890433
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001726"
+          },
+          {
+            "plik": "zus.glb",
+            "nazwa": "ZUS",
+            "gdzie": [
+              18.5409195,
+              50.089388
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "2c0b15b9-b710"
+          },
+          {
+            "plik": "franciszkanie.glb",
+            "nazwa": "Kościół franciszkanów",
+            "gdzie": [
+              18.5363316,
+              50.0938681
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105738602"
+          },
+          {
+            "plik": "akademicki.glb",
+            "nazwa": "Kościół akademicki",
+            "gdzie": [
+              18.5450181,
+              50.0995704
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209433735"
+          },
+          {
+            "plik": "krolowej-apostolow.glb",
+            "nazwa": "Kościół Królowej Apostołów",
+            "gdzie": [
+              18.5465686,
+              50.0908947
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w235162663"
           }
         ],
         "trybuny": [
@@ -1094,7 +1342,7 @@
       },
       "boksy": null,
       "otoczenie": {
-        "pas": 140,
+        "pas": 420,
         "budynki": [],
         "modele": [
           {
@@ -1108,6 +1356,130 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w288916800"
+          },
+          {
+            "plik": "focus-park.glb",
+            "nazwa": "Focus Park",
+            "gdzie": [
+              18.5432491,
+              50.0943904
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w170046499",
+              "w268142688",
+              "w268142683",
+              "w268142669",
+              "w268142682",
+              "w268142685",
+              "w268142675",
+              "w268142680",
+              "w268142687",
+              "w268142678",
+              "w268142663",
+              "w268142666"
+            ]
+          },
+          {
+            "plik": "rybnik-plaza.glb",
+            "nazwa": "Rybnik Plaza",
+            "gdzie": [
+              18.5376376,
+              50.0962125
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w210309280",
+              "w627261193"
+            ]
+          },
+          {
+            "plik": "dworzec.glb",
+            "nazwa": "Dworzec kolejowy",
+            "gdzie": [
+              18.5472835,
+              50.0892331
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240279537"
+          },
+          {
+            "plik": "teatr.glb",
+            "nazwa": "Teatr Ziemi Rybnickiej",
+            "gdzie": [
+              18.5459659,
+              50.0954806
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270270"
+          },
+          {
+            "plik": "sad.glb",
+            "nazwa": "Sąd Okręgowy",
+            "gdzie": [
+              18.5447682,
+              50.0890433
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001726"
+          },
+          {
+            "plik": "zus.glb",
+            "nazwa": "ZUS",
+            "gdzie": [
+              18.5409195,
+              50.089388
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "2c0b15b9-b710"
+          },
+          {
+            "plik": "franciszkanie.glb",
+            "nazwa": "Kościół franciszkanów",
+            "gdzie": [
+              18.5363316,
+              50.0938681
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105738602"
+          },
+          {
+            "plik": "akademicki.glb",
+            "nazwa": "Kościół akademicki",
+            "gdzie": [
+              18.5450181,
+              50.0995704
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209433735"
+          },
+          {
+            "plik": "krolowej-apostolow.glb",
+            "nazwa": "Kościół Królowej Apostołów",
+            "gdzie": [
+              18.5465686,
+              50.0908947
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w235162663"
           }
         ],
         "trybuny": [
@@ -1610,7 +1982,7 @@
         ]
       },
       "otoczenie": {
-        "pas": 140,
+        "pas": 420,
         "budynki": [],
         "modele": [
           {
@@ -1624,6 +1996,130 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w288916800"
+          },
+          {
+            "plik": "focus-park.glb",
+            "nazwa": "Focus Park",
+            "gdzie": [
+              18.5432491,
+              50.0943904
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w170046499",
+              "w268142688",
+              "w268142683",
+              "w268142669",
+              "w268142682",
+              "w268142685",
+              "w268142675",
+              "w268142680",
+              "w268142687",
+              "w268142678",
+              "w268142663",
+              "w268142666"
+            ]
+          },
+          {
+            "plik": "rybnik-plaza.glb",
+            "nazwa": "Rybnik Plaza",
+            "gdzie": [
+              18.5376376,
+              50.0962125
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w210309280",
+              "w627261193"
+            ]
+          },
+          {
+            "plik": "dworzec.glb",
+            "nazwa": "Dworzec kolejowy",
+            "gdzie": [
+              18.5472835,
+              50.0892331
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240279537"
+          },
+          {
+            "plik": "teatr.glb",
+            "nazwa": "Teatr Ziemi Rybnickiej",
+            "gdzie": [
+              18.5459659,
+              50.0954806
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270270"
+          },
+          {
+            "plik": "sad.glb",
+            "nazwa": "Sąd Okręgowy",
+            "gdzie": [
+              18.5447682,
+              50.0890433
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001726"
+          },
+          {
+            "plik": "zus.glb",
+            "nazwa": "ZUS",
+            "gdzie": [
+              18.5409195,
+              50.089388
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "2c0b15b9-b710"
+          },
+          {
+            "plik": "franciszkanie.glb",
+            "nazwa": "Kościół franciszkanów",
+            "gdzie": [
+              18.5363316,
+              50.0938681
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105738602"
+          },
+          {
+            "plik": "akademicki.glb",
+            "nazwa": "Kościół akademicki",
+            "gdzie": [
+              18.5450181,
+              50.0995704
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209433735"
+          },
+          {
+            "plik": "krolowej-apostolow.glb",
+            "nazwa": "Kościół Królowej Apostołów",
+            "gdzie": [
+              18.5465686,
+              50.0908947
+            ],
+            "obrot": -0.35,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w235162663"
           }
         ],
         "trybuny": [

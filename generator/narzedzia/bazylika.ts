@@ -14,7 +14,7 @@ const CEGLA = '#8c4b3d';
 const CIEMNA = '#75402f';
 const KAMIEN = '#cdbb9c';
 const DACH = '#a5583f';
-const MIEDZ = '#6d9a8c';
+const MIEDZ = '#8dbda9';
 const SZYBA = '#2f3a44';
 const s = new Siatka();
 
@@ -32,24 +32,102 @@ const kolo = (x: number, z: number, r: number, y: number, n = 8, obrot = Math.PI
     const a = obrot + (i / n) * Math.PI * 2;
     return [x + r * Math.cos(a), y, z - r * Math.sin(a)] as const;
   });
-const stozek = (x: number, z: number, r: number, y0: number, y1: number, kolor: string, n = 8, obrot = Math.PI / 8): void => {
+const stozek = (
+  x: number,
+  z: number,
+  r: number,
+  y0: number,
+  y1: number,
+  kolor: string,
+  n = 8,
+  obrot = Math.PI / 8,
+): void => {
   const dol = kolo(x, z, r, y0, n, obrot);
   dol.forEach((a, i) => s.trojkat(a, dol[(i + 1) % n]!, [x, y1, z], kolor));
 };
 /** Dach dwuspadowy z kalenicą wzdłuż x albo z i ścianami szczytowymi. */
-function dach(x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wzdluz: 'x' | 'z', szczyt = CEGLA): void {
+function dach(
+  x0: number,
+  x1: number,
+  z0: number,
+  z1: number,
+  y0: number,
+  y1: number,
+  wzdluz: 'x' | 'z',
+  szczyt = CEGLA,
+): void {
   if (wzdluz === 'x') {
     const z = (z0 + z1) / 2;
-    s.sciana([[x0, y0, z1], [x1, y0, z1], [x1, y1, z], [x0, y1, z]], DACH);
-    s.sciana([[x1, y0, z0], [x0, y0, z0], [x0, y1, z], [x1, y1, z]], DACH);
-    s.sciana([[x0, y0, z0], [x0, y0, z1], [x0, y1, z]], szczyt);
-    s.sciana([[x1, y0, z1], [x1, y0, z0], [x1, y1, z]], szczyt);
+    s.sciana(
+      [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x1, y1, z],
+        [x0, y1, z],
+      ],
+      DACH,
+    );
+    s.sciana(
+      [
+        [x1, y0, z0],
+        [x0, y0, z0],
+        [x0, y1, z],
+        [x1, y1, z],
+      ],
+      DACH,
+    );
+    s.sciana(
+      [
+        [x0, y0, z0],
+        [x0, y0, z1],
+        [x0, y1, z],
+      ],
+      szczyt,
+    );
+    s.sciana(
+      [
+        [x1, y0, z1],
+        [x1, y0, z0],
+        [x1, y1, z],
+      ],
+      szczyt,
+    );
   } else {
     const x = (x0 + x1) / 2;
-    s.sciana([[x1, y0, z1], [x1, y0, z0], [x, y1, z0], [x, y1, z1]], DACH);
-    s.sciana([[x0, y0, z0], [x0, y0, z1], [x, y1, z1], [x, y1, z0]], DACH);
-    s.sciana([[x0, y0, z1], [x1, y0, z1], [x, y1, z1]], szczyt);
-    s.sciana([[x1, y0, z0], [x0, y0, z0], [x, y1, z0]], szczyt);
+    s.sciana(
+      [
+        [x1, y0, z1],
+        [x1, y0, z0],
+        [x, y1, z0],
+        [x, y1, z1],
+      ],
+      DACH,
+    );
+    s.sciana(
+      [
+        [x0, y0, z0],
+        [x0, y0, z1],
+        [x, y1, z1],
+        [x, y1, z0],
+      ],
+      DACH,
+    );
+    s.sciana(
+      [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x, y1, z1],
+      ],
+      szczyt,
+    );
+    s.sciana(
+      [
+        [x1, y0, z0],
+        [x0, y0, z0],
+        [x, y1, z0],
+      ],
+      szczyt,
+    );
   }
 }
 /** Układ płaskiej ściany: środek, kierunek w prawo i na zewnątrz. */
@@ -85,11 +163,27 @@ function okno(l: Lico, w: number, y0: number, szer: number, wys: number, slupki 
   s.sciana(luk(szer / 2, 0.1, y0), SZYBA);
   for (let i = 1; i <= slupki; i++) {
     const u = w - szer / 2 + (szer * i) / (slupki + 1);
-    s.sciana([punkt(l, u - 0.09, y0, 0.14), punkt(l, u + 0.09, y0, 0.14), punkt(l, u + 0.09, y0 + wys * 0.8, 0.14), punkt(l, u - 0.09, y0 + wys * 0.8, 0.14)], KAMIEN);
+    s.sciana(
+      [
+        punkt(l, u - 0.09, y0, 0.14),
+        punkt(l, u + 0.09, y0, 0.14),
+        punkt(l, u + 0.09, y0 + wys * 0.8, 0.14),
+        punkt(l, u - 0.09, y0 + wys * 0.8, 0.14),
+      ],
+      KAMIEN,
+    );
   }
 }
 const pasek = (l: Lico, szer: number, y: number, wys: number, kolor = KAMIEN): void =>
-  s.sciana([punkt(l, -szer / 2, y, 0.08), punkt(l, szer / 2, y, 0.08), punkt(l, szer / 2, y + wys, 0.08), punkt(l, -szer / 2, y + wys, 0.08)], kolor);
+  s.sciana(
+    [
+      punkt(l, -szer / 2, y, 0.08),
+      punkt(l, szer / 2, y, 0.08),
+      punkt(l, szer / 2, y + wys, 0.08),
+      punkt(l, -szer / 2, y + wys, 0.08),
+    ],
+    kolor,
+  );
 /** Przypora ze skośnym daszkiem i sterczyną. */
 function przypora(x: number, z: number, dx: number, dz: number, y: number, sterczyna = 0): void {
   mur(x - dx / 2, x + dx / 2, z - dz / 2, z + dz / 2, -1.5, y * 0.62, CIEMNA);
@@ -146,10 +240,33 @@ for (const strona of [-1, 1]) {
   const l: Lico = { x: -27.3, z: 0, na: 'zachod' };
   mur(-27.3, -18, -4.1, 4.1, -1.5, 24);
   dach(-27.3, -18, -4.1, 4.1, 24, 32, 'x');
-  s.sciana([punkt(l, -2.6, -0.5, 0.5), punkt(l, 2.6, -0.5, 0.5), punkt(l, 2.6, 6, 0.5), punkt(l, 0, 10.5, 0.5), punkt(l, -2.6, 6, 0.5)], KAMIEN);
-  s.sciana([punkt(l, -1.8, -0.5, 0.55), punkt(l, 1.8, -0.5, 0.55), punkt(l, 1.8, 4.6, 0.55), punkt(l, 0, 7.6, 0.55), punkt(l, -1.8, 4.6, 0.55)], '#4a3326');
+  s.sciana(
+    [
+      punkt(l, -2.6, -0.5, 0.5),
+      punkt(l, 2.6, -0.5, 0.5),
+      punkt(l, 2.6, 6, 0.5),
+      punkt(l, 0, 10.5, 0.5),
+      punkt(l, -2.6, 6, 0.5),
+    ],
+    KAMIEN,
+  );
+  s.sciana(
+    [
+      punkt(l, -1.8, -0.5, 0.55),
+      punkt(l, 1.8, -0.5, 0.55),
+      punkt(l, 1.8, 4.6, 0.55),
+      punkt(l, 0, 7.6, 0.55),
+      punkt(l, -1.8, 4.6, 0.55),
+    ],
+    '#4a3326',
+  );
   const tarcza = (r: number, przed: number, kolor: string, n = 24): void =>
-    s.sciana(Array.from({ length: n }, (_, i) => punkt(l, r * Math.cos((i / n) * Math.PI * 2), 17 + r * Math.sin((i / n) * Math.PI * 2), przed)), kolor);
+    s.sciana(
+      Array.from({ length: n }, (_, i) =>
+        punkt(l, r * Math.cos((i / n) * Math.PI * 2), 17 + r * Math.sin((i / n) * Math.PI * 2), przed),
+      ),
+      kolor,
+    );
   tarcza(3.1, 0.06, KAMIEN);
   tarcza(2.7, 0.1, SZYBA);
   tarcza(0.7, 0.16, KAMIEN);
@@ -157,7 +274,12 @@ for (const strona of [-1, 1]) {
     const a = (i / 8) * Math.PI * 2;
     const [dw, dy] = [Math.cos(a), Math.sin(a)];
     s.sciana(
-      [punkt(l, dy * 0.12, 17 - dw * 0.12, 0.15), punkt(l, dw * 2.7 + dy * 0.12, 17 + dy * 2.7 - dw * 0.12, 0.15), punkt(l, dw * 2.7 - dy * 0.12, 17 + dy * 2.7 + dw * 0.12, 0.15), punkt(l, -dy * 0.12, 17 + dw * 0.12, 0.15)],
+      [
+        punkt(l, dy * 0.12, 17 - dw * 0.12, 0.15),
+        punkt(l, dw * 2.7 + dy * 0.12, 17 + dy * 2.7 - dw * 0.12, 0.15),
+        punkt(l, dw * 2.7 - dy * 0.12, 17 + dy * 2.7 + dw * 0.12, 0.15),
+        punkt(l, -dy * 0.12, 17 + dw * 0.12, 0.15),
+      ],
       KAMIEN,
     );
   }
@@ -173,7 +295,12 @@ for (const strona of [-1, 1]) {
   const [z0, z1] = strona > 0 ? [6.2, 12.3] : [-12.3, -6.2];
   mur(-18.6, 5.8, z0, z1, -1.5, 9.5);
   const [a, b] = [strona * 12.7, strona * 6.2];
-  const pol: P3[] = [[-18.6, 9.3, a], [5.8, 9.3, a], [5.8, 14, b], [-18.6, 14, b]];
+  const pol: P3[] = [
+    [-18.6, 9.3, a],
+    [5.8, 9.3, a],
+    [5.8, 14, b],
+    [-18.6, 14, b],
+  ];
   s.sciana(strona > 0 ? pol : [...pol].reverse(), DACH);
   for (let k = 0; k < 4; k++) {
     const x = -15.4 + k * 5.7;
@@ -209,7 +336,12 @@ for (const strona of [-1, 1]) {
   przypora(17.9, strona * 18, 1.4, 1.4, 21, 3.5);
   // zakrystia i kaplica przy prezbiterium
   mur(18.2, 28.4, strona > 0 ? 6 : -13, strona > 0 ? 13 : -6, -1.5, 8);
-  const pol: P3[] = [[18.2, 7.9, strona * 13.4], [28.6, 7.9, strona * 13.4], [28.6, 12.5, strona * 6.2], [18.2, 12.5, strona * 6.2]];
+  const pol: P3[] = [
+    [18.2, 7.9, strona * 13.4],
+    [28.6, 7.9, strona * 13.4],
+    [28.6, 12.5, strona * 6.2],
+    [18.2, 12.5, strona * 6.2],
+  ];
   s.sciana(strona > 0 ? pol : [...pol].reverse(), DACH);
   s.bryla(kolo(27, strona * 15.5, 4.6, -1.5), kolo(27, strona * 15.5, 4.6, 8.5), CEGLA);
   stozek(27, strona * 15.5, 5, 8.5, 15.5, DACH);
@@ -234,7 +366,13 @@ const [dol, gora, okap] = [apsyda(-1.5, 6.2), apsyda(19.5, 6.2), apsyda(19.5, 6.
 s.bryla(dol, gora, CEGLA);
 okap.forEach((a, i) => i < 5 && s.trojkat(a, okap[i + 1]!, [28, 31, 0], DACH));
 okno({ x: 35, z: 0, na: 'wschod' }, 0, 7, 1.9, 10.5);
-for (const [x, z] of [[31.6, 5.6], [35.2, 2.5], [35.2, -2.5], [31.6, -5.6]] as const) przypora(x + 0.4, z * 1.08, 1.1, 1.1, 18, 1.5);
+for (const [x, z] of [
+  [31.6, 5.6],
+  [35.2, 2.5],
+  [35.2, -2.5],
+  [31.6, -5.6],
+] as const)
+  przypora(x + 0.4, z * 1.08, 1.1, 1.1, 18, 1.5);
 
 const cel = process.argv[2] ?? 'bazylika.glb';
 writeFileSync(cel, s.glb('Bazylika św. Antoniego'));

@@ -150,7 +150,7 @@ export interface ModelGlb {
   /** Wysokość podstawy nad ziemią (m). */
   readonly uniesienie: number;
   /** Budynek z mapy, który model zastępuje. */
-  readonly zamiast?: string;
+  readonly zamiast?: string | readonly string[];
 }
 export interface Trybuna {
   readonly nazwa: string;
@@ -172,6 +172,8 @@ export interface Otoczenie {
   readonly budynki: readonly ZmianaBudynku[];
   readonly modele: readonly ModelGlb[];
   readonly trybuny: readonly Trybuna[];
+  /** Miejsca, przy których kamera na chwilę się odsuwa. Własne modele przy torze są nimi same z siebie. */
+  readonly widoki?: ReadonlyArray<{ readonly nazwa: string; readonly gdzie: LonLat; readonly wysokosc: number }>;
   /** Odcinki, na których domy dostają gzymsy, witryny i lukarny. */
   readonly szczegoly: readonly Miejsce[];
   /** Obszary oczyszczone z budynków, na przykład teren po fabryce. */

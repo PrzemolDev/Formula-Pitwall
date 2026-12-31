@@ -135,7 +135,10 @@ export function budujAleje(t: Track, b: Boksy, metry: (p: LonLat) => Pkt, wysoko
   const points = osie.map((p): readonly [number, number, number] => [cm(p[0]), cm(p[1]), cm(wysokosc(p))]);
   const dane: PitData = {
     ...{ side: strona, garages: garaze, limitKmh: b.ograniczenie },
-    ...{ limitFrom: cm(Math.max(20, garazeOdDo[0] - 40)), limitTo: cm(Math.min(dlug - 20, garazeOdDo[1] + ZA_GARAZAMI)) },
+    ...{
+      limitFrom: cm(Math.max(20, garazeOdDo[0] - 40)),
+      limitTo: cm(Math.min(dlug - 20, garazeOdDo[1] + ZA_GARAZAMI)),
+    },
     ...{ line: cm(line), length: cm(dlug), stalls, points },
   };
   return { dane, osie, garaze: garazeOdDo, wjazd, wyjazd, uwagi };

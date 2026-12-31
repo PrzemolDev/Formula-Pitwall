@@ -2,12 +2,13 @@
  * Otoczenie toru w zapisie sceny 3D: teren, domy w pasie przy torze, drzewa, podłoże i obiekty. Sama geometria, bez
  * zdjęć lotniczych: podłoże rysuje się w przeglądarce z tych samych linii mapy, z których powstał tor.
  */
-import { clamp, mod, naOdcinek, odleglosc, pole, srodek, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
+import { clamp, mod, naOdcinek, odleglosc, pole, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
 import type { ObiektBoksow, Wariant } from './format.ts';
-import { domyslnaWysokosc } from './mapa.ts';
+import { domyslnaWysokosc, type Trawniki } from './mapa.ts';
 import { naTekst, odczyt } from './teren.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
-import { doPL1992 } from './uklad.ts';
+import { ulice, type Ulice } from './ulice.ts';
+import { doPL1992, zPL1992, type LonLat } from './uklad.ts';
 import { naTorze } from './weekend.ts';
 
 /** Decymetry: pierwszy punkt, potem przyrosty. Tak samo zapisane są tory gry. */
@@ -16,6 +17,16 @@ export interface PodlozeSwiata {
   readonly obszary: ReadonlyArray<readonly [klasa: string, Obrys]>;
   readonly drogi: ReadonlyArray<readonly [klasa: string, szerokosc: number, Obrys]>;
   readonly plac: Obrys | null;
+  /** Zmierzone trawniki: siatka PL-1992 i jej położenie na torze (róg oraz krok w obu kierunkach, m). */
+  readonly nawierzchnia?: PodlozeSwiata['trawa'];
+  readonly trawa?: {
+    readonly w: number;
+    readonly h: number;
+    readonly dane: string;
+    readonly rog: Pkt;
+    readonly wschod: Pkt;
+    readonly poludnie: Pkt;
+  };
 }
 export interface ObiektSwiata extends Pick<ObiektBoksow, 'rodzaj' | 'nazwa' | 'dlugosc' | 'szerokosc' | 'wysokosc'> {
   readonly x: number;
@@ -57,7 +68,15 @@ export interface Swiat {
   readonly wlev: number;
   readonly wp: readonly never[];
   readonly b: ReadonlyArray<
-    readonly [wysokosc: number, od: number, dach: string, obrys: Obrys, otwory?: readonly Obrys[]]
+    readonly [
+      wysokosc: number,
+      od: number,
+      dach: string,
+      obrys: Obrys,
+      otwory?: readonly Obrys[],
+      /** Zmierzona kalenica: punkt, kierunek i spadek; 0: dach zmierzony i płaski. */
+      kalenica?: readonly number[] | 0,
+    ]
   >;
   readonly st: ReadonlyArray<readonly [number, Obrys, number, string, (readonly [number, number])?]>;
   readonly ov: readonly never[];
@@ -65,7 +84,10 @@ export interface Swiat {
   readonly mast: readonly never[];
   readonly bo: readonly never[];
   readonly tr: string;
+  /** Zmierzone wysokości drzew (m), w tej samej kolejności co `tr`. */
+  readonly trh?: string;
   readonly podloze: PodlozeSwiata;
+  readonly ulice: Ulice;
   readonly obiekty: readonly ObiektSwiata[];
   readonly modele: readonly ModelSwiata[];
   readonly fasady: readonly Fasada[];
@@ -143,27 +165,36 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
   }
 
   // domy w pasie widocznym z toru; model GLB zastępuje swój budynek
-  const zamienione = new Set(w.otoczenie.modele.map((q) => q.zamiast).filter(Boolean));
+  const zamienione = new Set(w.otoczenie.modele.flatMap((q) => q.zamiast ?? []));
   const zmiany = new Map(w.otoczenie.budynki.map((q) => [q.id, q]));
   const szczegoly = w.otoczenie.szczegoly.map((q) => ({ s: naTorze(t, m(q.gdzie))[0], pol: q.dlugosc / 2 }));
   const wSzczegolach = (s: number): boolean =>
     szczegoly.some((q) => Math.abs(mod(s - q.s + L / 2, L) - L / 2) <= q.pol + 12);
   const b: Swiat['b'][number][] = [];
   const fasady: Fasada[] = [];
-  for (const d of g.domy) {
-    if (zamienione.has(d.id)) continue;
-    const s = srodek(d.obrys);
-    const daleko = Math.min(odToru(s), ...d.obrys.filter((_, i) => i % 3 === 0).map(odToru));
+  // od najbliższych: słabszy sprzęt rysuje tylko początek listy
+  const kolejno = g.domy
+    .filter((d) => !zamienione.has(d.id))
+    .map((d) => ({ d, daleko: Math.min(...d.obrys.filter((_, i) => i % 3 === 0).map(odToru)) }))
+    .sort((a, b) => a.daleko - b.daleko);
+  for (const { d, daleko } of kolejno) {
     const zmiana = zmiany.get(d.id);
     const wys = zmiana?.wysokosc ?? d.b.wysokosc ?? domyslnaWysokosc(d.b.rodzaj, Math.abs(pole(d.obrys)));
     // wieża kościoła albo blok widać z daleka, więc wysokie domy zostają w szerszym pasie
     if (daleko > w.otoczenie.pas + (wys > 25 ? 220 : wys > 14 ? 60 : 0)) continue;
     const barwy = DACHY[d.b.dach === 'spadzisty' ? 'spadzisty' : 'plaski'];
-    const dach = zmiana?.kolor?.replace('#', '') ?? barwy[Math.floor(zNapisu(d.id) * barwy.length)]!;
+    const dach = zmiana?.kolor?.replace('#', '') ?? d.b.barwaDachu ?? barwy[Math.floor(zNapisu(d.id) * barwy.length)]!;
     const r = pierscien(d.obrys);
     if (r.length < 6) continue;
     const h = Math.round(wys * 10) / 10;
-    b.push(d.b.otwory?.length ? [h, 0, dach, r, d.b.otwory.map((o) => pierscien(o.map(m)))] : [h, 0, dach, r]);
+    const otwory = (d.b.otwory ?? []).map((o) => pierscien(o.map(m)));
+    const kal = d.b.kalenica;
+    if (d.b.barwaDachu) {
+      const [kx, kz] = kal ? m(kal.gdzie) : [0, 0];
+      const a = kierunek(kal?.obrot ?? 0);
+      const [ux, uz] = [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4];
+      b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0]);
+    } else b.push(otwory.length ? [h, 0, dach, r, otwory] : [h, 0, dach, r]);
     if (szczegoly.length && daleko < 34) {
       const sciany: number[] = [];
       const o = d.obrys;
@@ -201,7 +232,8 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
 
   // drzewa z mapy i losowe, ale zawsze takie same, w lasach i parkach
   const wolne = (q: Pkt, r: number): boolean => odToru(q) > r;
-  const drzewa: Pkt[] = p.mapa.drzewa.map(m).filter((q) => wolne(q, 10));
+  const zmierzone = p.mapa.wysokosciDrzew;
+  const drzewa: Pkt[] = p.mapa.drzewa.map(m).filter((q) => zmierzone || wolne(q, 10));
   const drogi = p.mapa.drogi
     .filter((d) => d.klasa !== 'kolej' && d.klasa !== 'schody')
     .map((d) => ({ d, l: d.linia.map(m) }));
@@ -222,6 +254,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     ![...domy.blisko(q, 1)].some((r) => wWielokacie(q, r)) &&
     !(plac && wWielokacie(q, plac));
   p.mapa.obszary.forEach((o, nr) => {
+    if (zmierzone) return;
     const gesto = o.klasa === 'las' ? 9 : o.klasa === 'zielen' && !/cmentarz/i.test(o.nazwa ?? '') ? 21 : 0;
     if (!gesto) return;
     const r = o.obrys.map(m);
@@ -239,6 +272,16 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         drzewa.push(q);
       }
   });
+  let wysokosci: Uint8Array | null = null;
+  if (zmierzone) {
+    // najpierw drzewa najbliżej toru: słabszy sprzęt rysuje tylko początek listy
+    const kolejno = drzewa
+      .map((q, i) => ({ q, h: zmierzone[i]!, d: odToru(q) }))
+      .filter((o) => o.d > 7 && o.d < 420 && !(plac && wWielokacie(o.q, plac)))
+      .sort((a, b) => a.d - b.d);
+    drzewa.splice(0, Infinity, ...kolejno.map((o) => o.q));
+    wysokosci = Uint8Array.from(kolejno, (o) => o.h);
+  }
   const tr = new Int16Array(drzewa.length * 2);
   drzewa.forEach(([x, z], i) => tr.set([Math.round(x), Math.round(z)], i * 2));
 
@@ -266,6 +309,8 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       .filter(([, , r]) => wOb(r))
       .map(([k, s, r]) => [k, s, obrys(r)]),
     plac: plac && pierscien(plac),
+    ...(p.mapa.trawa ? { trawa: trawniki(p.mapa.trawa, m) } : {}),
+    ...(p.mapa.nawierzchnia ? { nawierzchnia: trawniki(p.mapa.nawierzchnia, m) } : {}),
   };
 
   // trybuny przy torze: prostokąt za bandą, widzowie patrzą na jezdnię
@@ -357,7 +402,9 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       mast: [],
       bo: [],
       tr: naTekst(new Uint8Array(tr.buffer)),
+      ...(wysokosci ? { trh: naTekst(wysokosci) } : {}),
       podloze,
+      ulice: ulice(g, p, plac),
       obiekty,
       fasady,
     },
@@ -373,6 +420,18 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         uniesienie: q.uniesienie,
       };
     }),
+  };
+}
+function trawniki(t: Trawniki, m: (q: LonLat) => Pkt): NonNullable<PodlozeSwiata['trawa']> {
+  const { e0, n0, krok, w, h, dane } = t;
+  const a = m(zPL1992(e0, n0));
+  const bok = (e: number, n: number, ile: number): Pkt => {
+    const b = m(zPL1992(e, n));
+    return [Math.round(((b[0] - a[0]) / ile) * 1e5) / 1e5, Math.round(((b[1] - a[1]) / ile) * 1e5) / 1e5];
+  };
+  return {
+    ...{ w, h, dane, rog: [r2(a[0]), r2(a[1])] },
+    ...{ wschod: bok(e0 + w * krok, n0, w), poludnie: bok(e0, n0 - h * krok, h) },
   };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100;

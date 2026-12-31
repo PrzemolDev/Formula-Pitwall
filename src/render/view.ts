@@ -4,7 +4,7 @@ import { GAME } from '../rules/fia2025.ts';
 import { halfAt, mod, sample, type Track } from '../sim/track.ts';
 import { puddleAt, soaked, underRoof } from '../sim/water.ts';
 import type { Driver } from '../sim/setup.ts';
-import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type Rect } from './camera.ts';
+import { CameraRig, duelTarget, FOV, sightTarget, type CameraState, type CameraTarget, type Rect } from './camera.ts';
 import { nearestAlong, placeLabels, stillThere, type LabelBox } from './labels.ts';
 import type { Look } from '../look/look.ts';
 import { FX } from './effects.ts';
@@ -1135,7 +1135,9 @@ export class RaceView {
     this.duelOf = followed.id;
     this.duel.x += (duel.x - x - this.duel.x) * move;
     this.duel.z += (duel.z - z - this.duel.z) * move;
-    return { ...duel, x: x + this.duel.x, z: z + this.duel.z };
+    const target = { ...duel, x: x + this.duel.x, z: z + this.duel.z };
+    const { sights } = this.path.cfg;
+    return sights && !followed.pit && !this.still ? sightTarget(target, sights, this.track.length) : target;
   }
 
   /** Czy na ekranie jest bryła i podpis tego auta: do zgłoszeń błędów. */

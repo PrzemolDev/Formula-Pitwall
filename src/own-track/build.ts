@@ -8,6 +8,7 @@ import { along, type PitLane } from '../sim/pit/lane.ts';
 import { PIT } from '../sim/pit/params.ts';
 import type { ReadyModel } from './models.ts';
 import type { PitObject, Ring, TrackPack } from './pack.ts';
+import { streets } from './streets.ts';
 
 type P3 = readonly [number, number, number];
 /** Zbieracz brył z src/render/scene/city/core.js. */
@@ -50,6 +51,9 @@ export interface BuildTools {
   readonly roofs: Geo;
   readonly add: (g: THREE.BufferGeometry, m: THREE.Material, o?: object) => THREE.Mesh;
   readonly vm: (o?: object, i?: object) => THREE.Material;
+  readonly inject: (m: THREE.MeshStandardMaterial, body: string, o?: object) => THREE.Material;
+  /** Grupa z całym otoczeniem. */
+  readonly scene: THREE.Group;
   readonly surf: (x: number, z: number) => number;
   readonly hB: (x: number, z: number) => number;
   readonly near: (x: number, z: number, r?: number, noDeck?: boolean) => [number, number];
@@ -88,6 +92,7 @@ export function build(c: BuildTools, pack: TrackPack, models: readonly ReadyMode
   }
   for (const o of pack.swiat.obiekty) pitObject(c, o);
   bridges(c, pack);
+  streets(c, pack);
   if (c.detail > 0) facades(c, pack);
   for (const m of models) place(c, m);
 }
@@ -394,7 +399,15 @@ function facades(c: BuildTools, pack: TrackPack): void {
           box(solid, l, f + 1.75, wide * 0.42, 0.2, 0.2, stone);
           box(solid, l, f, wide * 0.36, 1.75, 0.1, '#e9e6de');
           for (const part of [-1, 1])
-            box(lit, l + part * wide * 0.083, f + 0.1, wide * 0.14, 1.55, 0.13, night && R() < 0.4 ? '#ffdf9c' : '#2d363d');
+            box(
+              lit,
+              l + part * wide * 0.083,
+              f + 0.1,
+              wide * 0.14,
+              1.55,
+              0.13,
+              night && R() < 0.4 ? '#ffdf9c' : '#2d363d',
+            );
         }
       }
       // lukarny i kominy nad gzymsem

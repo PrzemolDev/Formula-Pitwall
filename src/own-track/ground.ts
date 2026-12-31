@@ -43,9 +43,55 @@ function painter(
   return { x, path, k, c };
 }
 
-function picture(w: TrackWorld, size: number, box: Box): HTMLCanvasElement {
+/** Barwy nawierzchni w kolejności z pomiaru: trawa, trawa sucha, asfalt, asfalt jasny, bruk, kostka czerwona, ziemia. */
+const SURFACES = [
+  [118, 142, 78],
+  [148, 150, 104],
+  [122, 122, 125],
+  [143, 142, 140],
+  [172, 168, 158],
+  [160, 119, 106],
+  [150, 133, 109],
+] as const;
+/** Zmierzone nawierzchnie, oczko 1 m. Bez nich same trawniki, oczko 2 m. */
+async function lawns(w: TrackWorld): Promise<HTMLCanvasElement | null> {
+  const s = w.podloze.nawierzchnia;
+  const t = s ?? w.podloze.trawa;
+  if (!t) return null;
+  const packed = Uint8Array.from(atob(t.dane), (q) => q.charCodeAt(0));
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const bits = new Uint8Array(await new Response(stream).arrayBuffer());
+  const c = document.createElement('canvas');
+  c.width = t.w;
+  c.height = t.h;
+  const x = c.getContext('2d')!;
+  const image = x.createImageData(t.w, t.h);
+  for (let i = 0; i < t.w * t.h; i++) {
+    if (s) image.data.set([...SURFACES[(bits[i >> 1]! >> (i & 1 ? 0 : 4)) & 15]!, 255], i * 4);
+    else {
+      const green = (bits[i >> 3]! >> (7 - (i & 7))) & 1;
+      image.data.set(green ? [127, 150, 84, 255] : [168, 163, 151, 255], i * 4);
+    }
+  }
+  x.putImageData(image, 0, 0);
+  return c;
+}
+
+function picture(w: TrackWorld, size: number, box: Box, grass: HTMLCanvasElement | null): HTMLCanvasElement {
   const { x, path, k, c } = painter(size, box, '#97a074');
-  for (const name of ORDER)
+  const t = w.podloze.nawierzchnia ?? w.podloze.trawa;
+  if (grass && t) {
+    x.save();
+    x.setTransform(
+      ...[t.wschod[0] * k, t.wschod[1] * k, t.poludnie[0] * k, t.poludnie[1] * k],
+      ...([(t.rog[0] - box[0]) * k, (t.rog[1] - box[1]) * k] as const),
+    );
+    x.drawImage(grass, 0, 0);
+    x.restore();
+  }
+  // pomiar pokazuje trawę i bruk dokładniej niż obszary z mapy
+  const order = grass ? ['parking', 'kolej', 'woda'] : ORDER;
+  for (const name of order)
     for (const [kind, r] of w.podloze.obszary)
       if (kind === name) {
         path(r);
@@ -105,8 +151,7 @@ function mask(w: TrackWorld, size: number, box: Box): HTMLCanvasElement {
   return c;
 }
 
-export const groundPictures = (w: TrackWorld): Record<'gi' | 'go' | 'ma', HTMLCanvasElement> => ({
-  gi: picture(w, 4096, w.ib),
-  go: picture(w, 1024, w.ob),
-  ma: mask(w, 1024, w.ob),
-});
+export async function groundPictures(w: TrackWorld): Promise<Record<'gi' | 'go' | 'ma', HTMLCanvasElement>> {
+  const grass = await lawns(w);
+  return { gi: picture(w, 4096, w.ib, grass), go: picture(w, 1024, w.ob, grass), ma: mask(w, 1024, w.ob) };
+}

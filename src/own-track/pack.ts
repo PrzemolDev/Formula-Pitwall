@@ -40,11 +40,43 @@ export interface TrackWorld {
   readonly ob: readonly [number, number, number, number];
   readonly ib: readonly [number, number, number, number];
   readonly deck: ReadonlyArray<readonly [number, number]>;
-  readonly b: ReadonlyArray<readonly [height: number, from: number, roof: string, ring: Ring, holes?: readonly Ring[]]>;
+  readonly b: ReadonlyArray<
+    readonly [
+      height: number,
+      from: number,
+      roof: string,
+      ring: Ring,
+      holes?: readonly Ring[],
+      ridge?: readonly number[] | 0,
+    ]
+  >;
   readonly podloze: {
     readonly obszary: ReadonlyArray<readonly [string, Ring]>;
     readonly drogi: ReadonlyArray<readonly [string, number, Ring]>;
     readonly plac: Ring | null;
+    /** Rodzaj nawierzchni po cztery bity na oczko, w tym samym układzie co trawa. */
+    readonly nawierzchnia?: TrackWorld['podloze']['trawa'];
+    readonly trawa?: {
+      readonly w: number;
+      readonly h: number;
+      readonly dane: string;
+      readonly rog: readonly [number, number];
+      readonly wschod: readonly [number, number];
+      readonly poludnie: readonly [number, number];
+    };
+  };
+  readonly ulice: {
+    readonly jezdnie: ReadonlyArray<
+      readonly [width: number, kind: number, line: Ring, look: readonly [number, number, number, number]]
+    >;
+    readonly rzeczy: Readonly<Record<string, readonly number[]>>;
+    readonly linie: ReadonlyArray<readonly [kind: string, line: Ring]>;
+    readonly strzalki: readonly number[];
+    readonly tory: readonly Ring[];
+    readonly przejscia: ReadonlyArray<readonly [x: number, z: number, angle: number, width: number]>;
+    readonly auta: readonly number[];
+    readonly latarnie: readonly number[];
+    readonly miejsca: readonly number[];
   };
   readonly obiekty: readonly PitObject[];
   readonly modele: readonly WorldModel[];
@@ -96,7 +128,7 @@ export function registerTrack(pack: TrackPack): void {
     pack.id,
     async () => {
       models = await readModels(pack);
-      return { ...pack.swiat, ...groundPictures(pack.swiat) };
+      return { ...pack.swiat, ...(await groundPictures(pack.swiat)) };
     },
     { ...LOOK, build: (tools: Parameters<typeof build>[0]) => build(tools, pack, models) },
   );

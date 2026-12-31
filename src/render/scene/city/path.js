@@ -115,7 +115,8 @@ export function makePath(D, M, guide, own) {
   /* wiadukt nad własnym torem (Suzuka): górna nitka nie kształtuje terenu */
   const deck = new Uint8Array(N);
   /* mosty toru z generatora: jezdnia nie kształtuje pod nimi terenu */
-  for (const [a, b] of D.deck || []) for (let i = 0; i < N; i++) if (mod(i * ds - a, len) <= mod(b - a, len)) deck[i] = 1;
+  for (const [a, b] of D.deck || [])
+    for (let i = 0; i < N; i++) if (mod(i * ds - a, len) <= mod(b - a, len)) deck[i] = 1;
   if (D.cross)
     for (let i = 0; i < N; i++) if (Math.abs(mod(i * ds - D.cross[1] + len / 2, len) - len / 2) < 24) deck[i] = 1;
 

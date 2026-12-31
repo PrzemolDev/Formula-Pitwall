@@ -146,3 +146,12 @@ export class Kratki<T> {
     return out;
   }
 }
+/** Wielokąty w kratkach, do szybkiego pytania, co leży w pobliżu punktu. */
+export function klatka(ksztalty: ReadonlyArray<readonly Pkt[]>): Kratki<readonly Pkt[]> {
+  const out = new Kratki<readonly Pkt[]>(30);
+  for (const r of ksztalty) {
+    const [xs, zs] = [r.map((q) => q[0]), r.map((q) => q[1])];
+    out.dodaj([Math.min(...xs), Math.min(...zs)], [Math.max(...xs), Math.max(...zs)], r);
+  }
+  return out;
+}

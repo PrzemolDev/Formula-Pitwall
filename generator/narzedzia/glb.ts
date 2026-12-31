@@ -1,11 +1,22 @@
 /** Najmniejszy zapis modelu GLB: jedna siatka z barwami w wierzchołkach. Czyta go gra i każdy program do modeli 3D. */
-type P3 = readonly [number, number, number];
+import { ShapeUtils, Vector2 } from 'three';
+
+export type P3 = readonly [number, number, number];
+/** Rzut w metrach: x na wschód, y na północ. */
+export type P2 = readonly [number, number];
 
 const srgb = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const barwa = (hex: string): P3 => {
   const n = parseInt(hex.slice(1), 16);
   return [srgb((n >> 16) / 255), srgb(((n >> 8) & 255) / 255), srgb((n & 255) / 255)];
 };
+
+/** Prostokąt na ścianie: od-do wzdłuż niej, od-do w górę i odsunięcie na zewnątrz (m). */
+export type Plat = (u0: number, u1: number, y0: number, y1: number, przed: number, kolor: string) => void;
+export const lewoskretny = (r: readonly P2[]): P2[] =>
+  r.reduce((s, [x, y], i) => s + x * r[(i + 1) % r.length]![1] - r[(i + 1) % r.length]![0] * y, 0) < 0
+    ? [...r].reverse()
+    : [...r];
 
 export class Siatka {
   readonly p: number[] = [];
@@ -38,6 +49,39 @@ export class Siatka {
       this.sciana([dol[i]!, dol[j]!, gora[j]!, gora[i]!], kolor);
     }
     if (wieko) this.sciana(gora, wieko);
+  }
+
+  /** Płaski dach albo taras o dowolnym obrysie, także wklęsłym. */
+  taras(obrys: readonly P2[], y: number, kolor: string): void {
+    const r = lewoskretny(obrys);
+    for (const [a, b, c] of ShapeUtils.triangulateShape(
+      r.map(([e, n]) => new Vector2(e, n)),
+      [],
+    ) as Array<[number, number, number]>)
+      this.trojkat([r[a]![0], y, -r[a]![1]], [r[b]![0], y, -r[b]![1]], [r[c]![0], y, -r[c]![1]], kolor);
+  }
+  /** Bryła o pionowych ścianach. `lico` dorysowuje każdą ścianę: dostaje jej układ, długość i numer. */
+  budynek(
+    obrys: readonly P2[],
+    [y0, y1]: readonly [number, number],
+    kolor: string,
+    dach: string | null,
+    lico?: (plat: Plat, dlugosc: number, nr: number) => void,
+  ): void {
+    const r = lewoskretny(obrys);
+    r.forEach((a, i) => {
+      const b = r[(i + 1) % r.length]!;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 0.05) return;
+      const [ux, uy] = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      const plat: Plat = (u0, u1, v0, v1, przed, barwa) => {
+        const q = (u: number, v: number): P3 => [a[0] + ux * u + uy * przed, v, -(a[1] + uy * u - ux * przed)];
+        this.sciana([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)], barwa);
+      };
+      plat(0, L, y0, y1, 0, kolor);
+      lico?.(plat, L, i);
+    });
+    if (dach) this.taras(r, y1, dach);
   }
 
   glb(nazwa: string): Uint8Array {

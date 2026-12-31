@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { budynekZOpisu, drogaZOpisu, klasaObszaru, PUSTA_MAPA, type Mapa, type Opis } from '../rdzen/mapa.ts';
 import { e7, type LonLat } from '../rdzen/uklad.ts';
-import { OSM, przeszkoda } from '../rdzen/wczytaj.ts';
+import { OSM, przeszkoda, urzadzenie } from '../rdzen/wczytaj.ts';
 
 interface Cecha {
   readonly properties: Record<string, unknown> & {
@@ -184,9 +184,16 @@ export function zOverture(
     const rodzaj = przeszkoda({ barrier: k, amenity: k, historic: k, tourism: k });
     return rodzaj ? [{ rodzaj, gdzie, ...(c.properties.name ? { nazwa: c.properties.name } : {}) }] : [];
   });
+  const urzadzenia = plik('urzadzenia').flatMap((c) => {
+    const { type, coordinates } = c.geometry;
+    if (type !== 'Point' && type !== 'LineString') return [];
+    const l = linia(type === 'Point' ? [coordinates] : coordinates);
+    const u = widac(l) ? urzadzenie(c.properties.class, l) : null;
+    return u ? [u] : [];
+  });
   return {
     ...PUSTA_MAPA,
     warstwy: [{ ...OSM, zrodlo: 'OpenStreetMap w wydaniu Overture Maps', stan, pobrano }],
-    ...{ drogi, budynki, obszary, drzewa, przeszkody },
+    ...{ drogi, budynki, obszary, drzewa, przeszkody, urzadzenia },
   };
 }

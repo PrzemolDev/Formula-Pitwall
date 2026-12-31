@@ -89,6 +89,8 @@ export interface ScenePath {
 }
 
 interface SceneConfig {
+  /** Miejsca warte pokazania: kamera za autem odsuwa się przy nich na chwilę. */
+  readonly sights?: readonly Sight[];
   readonly theme: 'day';
   /** Ulice i ciasne pobocza: banda stoi tuż przy jezdni, więc znaki, kamery i budki są mniejsze i wiszą na niej. */
   readonly city: boolean;
@@ -168,9 +170,28 @@ const INTERLAGOS_STANDS: SceneConfig['stands'] = [
 /** Odcinek, na którym słychać publiczność: jedyne miejsca dla widzów są przy prostej startowej. */
 const POZNAN_STANDS: SceneConfig['stands'] = [[15, 150, 1, 24]];
 
+/** Znany budynek przy torze: odcinek toru, z którego go widać (od, do), jego środek i wysokość (m). */
+export interface Sight {
+  readonly from: number;
+  readonly to: number;
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+}
 export type SceneSettings = Pick<
   SceneConfig,
-  'city' | 'open' | 'film' | 'slopes' | 'mapped' | 'measured' | 'pitIn' | 'pitOut' | 'pitSide' | 'pitWall' | 'stands'
+  | 'city'
+  | 'open'
+  | 'film'
+  | 'slopes'
+  | 'mapped'
+  | 'measured'
+  | 'pitIn'
+  | 'pitOut'
+  | 'pitSide'
+  | 'pitWall'
+  | 'stands'
+  | 'sights'
 >;
 const SETTINGS: Record<string, SceneSettings> = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
@@ -315,7 +336,10 @@ export function scenePath(track: Track): ScenePath {
 
   const settings = SETTINGS[track.id] ?? newTrack(track);
   const walls = settings.measured && {
-    BD: track.walls.map((A) => Float32Array.from(A, (v) => v + WALL_GAP)) as unknown as readonly [Float32Array, Float32Array],
+    BD: track.walls.map((A) => Float32Array.from(A, (v) => v + WALL_GAP)) as unknown as readonly [
+      Float32Array,
+      Float32Array,
+    ],
     open: track.open,
   };
   const EXT = [extent(-1), extent(1)] as const;

@@ -26,11 +26,11 @@ import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, padd
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
 import { POZNAN_META } from './poznan.js';
-import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
+import { area, flatRoof, hipped, hipRoof, ridgeRoof, RIM } from './roofs.js';
 import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
 
-const noShutters = (seed) => (Math.floor(seed * 5.1) + (((seed * 5.1) % 1) * 0.44)) / 5.1;
+const noShutters = (seed) => (Math.floor(seed * 5.1) + ((seed * 5.1) % 1) * 0.44) / 5.1;
 
 /* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
@@ -885,7 +885,10 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           [26, 26],
           [0, 0],
         ])
-          fineC[clamp(Math.floor((PL.Z[k] + v - ob[1]) / cs), 0, n - 1) * n + clamp(Math.floor((PL.X[k] + u - ob[0]) / cs), 0, n - 1)] = 1;
+          fineC[
+            clamp(Math.floor((PL.Z[k] + v - ob[1]) / cs), 0, n - 1) * n +
+              clamp(Math.floor((PL.X[k] + u - ob[0]) / cs), 0, n - 1)
+          ] = 1;
     const isF = (a, b) => a >= 0 && b >= 0 && a < n && b < n && fineC[b * n + a];
     const vid = new Int32Array((n + 1) ** 2).fill(-1),
       V = (a, b) => {
@@ -1642,10 +1645,12 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
-  const rails = (P.rails = M.open ? openBarriers({
+  const rails = (P.rails = M.open
+    ? openBarriers({
         ...{ P, verge, corn, solid, ads, kerb: M.kerb, fine: M.steep || M.streets },
         ...(M.streets ? { fence, deep: (i, q) => P.lims[q](i) - BD[q][i] } : {}),
-      }) : []);
+      })
+    : []);
   for (const side of M.open ? [] : [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
@@ -1799,15 +1804,16 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           const nx = (b[1] - a[1]) / L,
             nz = -(b[0] - a[0]) / L,
             v = n.p.length / 3;
-          n.p.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]);
+          /* pod spadzistym dachem każdy róg ściany kończy się na swojej wysokości */
+          const [ta, tb] = typeof y1 === 'function' ? [y1(a), y1(b)] : [y1, y1];
+          n.p.push(a[0], y0, a[1], b[0], y0, b[1], b[0], tb, b[1], a[0], ta, a[1]);
           for (let e = 0; e < 4; e++) {
             n.n.push(nx, 0, nz);
             n.c.push(wal.r, wal.g, wal.b);
             n.q.push(1, gl, 0, 0);
           }
-          const H = roof - h0,
-            E = y1 - h0;
-          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, E, H, seed, u, E, H, seed);
+          const H = (typeof roof === 'function' ? Math.min(ta, tb) : roof) - h0;
+          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, tb - h0, H, seed, u, ta - h0, H, seed);
           n.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
           u += L;
         }
@@ -1823,7 +1829,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       return [x - P.TZ[i] * ps * back, z + P.TX[i] * ps * back];
     };
     const list = detail ? D.b : D.b.slice(0, 1500);
-    for (const [h, mh, hex, rr, holes] of list) {
+    for (const [h, mh, hex, rr, holes, ridge] of list) {
       let ring = ringOf(rr);
       if (ring.length < 3) continue;
       if (M.snug && face) ring = ring.map(behindGarages);
@@ -1851,7 +1857,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       if (l < 0.06) col.lerp(new T.Color('#6d6a66'), 0.4);
       wal.copy(pal[(seed * pal.length) | 0]).lerp(col, 0.28);
       if (gl) wal.set('#7f8f9c').lerp(pal[(seed * 3) | 0], 0.25);
-      const hip = dressed && hipped(ring, h, seed),
+      /* dach zmierzony z góry: prawdziwa kalenica, spadek i barwa połaci */
+      if (ridge && !mh && !(holes || []).length) {
+        const { walls, slopes } = ridgeRoof(ring, top, gy, ridge);
+        face_(walls, 1, y0, ({ y }) => y, gy, seed, gl);
+        slopes(n, col);
+        continue;
+      }
+      const hip = dressed && ridge !== 0 && hipped(ring, h, seed),
         rim = dressed && !hip && !(holes || []).length;
       face_(ring, 1, y0, rim ? top + RIM : top, gy, seed, gl, top);
       if (hip) {
@@ -2169,8 +2182,31 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
   if (M.build) {
-    const tools = { P, D, M, T, Geo, solid, lit, roofs, fence, crowd, add, vm, track, inject, surf, hB, hAt, near, inLane, half, BD, PL };
-    M.build({ ...tools, lane: simLane, pit: PO, laneW, night: lit0, rain: mood.rain, detail, gp });
+    const tools = {
+      P,
+      D,
+      M,
+      T,
+      Geo,
+      solid,
+      lit,
+      roofs,
+      fence,
+      crowd,
+      add,
+      vm,
+      track,
+      inject,
+      surf,
+      hB,
+      hAt,
+      near,
+      inLane,
+      half,
+      BD,
+      PL,
+    };
+    M.build({ ...tools, lane: simLane, pit: PO, laneW, night: lit0, rain: mood.rain, detail, gp, scene: G });
   } else if (M.open)
     paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: path?.cfg.pitWall });
   else {
@@ -2610,6 +2646,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         return g.build();
       };
     const tr = dec(D.tr, Int16Array),
+      /* wysokości z pomiaru: korona w skali 1 ma około 8 m */
+      tall = D.trh ? dec(D.trh, Uint8Array) : null,
       n = Math.min(tr.length / 2, TREES[detail]),
       CH = 6,
       ch = {},
@@ -2653,6 +2691,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         kind = u < pr ? 'palm' : R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0)) ? 'con' : 'a',
         key = kind + '_' + ((((x - ob[0]) / os) * CH * 2) | 0) + '_' + ((((z - ob[1]) / os) * CH * 2) | 0);
       (ch[key] = ch[key] || { kind, a: [] }).a.push([x, hB(x, z) - 0.3, z, 0.7 + R() * 0.75, R() * 6.3, R()]);
+      if (tall) ch[key].a.at(-1)[3] = clamp(tall[i] / 8, 0.45, 2.4);
     }
     const tm = inject(
       new T.MeshStandardMaterial({ vertexColors: true, side: pr ? T.DoubleSide : T.FrontSide }),

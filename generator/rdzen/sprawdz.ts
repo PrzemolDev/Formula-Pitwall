@@ -165,7 +165,8 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     const [xs, zs] = [d.obrys.map((q) => q[0]), d.obrys.map((q) => q[1])];
     domy.dodaj([Math.min(...xs), Math.min(...zs)], [Math.max(...xs), Math.max(...zs)], d);
   }
-  const wDomu = (q: Pkt): GotowyTor['domy'][number] | undefined => [...domy.blisko(q, 1)].find((d) => wWielokacie(q, d.obrys));
+  const wDomu = (q: Pkt): GotowyTor['domy'][number] | undefined =>
+    [...domy.blisko(q, 1)].find((d) => wWielokacie(q, d.obrys));
   for (let i = 0; i < n; i++)
     for (const d of [-1, -0.5, 0, 0.5, 1]) {
       const o = d * halfAt(t, i * ds);
@@ -186,11 +187,15 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     dodaj('bez-band', 'ostrzezenie', `Na ${m0(otwarte[0]! + otwarte[1]!)} nie ma barier.`, null);
 
   // wysokości
-  if (!g.zTerenu)
-    dodaj('plasko', 'ostrzezenie', 'Brakuje danych o wysokości: profil jest płaski i tymczasowy.', null);
+  if (!g.zTerenu) dodaj('plasko', 'ostrzezenie', 'Brakuje danych o wysokości: profil jest płaski i tymczasowy.', null);
   const spad = odcinki((i) => -Math.abs(g.wysokosci[(i + 8) % n]! - g.wysokosci[i]!) / (8 * ds), -12);
   for (const o of spad)
-    dodaj('stromo', 'ostrzezenie', `Stromo: ${Math.round(-o.min)}% na długości ${m0(o.dl + 20)}, ${g.ulica(o.s)}.`, o.s);
+    dodaj(
+      'stromo',
+      'ostrzezenie',
+      `Stromo: ${Math.round(-o.min)}% na długości ${m0(o.dl + 20)}, ${g.ulica(o.s)}.`,
+      o.s,
+    );
   if (g.mostow) dodaj('mosty', 'info', `Mosty i wiadukty na trasie: ${g.mostow}.`, null);
 
   // weekend
@@ -216,7 +221,8 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     break;
   }
   for (const u of g.weekend.uwagi) dodaj('weekend', 'ostrzezenie', u, null);
-  for (const u of g.os.odpiete) dodaj('odpiete', 'ostrzezenie', `Poprawka nie działa, bo trasa tędy nie idzie: ${u}.`, null);
+  for (const u of g.os.odpiete)
+    dodaj('odpiete', 'ostrzezenie', `Poprawka nie działa, bo trasa tędy nie idzie: ${u}.`, null);
 
   // boksy
   const { aleja, pit } = g;
@@ -238,16 +244,34 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
       );
     const [pierwsze, ostatnie] = [pit.stalls[0]!, pit.stalls.at(-1)!];
     if (pierwsze < lane.enter + 25 || ostatnie + 20 > lane.leave)
-      dodaj('stanowiska', 'blad', 'Do części stanowisk nie da się dojechać: rząd nie mieści się w alei.', null, punkt(pierwsze));
+      dodaj(
+        'stanowiska',
+        'blad',
+        'Do części stanowisk nie da się dojechać: rząd nie mieści się w alei.',
+        null,
+        punkt(pierwsze),
+      );
     for (const u of pit.stalls) {
       const [a, b] = [Math.round(Math.max(0, u - 7)), Math.round(Math.min(lane.n - 1, u + 7))];
       const skret = Math.abs(lane.tx[a]! * lane.tz[b]! - lane.tz[a]! * lane.tx[b]!);
       if (skret < 0.09) continue;
-      dodaj('stanowisko-luk', 'blad', 'Stanowisko leży na łuku alei. Przesuń środek rzędu na prosty odcinek.', null, punkt(u));
+      dodaj(
+        'stanowisko-luk',
+        'blad',
+        'Stanowisko leży na łuku alei. Przesuń środek rzędu na prosty odcinek.',
+        null,
+        punkt(u),
+      );
       break;
     }
     if ((pit.limitTo - ostatnie) / 2 < 18)
-      dodaj('safety-car', 'ostrzezenie', 'Za ostatnim stanowiskiem jest mało miejsca na Safety Car.', null, punkt(ostatnie));
+      dodaj(
+        'safety-car',
+        'ostrzezenie',
+        'Za ostatnim stanowiskiem jest mało miejsca na Safety Car.',
+        null,
+        punkt(ostatnie),
+      );
     // aleja nie przecina toru: poza wjazdem i wyjazdem trzyma się z dala od jezdni
     for (let u = Math.round(lane.enter) + 30; u < lane.leave - 60; u += 3) {
       const [s, d] = naTorze(t, punkt(u));
@@ -264,7 +288,8 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
         zle.add(dom.id);
         dodaj('aleja-dom', 'blad', 'Aleja serwisowa wchodzi w budynek.', null, punkt(u));
       }
-    if (!w.boksy!.plac.length) dodaj('plac', 'ostrzezenie', 'Boksy nie mają placu: teren nie zostanie wyrównany.', null, punkt(pierwsze));
+    if (!w.boksy!.plac.length)
+      dodaj('plac', 'ostrzezenie', 'Boksy nie mają placu: teren nie zostanie wyrównany.', null, punkt(pierwsze));
   }
 
   // zmiany wobec miasta
@@ -300,7 +325,13 @@ export function zbudujISprawdz(pr: Projekt, klucz: string, p: Podklad): { tor: G
     } catch (e) {
       const tekst = e instanceof Error ? e.message : String(e);
       if (!(e instanceof NiePrzejezdna)) console.error(e);
-      uwagi.push({ kod: 'budowa', poziom: 'blad', tekst: `Toru nie udało się zbudować: ${tekst}`, gdzie: null, s: null });
+      uwagi.push({
+        kod: 'budowa',
+        poziom: 'blad',
+        tekst: `Toru nie udało się zbudować: ${tekst}`,
+        gdzie: null,
+        s: null,
+      });
     }
   return { tor, uwagi: uwagi.sort((a, b) => WAGA[a.poziom] - WAGA[b.poziom]) };
 }

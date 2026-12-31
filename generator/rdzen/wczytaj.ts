@@ -11,6 +11,8 @@ import {
   type ObszarMapy,
   type Opis,
   type PrzeszkodaMapy,
+  type RodzajUrzadzenia,
+  type UrzadzenieMapy,
   type Warstwa,
 } from './mapa.ts';
 import { e7, type LonLat } from './uklad.ts';
@@ -32,10 +34,23 @@ export const przeszkoda = (t: Opis): string | null =>
   [t['barrier'], t['amenity'], t['historic'], t['tourism']].map((v) => (v ? PRZESZKODY[v] : undefined)).find(Boolean) ??
   null;
 
+const URZADZENIA: Readonly<Record<string, RodzajUrzadzenia>> = {
+  ...{ street_lamp: 'latarnia', crossing: 'przejscie', bus_stop: 'przystanek', traffic_signals: 'sygnalizacja' },
+  ...{ bench: 'lawka', waste_basket: 'kosz', bollard: 'slupek', fire_hydrant: 'hydrant', give_way: 'ustap' },
+  ...{ stop: 'stop', catenary_mast: 'trakcja', fence: 'ogrodzenie', hedge: 'zywoplot', wall: 'mur' },
+  ...{ retaining_wall: 'mur', guard_rail: 'ogrodzenie' },
+};
+const LINIOWE: ReadonlySet<RodzajUrzadzenia> = new Set(['ogrodzenie', 'zywoplot', 'mur']);
+/** Latarnia, przystanek, płot i podobne rzeczy z nazwy klasy OpenStreetMap. Płoty muszą być liniami, reszta punktami. */
+export function urzadzenie(klasa: string | undefined, linia: readonly LonLat[]): UrzadzenieMapy | null {
+  const rodzaj = klasa ? URZADZENIA[klasa] : undefined;
+  return rodzaj && LINIOWE.has(rodzaj) === linia.length > 1 ? { rodzaj, linia } : null;
+}
+
 /** Zapytanie do Overpass o wszystko, czego potrzebuje generator, w prostokącie: zachód, południe, wschód, północ. */
 export const zapytanieOverpass = ([w, s, e, n]: readonly [number, number, number, number]): string => {
   const b = `(${s},${w},${n},${e})`;
-  return `[out:json][timeout:90];(way["highway"]${b};way["railway"="rail"]${b};way["building"]${b};relation["building"]${b};way["natural"~"water|wood|scrub"]${b};way["landuse"]${b};way["leisure"~"park|garden|pitch|playground"]${b};way["amenity"="parking"]${b};way["place"="square"]${b};node["natural"="tree"]${b};node["barrier"]${b};node["historic"]${b};node["amenity"="fountain"]${b};);out tags geom;`;
+  return `[out:json][timeout:90];(way["highway"]${b};way["railway"="rail"]${b};way["building"]${b};relation["building"]${b};way["natural"~"water|wood|scrub"]${b};way["landuse"]${b};way["leisure"~"park|garden|pitch|playground"]${b};way["amenity"="parking"]${b};way["place"="square"]${b};node["natural"="tree"]${b};node["barrier"]${b};node["historic"]${b};node["amenity"~"fountain|bench|waste_basket"]${b};node["highway"~"street_lamp|crossing|bus_stop|traffic_signals|give_way|stop"]${b};node["power"="catenary_mast"]${b};node["emergency"="fire_hydrant"]${b};way["barrier"]${b};);out tags geom;`;
 };
 
 const para = (g: Element['geometry']): LonLat[] =>
@@ -51,11 +66,19 @@ export function zOverpass(dane: unknown, warstwa: Partial<Warstwa> = {}): Mapa {
     LonLat[],
     PrzeszkodaMapy[],
   ] = [[], [], [], [], []];
+  const urzadzenia: UrzadzenieMapy[] = [];
+  const rzecz = (t: Opis, linia: readonly LonLat[]): void => {
+    const u = [t['highway'], t['barrier'], t['amenity'], t['power'], t['emergency']]
+      .map((k) => urzadzenie(k, linia))
+      .find(Boolean);
+    if (u) urzadzenia.push(u);
+  };
   for (const e of elementy) {
     const t = e.tags ?? {};
     if (e.type === 'node') {
       const gdzie: LonLat = [e7(e.lon!), e7(e.lat!)];
       if (t['natural'] === 'tree') drzewa.push(gdzie);
+      rzecz(t, [gdzie]);
       const p = przeszkoda(t);
       if (p) przeszkody.push({ rodzaj: p, gdzie, ...(t['name'] ? { nazwa: t['name'] } : {}) });
       continue;
@@ -71,12 +94,13 @@ export function zOverpass(dane: unknown, warstwa: Partial<Warstwa> = {}): Mapa {
     const linia = para(e.geometry);
     const d = drogaZOpisu(`w${e.id}`, linia, t);
     if (d) drogi.push(d);
+    else rzecz(t, linia);
     const b = budynekZOpisu(`w${e.id}`, linia, t);
     if (b) budynki.push(b);
     const klasa = b ? null : klasaObszaru(t);
     if (klasa && linia.length > 3) obszary.push({ klasa, obrys: linia, ...(t['name'] ? { nazwa: t['name'] } : {}) });
   }
-  return { ...PUSTA_MAPA, warstwy: [{ ...OSM, ...warstwa }], drogi, budynki, obszary, drzewa, przeszkody };
+  return { ...PUSTA_MAPA, warstwy: [{ ...OSM, ...warstwa }], drogi, budynki, obszary, drzewa, przeszkody, urzadzenia };
 }
 export const OSM: Warstwa = {
   nazwa: 'ulice, budynki, zieleń i woda',
