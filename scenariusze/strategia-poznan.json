@@ -1,0 +1,17 @@
+{
+  "id": "strategia-poznan",
+  "version": 1,
+  "about": "Tor Poznań, 10 okrążeń ze zjazdami do boksów",
+  "track": "poznan",
+  "laps": 10,
+  "seed": 5,
+  "expect": {
+    "finished": {
+      "eq": 5
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}

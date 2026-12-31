@@ -68,7 +68,7 @@ describe('ostatni bezpieczny zjazd', () => {
     },
   );
 
-  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])(
     '%s: nikt nie zmusza do zjazdu, a kto zostanie, słyszy, czym ryzykuje',
     (track) => {
       const { player, race } = trial(track, 'M', 'attack', { deaf: true });
@@ -160,7 +160,7 @@ describe('plan opon na cały dystans', () => {
   const setup = (track: string, laps: number, seed: number) =>
     setupConfig({ ...DEFAULT_SETUP, track, laps }, seed).grid.filter((g) => g.rival);
 
-  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])(
     '%s: na każdym dystansie każdy komplet rywala dotrwa do swojego zjazdu, a kolejność zjazdów ma sens',
     (id) => {
       const full = trackInfo(id).laps;

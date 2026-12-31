@@ -2853,5 +2853,15 @@
     "who": "driver",
     "text": "Dowiozłem to. Dzięki.",
     "seconds": 1.49
+  },
+  "start-poznan": {
+    "who": "engineer",
+    "text": "Tor Poznań. Jesteśmy u siebie.",
+    "seconds": 1.74
+  },
+  "wygrana-poznan": {
+    "who": "engineer",
+    "text": "Mamy to! Zwycięstwo w Poznaniu!",
+    "seconds": 1.85
   }
 }

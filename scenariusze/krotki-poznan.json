@@ -1,0 +1,14 @@
+{
+  "id": "krotki-poznan",
+  "version": 1,
+  "about": "Zwykły wyścig z gry na Torze Poznań, 3 okrążenia",
+  "track": "poznan",
+  "laps": 3,
+  "seed": 1,
+  "expect": {
+    "finished": {
+      "eq": 5
+    }
+  },
+  "sets": ["standard"]
+}

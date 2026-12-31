@@ -20,7 +20,15 @@ import { badPicture } from './png.ts';
 import { runAll, serveRaces, type Task } from './pool.ts';
 import { runRace, type RaceResult } from './race.ts';
 import { EXIT, prune, Report, type ReportData } from './report.ts';
-import { loadScenarios, missingIn, readScenario, type Expectations, type Expected, type Scenario } from './scenario.ts';
+import {
+  loadScenarios,
+  missingIn,
+  readScenario,
+  scenarioNames,
+  type Expectations,
+  type Expected,
+  type Scenario,
+} from './scenario.ts';
 import * as suites from './suites.ts';
 import { zipFolders } from './zip.ts';
 import * as visual from './visual.ts';
@@ -110,12 +118,10 @@ const self = PACKAGED ? 'Testuj-Gre.cmd' : 'npm run auto --';
 let interrupted = false;
 
 const byId = (ids: readonly string[]): Scenario[] => {
-  const all = loadScenarios(SCENARIOS);
-  return ids.map((id) => {
-    const s = all.find((x) => x.id === id);
-    if (!s) throw new Wrong(`Nie ma scenariusza „${id}”. Są: ${all.map((x) => x.id).join(', ')}`);
-    return s;
-  });
+  const names = scenarioNames(SCENARIOS);
+  for (const id of ids) if (!names.includes(id)) throw new Wrong(`Nie ma scenariusza „${id}”. Są: ${names.join(', ')}`);
+  const all = loadScenarios(SCENARIOS, ids);
+  return ids.map((id) => all.find((x) => x.id === id)!);
 };
 const inSet = (name: string): Scenario[] => loadScenarios(SCENARIOS).filter((s) => s.sets.includes(name));
 

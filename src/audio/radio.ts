@@ -280,6 +280,7 @@ const STARTS: Readonly<Partial<Record<string, LineId>>> = {
   spielberg: 'start-spielberg',
   spa: 'start-spa',
   interlagos: 'start-interlagos',
+  poznan: 'start-poznan',
 };
 const WINS: Readonly<Partial<Record<string, LineId>>> = {
   monza: 'wygrana-monza',
@@ -287,6 +288,7 @@ const WINS: Readonly<Partial<Record<string, LineId>>> = {
   spielberg: 'wygrana-spielberg',
   spa: 'wygrana-spa',
   interlagos: 'wygrana-interlagos',
+  poznan: 'wygrana-poznan',
 };
 /** Większy skok czasu wyścigu to powrót do gry, a nie zwykła klatka. */
 const JUMP = 2;

@@ -92,9 +92,20 @@ export function readScenario(raw: Record<string, unknown>, file: string): Scenar
   return s;
 }
 
-export function loadScenarios(dir: string): Scenario[] {
-  const all = readdirSync(dir)
+/** Nazwy scenariuszy w folderze, bez czytania plików. */
+export const scenarioNames = (dir: string): string[] =>
+  readdirSync(dir)
     .filter((f) => f.endsWith('.json') && !['kamery.json', 'sekwencje.json'].includes(f))
+    .map((f) => f.slice(0, -5));
+
+/**
+ * only: tylko te scenariusze. Audyt puszcza nowe scenariusze także na starszej grze, a ta może nie znać nowego toru,
+ * więc plik, o który nikt nie prosił, nie może zatrzymać porównania. Bez only sprawdzane są wszystkie pliki.
+ */
+export function loadScenarios(dir: string, only?: readonly string[]): Scenario[] {
+  const all = scenarioNames(dir)
+    .filter((name) => !only || only.includes(name))
+    .map((name) => `${name}.json`)
     .sort()
     .map((f) => {
       const s = readScenario(JSON.parse(readFileSync(join(dir, f), 'utf8')) as Record<string, unknown>, f);

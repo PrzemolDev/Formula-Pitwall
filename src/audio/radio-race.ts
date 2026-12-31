@@ -475,7 +475,7 @@ export class RaceTalk {
     if (drs.allowed && !own.allowed && !drs.wet && !f.rain) {
       this.drs.since = f.time;
       const yes: Valid = (g) => calm(g) && g.detail?.drs.allowed === true && !g.detail.drs.open;
-      desk.add(desk.next('drs-tak-1', 'drs-tak-2'), { now: true, wait: 8, topic: 'pogoda drs', rest: 60, valid: yes });
+      desk.add(desk.next('drs-tak-1', 'drs-tak-2'), { rank: ORDER, wait: 8, topic: 'pogoda drs', rest: 60, valid: yes });
     }
     own.allowed = drs.allowed;
     const id = near(f, -1);
