@@ -240,6 +240,13 @@ export class SessionTalk {
     const run = detail?.run;
     if (!session || !run || !run.active || session.kind === 'lap') return;
     this.garage(run, step);
+    if (session.stage === 'abort' && last.session?.stage === 'timed')
+      this.say('kw-przerwana', (g) => g.session?.stage === 'abort', {
+        rank: RIVAL,
+        now: true,
+        topic: 'przerwana',
+        rest: 20,
+      });
     this.road(f, last, run);
     this.table(f, last, run);
     this.split(f, run);
@@ -343,7 +350,10 @@ export class SessionTalk {
     if (laps.length < 3 || !this.once(`sektor ${Math.floor(laps.length / 4)}`)) return;
     const loss = run.own.map((s, k) => (run.tops[k] === null ? 0 : s - run.tops[k]!));
     const k = loss.indexOf(Math.max(...loss));
-    if (loss[k]! < LOSES) return;
+    if (loss[k]! < LOSES) {
+      if (run.tops.every((top) => top !== null)) this.say('tr-sektory', stands, { rank: RIVAL, wait: 25 });
+      return;
+    }
     this.say((['tr-sektor-1', 'tr-sektor-2', 'tr-sektor-3'] as const)[k]!, stands, {
       ...{ rank: RIVAL, wait: 25, topic: 'sektor treningu', rest: 200, reply: 'k-popracuje' },
     });

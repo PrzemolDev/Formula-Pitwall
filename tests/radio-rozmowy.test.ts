@@ -523,6 +523,22 @@ describe('trening i kwalifikacje', () => {
     expect(safe.run(6, quali({ place: 7, stage: 'garage' }, { margin: 0.3 }))).toEqual([]);
   });
 
+  it('przerwaną próbę potwierdza raz, a ukończonej nie nazywa przerwaną', () => {
+    const on = { timed: true, stage: 'timed' };
+    expect(setup('standard', quali(on)).run(4, quali({ stage: 'abort' }))).toEqual(['kw-przerwana']);
+    expect(setup('standard', quali(on)).run(4, quali({ stage: 'cool' }))).toEqual([]);
+  });
+
+  it('w garażu mówi o sektorach tylko z trzech czystych okrążeń i ze znanym czasem stawki', () => {
+    const laps = [attempt(90), attempt(90.1), attempt(90.2)];
+    const at = (own: number[], tops: Array<number | null> = [30, 30, 30], attempts = laps) =>
+      setup('standard', session({ stage: 'garage' })).run(20, session({ stage: 'garage' }, { attempts, own, tops }));
+    expect(at([30, 30, 30])).toEqual(['tr-sektory']);
+    expect(at([30, 30.6, 30])).toEqual(['tr-sektor-2']);
+    expect(at([30, 30, 30], [30, null, 30])).toEqual([]);
+    expect(at([30, 30, 30], undefined, laps.slice(1))).toEqual([]);
+  });
+
   it('awans ogłasza dopiero po zamknięciu wyników', () => {
     const t = setup('standard', quali({ place: 2, phase: 'flag' }));
     expect(t.run(20)).toEqual([]);
