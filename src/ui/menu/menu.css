@@ -848,6 +848,13 @@
     column-gap: 0.8em;
     align-items: center;
   }
+  /* w wąskiej kolumnie obok wyników nazwa mieści się tylko pod oponą */
+  .side .tyr button {
+    grid-template-columns: 1fr;
+    row-gap: 0.4em;
+    justify-items: center;
+    text-align: center;
+  }
   .tyr .ty {
     grid-row: span 2;
     width: 2.4em;

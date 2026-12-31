@@ -159,7 +159,7 @@ const config = (kind: SessionKind, more: Partial<RaceSetup> = {}, seed = 3, huma
 };
 const run = (race: Race, until: () => boolean, seconds = 2400): Race => {
   const limit = race.step + seconds / DT;
-  while (!until() && race.step < limit) race.advance();
+  while (!until() && race.step < limit && !race.over) race.advance();
   expect(until(), 'sesja nie doszła do tej chwili').toBe(true);
   return race;
 };
@@ -312,6 +312,29 @@ describe('sesja na torze', () => {
     }
   });
 
+  it('kto przytrzyma szybkie auto, traci trzy pola, a przepuszczający nie traci nic', () => {
+    // to samo spotkanie dwa razy: raz wolne auto zjeżdża z drogi, raz uparcie na niej zostaje
+    const meet = (stubborn: boolean) => {
+      const race = new Race(config('quali', { cars: 5 }, 4, false));
+      const { runners } = race.session!.state;
+      const at = (stage: string): number => runners.findIndex((r) => r.stage === stage);
+      const early = (i: number): boolean => i >= 0 && race.cars[i]!.distance % race.track.length < 1200;
+      run(race, () => early(at('timed')) && at('slow') >= 0, 900);
+      const fast = race.cars[at('timed')]!;
+      const slow = race.cars[at('slow')]!;
+      if (stubborn) race.session!.yields = () => false;
+      const apart = (fast.distance - slow.distance) / race.track.length;
+      slow.distance += Math.floor(apart) * race.track.length;
+      while (slow.distance < fast.distance + 140) slow.distance += 10;
+      const from = race.step;
+      run(race, () => race.step > from + 40 / DT, 60);
+      return { drops: race.session!.state.drops, slow: slow.driverId };
+    };
+    expect(meet(false).drops).toEqual([]);
+    const { drops, slow } = meet(true);
+    expect(drops).toEqual([{ driverId: slow, places: 3, reason: 'blokowanie na okrążeniu pomiarowym' }]);
+  });
+
   it('radio mówi o sesji, a nie o mecie, postojach i okrążeniach wyścigu', () => {
     const race = new Race(config('quali', { weather: 'dynamic' }, 4));
     order(race, { run: 'auto', on: true });
@@ -321,7 +344,7 @@ describe('sesja na torze', () => {
     radio.mode = 'full';
     let read = 0;
     run(race, () => {
-      if (race.step % 3) return false;
+      if (race.step % 3 && race.phase !== 'finished') return false;
       const facts = radioFacts(race, 'prz', people);
       for (; read < race.events.length; read++) radio.event(race.events[read]!, facts);
       radio.update(facts, 3 * DT);

@@ -635,7 +635,8 @@ describe('radio w neutralizacji, na chłodnych oponach i w ulewie', () => {
   });
 
   it('każda kwestia o pogodzie ma sytuację, w której naprawdę pada', () => {
-    const SKY = Object.keys(LINES).slice(Object.keys(LINES).indexOf('box-i'));
+    const names = Object.keys(LINES);
+    const SKY = names.slice(names.indexOf('box-i'), names.indexOf('sesja-start'));
     const heard = new Set<string>();
     const listen = (s: ReturnType<typeof setup>): void => s.said.forEach((id) => heard.add(id));
     const ahead = [{ from: 2, to: 4, falling: 'rain', chance: 70 }];
