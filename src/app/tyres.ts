@@ -43,7 +43,8 @@ export function tyreView(race: Race, driverId: string, before: TyreView | null):
   const car = race.car(driverId);
   const { tyres, tempo, distance, finishTime } = car;
   const laps = tyreForecast(race.track, car);
-  const toGo = Math.max(0, race.config.laps - Math.max(0, distance) / race.track.length);
+  // w treningu i kwalifikacjach nie ma mety, do której trzeba dojechać na tych oponach
+  const toGo = race.session ? 0 : Math.max(0, race.config.laps - Math.max(0, distance) / race.track.length);
   const same = before?.compound === tyres.compound && before.step <= race.step ? before : null;
   const part = same ? Math.min(1, (race.step - same.step) / STEPS_PER_SECOND / AVERAGE) : 1;
   const warmth = same ? same.warmth + (tyres.temperature - same.warmth) * part : tyres.temperature;

@@ -46,7 +46,7 @@ const Main = quiet(function Main({ m, shown, toggle }: { m: CarModel; shown: boo
           <Icon n={shown ? 'down' : 'up'} s={18} />
         </button>
       </div>
-      {!m.over && <Range m={m} />}
+      {!m.over && m.toGo > 0 && <Range m={m} />}
       {m.damage && (
         <p id="damage" className={`dmg ${m.damage.grade}`} title={`${m.damage.name}, ${m.damage.side}`}>
           <Outline grades={m.damage.grades} />

@@ -28,6 +28,7 @@ import {
   type DuelModel,
 } from './model.ts';
 import { RadioPanel } from './Radio.tsx';
+import { SessionRun, SessionTower } from '../Session.tsx';
 import { Strategy } from './Strategy.tsx';
 import { Top } from './Top.tsx';
 import { Tower } from './Tower.tsx';
@@ -117,6 +118,7 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
       </div>
     );
 
+  const v = s.session;
   const stop = stopOf(s);
   const sum = sumOf(s);
   const note = plan ? null : (pitNotes(s)[0] ?? null);
@@ -125,7 +127,11 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
     <div id="hud" className={shell}>
       <div className="in" style={style}>
         <div id="left">
-          <Tower game={game} m={towerOf(s, compact)} calm={calm} />
+          {v ? (
+            <SessionTower {...{ game, s, v, small: false }} />
+          ) : (
+            <Tower game={game} m={towerOf(s, compact)} calm={calm} />
+          )}
           <Car s={s} />
         </div>
         <div id="right">
@@ -136,30 +142,43 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
           </div>
           {radio}
         </div>
-        {gaps && !compact && <Gaps m={gaps} strip={false} />}
+        {gaps && !compact && !v && <Gaps m={gaps} strip={false} />}
         <Top game={game} s={s} />
         <div id="mid">
-          {!plan && duel && !stop && <Duel m={duel} />}
-          {stop && <StopBoard m={stop} />}
-          {!stop && !plan && sum && <Summary m={sum} />}
-          <div className="row2">
-            {gaps && compact && !plan && <Gaps m={gaps} strip />}
-            {note && <PitNote m={{ text: note.text, tone: note.tone }} />}
-          </div>
-          <div id="dock">
-            {watching ? (
-              <Watching game={game} s={s} />
-            ) : (
-              <Now m={nowOf(s, game.track.length)} news={news && { ...news, time: 0 }} />
-            )}
-            <div className="barc">
-              <Commands game={game} m={commandsOf(s)} />
-              <section id="pit" data-edge="bottom" aria-label="Boksy">
-                <PitBox {...{ game, m: pitTile(s), open: plan !== null, toggle }} />
-                {plan && <Strategy {...{ game, m: plan, close: () => setOpen(false) }} />}
-              </section>
-            </div>
-          </div>
+          {v ? (
+            <>
+              {news && (
+                <p id="battle" className={`${news.tone} ses-news`} role="status">
+                  <b>{news.text}</b>
+                </p>
+              )}
+              <SessionRun {...{ game, s, v, small: false }} />
+            </>
+          ) : (
+            <>
+              {!plan && duel && !stop && <Duel m={duel} />}
+              {stop && <StopBoard m={stop} />}
+              {!stop && !plan && sum && <Summary m={sum} />}
+              <div className="row2">
+                {gaps && compact && !plan && <Gaps m={gaps} strip />}
+                {note && <PitNote m={{ text: note.text, tone: note.tone }} />}
+              </div>
+              <div id="dock">
+                {watching ? (
+                  <Watching game={game} s={s} />
+                ) : (
+                  <Now m={nowOf(s, game.track.length)} news={news && { ...news, time: 0 }} />
+                )}
+                <div className="barc">
+                  <Commands game={game} m={commandsOf(s)} />
+                  <section id="pit" data-edge="bottom" aria-label="Boksy">
+                    <PitBox {...{ game, m: pitTile(s), open: plan !== null, toggle }} />
+                    {plan && <Strategy {...{ game, m: plan, close: () => setOpen(false) }} />}
+                  </section>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

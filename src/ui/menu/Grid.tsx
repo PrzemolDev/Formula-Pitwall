@@ -3,19 +3,23 @@ import { compoundsOn } from '../../sim/params.ts';
 import { compoundName, compoundNote } from '../../sim/pit/names.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import { steadyOn } from '../../sim/forecast.ts';
-import { roster, skyRoad, skyStarts, startOrder } from '../../sim/setup.ts';
+import { roster, skyRoad, skyStarts, startOrder, type RaceSetup } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
 import { lapsText } from '../format.ts';
 import { Forecast } from './Forecast.tsx';
 import { CarTop, Foot, Screen, Ty } from './parts.tsx';
 import { life, plansFor } from './plans.ts';
 import { RoomStart } from './Rooms.tsx';
+import { WeekendIntro } from './Weekend.tsx';
 import { characterOf, count, lapsWord, moodText } from './words.ts';
 import picture from './img/monza.jpg';
 
 /** Pola startowe: ustawienie, pierwsze opony i plany policzone z prawdziwego zużycia. */
 export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
   const plan = s.net?.room ?? s.plan;
+  return plan.format === 'race' ? <RaceGrid {...{ game, s, plan }} /> : <WeekendIntro {...{ game, s, plan }} />;
+}
+function RaceGrid({ game, s, plan }: { game: Game; s: Snapshot; plan: RaceSetup }) {
   const track = getTrack(plan.track, plan.weather === 'rain', plan.laps);
   const sky = plan.weather === 'dynamic' ? s.forecast : null;
   const wet = sky && skyRoad(plan.track, plan.laps, sky);

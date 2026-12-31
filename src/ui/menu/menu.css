@@ -2084,4 +2084,134 @@
   &.L-mid .inv h1 {
     width: max-content;
   }
+
+  /* ---- weekend Grand Prix ---- */
+  .format {
+    min-width: 0;
+  }
+  .format .pick {
+    margin-bottom: 0.7em;
+  }
+  label.tick {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 2.4em;
+    color: var(--paper);
+    cursor: pointer;
+    input {
+      flex: none;
+      width: 1.35em;
+      height: 1.35em;
+      accent-color: var(--red);
+    }
+  }
+  /* program: sesje jedna za drugą, zawijają się na wąskim ekranie */
+  .prog {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    margin: 0 0 0.7em;
+    padding: 0;
+    list-style: none;
+    li {
+      position: relative;
+      flex: 1 1 8em;
+      display: grid;
+      align-content: start;
+      background: #23252a;
+      border-top: 3px solid #5a5d63;
+      border-radius: 0.25em;
+      padding: 0.45em 0.7em 0.5em;
+      line-height: 1.25;
+    }
+    span,
+    small {
+      color: var(--mut);
+      font-size: max(13px, 0.78em);
+    }
+    .ic,
+    svg {
+      position: absolute;
+      top: 0.5em;
+      right: 0.5em;
+      width: 1.1em;
+      height: 1.1em;
+    }
+    .dn {
+      opacity: 0.72;
+    }
+    .nx2 {
+      border-color: var(--red);
+      background: #33353b;
+    }
+    .sum {
+      background: none;
+      border-color: transparent;
+    }
+  }
+  /* pola startowe parami, tak jak na torze */
+  .slots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35em 0.8em;
+    margin: 0 0 0.9em;
+    padding: 0;
+    list-style: none;
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+      min-width: 0;
+      background: #23252a;
+      border-radius: 0.25em;
+      padding: 0.3em 0.7em;
+    }
+    > li:nth-child(even) {
+      margin-top: 0.7em;
+      margin-bottom: -0.7em;
+    }
+    .me {
+      background: var(--paper);
+      color: var(--ink);
+      small {
+        color: #4a4945;
+      }
+    }
+    b {
+      font-weight: 900;
+      min-width: 1.3em;
+    }
+    canvas {
+      flex: none;
+    }
+    span {
+      min-width: 0;
+      line-height: 1.2;
+    }
+    small {
+      display: block;
+      color: var(--mut);
+    }
+  }
+  /* sama lista kierowców, bez pól startowych */
+  .slots.field > li:nth-child(even) {
+    margin-block: 0;
+  }
+  .slots + .why,
+  .slots + .hint {
+    margin-top: 1.4em;
+  }
+  .why {
+    margin: 0 0 0.9em;
+    padding: 0;
+    list-style: none;
+    li {
+      padding: 0.25em 0;
+    }
+    .ty {
+      display: inline-grid;
+      vertical-align: middle;
+    }
+  }
 }

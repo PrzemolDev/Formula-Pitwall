@@ -2605,7 +2605,7 @@ export class Game {
       look: this.look,
       showroom: this.inGarage,
       net,
-      laps: race.config.laps,
+      laps: race.session ? 0 : race.config.laps,
       weather: this.weather(),
       mood: { timeOfDay: race.config.timeOfDay ?? 'day', weather: race.config.weather ?? 'dry' },
       track: trackInfo(race.track.id),

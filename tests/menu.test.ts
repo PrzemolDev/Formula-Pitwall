@@ -84,7 +84,17 @@ describe('zapisy gracza', () => {
       history: [record('a')],
       career: {
         season: newSeason(
-          { name: 'Liga', rounds: 2, laps: 53, cars: 10, night: 'never', rain: 'never', changing: 'never' },
+          {
+            name: 'Liga',
+            rounds: 2,
+            laps: 53,
+            format: 'race',
+            practice: false,
+            cars: 10,
+            night: 'never',
+            rain: 'never',
+            changing: 'never',
+          },
           5,
         ),
         past: [],
@@ -125,7 +135,17 @@ describe('historia i sezon', () => {
   });
   it('druga próba dopisania tej samej rundy nic nie zmienia', () => {
     const season = newSeason(
-      { name: '', rounds: 2, laps: 3, cars: 5, night: 'every', rain: 'every', changing: 'never' },
+      {
+        name: '',
+        rounds: 2,
+        laps: 3,
+        format: 'race',
+        practice: false,
+        cars: 5,
+        night: 'every',
+        rain: 'every',
+        changing: 'never',
+      },
       1,
     );
     expect(season.name).not.toBe('');

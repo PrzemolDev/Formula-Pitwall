@@ -50,7 +50,7 @@ const CLEAR = 3;
 export function strategyTip(race: Race, me: string, tyres: TyreView, pit: PitView | null): Tip | null {
   const { pits, track, config } = race;
   const car = race.car(me);
-  if (!pits || !pit?.forecast || race.phase !== 'racing') return null;
+  if (!pits || !pit?.forecast || race.phase !== 'racing' || race.session) return null;
   if (car.pit || car.burst || car.out || car.finishTime !== null || car.trouble) return null;
   const { laps, toGo } = tyres;
   const range = laps[car.tempo];

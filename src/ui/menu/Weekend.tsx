@@ -4,7 +4,7 @@ import type { Game, Snapshot } from '../../app/game.ts';
 import type { GridSlot } from '../../rules/qualifying.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName } from '../../sim/pit/names.ts';
-import { FORMAT_CHOICES, skyRoad, skyStarts, type RaceSetup, type WeekendFormat } from '../../sim/setup.ts';
+import { FORMAT_CHOICES, roster, skyRoad, skyStarts, type RaceSetup, type WeekendFormat } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
 import {
   gridOf,
@@ -349,6 +349,65 @@ const WHAT: Readonly<Record<SessionPlan['kind'], string>> = {
   quali: 'Wybierasz opony i chwilę wyjazdu. Możesz też wszystko zostawić inżynierowi.',
   race: 'Pięć świateł i ruszacie.',
 };
+
+/** Zapowiedź weekendu przed pierwszą sesją: co po kolei, jak długo, za ile punktów i kto jedzie. */
+export function WeekendIntro({ game, s, plan }: { game: Game; s: Snapshot; plan: RaceSetup }) {
+  const season = s.round === null ? null : s.career.season;
+  const [first] = sessionsOf(plan);
+  return (
+    <Screen name="start" scale={s.prefs.scale} picture={picture}>
+      <div className="scr">
+        <header className="lh">
+          <div>
+            <h1>{trackInfo(plan.track).name}: weekend</h1>
+            <p className="lead">
+              {season && `Runda ${s.round! + 1} z ${season.rounds.length}. `}
+              {formatName(plan.format)}, wyścig na {lapsWord(plan.laps)}, {moodText(plan)}. Pole startowe wywalczysz w
+              kwalifikacjach.
+            </p>
+          </div>
+        </header>
+        <Programme setup={plan} />
+        <div className="cols st">
+          <section className="card">
+            <h2>Kto jedzie</h2>
+            <ul className="slots field">
+              {roster(plan.cars).map(({ id }) => (
+                <li key={id} className={id === s.me ? 'me' : ''}>
+                  <CarTop game={game} id={id} person={s.people[id]!} width={6} />
+                  <span>{s.people[id]!.name}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card">
+            <Forecast s={s} />
+            <h2>Zaczynasz od: {first!.name.toLowerCase()}</h2>
+            <p>{WHAT[first!.kind]}</p>
+            <p className="hint">{describe(plan)}</p>
+            <p className="hint">
+              Każdą sesję zaczynasz sprawnym autem i na świeżych oponach. Kary ze sprintu albo kwalifikacji przesuwają
+              tylko pola startowe, a wypadek w sprincie nie zabiera miejsca w głównym wyścigu. Między sesjami możesz
+              wyjść z gry: weekend czeka w menu.
+            </p>
+          </section>
+        </div>
+      </div>
+      <Foot>
+        {s.net ? (
+          <RoomStart game={game} s={s} />
+        ) : (
+          <>
+            <a href={season ? '#sezon' : '#gp'}>Wstecz</a>
+            <button className="pri go" onClick={() => game.begin()}>
+              Zacznij: {first!.name}
+            </button>
+          </>
+        )}
+      </Foot>
+    </Screen>
+  );
+}
 
 /** Centrum weekendu między sesjami. W pokoju wygląda tak samo u wszystkich, a sesję zaczyna gospodarz. */
 export function WeekendScreen({ game, s }: { game: Game; s: Snapshot }) {

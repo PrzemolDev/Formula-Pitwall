@@ -18,6 +18,7 @@ import { Mute, Radio, Volume } from './Sound.tsx';
 import { shortTable, SHORT_TABLE } from './hud/model.ts';
 import { TrackMap } from './TrackMap.tsx';
 import { skyText } from './menu/words.ts';
+import { SessionRun, SessionTower } from './Session.tsx';
 import { nowText } from './weather.ts';
 import css from './hud-maly.css?inline';
 
@@ -51,6 +52,16 @@ function Panels({ game, s }: { game: Game; s: Snapshot }) {
         <News game={game} s={s} />
         <Lights s={s} />
       </>
+    );
+  const v = s.session;
+  if (v)
+    return (
+      <div id="hud">
+        <SessionTower {...{ game, s, v, small: true }} />
+        <Tools game={game} s={s} />
+        <SessionRun {...{ game, s, v, small: true }} />
+        <News game={game} s={s} />
+      </div>
     );
   return (
     <div id="hud">
