@@ -70,7 +70,9 @@ export class SessionTalk {
     }
     if (e.kind === 'part-flag') {
       if (session.timed && run.active)
-        this.say('kw-flaga', (g) => g.session?.timed === true && g.session.phase === 'flag', { hot: true, wait: 4 });
+        this.say('kw-flaga', (g) => g.session?.timed === true && g.session.phase === 'flag', {
+          ...{ hot: true, wait: 4, full: true },
+        });
       return true;
     }
     if (e.driverId !== f.me) return false;

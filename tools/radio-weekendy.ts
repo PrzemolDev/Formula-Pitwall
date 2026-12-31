@@ -2,6 +2,7 @@
  * Radio w całych weekendach: trening, kwalifikacje i wyścig na wspólnych ziarnach, z tymi samymi radami co w grze.
  * npx vite-node tools/radio-weekendy.ts OD DO [plik.json] [zapis]
  * Mierzy wiadomości na minutę, zajęty czas, powtórki i spóźnione ostrzeżenia o żółtej fladze, osobno w każdym trybie.
+ * GRACZ=1: gracz słucha rad inżyniera, zjeżdża do boksu, używa Boosta i zmienia program treningu, więc padają też rozmowy o postojach.
  * „zapis” wypisuje też całe rozmowy w trybie pełnym. STARE=1 podaje radiu tylko zdarzenia, które dostawało do wersji 0.8.
  */
 import { writeFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import LINES from '../src/audio/glosy/kwestie.json' with { type: 'json' };
 import { Radio, type RadioMode } from '../src/audio/radio.ts';
 import { Race } from '../src/sim/race.ts';
 import { DEFAULT_SETUP, PLAYER_ID, type RaceSetup } from '../src/sim/setup.ts';
+import { Player } from './gracz.ts';
 import { configOf, readResult, sessionsOf, withSession, type Weekend } from '../src/weekend/weekend.ts';
 
 const [from = '1', to = '1', file = '', show = ''] = process.argv.slice(2);
@@ -23,6 +25,7 @@ const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'];
 const MODES: readonly RadioMode[] = ['important', 'standard', 'full'];
 const NEWS = /^(hazard|cleared|vsc|vsc-ending|vsc-end|sc|sc-led|sc-stays|sc-in|sc-end)$/;
 const OLD = process.env.STARE === '1';
+const PLAYS = process.env.GRACZ === '1';
 const ID = Object.fromEntries(Object.entries(LINES).map(([id, l]) => [l.text, id]));
 
 let dice = 7;
@@ -60,8 +63,16 @@ function drive(race: Race, kind: string, people: ReturnType<typeof peopleFrom>, 
   let tip: ReturnType<typeof strategyTip> = null;
   let hurt: ReturnType<typeof damageView> = null;
   if (show) console.log(`\n=== ${title}`);
+  const player = PLAYS && !race.session ? new Player(race, me, 'normal') : null;
+  if (PLAYS && kind === 'practice') {
+    const program = (['quali', 'race', 'engineer'] as const)[race.config.seed! % 3]!;
+    race.submit({ type: 'run', step: race.step, driverId: me, run: 'program', program });
+  }
   // po końcu sesji wyścig już nie liczy kroków, a radio kończy rozmowę, więc czas próby liczymy osobno
   for (let tick = 0; after < 12; tick++) {
+    player?.look();
+    if (player && tick % 300 === 0 && race.car(me).energy > 0.5 && race.intentOf(me)?.mode === 'attack')
+      race.submit({ type: 'boost', step: race.step, driverId: me });
     race.advance();
     if (tick % 30 === 0) {
       tyres = tyreView(race, me, tyres);

@@ -233,7 +233,7 @@ const CHAT_REST = [24, 9] as const;
  * Przydział rozmów poza trybem pełnym: tyle zwykłych zdań na sekundę wyścigu i sesji na czas, ile było w grze, zanim przybyło
  * tematów. Każde wypowiedziane zdanie zużywa jedno miejsce, uwaga potrzebuje dwóch wolnych, a polecenia i zagrożenia nie pytają.
  */
-const SHARE = { race: 2 / 60, session: 0.5 / 60, most: 3, chat: 2 };
+const SHARE = { race: 1.6 / 60, session: 0.3 / 60, most: 3, chat: 2 };
 /** Po tylu sekundach ciszy kierowca może powiedzieć, co właśnie robi: później byłoby to nieprawdą. */
 const SPOKEN_REST = 1.5;
 /** Co kierowca mówi o chwilowej słabości rywala. */
@@ -1167,6 +1167,8 @@ export class Radio {
         // w długim przejeździe okrążenia idą jedno po drugim, więc nie ma czego za każdym razem zapowiadać
         const run = f.detail?.run;
         if (session.kind === 'practice' && run?.programme === 'race') return;
+        // zwykłe rozmowy zapowiadają co drugą próbę w kwalifikacjach, bo gracz widzi ją też na ekranie
+        if (this.mode !== 'full' && session.kind === 'quali' && (run?.attempts.length ?? 0) % 2 === 1) return;
         const only = session.kind === 'lap' || (session.kind === 'quali' && !!run && (run.latest ?? 0) < run.prep);
         return this.add(session.kind === 'lap' ? 'sesja-czysto' : 'sesja-na-czas', {
           ...{ rank: ORDER, wait: 4, valid: (g: RadioFacts) => g.session?.timed === true },
