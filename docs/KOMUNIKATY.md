@@ -59,7 +59,7 @@ Zmiana pozycji przez zjazd rywala do boksu nie jest nazywana wyprzedzeniem.
 
 ## Głos do plansz
 
-Służby na torze, usunięty wrak, bolid na torze, koniec żółtej flagi, DRS dostępny oraz opony lepsze albo gorsze od planu mają od wersji 0.8 także głos. Radio korzysta z tych samych warunków co plansza, więc oba mówią to samo, a przy żółtej fladze, w boksie i przy kłopotach czeka albo milknie.
+Służby na torze, usunięty wrak, bolid na torze, koniec żółtej flagi, DRS dostępny oraz opony lepsze albo gorsze od planu mają po wersji 0.8.0 także głos. Radio korzysta z tych samych warunków co plansza, więc oba mówią to samo, a przy żółtej fladze, w boksie i przy kłopotach czeka albo milknie.
 
 W treningu i kwalifikacjach słychać też, po której stronie auto zostaje, gdy przepuszcza szybszego. Bez głosu zostają celowo plansze o pojedynczych strefach DRS, bo powtarzałyby się co okrążenie.
 

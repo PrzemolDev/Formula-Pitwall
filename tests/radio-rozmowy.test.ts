@@ -709,6 +709,26 @@ describe('rzadkie sytuacje', () => {
     expect(setup('standard').run(110, sc)).not.toContain('czekamy');
   });
 
+  it('Safety Car zabrał rywalowi przewagę, ale mała różnica to nie nowina', () => {
+    const escort = { place: 'in', away: false } as never;
+    const at = (before: number): string[] => {
+      const t = setup('full', { ahead: before });
+      t.run(14, { neutral: true });
+      return t.run(20, { ahead: 0.9, escort });
+    };
+    expect(at(12)).toEqual(expect.arrayContaining(['sc-zysk', 'k-dobrze-wyszlo']));
+    expect(at(1.5)).not.toContain('sc-zysk');
+  });
+
+  it('po ostrzeżeniu sędziów prosi o ostrożność raz, a bez ostrzeżenia wcale', () => {
+    const t = setup();
+    t.tell('ruling', 'prz', { reason: 'warning|contact' });
+    t.run(30);
+    expect(t.run(10, { lap: 5 })).toContain('kara-ostroznie');
+    expect(t.run(10, { lap: 6 })).not.toContain('kara-ostroznie');
+    expect(setup().run(10, { lap: 5 })).not.toContain('kara-ostroznie');
+  });
+
   it('uszkodzenia: kierowca opisuje tę część, która jest uszkodzona', () => {
     const hit = (reason: string, pays: boolean): string[] => {
       const t = full({ hurt: { pays, planned: false } as never });

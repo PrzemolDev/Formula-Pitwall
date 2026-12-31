@@ -4,6 +4,17 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Radio zespołowe na cały weekend: 310 nowych kwestii, 220 inżyniera i 90 kierowcy, tymi samymi głosami co dotąd. Inżynier mówi o odstępach, sektorach, oponach rywali, walce, pogodzie i pracy służb, a w treningu i kwalifikacjach prowadzi od wyjazdu z garażu do wyniku. Pamięta, o czym mówił przed chwilą, i sprawdza każde zdanie jeszcze raz tuż przed wypowiedzeniem.
+- W pełnych rozmowach kierowca czasem sam o coś pyta albo zgłasza kłopot, a inżynier odpowiada tym, co jest prawdą w tej chwili. Na okrążeniu pomiarowym radio milczy, poza ostrzeżeniami i samą próbą.
+- Zgodę na DRS, pracę służb, usunięty wrak, koniec żółtej flagi, stronę ustępowania i powód zjazdu po próbie słychać teraz także przez radio, w tej samej chwili co na ekranie.
+
+### Poprawione
+
+- Radio wie o zdarzeniach, które dotyczą rywali obok gracza, na przykład o zjeździe do boksu i wypadku auta z przodu. Wcześniej część z nich do niego nie docierała.
+- Inżynier nie powtarza tego samego zdania co okrążenie: w długim treningu i w walce z jednym rywalem mówi za każdym razem o czymś innym albo milczy.
+
 ## 0.8.0, 31 grudnia 2026
 
 ### Dodane
@@ -12,8 +23,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Przejazd w kwalifikacjach ma swoje etapy: wyjazd, rozgrzewkę przed linią, próbę, chłodzenie i próbę przerwaną. Tempo następnej próby wybierasz już na okrążeniu wyjazdowym, a „Przerwij próbę” zostawia auto na torze do następnej. Po każdej próbie inżynier podaje powód: chłodzimy opony, zjeżdżamy po nowe, awans jest bezpieczny albo brakuje czasu.
 - Trzy programy treningu: tempo kwalifikacyjne, tempo wyścigowe i inżynier. Po sesji są trzy krótkie wnioski: które opony, kiedy zjechać i gdzie tracisz czas. Każdy mówi, czy pochodzi z Twoich okrążeń, z okrążeń stawki czy z obliczeń, i na ilu okrążeniach się opiera. Pominięcie treningu niczego nie zabiera.
 - Odprawa przed wyścigiem w weekendzie: plan, który radzi inżynier, i druga możliwość, każdy z oponami, oknem zjazdu i powodem. Uwzględnia dystans, pole startowe, pogodę i zużycie z treningu. Gdy trening był suchy, a wyścig ma być mokry, mówi, że te dane niewiele pomogą.
-- Radio zespołowe na cały weekend: 310 nowych kwestii, 220 inżyniera i 90 kierowcy, tymi samymi głosami co dotąd. Inżynier mówi o odstępach, sektorach, oponach rywali, walce, pogodzie i pracy służb, a w treningu i kwalifikacjach prowadzi od wyjazdu z garażu do wyniku. Pamięta, o czym mówił przed chwilą, i sprawdza każde zdanie jeszcze raz tuż przed wypowiedzeniem.
-- W pełnych rozmowach kierowca czasem sam o coś pyta albo zgłasza kłopot, a inżynier odpowiada tym, co jest prawdą w tej chwili. Na okrążeniu pomiarowym radio milczy, poza ostrzeżeniami i samą próbą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
 
 ### Zmienione
@@ -32,7 +41,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Poprawione
 
-- Radio wie o zdarzeniach, które dotyczą rywali obok gracza, na przykład o zjeździe do boksu i wypadku auta z przodu. Wcześniej część z nich do niego nie docierała.
 - Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
 - W Monako bolid nie zapada się już bokiem w nawierzchnię tuż za wjazdem do alei serwisowej. Napis z ograniczeniem prędkości na asfalcie leży równo także na pochyłości i nie chowa się w nim do połowy.
 
