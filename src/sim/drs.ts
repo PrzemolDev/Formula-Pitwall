@@ -124,9 +124,13 @@ export class DrsSystem {
     return this.between(distance, z.detection, z.end);
   }
 
-  /** Strefa, w której auto jest albo do której ma już pomiar. */
+  /**
+   * Strefa, w której auto jest, a poza strefami ta, do której ma już pomiar. Pomiar do następnej strefy bywa przed końcem
+   * poprzedniej (Spielberg): do jej końca liczy się więc nadal ta, w której wolno mieć otwarte skrzydło.
+   */
   private zoneOf(distance: number): number {
-    return this.zones.findIndex((_, k) => this.covers(k, distance));
+    const inside = this.zones.findIndex((z) => this.between(distance, z.activation, z.end));
+    return inside >= 0 ? inside : this.zones.findIndex((_, k) => this.covers(k, distance));
   }
 
   /** Auto minęło linię pomiaru. Wywoływane w kolejności czasu, więc last zawsze wskazuje auto bezpośrednio z przodu. */
@@ -177,7 +181,7 @@ export class DrsSystem {
     for (let k = 0; k < c.grants.length; k++) {
       const grant = c.grants[k];
       if (!grant) continue;
-      if (k !== zone) c.grants[k] = null;
+      if (!this.covers(k, distance)) c.grants[k] = null;
       // żółta flaga, wyłączenie systemu, obrót i meta odbierają zgodę na cały ten przejazd
       else if (grant.granted && (stop || !this.allowed || this.state.neutral || yellow(k))) {
         grant.granted = false;
@@ -192,7 +196,8 @@ export class DrsSystem {
     }
     const verdict = zone < 0 || stop ? null : this.verdict(car, zone, distance, lap, yellow(zone));
     if (c.open) {
-      if (zone < 0 || stop || !c.grants[zone]?.granted) this.close(car);
+      const inside = zone >= 0 && this.between(distance, this.zones[zone]!.activation, this.zones[zone]!.end);
+      if (!inside || stop || !c.grants[zone]?.granted) this.close(car);
       return false;
     }
     if (zone < 0) c.armed = false;
