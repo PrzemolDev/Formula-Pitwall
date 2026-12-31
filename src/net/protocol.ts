@@ -1,8 +1,9 @@
 /** Język, którym przeglądarka rozmawia z serwerem gry. Obie strony mają ten sam plik. */
 import { readLook, type Look } from '../look/look.ts';
-import { DRY_COMPOUNDS, TEMPOS } from '../sim/params.ts';
+import { COMPOUNDS, TEMPOS } from '../sim/params.ts';
 import type { Compound } from '../sim/pit/state.ts';
 import type { SavedRace } from '../sim/race.ts';
+import { SKY_CHOICES, type SkyStart } from '../sim/weather.ts';
 import {
   CAR_CHOICES,
   CHARACTER_CHOICES,
@@ -24,7 +25,7 @@ import { TRACKS } from '../sim/track.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
@@ -60,7 +61,7 @@ export type FromClient =
   | { readonly t: 'ready'; readonly on: boolean }
   /** Wygląd mojego bolidu; null: barwy drużyny. */
   | { readonly t: 'look'; readonly look: Look | null }
-  /** Opony, na których chcę ruszyć. W ulewie wszyscy i tak mają deszczowe. */
+  /** Opony, na których chcę ruszyć. Gdy przy pogodzie wyścigu nie wolno ich założyć, serwer daje podpowiedziane. */
   | { readonly t: 'tyres'; readonly compound: Compound }
   /** move: gospodarz wie, że mniejsza stawka przesadzi graczy na inne bolidy. Bez tego serwer odmawia. */
   | ({ readonly t: 'setup'; readonly move?: boolean } & RaceSetup)
@@ -92,6 +93,8 @@ export interface RoomState extends RaceSetup {
   readonly players: readonly Player[];
   /** Ile wyścigów ruszyło w tym pokoju. */
   readonly races: number;
+  /** Zmienna pogoda: warunki i prognoza najbliższego wyścigu. Dokładnego przebiegu serwer nikomu nie wysyła. */
+  readonly forecast: SkyStart | null;
   /** Dlaczego nie można jeszcze zacząć albo null, gdy można. */
   readonly waiting: string | null;
 }
@@ -175,7 +178,7 @@ export function readClient(text: string): FromClient | null {
         return int(o.lap);
       case 'pit':
         return (
-          (o.compound === null || one(o.compound, [...DRY_COMPOUNDS, 'W'])) &&
+          (o.compound === null || one(o.compound, COMPOUNDS)) &&
           int(o.lap) &&
           (o.wing === undefined || typeof o.wing === 'boolean')
         );
@@ -203,7 +206,7 @@ export function readClient(text: string): FromClient | null {
       case 'ready':
         return typeof m.on === 'boolean';
       case 'tyres':
-        return one(m.compound, DRY_COMPOUNDS);
+        return one(m.compound, COMPOUNDS);
       case 'setup':
         return (
           one(
@@ -220,6 +223,7 @@ export function readClient(text: string): FromClient | null {
           one(m.crew, CREW_CHOICES) &&
           one(m.timeOfDay, TIME_CHOICES) &&
           one(m.weather, WEATHER_CHOICES) &&
+          one(m.sky, SKY_CHOICES) &&
           one(m.scenario, SCENARIO_CHOICES) &&
           one(m.characters, CHARACTER_CHOICES) &&
           one(m.carPace, CAR_PACE_CHOICES) &&

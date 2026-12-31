@@ -68,6 +68,8 @@ export interface Scene {
   readonly stands: number;
   /** Ulewa: czy śledzone auto jest pod dachem boksu albo w tunelu (0..1), woda pod kołami i głębokość kałuży. */
   readonly rain?: {
+    /** Jak mocno pada w tym miejscu, 0..1. */
+    readonly falling: number;
     readonly pitRoof: number;
     readonly tunnel: number;
     readonly water: number;
@@ -262,12 +264,12 @@ export class Listener {
       this.deep = 0;
       return mixer.water(DRY);
     }
-    const { pitRoof, tunnel, water, puddle, ahead } = rain;
+    const { falling, pitRoof, tunnel, water, puddle, ahead } = rain;
     const fast = clamp(speed / 75, 0, 1);
     mixer.water({
       // z góry słychać ulewę nad całym torem, a w tunelu zostaje tylko jej echo
-      rain: (0.62 + 0.38 * near) * (1 - 0.88 * tunnel) * (1 - 0.55 * pitRoof),
-      roof: pitRoof * (0.4 + 0.6 * near),
+      rain: falling * (0.62 + 0.38 * near) * (1 - 0.88 * tunnel) * (1 - 0.55 * pitRoof),
+      roof: falling * pitRoof * (0.4 + 0.6 * near),
       tyres: near * water * fast ** 0.8,
       through: near * water * fast * clamp(1 - ahead / 45, 0, 1),
     });

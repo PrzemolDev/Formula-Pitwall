@@ -43,7 +43,7 @@ export interface DrsState {
   last: Array<{ car: number; time: number } | null>;
 }
 
-export type DrsStatus = 'locked' | 'outside' | 'far' | 'ready' | 'open' | 'used' | 'off' | 'yellow' | 'neutral';
+export type DrsStatus = 'locked' | 'outside' | 'far' | 'ready' | 'open' | 'used' | 'off' | 'wet' | 'yellow' | 'neutral';
 
 export interface DrsView {
   readonly status: DrsStatus;
@@ -232,7 +232,7 @@ export class DrsSystem {
       reason,
       rule,
     });
-    if (!this.allowed) return say('off', this.why, 'DRS-07');
+    if (!this.allowed) return say(this.state.enabled ? 'wet' : 'off', this.why, 'DRS-07');
     if (this.state.neutral) return say('neutral', 'neutralizacja', 'DRS-02');
     if (c.open) return say('open', '', 'DRS-05');
     if (zone < 0)

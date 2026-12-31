@@ -33,6 +33,10 @@ export interface City {
     readonly sky: [string, string, string];
     readonly sun: string;
   };
+  /** Barwy tej samej pory dnia w deszczu. */
+  readonly wetTh: City['th'];
+  /** Przy zmiennej pogodzie przesuwa barwy otoczenia między suchym a mokrym (0..1); oddaje siłę słońca i nieba. */
+  adapt(k: number): { readonly sun: number; readonly sky: number };
   readonly line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;

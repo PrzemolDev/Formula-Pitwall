@@ -4,7 +4,7 @@
  */
 import { puddleGrip, underWheels, wetAt } from './water.ts';
 import { WaterState, WATER_EVERY, type SavedWater } from './water-state.ts';
-import { nextSky, rainNow, sameSky, skyAt, SKY_EVERY, SkySource, type SkyState } from './weather.ts';
+import { cloudNow, nextSky, rainNow, sameSky, skyAt, SKY_EVERY, SkySource, type SkyState } from './weather.ts';
 import { textMark } from './mark.ts';
 import { compareMoments, forbid, type Moment, type RuleId, type Verdict } from '../rules/types.ts';
 import {
@@ -94,7 +94,7 @@ import { limp, slideOf, straightOn } from './burst.ts';
 import { crashFrom, crashSlide, crashVictim } from './scenario.ts';
 import { backOut } from './stuck.ts';
 import { lapsAt } from './forecast.ts';
-import { crowded, mustStop, suggested } from './pit/advice.ts';
+import { crowded, mustStop, suggested, type Worn } from './pit/advice.ts';
 import { priceOf, prepareWeather, wetPlan, type Conditions, type WetPlan } from './pit/weather-plan.ts';
 import { wingTime } from './pit/crew.ts';
 import { wingGain } from './pit/repair.ts';
@@ -931,19 +931,30 @@ export class Race {
     const { sky, water } = this;
     if (!sky || !water) return null;
     const rain = rainNow(sky, this.step);
-    return { time: this.time, rain, water: water.level, outlook: sky.outlook, unit: this.config.sky!.unit };
+    return {
+      time: this.time,
+      rain,
+      over: water.over,
+      water: water.level,
+      outlook: sky.outlook,
+      unit: this.config.sky!.unit,
+    };
+  }
+
+  /** Pogoda w tej chwili dla obrazu i dźwięku. */
+  get skyView(): { readonly rain: number; readonly cloud: number; readonly water: WaterState } | null {
+    const { sky, water, step } = this;
+    return sky && water ? { rain: rainNow(sky, step), cloud: cloudNow(sky, step), water } : null;
   }
 
   /** Rada dla tego auta przy zmiennej pogodzie: ten sam rachunek dla rywala, inżyniera i ekranu strategii. */
-  weatherPlan(car: CarState, cheap = false): WetPlan | null {
+  weatherPlan(car: Worn, loss: number | null = null): WetPlan | null {
     const { conditions, track, config } = this;
-    if (!conditions) return null;
-    const price = cheap ? (pitForecast(this, car.driverId)?.loss ?? priceOf(track)) + 1 : priceOf(track);
-    return wetPlan(track, config.laps, car, conditions, price);
+    return conditions && wetPlan(track, config.laps, car, conditions, loss === null ? priceOf(track) : loss + 1);
   }
 
   /** Najlepsze opony na wyjazd z alei po tym okrążeniu, także gdy zjazd wymusiła usterka. */
-  private bestTyres(car: CarState, lap: number, tempo: Tempo): Compound {
+  bestTyres(car: CarState, lap: number, tempo: Tempo): Compound {
     return this.weatherPlan(car)?.compound ?? suggested(this.track, this.config.laps - lap, tempo);
   }
 
@@ -958,7 +969,7 @@ export class Race {
     if (plan.stops === undefined || lap >= this.config.laps) return;
     const left = pits.entryOn(lap) - pits.lane.decide - car.distance;
     if (left > car.speed * WEATHER_DECIDE) return;
-    const best = this.weatherPlan(car, cheap);
+    const best = this.weatherPlan(car, cheap ? (pitForecast(this, car.driverId)?.loss ?? null) : null);
     if (!best) return;
     car.stops = best.stops;
     const worn = mustStop(this.track, this.config.laps, car, car.tempo);

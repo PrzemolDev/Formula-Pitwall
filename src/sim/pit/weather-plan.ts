@@ -20,6 +20,8 @@ export interface Conditions {
   /** Czas wyścigu (s). */
   readonly time: number;
   readonly rain: number;
+  /** Opad, który naprawdę dotarł nad tor: front przychodzi i odchodzi z opóźnieniem. */
+  readonly over: number;
   /** Średnia woda na linii jazdy. */
   readonly water: number;
   readonly outlook: Outlook;
@@ -37,11 +39,12 @@ const SLOWER = 0.5;
 
 /** Woda na linii jazdy w połowie każdego z następnych okrążeń, jeśli prognoza się sprawdzi (albo zmiany nie będzie). */
 export function waterAhead(
-  { time, rain, water, outlook, unit }: Conditions,
+  { time, rain, over, water, outlook, unit }: Conditions,
   laps: number,
   lap: number,
   shift: number,
   happens = true,
+  from = 0,
 ): number[] {
   const seen = happens ? outlook.map((a) => ({ ...a, chance: 1 })) : [];
   const { fill, dry, air, lineShare, lineDry } = DYNAMIC;
@@ -49,13 +52,19 @@ export function waterAhead(
   const swept = lineDry * DYNAMIC.sweptBy;
   const out: number[] = [];
   let now = water;
+  let local = over;
+  const late = (DYNAMIC.lag[0] + DYNAMIC.lag[1]) / 2;
   const step = lap / 6;
   const dt = step / unit;
-  for (let k = 0; k < laps * 6; k++) {
-    const target = expectedRain(rain, seen, (k + 0.5) * step + time, shift) * lineShare;
+  // środek k-tego okrążenia liczonego od miejsca, które auto minie za from okrążeń
+  const first = Math.round((from + 0.5) * 6);
+  for (let k = 1; k <= first + (laps - 1) * 6; k++) {
+    const falling = expectedRain(rain, seen, (k - 0.5) * step + time, shift);
+    local += (falling - local) * (dt < late ? dt / late : 1);
+    const target = local * lineShare;
     now = target > now ? now + (target - now) * dt * fill : now + ((target - now) * dry * swept - air * swept) * dt;
     if (now < 0) now = 0;
-    if (k % 6 === 3) out.push(now);
+    if (k >= first && (k - first) % 6 === 0) out.push(now);
   }
   return out;
 }
@@ -111,11 +120,8 @@ export const priceOf = ({ id }: Track): number => trackInfo(id).stop + trackInfo
 function scenarios(track: Track, c: Conditions, laps: number, from: number) {
   const { lap } = trackInfo(track.id);
   const length = steadyOn(track, 'I', c.water).lap;
-  // rachunek zaczyna się na początku następnego okrążenia
-  const start = { ...c, time: c.time };
-  const skip = Math.max(0, from);
   const ahead = (shift: number, happens = true): number[] =>
-    waterAhead(start, laps + Math.ceil(skip), length || lap, shift, happens).slice(Math.ceil(skip));
+    waterAhead(c, laps, length || lap, shift, happens, Math.max(0, from));
   const sure = c.outlook.length ? c.outlook[0]!.chance : 1;
   const all = SHIFTS.map((shift) => ({ water: ahead(shift), weight: (sure * (shift === 0 ? 2 : 1)) / 4 }));
   all.sort((a, b) => b.weight - a.weight);
@@ -146,7 +152,7 @@ export function wetPlan(
   const pits = sets.map(() => 0);
   let stay = 0;
   let main: { water: number[]; values: readonly Values[] } | null = null;
-  for (const { water, weight } of scenarios(track, c, left, rest > 0.5 ? 1 : 0)) {
+  for (const { water, weight } of scenarios(track, c, left, rest)) {
     const values = solve(track, water, price, sets);
     main ??= { water, values };
     sets.forEach((_, k) => (pits[k] = pits[k]! + weight * (priceNow + values[0]![k]![STEPS]!)));
@@ -157,6 +163,18 @@ export function wetPlan(
   const gain = stay - pits[best]!;
   const path = follow(track, main!.water, main!.values, sets, mine, wear, price, from, gain > 0 ? best : null);
   return { compound: sets[best]!, gain, stops: path, time: gain > 0 ? pits[best]! : stay, water: main!.water };
+}
+
+/** Co po zjeździe, który gracz już wybrał albo rozważa: ten zjazd i najlepsze następne, jeśli prognoza się sprawdzi. */
+export function wetAfter(track: Track, laps: number, car: Worn, c: Conditions, order: BoxOrder): readonly BoxOrder[] {
+  const from = Math.max(car.lap, 1);
+  if (order.lap >= laps || order.lap < from) return [order];
+  const rest = from - Math.max(0, car.distance / track.length);
+  const water = scenarios(track, c, laps - from, rest)[0]!.water.slice(order.lap - from);
+  const sets = compoundsOn(track);
+  const price = priceOf(track);
+  const values = solve(track, water, price, sets);
+  return [order, ...follow(track, water, values, sets, sets.indexOf(order.compound), 1, price, order.lap, null)];
 }
 
 /** Kolejne zjazdy z najlepszego rozwiązania. first: zjazd już na końcu bieżącego okrążenia. */

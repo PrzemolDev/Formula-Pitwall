@@ -1123,5 +1123,115 @@
     "who": "driver",
     "text": "Bardzo ślisko. Muszę uważać z gazem.",
     "seconds": 2.41
+  },
+  "box-i": {
+    "who": "engineer",
+    "text": "Zjazd na tym okrążeniu. Zakładamy przejściówki.",
+    "seconds": 3.02
+  },
+  "pogoda-za-2-4": {
+    "who": "engineer",
+    "text": "Za dwa do czterech okrążeń możliwy deszcz. Jeśli opony wytrzymają, poczekajmy ze zjazdem.",
+    "seconds": 5.38
+  },
+  "pogoda-blisko": {
+    "who": "engineer",
+    "text": "Zaraz może zacząć padać. Bądź gotowy.",
+    "seconds": 2.06
+  },
+  "pogoda-kropi": {
+    "who": "engineer",
+    "text": "Zaczyna kropić. Na razie zostajemy na slickach.",
+    "seconds": 2.76
+  },
+  "pogoda-sektor-1": {
+    "who": "engineer",
+    "text": "Pierwszy sektor jest już mokry. Proponuję przejściówki.",
+    "seconds": 3.09
+  },
+  "pogoda-sektor-2": {
+    "who": "engineer",
+    "text": "Drugi sektor jest już mokry. Proponuję przejściówki.",
+    "seconds": 3.19
+  },
+  "pogoda-sektor-3": {
+    "who": "engineer",
+    "text": "Trzeci sektor jest już mokry. Proponuję przejściówki.",
+    "seconds": 3.22
+  },
+  "pogoda-na-i": {
+    "who": "engineer",
+    "text": "Slicki tracą przyczepność. Proponuję przejściówki.",
+    "seconds": 2.95
+  },
+  "pogoda-na-w": {
+    "who": "engineer",
+    "text": "Wody przybywa. Pełne deszczówki będą bezpieczniejsze.",
+    "seconds": 3.06
+  },
+  "pogoda-ulewa": {
+    "who": "engineer",
+    "text": "Jest bardzo dużo wody. Potrzebujemy pełnych deszczówek.",
+    "seconds": 3.09
+  },
+  "pogoda-w-na-i": {
+    "who": "engineer",
+    "text": "Wody ubywa. Przejściówki będą teraz szybsze.",
+    "seconds": 2.5
+  },
+  "pogoda-ustal": {
+    "who": "engineer",
+    "text": "Deszcz ustał, ale poza linią wciąż jest ślisko.",
+    "seconds": 2.97
+  },
+  "pogoda-sucha": {
+    "who": "engineer",
+    "text": "Sucha linia jest już wystarczająco szeroka. Możemy wrócić na slicki.",
+    "seconds": 3.88
+  },
+  "pogoda-czekaj": {
+    "who": "engineer",
+    "text": "To krótki deszcz. Postój się nie opłaci, zostajemy.",
+    "seconds": 2.67
+  },
+  "pogoda-do-mety": {
+    "who": "engineer",
+    "text": "Do mety już blisko. Dojedźmy na tych oponach.",
+    "seconds": 2.29
+  },
+  "pogoda-grzeje": {
+    "who": "engineer",
+    "text": "Deszczówki się przegrzewają. Na prostych szukaj wody.",
+    "seconds": 2.95
+  },
+  "pogoda-drs-nie": {
+    "who": "engineer",
+    "text": "Jest za mokro. Dyrekcja wyłączyła DRS.",
+    "seconds": 2.37
+  },
+  "pogoda-drs-tak": {
+    "who": "engineer",
+    "text": "Tor przesycha. DRS znów działa.",
+    "seconds": 1.87
+  },
+  "pogoda-start-zmienna": {
+    "who": "engineer",
+    "text": "Dziś pogoda może się zmienić. Będę cię uprzedzał.",
+    "seconds": 2.85
+  },
+  "k-kropi": {
+    "who": "driver",
+    "text": "Widzę krople na wizjerze.",
+    "seconds": 1.33
+  },
+  "k-mokro-tu": {
+    "who": "driver",
+    "text": "Tu jest już mokro. Robi się ślisko.",
+    "seconds": 2.32
+  },
+  "k-schnie": {
+    "who": "driver",
+    "text": "Linia robi się sucha.",
+    "seconds": 1.19
   }
 }

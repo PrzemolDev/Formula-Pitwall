@@ -207,9 +207,15 @@ export class SkySource {
   private outlookAt(time: number): Outlook {
     const { unit } = this;
     const seen: Ahead[] = [];
+    const five = (x: number): number => Math.round(x / 5) * 5;
     for (const t of this.course.turns) {
       const left = t.at - time;
       const far = left / unit;
+      if (left <= 0 && t.real && left > -t.ramp) {
+        // zmiana już trwa: do jej końca widać, dokąd zmierza
+        seen.push({ from: five(time), to: five(t.at + t.ramp), rain: Math.round(t.rain * 20) / 20, chance: 0.95 });
+        continue;
+      }
       if (far <= 0 || far > DYNAMIC.horizon) continue;
       if (!t.real && far < DYNAMIC.falseUntil) continue;
       const part = far / DYNAMIC.horizon;
@@ -218,7 +224,6 @@ export class SkySource {
       const strength = t.rain === 0 ? 0 : t.rain + t.mild * 0.22 * part;
       const near = t.real ? DYNAMIC.sure[1] : 0.2;
       const chance = near + (DYNAMIC.sure[0] - near) * part;
-      const five = (x: number): number => Math.round(x / 5) * 5;
       seen.push({
         from: five(Math.max(time, middle - wide)),
         to: five(Math.max(time + 5, middle + wide)),

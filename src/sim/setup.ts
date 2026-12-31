@@ -6,7 +6,7 @@ import { wetStarts } from './pit/weather-plan.ts';
 import { LOCAL } from '../local.ts';
 import type { Persona } from './battle/traits.ts';
 import type { Tempo } from './params.ts';
-import { getTrack, trackInfo } from './track.ts';
+import { getTrack, type Track, trackInfo } from './track.ts';
 import { startPlans, timeOf, type StopPlan } from './pit/plan.ts';
 import type { CrewStyle } from './pit/crew.ts';
 import type { Compound } from './pit/state.ts';
@@ -206,15 +206,29 @@ const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
   return plans.find((p) => p.first === 'M' && !p.stops.length && p.time <= best.time + USUAL_MARGIN) ?? best;
 };
 /** Opony na start dopasowane do toru, dystansu i pogody: dostaje je każdy, kto sam nie wybrał innych. */
-export const startTyre = ({ track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>): Compound =>
-  firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ?? (weather === 'rain' ? 'W' : 'M');
+export const startTyre = (
+  { track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>,
+  sky: SkyStart | null = null,
+): Compound =>
+  (weather === 'dynamic' && sky ? skyStarts(track, laps, sky)[0]?.first : undefined) ??
+  firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ??
+  (weather === 'rain' ? 'W' : 'M');
 
 /** Plany od startu przy tych warunkach i tej prognozie, od najszybszego. */
 export function skyStarts(trackId: string, laps: number, sky: SkyStart): readonly StopPlan[] {
-  const road = getTrack(trackId, false, laps);
-  const start = new WaterState(road, sky.unit, sky.wind, 1, sky.rain);
   const { rain, outlook, unit } = sky;
-  return wetStarts({ ...road, water: start }, laps, { time: 0, rain, water: start.level, outlook, unit });
+  const { road, level } = skyRoad(trackId, laps, sky);
+  return wetStarts(road, laps, { time: 0, rain, over: rain, water: level, outlook, unit });
+}
+/** Tor taki, jaki będzie na starcie przy zmiennej pogodzie, i średnia woda na linii jazdy. */
+export function skyRoad(
+  trackId: string,
+  laps: number,
+  sky: SkyStart,
+): { readonly road: Track; readonly level: number } {
+  const track = getTrack(trackId, false, laps);
+  const water = new WaterState(track, sky.unit, sky.wind, 1, sky.rain);
+  return { road: { ...track, water }, level: water.level };
 }
 
 /** Kolejność, w jakiej rywale wybierają spośród równie dobrych planów. Ziarno wyścigu ją przesuwa, więc nikt nie ma stale lepszego. */
@@ -426,19 +440,23 @@ export function skyFor(
   track: string,
   laps: number,
   skyPlan: SkyPlan,
-  seed: number,
+  skySeed: number,
 ): Required<Pick<RaceConfig, 'sky' | 'skyPlan' | 'skySeed'>> {
-  const skySeed = lockSeed(seed, 'pogoda');
   return { sky: new SkySource(track, laps, skyPlan, skySeed).start, skyPlan, skySeed };
 }
 
 /**
  * seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do
- * zapisu. humans: kierowcy prowadzeni przez ludzi. Wolny bolid gracza dostaje w pokoju plan tak jak każdy inny.
+ * zapisu. skySeed: osobne ziarno zmiennej pogody; w pokoju zna je tylko serwer. humans: kierowcy prowadzeni przez ludzi. Wolny bolid gracza dostaje w pokoju plan tak jak każdy inny.
  */
-export function setupConfig(setup: RaceSetup, seed = 0, humans: ReadonlySet<string> = SOLO): RaceConfig {
+export function setupConfig(
+  setup: RaceSetup,
+  seed = 0,
+  humans: ReadonlySet<string> = SOLO,
+  skySeed = lockSeed(seed, 'pogoda'),
+): RaceConfig {
   const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters, carPace } = setup;
-  const sky = weather === 'dynamic' ? skyFor(track, laps, setup.sky, seed) : null;
+  const sky = weather === 'dynamic' ? skyFor(track, laps, setup.sky, skySeed) : null;
   return {
     ...{ trackId: track, laps, timeOfDay, weather, scenario },
     grid: grid(

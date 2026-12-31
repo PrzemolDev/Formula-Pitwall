@@ -8,9 +8,12 @@ import type { CarState } from '../sim/types.ts';
 import type { DamageView } from './damage-view.ts';
 import type { People } from './people.ts';
 import type { Tip } from './tip.ts';
+import type { WeatherView } from './weather-view.ts';
 
 /** Rywal, który wrócił na tor nie dawniej niż tyle sekund temu, wyjechał z boksu tuż przed graczem. */
 const JUST_LEFT = 12;
+/** Od tylu wody (0..1) pod kołami kierowca mówi o jeździe w deszczu. */
+const SOAKED = 0.35;
 
 export function radioFacts(
   race: Race,
@@ -18,6 +21,7 @@ export function radioFacts(
   people: People,
   tip: Tip | null = null,
   damage: DamageView | null = null,
+  weather: WeatherView | null = null,
 ): RadioFacts {
   const order = race.order();
   const place = order.findIndex((c) => c.driverId === me);
@@ -50,7 +54,8 @@ export function radioFacts(
     burst: car.burst !== null || car.out !== null,
     out: car.out !== null,
     hurt: damage && { pays: damage.advice !== 'stay', planned: damage.wing?.planned === true },
-    rain: race.track.wet,
+    rain: race.track.wet || (race.water?.at(car.distance, car.lateral) ?? 0) > SOAKED,
+    ...(weather && { weather }),
     neutral: race.control?.neutral ?? false,
     escort: race.control?.escort(race.cars, car) ?? null,
     heat: car.tyres.temperature - TYRES.compounds[car.tyres.compound].cold,

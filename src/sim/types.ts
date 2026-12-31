@@ -1,5 +1,5 @@
 import type { SkyChange, SkyPlan, SkyStart } from './weather.ts';
-import type { Compound, Tempo } from './params.ts';
+import { compoundsOn, type Compound, type Tempo } from './params.ts';
 import type { LaneId } from './track.ts';
 import type { Persona } from './battle/traits.ts';
 import type { HelpKind } from './battle/help.ts';
@@ -95,6 +95,9 @@ export interface RaceConfig {
   };
 }
 
+/** Mieszanki, które wolno założyć przy tej pogodzie. */
+export const compoundsFor = ({ weather }: Pick<RaceConfig, 'weather'>): readonly Compound[] =>
+  compoundsOn({ wet: weather === 'rain', ...(weather === 'dynamic' && { water: {} }) });
 /** Opony, na których auto rusza. */
 export const startTyres = ({ weather }: Pick<RaceConfig, 'weather'>, { tyres }: Pick<GridEntry, 'tyres'>): Compound =>
   weather === 'rain' ? 'W' : (tyres ?? 'M');

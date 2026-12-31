@@ -190,7 +190,7 @@ export const DYNAMIC = {
   /** Od tylu wody auta podnoszą mgłę i przy tylu jest ona pełna. */
   mist: [0.2, 0.75],
   /** W planach: ile razy szybciej schnie linia, po której jeżdżą auta, i o ile sekund lepszy musi być zjazd, żeby się w nim znalazł. */
-  sweptBy: 1.6,
+  sweptBy: 1.1,
   /** Rywal zjeżdża, gdy rachunek daje mu tyle sekund (od najśmielszego do najostrożniejszego), a na świeżych oponach więcej. */
   callMargin: [1.5, 5],
   keepLaps: 2,
@@ -211,9 +211,11 @@ export const SURFACE = {
     [0, 1],
     [0.08, 0.965],
     [0.2, 0.87],
-    [0.35, 0.745],
-    [0.6, 0.585],
-    [1, 0.48],
+    // głębsza woda: gładka opona płynie po niej, zamiast ją odprowadzać
+    [0.35, 0.74],
+    [0.5, 0.62],
+    [0.7, 0.47],
+    [1, 0.38],
   ],
   I: [
     [0, 0.93],

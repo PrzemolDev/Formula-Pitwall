@@ -17,6 +17,7 @@ import type { Outlook } from '../../sim/pit/plan.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import { SAFETY_CAR_ID } from '../../sim/seen.ts';
 import { driver } from '../../sim/setup.ts';
+import { nowText, outlookText } from '../weather.ts';
 import { clock, FEEL_NAME, gapText, kmh } from '../format.ts';
 import type { IconName, Livery } from './icons.tsx';
 
@@ -172,6 +173,7 @@ export interface CarModel {
   readonly damage: Pick<DamageView, 'name' | 'side' | 'grade' | 'grades'> | null;
   readonly cost: string;
 }
+const tenthOf = (v: number): number => Math.round(v * 10) / 10;
 /** Dziesiąte części wystarczą: pasek nie musi drgać co klatkę. */
 const tenth = (v: number): number => Math.floor(v * 10) / 10;
 
@@ -204,6 +206,7 @@ const DRS_NAME: Readonly<Record<DrsStatus, string>> = {
   open: 'otwarty',
   used: 'użyty',
   off: 'wyłączony',
+  wet: 'mokry tor',
   yellow: 'żółta flaga',
   neutral: 'neutralizacja',
 };
@@ -616,25 +619,31 @@ export function planLine(now: Compound, plan: Outlook): PlanLine {
   const home = saving
     ? `opony dojadą do mety, jeśli przez ok. ${Math.ceil(saving)} okr. oszczędzasz`
     : 'opony dojadą do mety';
-  const why = ordered
-    ? n > 1
-      ? `potem jeszcze jeden zjazd, okr. ${span(later!)}`
-      : 'nowe opony dojadą do mety'
-    : !other
-      ? n === 0
-        ? home
-        : n === 1
-          ? 'te opony nie dojadą do mety'
-          : 'jeden postój nie wystarczy'
-      : saving
-        ? home
-        : other.stops > n
-          ? seconds === 0
-            ? 'jeszcze jeden postój dałby prawie to samo'
-            : `jeszcze jeden postój kosztowałby ${about}`
-          : other.stops === 0
-            ? `jazda bez postoju byłaby wolniejsza o ${about}`
-            : `świeższe opony dają ${about} więcej niż jeden postój`;
+  const why = plan.sky
+    ? n === 0
+      ? 'przy tej pogodzie zjazd się nie opłaca'
+      : ordered && n === 1
+        ? 'te opony powinny wystarczyć do mety'
+        : 'jeśli prognoza się sprawdzi'
+    : ordered
+      ? n > 1
+        ? `potem jeszcze jeden zjazd, okr. ${span(later!)}`
+        : 'nowe opony dojadą do mety'
+      : !other
+        ? n === 0
+          ? home
+          : n === 1
+            ? 'te opony nie dojadą do mety'
+            : 'jeden postój nie wystarczy'
+        : saving
+          ? home
+          : other.stops > n
+            ? seconds === 0
+              ? 'jeszcze jeden postój dałby prawie to samo'
+              : `jeszcze jeden postój kosztowałby ${about}`
+            : other.stops === 0
+              ? `jazda bez postoju byłaby wolniejsza o ${about}`
+              : `świeższe opony dają ${about} więcej niż jeden postój`;
   return {
     title: `${[now, ...stops.map((s) => s.compound)].join(CHAIN)} · ${stopsWord(n)}`,
     laps: n ? `zjazd: okr. ${stops.map(span).join(' i ')}` : '',
@@ -647,6 +656,8 @@ export interface PlanTyre {
   readonly name: string;
   readonly note: string;
   readonly laps: number;
+  /** Przy zmiennej pogodzie: ile sekund na okrążeniu te opony teraz tracą. */
+  readonly slower: string | null;
 }
 export interface PlanModel {
   readonly tyre: Compound;
@@ -670,6 +681,8 @@ export interface PlanModel {
     readonly place: string;
     readonly cheap: boolean;
   };
+  /** Zmienna pogoda: teraz, prognoza i spodziewana woda na linii na kolejnych okrążeniach. */
+  readonly weather: { readonly now: string; readonly ahead: string; readonly water: readonly number[] } | null;
   readonly notes: readonly Note[];
   readonly wing: { readonly on: boolean; readonly seconds: string } | null;
   readonly mark: Mark;
@@ -701,7 +714,13 @@ export function planOf(s: Snapshot): PlanModel | null {
     lap: order?.lap ?? Math.max(next?.lap ?? 0, pit.earliest),
     tyres: pit.choices.map((id) => ({
       ...{ id, name: compoundName(id), note: compoundNote(id), laps: tenth(pit.fresh[id] ?? 0) },
+      slower: pit.slower && (pit.slower[id]! < 0.15 ? 'teraz najszybsze' : `teraz +${pl(pit.slower[id]!)} s na okr.`),
     })),
+    weather: s.weather && {
+      now: nowText(s.weather),
+      ahead: outlookText(s.weather.ahead),
+      water: s.weather.water.map(tenthOf),
+    },
     suggested: next?.compound ?? pit.suggestion,
     now: { tyre: s.tyres.compound, laps: tenth(s.tyres.laps[me.tempo]) },
     tempo: me.tempo,
@@ -763,6 +782,13 @@ export function pitNotes(s: Snapshot): readonly PitNote[] {
   if (!order && window && pit.lastSafe)
     bad(`Ostatni bezpieczny zjazd: koniec tego okrążenia${soon ? `, decyzja jeszcze ${Math.ceil(left)} s` : ''}`);
   else if (soon && order) out.push({ text: `Zmiana możliwa jeszcze ${Math.ceil(left)} s`, tone: 'plain', live: true });
+  // o oponach na zmienną pogodę rozstrzyga ten sam rachunek, którego używają rywale
+  const sky = s.weather?.advice;
+  if (sky && !f.pass && !pit.committed)
+    out.push({
+      text: sky.text,
+      tone: sky.compound ? 'bad' : sky.id === 'over' || sky.id === 'wait' ? 'good' : 'plain',
+    });
   // uszkodzenie jest nowsze i pilniejsze niż znane od startu okno zjazdu, a na ekranie mieści się jedna rada
   const repair = s.damage && !f.pass && !pit.committed ? repairNote(s.damage) : null;
   if (repair) out.push(repair);

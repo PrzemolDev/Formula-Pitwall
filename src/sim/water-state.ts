@@ -31,6 +31,8 @@ export class WaterState implements TrackWater {
   /** Średnia woda na linii jazdy i przyczepność właściwych opon, w kilku stopniach, bo do każdego powstają wzorce czasu. */
   level = 0;
   hold = 1;
+  /** Średni opad nad całym torem. */
+  over = 0;
   private readonly track: Track;
   /** Ile razy później niż pierwszy odcinek dostaje deszcz (0..1) i jak szybko odpływa z niego woda. */
   private readonly late: Float64Array;
@@ -57,6 +59,9 @@ export class WaterState implements TrackWater {
     let sum = 0;
     for (const w of this.line) sum += w;
     this.level = sum / this.zones;
+    let rain = 0;
+    for (const r of this.rain) rain += r;
+    this.over = rain / this.zones;
     const steps = Math.round((1 - bestGrip(this.level)) / DYNAMIC.holdStep);
     this.hold = 1 - steps * DYNAMIC.holdStep;
   }

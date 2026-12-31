@@ -1,7 +1,7 @@
 /** Napisy prezentacji przed startem i podium. Obie części gracz może pominąć jednym kliknięciem albo klawiszem. */
 import type { Game, Snapshot } from '../../app/game.ts';
 import { clock, gapText } from '../format.ts';
-import { lapsWord } from '../menu/words.ts';
+import { lapsWord, skyText } from '../menu/words.ts';
 import { Icon } from '../Icon.tsx';
 import './broadcast.css';
 
@@ -20,7 +20,7 @@ export function Intro({ game, s }: { game: Game; s: Snapshot }) {
             {[
               lapsWord(s.laps),
               `${(track.length / 1000).toFixed(3).replace('.', ',')} km`,
-              mood.weather === 'rain' ? 'ulewa' : 'sucho',
+              skyText(mood.weather),
               ...(mood.timeOfDay === 'night' ? ['noc'] : []),
             ].join(' · ')}
           </p>

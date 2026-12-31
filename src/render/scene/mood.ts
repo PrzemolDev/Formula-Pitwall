@@ -11,10 +11,28 @@ import { WATER_CELLS, WATER_WIDTH, waterMap } from '../../sim/water.ts';
 
 export interface Mood {
   readonly night: boolean;
+  /** Ulewa przez cały wyścig. */
   readonly rain: boolean;
+  /** Pogoda zmienia się w trakcie: scena zaczyna od suchej, a deszcz, chmury i wodę dostaje co klatkę (SkyView). */
+  readonly changing?: boolean;
+}
+/** Zmienna pogoda w tej klatce, prosto z wyścigu. Widok tylko ją czyta. */
+export interface SkyView {
+  /** Opad i zachmurzenie, 0..1. */
+  readonly rain: number;
+  readonly cloud: number;
+  readonly water: {
+    readonly zones: number;
+    readonly rain: ArrayLike<number>;
+    readonly line: ArrayLike<number>;
+    readonly side: ArrayLike<number>;
+    at(distance: number, lateral: number): number;
+    rainAt(distance: number): number;
+  };
 }
 export const DAY: Mood = { night: false, rain: false };
-export const sameMood = (a: Mood, b: Mood): boolean => a.night === b.night && a.rain === b.rain;
+export const sameMood = (a: Mood, b: Mood): boolean =>
+  a.night === b.night && a.rain === b.rain && !a.changing === !b.changing;
 
 /*
  * Ta wersja three.js nie zna siły cienia, a przy miękkich cieniach nie używa też promienia rozmycia. Promień niesie więc
@@ -49,6 +67,11 @@ const vectors = (): THREE.Vector4[] => Array.from({ length: LIGHTS }, () => new 
 /** Te same obiekty dostaje każdy shader, więc jedna zmiana działa wszędzie. */
 export const MOOD = {
   uSoak: { value: 0 },
+  /** Zmienna pogoda: woda na linii, woda obok niej i opad na kolejnych odcinkach toru. uFlowK: czy ta mapa działa. */
+  uFlow: { value: null as THREE.DataTexture | null },
+  uFlowK: { value: 0 },
+  /** Jak mocno teraz pada: kółka od kropel i kaptury kibiców. W ulewie przez cały wyścig zawsze 1. */
+  uFall: { value: 0 },
   uRainT: { value: 0 },
   /** x, y, z i siła. */
   uGlow: { value: vectors() },
@@ -70,8 +93,10 @@ export const RED_GLSL = `
   const vec3 RED=vec3(1.,.07,.03);
   float facing(int i,vec2 way){ return smoothstep(-.25,.5,dot(way,uGlowC[i].xy)); }`;
 export const MOOD_GLSL = `
-  uniform float uSoak,uRainT; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK; uniform float uShine,uSurfK;
+  uniform float uSoak,uRainT,uFlowK,uFall; uniform sampler2D uFlow; uniform vec4 uGlow[${LIGHTS}],uGlowC[${LIGHTS}]; uniform sampler2D uPud,uMirror; uniform vec3 uSheen; uniform mat4 uMirrorM; uniform vec2 uMirrorK; uniform float uShine,uSurfK;
   ${RED_GLSL}
+  /* woda w tym miejscu okrążenia; off: 0 na linii jazdy, 1 obok niej. Już cienka warstwa wyraźnie ciemni asfalt */
+  float pour(float s,float off){ if(uFlowK<.5)return uSoak; vec2 q=texture2D(uFlow,vec2(s/uLen,.5)).rg; float w=mix(q.r,q.g,off); return w*(2.-w); }
   float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
   /* kałuże leżą zawsze w tych samych miejscach toru, a łagodny szum tylko lekko faluje im brzegi */
   float puddles(float s,float lat,vec2 p){
@@ -201,9 +226,9 @@ export function pickLights(
 }
 
 /** Ustawia wodę na torze. Bez ulewy mapa kałuż jest pusta, więc po poprzednim wyścigu nic nie zostaje. */
-export function setWater(track: Track, rain: boolean, sheen: string): void {
+export function setWater(track: Track, { rain, changing = false }: Mood, sheen: string): void {
   MOOD.uPud.value?.dispose();
-  const { data, rows } = rain ? waterMap(track) : { data: new Uint8Array(WATER_CELLS), rows: 1 };
+  const { data, rows } = rain || changing ? waterMap(track) : { data: new Uint8Array(WATER_CELLS), rows: 1 };
   // wiersze mapy idą wzdłuż toru, a tekstura ma tor w poziomie
   const turned = new Uint8Array(data.length);
   for (let r = 0; r < rows; r++)
@@ -214,9 +239,37 @@ export function setWater(track: Track, rain: boolean, sheen: string): void {
   t.unpackAlignment = 1;
   t.needsUpdate = true;
   MOOD.uPud.value = t;
-  MOOD.uSoak.value = rain ? 1 : 0;
+  MOOD.uSoak.value = MOOD.uFall.value = rain ? 1 : 0;
+  MOOD.uFlowK.value = changing ? 1 : 0;
   MOOD.uSheen.value.set(sheen);
   for (const v of MOOD.uGlow.value) v.w = 0;
+}
+
+/** Zmienna pogoda: przepisuje wodę z wyścigu do małej mapy, z której korzysta jezdnia. */
+export function pourWater({ water, rain }: SkyView): void {
+  let map = MOOD.uFlow.value;
+  if (map?.image.width !== water.zones) {
+    map?.dispose();
+    map = new THREE.DataTexture(new Uint8Array(water.zones * 4), water.zones, 1);
+    map.wrapS = THREE.RepeatWrapping;
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    MOOD.uFlow.value = map;
+  }
+  const data = map.image.data as unknown as Uint8Array;
+  let most = 0;
+  let changed = false;
+  for (let k = 0; k < water.zones; k++) {
+    [water.line, water.side, water.rain].forEach((part, c) => {
+      const v = Math.round(part[k]! * 255);
+      if (data[k * 4 + c] !== v) changed = true;
+      data[k * 4 + c] = v;
+    });
+    most = Math.max(most, water.side[k]!, water.line[k]!);
+  }
+  if (changed) map.needsUpdate = true;
+  // resztki wody poniżej tej granicy nie odbijają już świateł
+  MOOD.uSoak.value = most > 0.03 ? most : 0;
+  MOOD.uFall.value = rain;
 }
 
 /**
@@ -227,7 +280,7 @@ export const soaked = (w: string): string => `
   { float w=${w};
     if(w>.004){
       float pud=puddles(s,lat,vW.xz)*w,flow=smoothstep(.30,.76,texture2D(uN,vec2(lat*.09,s*.011)).g),fine=texture2D(uN,vW.xz*.42).r;
-      float film=flow*.75*w,dr=drops(vW.xz)*w;
+      float film=flow*.75*w,dr=drops(vW.xz)*w*uFall;
       /* fale z wygładzonego szumu: ostry szum rwał odbicia lamp na ziarniste plamy */
       vec2 wave=(texture2D(uN,vW.xz*.31+uRainT*vec2(.21,.15),2.5).rg-.5)*(.16-.10*pud)+(texture2D(uN,vW.xz*.9-uRainT*.3,2.).gb-.5)*(.02+.05*(1.-pud));
       c*=mix(1.,.50+.12*fine,w); c=mix(c,c*.6+uSheen*.16,pud*.85);

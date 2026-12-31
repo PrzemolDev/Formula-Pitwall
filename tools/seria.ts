@@ -131,10 +131,10 @@ async function runner(): Promise<(job: Job) => Line> {
             touching = true;
         }
       if (touching) overlap++;
-      const { weather } = race as { weather?: { rain: number; wetness: number } };
-      if (weather && running) {
-        if (weather.rain > 0.02) rain++;
-        wet = Math.max(wet, weather.wetness);
+      const { conditions } = race as { conditions?: { rain: number; water: number } | null };
+      if (conditions && running && race.step % 15 === 0) {
+        if (conditions.rain > 0.02) rain += 15;
+        wet = Math.max(wet, conditions.water);
       }
     }
     const { events } = race;

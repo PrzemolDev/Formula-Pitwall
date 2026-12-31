@@ -39,6 +39,10 @@ export interface World {
   uncover?(x: number, y: number, z: number, radius: number): void;
   /** Proporcja słońca i nieba: 0 dawna, 1 pełna. */
   light(strength: number): void;
+  /** Zmienna pogoda: światło i barwy między suchym dniem (0) a ulewą (1). */
+  adapt(k: number): void;
+  /** Barwy nieba i mgły w ulewie o tej samej porze. */
+  wet: { readonly fog: string; readonly sky: [string, string, string]; readonly sunColor: string };
   /** Ruch wody (s). */
   animate?(seconds: number): void;
   dispose(): void;
@@ -120,7 +124,8 @@ export function buildVenue(
   }
   city.sun.castShadow = quality.shadow > 0;
   if (quality.shadow) city.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
-  const full = { sun: city.sun.intensity, sky: city.hemi.intensity };
+  let full: { sun: number; sky: number } = { sun: city.sun.intensity, sky: city.hemi.intensity };
+  let wet = 0;
   return {
     G: city.G,
     sun: city.sun,
@@ -133,10 +138,16 @@ export function buildVenue(
     line: city.line,
     uncover: (x, y, z, radius) => reveal.set(x, y, z, radius),
     light: (strength) => {
-      const [direct, sky] = balance(mood);
+      const [a, b] = [balance(mood), balance({ ...mood, rain: true })];
+      const [direct, sky] = [a[0] + (b[0] - a[0]) * wet, a[1] + (b[1] - a[1]) * wet];
       city.sun.intensity = full.sun * (1 + (direct - 1) * strength);
       city.hemi.intensity = full.sky * (1 + (sky - 1) * strength);
     },
+    adapt: (k) => {
+      wet = k;
+      full = city.adapt(k);
+    },
+    wet: { fog: city.wetTh.fog, sky: city.wetTh.sky, sunColor: city.wetTh.sun },
     animate: (seconds) => {
       clock.value += seconds;
     },

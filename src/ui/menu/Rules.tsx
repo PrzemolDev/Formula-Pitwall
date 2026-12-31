@@ -20,6 +20,7 @@ import {
   type RaceSetup,
 } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
+import { SKY_CHOICES, type SkyPlan } from '../../sim/weather.ts';
 import { Ic } from './parts.tsx';
 import { lapsWord, minutes } from './words.ts';
 
@@ -36,7 +37,17 @@ const TIMES: Names<'timeOfDay'> = { day: ['Dzień', 'pełne słońce'], night: [
 const WEATHERS: Names<'weather'> = {
   dry: ['Sucho', 'opony S, M i H'],
   rain: ['Ulewa', 'opony W, bez DRS'],
-  dynamic: ['Dynamiczna', 'może się zmienić w trakcie'],
+  dynamic: ['Dynamiczna', 'może się zmienić, śledź prognozę'],
+};
+/** Przebieg zmiennej pogody. Pierwsze dwa losuje wyścig, a reszta to powtarzalne próby. */
+const SKIES: Readonly<Record<SkyPlan, readonly [string, string]>> = {
+  natural: ['Naturalna', 'Bywa sucho do końca, bywa mżawka albo ulewa.'],
+  lively: ['Kapryśna', 'Prawie zawsze coś się zmieni, czasem kilka razy.'],
+  cycle: ['Próba: sucho, ulewa, sucho', 'Zawsze ten sam przebieg: mżawka, ulewa i schnący tor.'],
+  drying: ['Próba: start w ulewie', 'Tor schnie od pierwszych okrążeń.'],
+  shower: ['Próba: krótki deszcz', 'Przelotna mżawka: czy w ogóle warto zjechać?'],
+  finale: ['Próba: deszcz na koniec', 'Ulewa nadchodzi na ostatnim okrążeniu.'],
+  clear: ['Próba: tylko chmury', 'Nie spadnie ani kropla, ale opon deszczowych można użyć.'],
 };
 const SCENARIOS: Names<'scenario'> = {
   none: ['Zwykły wyścig', 'zdarzy się to, co wyniknie z walki'],
@@ -266,7 +277,7 @@ export const MoodPick = ({ setup, change, disabled }: RulesProps) => (
       data="weather"
       list={WEATHER_CHOICES}
       value={setup.weather}
-      names={(id) => [...WEATHERS[id], <Ic name={id === 'dry' ? 'dry' : 'rain'} />]}
+      names={(id) => [...WEATHERS[id], <Ic name={id === 'dry' ? 'dry' : id === 'rain' ? 'rain' : 'shift'} />]}
       pick={(weather) => change({ weather })}
       disabled={disabled}
     />
@@ -318,6 +329,14 @@ export function MoreRules({ setup, change, disabled }: RulesProps) {
   const off = disabled;
   return (
     <div className="adv">
+      {setup.weather === 'dynamic' && (
+        <Select
+          {...{ id: 'pick-sky', name: 'Zmienność pogody', list: SKY_CHOICES, names: first(SKIES), disabled: off }}
+          value={setup.sky}
+          set={(sky) => change({ sky })}
+          note={SKIES[setup.sky][1]}
+        />
+      )}
       {setup.weather === 'rain' ? (
         <label htmlFor="pick-drs">
           DRS
@@ -381,6 +400,7 @@ export function RulesList({ setup }: { setup: RaceSetup }) {
     ['Start', LAYOUTS[setup.layout][0]],
     ['Pora dnia', TIMES[setup.timeOfDay][0]],
     ['Pogoda', WEATHERS[setup.weather][0]],
+    ...(setup.weather === 'dynamic' ? [['Zmienność', SKIES[setup.sky][0]] as const] : []),
     ['DRS', setup.weather === 'rain' ? 'Wyłączony na czas ulewy' : DRS[setup.drs]],
     ['Zderzenia', CONTACTS[setup.contacts]],
     ['Kierowcy', CHARACTERS[setup.characters]],
