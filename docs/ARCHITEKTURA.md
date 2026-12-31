@@ -317,6 +317,8 @@ Weekend składa się z sesji, a każda sesja to zwykły `Race` z własną konfig
 
 - `src/rules/qualifying.ts`: czyste przepisy. Tabela części, awans (10, 8, 5 albo 5, 4, 3), klasyfikacja i pola startowe po karach. `src/rules/points.ts`: punkty za wyścig i sprint.
 - `src/sim/quali.ts`: `QualiSession`, czyli to, co odróżnia trening i kwalifikacje od wyścigu. Pilnuje zegara części, wyjazdów, okrążeń pomiarowych, skasowanych czasów, blokowania i przerw. Wyścig pyta ją o tempo i o to, kogo widzi kierowca, a po każdym kroku podaje jej, co się stało. Liczby są w `SESSION` (`params.ts`).
+- `src/sim/way.ts`: gdzie i po której stronie wolne auto robi miejsce szybkiemu. Odcinki (`gatesOf`) wynikają z linii jazdy i szerokości aut, a `makeWay` wybiera odcinek i stronę. Liczby są w `WAY` (`params.ts`).
+- `src/weekend/practice.ts`: wnioski z treningu z czystych okrążeń. `src/weekend/briefing.ts`: odprawa przed wyścigiem (`briefFor`) i rada o oponach na start (`adviceFor`), ta sama solo i na serwerze.
 - `src/weekend/weekend.ts`: program (`sessionsOf`), konfiguracja następnej sesji (`configOf`), odczyt wyniku (`readResult`), pola (`gridOf`), punkty (`pointsOf`) i zapis (`SavedWeekend`).
 - `src/app/session-view.ts`: widok sesji dla ekranu, `src/ui/Session.tsx`: tabela czasów i panel przejazdu, wspólne dla obu HUD-ów. `src/ui/menu/Weekend.tsx`: ekrany między sesjami.
 
@@ -325,6 +327,10 @@ Weekend składa się z sesji, a każda sesja to zwykły `Race` z własną konfig
 **Jedno okrążenie czasowe.** Każdy rusza lotnym startem z tego samego miejsca, na rozgrzanych oponach i widzi tylko siebie. Auta są na torze jedno po drugim, ale nie mogą się dotknąć ani przyhamować, a woda na torze jest wspólna.
 
 **Pełne kwalifikacje.** Wszyscy są na wspólnym torze: wyjazd, okrążenie pomiarowe, ewentualne wolne okrążenie i powrót. Część trwa 3,5 spokojnego okrążenia. Po końcu czasu można dokończyć próbę zaczętą wcześniej, a część zamyka się, gdy na torze nie ma już ważnej próby. Remis co do tysięcznej wygrywa wcześniejszy czas. Kto nie ma czasu, jest niżej: najpierw skasowany czas, potem przerwana próba, sam wyjazd i garaż, a na końcu poprzednia kolejność. Blokowanie szybkiego auta przez 2,5 s to 3 pola w tył, kolizja z własnej winy to 3 albo 5 pól.
+
+**Kto komu ustępuje.** Pierwszeństwo ma auto na ważnej próbie, a tuż przed linią także to, które zaraz ją zacznie. Dwie próby mają równe prawa. Wszyscy inni (`out`, `prep`, `cool`, `abort`, `in`) ustępują: kilka sekund wcześniej zjeżdżają na jedną stronę wolnego odcinka i czekają, aż minie ich cała grupa. Pod żółtą flagą, w alei i przy wjeździe do niej tego nie robią. Szybki kierowca wie z `Seen.open`, że linia jest wolna, więc nie hamuje. Decyzja zapada w `QualiSession.giveWay`, w symulacji, dlatego jest taka sama u wszystkich graczy. Pomiary: `npm run kwalifikacje`.
+
+**Trening.** Program (`Runner.program`) wybiera opony, tempo i długość przejazdu. Każde okrążenie ma opis (`Attempt.run`): komplet, kolejność, tempo, zużycie, temperaturę, wodę, czas za kimś, błąd i flagę. Wnioski biorą tylko czyste okrążenia i podają źródło: własne, stawki albo szacunek. Do planu wyścigu przechodzi jedynie poprawka zużycia opon.
 
 **Co przechodzi dalej.** Tylko kolejność i kary z kwalifikacji, punkty i wnioski z treningu. Każdą sesję zaczyna sprawne auto na świeżych oponach. Wynik sprintu nie ustawia głównego wyścigu, a wypadek w sprincie nie zabiera w nim miejsca. Park zamknięty jest umowny: ustawień auta i tak się nie zmienia, a opony na inną pogodę wolno zakładać zawsze.
 

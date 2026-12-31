@@ -2,8 +2,9 @@
  * Trening i kwalifikacje oczami gracza: czas, tabela, granica awansu i własne okrążenie. Tylko czyta stan sesji, a o rywalach
  * mówi to, co widać z zewnątrz: czy stoją w garażu, jadą próbę i jaki mają czas. Ich planów nie pokazuje.
  */
-import { SESSION, compoundsOn, type Compound } from '../sim/params.ts';
-import type { SessionKind, SessionPhase, Stage } from '../sim/quali.ts';
+import { SESSION, compoundsOn, type Compound, type Tempo } from '../sim/params.ts';
+import type { Programme, SessionKind, SessionPhase, Stage } from '../sim/quali.ts';
+import { around } from '../sim/seen.ts';
 import type { Race } from '../sim/race.ts';
 
 export type SectorMark = 'best' | 'own' | 'plain';
@@ -52,6 +53,11 @@ export interface MyRun {
   readonly running: number | null;
   readonly sectors: readonly SectorView[];
   readonly tries: number;
+  /** Tempo następnej albo bieżącej próby i program treningu. */
+  readonly push: Tempo;
+  readonly program: Programme;
+  /** Co kierowca robi teraz dla szybkich aut albo przed swoją próbą. Znika razem z przyczyną. */
+  readonly road: string | null;
 }
 export interface SessionView {
   readonly kind: SessionKind;
@@ -156,7 +162,8 @@ export function sessionView(race: Race, me: string): SessionView | null {
       place: rows.findIndex((r) => r.id === me) + 1,
       best: best?.time ?? null,
       running: timed ? time - car.lapStart : null,
-      ...{ sectors, tries: runner.attempts.length },
+      ...{ sectors, tries: runner.attempts.length, push: session.nextTempo(i), program: runner.program },
+      road: active ? roadNote(race, i) : null,
     },
   };
 
@@ -178,6 +185,30 @@ export function sessionView(race: Race, me: string): SessionView | null {
     };
   }
 }
+
+/** Tyle sekund przed linią warto już mówić, czy tor przed autem jest wolny. */
+const NEAR_LINE = 12;
+/** Zdanie o ruchu wokół własnego auta poza próbą albo null. */
+function roadNote({ session, cars, track }: Race, i: number): string | null {
+  const { stage, way, space } = session!.state.runners[i]!;
+  const me = cars[i]!;
+  if (me.pit || me.out || stage === 'timed') return null;
+  if (way) {
+    if (way.side === 0) return 'Szybkie auto za nami. Zjedziemy, gdy będzie miejsce.';
+    const rival = cars.find((c) => c.driverId === way.rivalId);
+    // pierwsze już jest obok, a za nim jedzie następne
+    if (way.count > 1 && rival && around(me.distance, rival.distance, track.length) > -LEVEL)
+      return 'Jeszcze jeden za nim. Trzymamy linię.';
+    return `Szybkie auto za nami. Zostajemy po ${way.side > 0 ? 'prawej' : 'lewej'}.`;
+  }
+  if (stage !== 'prep') return null;
+  if (space < 1) return 'Auto przed nami. Robimy sobie miejsce.';
+  const line = track.length - (((me.distance % track.length) + track.length) % track.length);
+  return line / Math.max(me.speed, 20) < NEAR_LINE ? 'Tor wolny. Możesz zaczynać próbę.' : null;
+}
+/** Tak blisko (m) szybkie auto jest już praktycznie obok. */
+const LEVEL = 8;
+
 const clockText = (s: number): string => {
   const m = Math.floor(s / 60);
   const rest = decimals(s - m * 60);
@@ -189,7 +220,9 @@ export const STAGE_TEXT: Readonly<Record<Stage, string>> = {
   garage: 'garaż',
   out: 'wyjazd',
   timed: 'próba',
-  slow: 'wolne okr.',
+  prep: 'rozgrzewa',
+  cool: 'chłodzenie',
+  abort: 'przerwana',
   in: 'zjazd',
   done: 'koniec',
 };

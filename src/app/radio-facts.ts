@@ -94,7 +94,7 @@ function sessionFacts(race: Race, me: string): Pick<RadioFacts, 'session' | 'yie
       ...{ kind: rules.kind, phase: state.phase, part: state.part, go: part.go, place, stage },
       timed: session.timed(i),
     },
-    yields: !cars[i]!.pit && !session.timed(i) && session.yields(i),
+    yields: !cars[i]!.pit && !!state.runners[i]!.way?.side,
   };
 }
 

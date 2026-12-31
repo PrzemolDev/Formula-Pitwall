@@ -60,6 +60,7 @@
     "poczatek": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/poczatek.ts",
     "wraki": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/wraki.ts",
     "seria": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/seria.ts",
+    "kwalifikacje": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/kwalifikacje.ts",
     "luki": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/luki.ts",
     "podciecie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/podciecie.ts",
     "cien": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/cien.ts",

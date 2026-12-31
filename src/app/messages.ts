@@ -76,6 +76,17 @@ const clock = (ms: number): string => {
   const rest = (s - m * 60).toFixed(3).replace('.', ',');
   return m ? `${m}:${rest.padStart(6, '0')}` : rest;
 };
+/** Co dalej po próbie i dlaczego (NextWhy). O tym, o czym gracz sam zdecydował, nie trzeba mówić. */
+const PLANS: Readonly<Record<string, string>> = {
+  cool: 'Chłodzimy opony. Potem jeszcze jedna próba.',
+  safe: 'Awans jest bezpieczny. Zjeżdżamy i oszczędzamy opony.',
+  worn: 'Te opony mają już dość. Zjeżdżamy po nowe.',
+  fresh: 'Zdążymy założyć nowe opony. Zjeżdżamy.',
+  time: 'Na kolejną próbę nie wystarczy czasu. Zjeżdżamy.',
+  programme: 'Mamy dane z tego przejazdu. Zjeżdżamy.',
+};
+const SECTOR = ['pierwszym', 'drugim', 'trzecim'];
+
 /** Trening i kwalifikacje: wyjazdy, próby i awans gracza. */
 function sessionMessage({ kind, lead, reason, time }: RaceEvent, other: string): Message | null {
   const say = (text: string, tone: Message['tone'], holds = 2): Message => ({ text, tone, time, holds: time + holds });
@@ -95,6 +106,10 @@ function sessionMessage({ kind, lead, reason, time }: RaceEvent, other: string):
         what === 'best' ? 'good' : 'plain',
         4,
       );
+    case 'run-plan':
+      return PLANS[reason] ? say(PLANS[reason], 'plain', 4) : null;
+    case 'run-traffic':
+      return say(`Straciliśmy czas w ruchu w ${SECTOR[lead - 1]} sektorze.`, 'plain', 4);
     case 'lap-spoiled':
       return say(`Okrążenie skasowane: ${reason}`, 'bad', 4);
     case 'lap-void':
@@ -234,6 +249,8 @@ export function messageFor(
     case 'run-late':
     case 'run-refused':
     case 'lap-start':
+    case 'run-plan':
+    case 'run-traffic':
     case 'lap-done':
     case 'lap-spoiled':
     case 'lap-void':

@@ -201,7 +201,7 @@ const SPREAD: Readonly<Record<RaceSetup['carPace'], number>> = { equal: 0, near:
 
 /** Plan do zaproponowania: najszybszy, a gdy postój niepotrzebny, zwykłe pośrednie, o ile są prawie tak samo szybkie. */
 const USUAL_MARGIN = 1;
-const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
+export const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
   const best = plans[0];
   if (!best || best.stops.length) return best;
   return plans.find((p) => p.first === 'M' && !p.stops.length && p.time <= best.time + USUAL_MARGIN) ?? best;

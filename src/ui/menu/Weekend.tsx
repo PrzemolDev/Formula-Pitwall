@@ -4,13 +4,14 @@ import type { Game, Snapshot } from '../../app/game.ts';
 import { cutsFor, type GridSlot } from '../../rules/qualifying.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName } from '../../sim/pit/names.ts';
-import { FORMAT_CHOICES, roster, skyRoad, skyStarts, type RaceSetup, type WeekendFormat } from '../../sim/setup.ts';
+import { FORMAT_CHOICES, roster, skyRoad, type RaceSetup, type WeekendFormat } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
+import { briefFor, studyOf, type BriefPlan } from '../../weekend/briefing.ts';
+import type { Finding, Source } from '../../weekend/practice.ts';
 import {
   gridOf,
   nextSession,
   pointsOf,
-  practiceNotes,
   sessionsOf,
   SPRINT_NEEDS,
   sprintLaps,
@@ -21,7 +22,6 @@ import {
 import { clock, DASH } from '../format.ts';
 import { Forecast } from './Forecast.tsx';
 import { CarTop, Drv, Foot, Ic, Screen, shown, Ty } from './parts.tsx';
-import { plansFor } from './plans.ts';
 import { RoomStart } from './Rooms.tsx';
 import type { RulesProps } from './Rules.tsx';
 import { count, lapsWord, moodText } from './words.ts';
@@ -254,34 +254,74 @@ function GridCard({ s, grid, game }: { s: Shown; grid: readonly GridSlot[]; game
   );
 }
 
-/** Wnioski z treningu: prawdziwe czasy na każdej mieszance. */
-function Notes({ result, me }: { result: SessionResult; me: string }) {
-  const notes = practiceNotes(result, me);
-  if (!notes.length) return null;
+const SOURCE: Readonly<Record<Source, string>> = {
+  own: 'Twoje okrążenia',
+  field: 'okrążenia stawki',
+  estimate: 'szacunek',
+};
+/** Trzy wnioski z treningu, każdy z podpisem, skąd pochodzi i na ilu okrążeniach się opiera. */
+function Notes({ s, weekend }: { s: Snapshot; weekend: WeekendInfo }) {
+  const study = studyOf(weekend, s.me, weekend.forecast);
+  if (!study) return null;
   return (
-    <>
+    <section className="study" id="practice-study">
       <h2>Inżynier po treningu</h2>
       <ul className="why">
-        {notes.map((n) => (
-          <li key={n.compound}>
-            <Ty c={n.compound} /> {compoundName(n.compound)}: {clock(n.best)}
-            {n.fade !== null && `, potem około ${n.fade.toFixed(1).replace('.', ',')} s wolniej na każdym okrążeniu`}
+        {study.findings.map((f) => (
+          <li key={f.topic} data-topic={f.topic}>
+            <b>{TOPIC[f.topic]}</b> {f.text}
+            <small>
+              {SOURCE[f.source]}: {f.note}
+            </small>
           </li>
         ))}
       </ul>
-    </>
+      <p className="hint">
+        Twoje okrążenia pomiarowe: {study.laps}, w tym czyste: {study.clean}. Do porównań nie wchodzą okrążenia z
+        błędem, ruchem, flagą i zmianą tempa.
+      </p>
+    </section>
+  );
+}
+const TOPIC: Readonly<Record<Finding['topic'], string>> = {
+  tyres: 'Opony.',
+  stop: 'Zjazd.',
+  where: 'Gdzie tracisz.',
+};
+
+const windowText = ({ from, to }: BriefPlan['stops'][number]): string => (from === to ? `${to}` : `${from}–${to}`);
+/** Jeden plan z odprawy: opony, okna zjazdów i powód. */
+function PlanCard({ title, plan }: { title: string; plan: BriefPlan }) {
+  return (
+    <li className="brief" data-first={plan.first}>
+      <b>{title}</b>
+      <span>
+        {plan.parts.map(([c], i) => (
+          <span key={i}>
+            {i > 0 && ', potem '}
+            <Ty c={c} /> {compoundName(c).toLowerCase()}
+          </span>
+        ))}
+        {plan.stops.length
+          ? `. Zjazd: okr. ${plan.stops.map(windowText).join(' i ')}.`
+          : `, bez postoju${plan.saving ? `, co najmniej ${plan.saving} okr. na Oszczędzaj` : ''}.`}
+      </span>
+      {plan.why && <small>{plan.why}</small>}
+    </li>
   );
 }
 
-/** Opony na start i sensowne plany następnego wyścigu. */
+/** Odprawa przed wyścigiem: opony na start, zalecany plan i druga możliwość. */
 function StartTyres({ game, s, weekend, next }: { game: Game; s: Snapshot; weekend: WeekendInfo; next: SessionPlan }) {
   const { track, weather, laps } = weekend.setup;
   const sky = weather === 'dynamic' ? weekend.forecast : null;
   const road = sky ? skyRoad(track, laps, sky).road : getTrack(track, weather === 'rain', laps);
-  const plans = plansFor(road, next.laps, sky ? skyStarts(track, next.laps, sky, laps) : undefined);
+  const { best, other, all, limited } = briefFor(weekend, next, weekend.forecast, s.me);
   const tyres = compoundsOn(road);
+  // gracz wybrał inne opony niż w obu planach: pokazuje się najlepszy plan właśnie dla nich
+  const own = ![best?.first, other?.first].includes(s.startTyre) && all.find((p) => p.first === s.startTyre);
   return (
-    <>
+    <section id="race-brief">
       <h2>Opony na start</h2>
       <div className={`tyr n${tyres.length}`}>
         {tyres.map((c) => (
@@ -298,17 +338,19 @@ function StartTyres({ game, s, weekend, next }: { game: Game; s: Snapshot; weeke
           </button>
         ))}
       </div>
-      <ul className="why">
-        {plans.map(({ parts, behind, saving }) => (
-          <li key={parts[0]![0]}>
-            {parts.map(([c, n]) => `${compoundName(c)} ${n} okr.`).join(', potem ')}
-            {parts.length === 1 && ', bez postoju'}
-            {saving > 0 && `, z tego co najmniej ${saving} okr. na Oszczędzaj`}
-            {behind >= 0.5 && Number.isFinite(behind) && `, +${Math.round(behind)} s`}
-          </li>
-        ))}
-      </ul>
-    </>
+      <h2>Plan na wyścig</h2>
+      {best ? (
+        <ul className="why briefs">
+          <PlanCard title="Radzi inżynier" plan={best} />
+          {other && <PlanCard title="Druga możliwość" plan={other} />}
+          {own && <PlanCard title="Na wybranych oponach" plan={own} />}
+        </ul>
+      ) : (
+        <p>Opony nie wystarczą do mety w zwykłym tempie. Oszczędzaj je od początku.</p>
+      )}
+      {limited && <p className="hint">{limited}</p>}
+      <p className="hint">To propozycja. Zjazd w wyścigu zamawiasz sam, a okno zmienia się razem ze zużyciem opon.</p>
+    </section>
   );
 }
 
@@ -348,7 +390,8 @@ function Points({ s, weekend }: { s: Shown; weekend: WeekendInfo }) {
 }
 
 const WHAT: Readonly<Record<SessionPlan['kind'], string>> = {
-  practice: 'Wyjeżdżasz, kiedy chcesz. Czasy nie dają punktów ani pól startowych, ale pokazują zużycie opon.',
+  practice:
+    'Wybierasz program albo zostajesz w garażu. Czasy nie dają punktów ani pól startowych, a pominięcie treningu niczego nie zabiera.',
   lap: 'Każdy ma jedno okrążenie pomiarowe. Komputer jedzie pierwszy, więc znasz czas do pobicia.',
   quali: 'Wybierasz opony i chwilę wyjazdu. Możesz też wszystko zostawić inżynierowi.',
   race: 'Pięć świateł i ruszacie.',
@@ -498,7 +541,7 @@ export function WeekendScreen({ game, s }: { game: Game; s: Snapshot }) {
                 <Forecast s={s} />
                 <QualiRules kind={next.kind} cars={setup.cars} />
                 {next.kind === 'race' && <StartTyres {...{ game, s, weekend, next }} />}
-                {practice && <Notes result={practice} me={s.me} />}
+                {practice && <Notes s={s} weekend={weekend} />}
               </div>
             )}
             <Points s={s} weekend={weekend} />
@@ -599,7 +642,7 @@ export function SessionResults({ game, s }: { game: Game; s: Snapshot }) {
           <section className="side">
             {result && stage!.kind === 'practice' && (
               <div className="card">
-                <Notes result={result} me={s.me} />
+                <Notes s={s} weekend={weekend!} />
               </div>
             )}
             {weekend && (

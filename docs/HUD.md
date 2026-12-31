@@ -13,7 +13,7 @@ Oba wydają te same polecenia i czytają tę samą migawkę (`Snapshot` z `src/a
 
 ## Trening i kwalifikacje
 
-Gdy trwa sesja (`s.session`), oba HUD-y zamiast kolejności, odstępów i poleceń wyścigu pokazują dwa wspólne panele z `src/ui/Session.tsx`: tabelę czasów z kreską awansu i panel własnego przejazdu z sektorami, oponami, wyjazdem, zjazdem i przyciskiem „Zdaj się na inżyniera”. Style są w `session.css`.
+Gdy trwa sesja (`s.session`), oba HUD-y zamiast kolejności, odstępów i poleceń wyścigu pokazują dwa wspólne panele z `src/ui/Session.tsx`: tabelę czasów z kreską awansu i panel własnego przejazdu z sektorami, oponami, wyjazdem, zjazdem i przyciskiem „Zdaj się na inżyniera”. Na wyjeździe wybiera się tempo następnej próby, w garażu podczas treningu program. Zdanie o ruchu wokół auta (`roadNote` w `src/app/session-view.ts`) wynika ze stanu sesji, więc znika razem z przyczyną. Style są w `session.css`.
 
 ## Skąd biorą się dane
 

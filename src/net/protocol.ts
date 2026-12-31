@@ -23,12 +23,12 @@ import {
   type RaceSetup,
 } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
-import { RUNS } from '../sim/quali.ts';
+import { PROGRAMMES, RUNS } from '../sim/quali.ts';
 import { fitFormat, type SessionPlan, type WeekendInfo } from '../weekend/weekend.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
@@ -194,6 +194,7 @@ export function readClient(text: string): FromClient | null {
         return (
           one(o.run, RUNS) &&
           (o.run !== 'go' || one(o.compound, COMPOUNDS)) &&
+          (o.run !== 'program' || one(o.program, PROGRAMMES)) &&
           ((o.run !== 'again' && o.run !== 'auto') || typeof o.on === 'boolean')
         );
       case 'pit':
