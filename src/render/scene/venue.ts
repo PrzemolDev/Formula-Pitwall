@@ -5,7 +5,7 @@ import { pitLane } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
 import { mod, sample, type Track } from '../../sim/track.ts';
 import { inLane } from '../pit/where.ts';
-import { buildCity, clock, hasSurroundings, loadGround, reveal, type Ground } from './city/world.js';
+import { aid, buildCity, clock, hasSurroundings, loadGround, reveal, type Ground } from './city/world.js';
 import type { Kerbs } from './kerbs.ts';
 import type { ScenePath } from './path.ts';
 import type { Flood, Mood } from './mood.ts';
@@ -40,6 +40,8 @@ export interface World {
   line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Budynki nie zasłaniają jezdni w tym promieniu (m) od punktu; ujemny odsłania sam punkt, a 0 wyłącza. */
   uncover?(x: number, y: number, z: number, radius: number): void;
+  /** Rozsuwa drzewa wokół dźwigu służb; promień 0 zostawia je na miejscu. */
+  makeRoom?(at: { readonly x: number; readonly y: number; readonly z: number }, radius: number): void;
   /** Proporcja słońca i nieba: 0 dawna, 1 pełna. */
   light(strength: number): void;
   /** Zmienna pogoda: światło i barwy między suchym dniem (0) a ulewą (1). */
@@ -141,6 +143,7 @@ export function buildVenue(
     th: { exposure: city.th.exp, fog: city.th.fog, sunDir: city.th.dir, sky: city.th.sky, sunColor: city.th.sun },
     line: city.line,
     uncover: (x, y, z, radius) => reveal.set(x, y, z, radius),
+    makeRoom: ({ x, y, z }, radius) => aid.set(x, y, z, radius),
     light: (strength) => {
       const [a, b] = [balance(mood), balance({ ...mood, rain: true })];
       const [direct, sky] = [a[0] + (b[0] - a[0]) * wet, a[1] + (b[1] - a[1]) * wet];
@@ -156,7 +159,7 @@ export function buildVenue(
       clock.value += seconds;
     },
     dispose: () => {
-      reveal.w = 0;
+      reveal.w = aid.w = 0;
       city.dispose();
     },
   };

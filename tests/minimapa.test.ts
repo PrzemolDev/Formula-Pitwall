@@ -267,8 +267,10 @@ describe('informacja pod mapą', () => {
 
   it('mówi to, co stan gry: odległość, zmierzony odstęp, otwarte skrzydło', () => {
     expect(say({})).toBe('Do pomiaru 180 m');
-    expect(say(drs({ status: 'ready', gap: 0.742 }))).toBe('0,74 s · DRS dostępny');
-    expect(say(drs({ status: 'open', gap: 0.742 }))).toBe('DRS otwarty');
+    // przed strefą jest tylko przyznany: dostępny dopiero wtedy, gdy wolno otworzyć skrzydło
+    expect(say(drs({ status: 'ready', gap: 0.742 }))).toBe('0,74 s · DRS przyznany');
+    expect(say(drs({ status: 'ready', now: true, gap: 0.742 }))).toBe('0,74 s · DRS dostępny');
+    expect(say(drs({ status: 'open', gap: 0.742 }))).toBe('DRS aktywny');
     expect(say(drs({ status: 'far', gap: 1.31 }))).toBe('1,31 s · za daleko na DRS');
     expect(say(drs({ status: 'far', gap: null }))).toBe('Nikt z przodu');
     expect(say({ zones: [] })).toBe('DRS wyłączony');

@@ -1,7 +1,6 @@
 /** Dyrekcja wyścigu po wypadku: żółta flaga, VSC i Safety Car. O wszystkim decyduje gra, tak samo u każdego gracza. */
 import { describe, expect, it } from 'vitest';
 import { controlView } from '../src/app/control-view.ts';
-import { messageFor } from '../src/app/messages.ts';
 import { pack, unpack } from '../src/net/protocol.ts';
 import { assess, type HazardFacts } from '../src/rules/control.ts';
 import type { ControlPhase } from '../src/sim/control.ts';
@@ -15,7 +14,7 @@ import { escortMove, type SafetyCarState } from '../src/sim/safety-car.ts';
 import { around, SAFETY_CAR_ID } from '../src/sim/seen.ts';
 import { getTrack, mod } from '../src/sim/track.ts';
 import type { CarState, EventKind, GridEntry, RaceConfig } from '../src/sim/types.ts';
-import { wreck } from './helpers.ts';
+import { noticeOf, wreck } from './helpers.ts';
 
 const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'] as const;
 const until = (race: Race, ready: () => boolean, onStep?: () => void): void => {
@@ -117,9 +116,10 @@ describe('VSC', () => {
     const before = race.order().map((c) => c.driverId);
     expect(controlView(race, 'prz')).toMatchObject({ kind: 'vsc' });
     // na telefonie w pionie widać tylko krótką wersję, więc zakaz musi być także w niej
-    for (const words of ['note', 'brief'] as const) expect(controlView(race, 'prz')![words]).toMatch(/nie wyprzedzaj/);
+    for (const words of ['note', 'brief'] as const)
+      expect(controlView(race, 'prz')![words]).toMatch(/zakaz wyprzedzania/);
     until(race, () => phase(race) === 'vsc-ending', step);
-    expect(controlView(race, 'prz')!.brief).toMatch(/nie wyprzedzaj/);
+    expect(controlView(race, 'prz')!.brief).toMatch(/zakaz wyprzedzania/);
     expect(wrecked!.out!.cleared).toBe(true);
     until(race, () => phase(race) === 'none', step);
     expect(race.order().map((c) => c.driverId)).toEqual(before);
@@ -128,15 +128,9 @@ describe('VSC', () => {
     expect([count(race, 'vsc'), count(race, 'vsc-ending'), count(race, 'vsc-end'), count(race, 'sc')]).toEqual([
       1, 1, 1, 0,
     ]);
-    // wszyscy dowiadują się tego samego, a zapowiedź mówi, kto i gdzie
-    const { events } = race;
-    const said = messageFor(
-      events.find((e) => e.kind === 'vsc')!,
-      'var',
-      (id) => id.toUpperCase(),
-      1,
-    );
-    expect(JSON.stringify(said)).toMatch(/VSC.*LEM/);
+    // wszyscy dowiadują się tego samego: baner mówi, kto i gdzie, a pasek neutralizacji, co wolno
+    const crash = race.events.find((e) => e.kind === 'retired')!;
+    expect(noticeOf(race, crash, 'var')).toMatch(new RegExp(`^Wypadek: ${crash.corner}.*LEM`));
     until(race, () => race.over, step);
     expect(race.cars.filter((c) => c.finishTime !== null)).toHaveLength(4);
   });
@@ -204,7 +198,7 @@ describe('Safety Car', () => {
     until(race, () => !race.control!.onTrack, look);
     // zakaz jest w każdej chwili, w długiej i w krótkiej wersji
     expect(
-      [...seen].filter((s) => !/nie wyprzedzaj.*\|nie wyprzedzaj|za linią mety\|wyprzedzaj za metą/.test(s)),
+      [...seen].filter((s) => !/zakaz wyprzedzania.*\|zakaz wyprzedzania|za linią mety\|dozwolone za metą/.test(s)),
     ).toEqual([]);
     // stawka jest zebrana: od Safety Cara do ostatniego auta nikt nie zostawia wielkiej dziury
     // kto zjechał do boksu w czasie neutralizacji, na przykład po nowe skrzydło, ten dogania stawkę osobno

@@ -84,6 +84,7 @@ import { pending, tracksideFacts } from './trackside.ts';
 import { skipToTrial, trial, type TrialId } from '../sim/pit/trials.ts';
 import type { Compound, PitRecord, Tyres } from '../sim/pit/state.ts';
 import { cardFor, FOR_ALL, messageFor, nextMessage, type Message, type StewardCard } from './messages.ts';
+import { NoticeBoard, yellowView, type Notice, type YellowView } from './notices.ts';
 import { Drive } from '../audio/drive.ts';
 import { Radio, type Caption, type RadioFacts, type RadioNote } from '../audio/radio.ts';
 import { GameSound, type SoundSettings } from '../audio/sound.ts';
@@ -364,7 +365,7 @@ export interface Snapshot {
   /** Odcinki toru z żółtą flagą (od, do) w metrach od linii startu. */
   readonly yellow: ReadonlyArray<readonly [number, number]>;
   /** Czy flaga dotyczy odcinka, w którym jest gracz, albo następnego. */
-  readonly yellowHere: boolean;
+  readonly yellowHere: YellowView | null;
   /** Dane minimapy: strefy DRS, aleja, miejsce powrotu z boksu i czasy sektorów. */
   readonly map: MapView;
   /** Neutralizacja: VSC, Safety Car albo świeża zielona flaga po nich. */
@@ -385,6 +386,8 @@ export interface Snapshot {
   readonly trial: TrialId | null;
   /** Ostatni komunikat o walce gracza albo null, gdy już zniknął. */
   readonly message: Message | null;
+  /** Ważny komunikat jazdy: wypadek, służby, DRS, pogoda. */
+  readonly notice: Notice | null;
   /** Napis tego, co właśnie słychać przez radio. */
   readonly radio: Caption | null;
   /** Ostatnie wiadomości z radia, od najnowszej, i czy najnowszą można jeszcze powtórzyć. */
@@ -401,12 +404,14 @@ export interface Snapshot {
   /** Wybrana kamera transmisyjna i to, czy wybiera ją reżyser. */
   readonly angle: Angle;
   readonly director: boolean;
-  /** Prezentacja przed startem: część i kierowca w kadrze. live: w sieci, gdzie wyścig już odlicza. */
+  /** Prezentacja przed startem: część i kierowca w kadrze. live: rewanż przez sieć, w którym wyścig już odlicza. */
   readonly intro: {
     readonly stage: IntroStage['stage'];
     readonly driver: string | null;
     readonly live: boolean;
   } | null;
+  /** Mój obraz jest gotowy do startu, a serwer czeka jeszcze na innych graczy. */
+  readonly held: boolean;
   readonly podium: { readonly rows: readonly PodiumRow[] } | null;
   /** Klasyfikacja jest już ostateczna, więc można pokazać podium. */
   readonly canPodium: boolean;
@@ -637,6 +642,7 @@ export class Game {
   private ask: { lap: number; compound: Compound; until: number } | null = null;
   private drsMode = readDrsMode();
   private message: Message | null = null;
+  private readonly notices = new NoticeBoard();
   private card: StewardCard | null = null;
   /** Ile zdarzeń wyścigu zostało już przejrzanych i ile razy kto wyprzedził. */
   private eventsRead = 0;
@@ -1029,10 +1035,13 @@ export class Game {
     this.eventsRead = 0;
     this.passes.clear();
     this.message = this.card = null;
+    this.notices.reset();
     this.remember();
     if (fresh) this.sendDrsMode();
     // powrót do trwającego wyścigu nie zaczyna się od prezentacji
-    if (fresh && session.race.step < 60 && !session.race.session) this.introduce(true);
+    if (fresh && session.race.step < 60 && !session.race.session) this.introduce(!session.held);
+    // karta w tle nie rysuje klatek, więc sama nie doszłaby do końca prezentacji, a reszta by czekała
+    if (typeof document !== 'undefined' && document.hidden) session.place();
   }
   private setPlayer(me: string, names: Readonly<Record<string, string>>): void {
     this.me = me;
@@ -2146,6 +2155,7 @@ export class Game {
     this.closePodium();
     this.results = this.watching = false;
     this.message = this.card = null;
+    this.notices.reset();
     this.eventsRead = 0;
     this.passes.clear();
     this.radio.reset();
@@ -2196,12 +2206,17 @@ export class Game {
     }
     // solo czeka na tor i na gracza, a w sieci czas wyznacza serwer
     const { intro } = this;
-    const waiting = !this.net && (this.paused || this.building !== null || intro !== null);
+    const remote = this.net?.session ?? null;
+    // w sieci na prezentację czeka serwer, a zegar słucha go dalej, żeby wszyscy ruszyli w tej samej chwili
+    const waiting = this.net ? intro !== null && !intro.live : this.paused || this.building !== null || intro !== null;
     if (intro && !this.building && !this.paused) {
       intro.t += dt;
-      if (!introAt(intro.t, intro.live) || (intro.live && this.session.race.phase !== 'countdown')) this.skipIntro();
+      // spóźniony gracz nie może przegapić świateł: prezentacja kończy się, gdy serwer ruszył
+      const late = intro.live ? this.session.race.phase !== 'countdown' : remote !== null && !remote.held;
+      if (late || !introAt(intro.t, intro.live)) this.skipIntro();
     }
-    if (!waiting) this.loop.advance(seconds);
+    if (!this.intro && !this.building) remote?.place();
+    if (!waiting || this.net) this.loop.advance(seconds);
     this.calmDown();
     this.blackBox.look(this.session.race);
     this.wreckLog.look(this.session.race);
@@ -2359,6 +2374,7 @@ export class Game {
       // w alei nie ma walki, więc spóźniony komunikat o ataku nie zasłania poleceń z boksu
       const quiet = BATTLE_NEWS.has(e.kind) && race.car(this.me).pit !== null;
       if (!quiet) this.message = nextMessage(this.message, e, messageFor(e, this.me, code, this.positionOf(this.me)));
+      this.notices.event(e, race, this.me, code);
       this.card = cardFor(e, this.me, code) ?? this.card;
       const refused = e.driverId === this.me ? REFUSED[e.kind] : undefined;
       const { asked } = this;
@@ -2369,6 +2385,7 @@ export class Game {
       // po powrocie do gry rejestr zaczyna się od początku, a stare zderzenia nie mają już iskrzyć
       if (race.time - e.time < 0.5 && !this.replay) this.effects(e);
     }
+    if (this.screen === 'race') this.notices.look(race, this.me, code);
     if (this.message && race.time - this.message.time > MESSAGE_TIME) this.message = null;
     if (this.card && race.time - this.card.time > CARD_TIME) this.card = null;
   }
@@ -2639,7 +2656,7 @@ export class Game {
       damage: this.hurt(pit),
       drsEnabled: race.drs.state.enabled,
       yellow: this.yellowSectors(),
-      yellowHere: race.officials.yellowAt(race.car(this.me).distance, race.time),
+      yellowHere: yellowView(race, this.me),
       map: mapView(race, this.me, pit, this.sectorLog),
       control: controlView(race, this.me),
       giveBack: this.giveBack(),
@@ -2653,6 +2670,7 @@ export class Game {
       pitFilm: this.pitFilm,
       trial: this.trial,
       message: this.message,
+      notice: this.screen === 'race' ? this.notices.current : null,
       radio: this.radio.caption,
       radioLog: this.radio.log,
       radioAgain: this.radio.repeatable,
@@ -2696,6 +2714,7 @@ export class Game {
       angle: this.angle,
       director: this.directing,
       intro: this.introNow(),
+      held: !this.intro && !this.building && !!this.net?.session?.held,
       podium: this.podium,
       canPodium: this.canPodium,
       replay: this.replay && replayView(this.replay),

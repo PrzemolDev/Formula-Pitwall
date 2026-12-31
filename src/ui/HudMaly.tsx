@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import type { DamageView } from '../app/damage-view.ts';
 import type { CarRow, Game, Snapshot } from '../app/game.ts';
 import { keyName } from '../app/keys.ts';
-import type { DrsStatus } from '../sim/drs.ts';
+import { alone } from '../app/notices.ts';
 import { FIA } from '../rules/fia2025.ts';
 import type { Tempo } from '../sim/params.ts';
 import { SAFETY_CAR_ID } from '../sim/seen.ts';
@@ -15,7 +15,8 @@ import { DrsPicker, FilmPicker } from './RaceOptions.tsx';
 import { QualityPicker } from './Settings.tsx';
 import { FlagBanner, StewardPanel } from './Stewards.tsx';
 import { Mute, Radio, Volume } from './Sound.tsx';
-import { shortTable, SHORT_TABLE } from './hud/model.ts';
+import { NoticeBar } from './Notice.tsx';
+import { drsWord, shortTable, SHORT_TABLE } from './hud/model.ts';
 import { TrackMap } from './TrackMap.tsx';
 import { skyText } from './menu/words.ts';
 import { SessionRun, SessionTower } from './Session.tsx';
@@ -234,31 +235,16 @@ function Board({ s, me }: { s: Snapshot; me: CarRow }) {
   );
 }
 
-const DRS_NAME: Readonly<Record<DrsStatus, string>> = {
-  locked: 'Zablokowany',
-  outside: 'Poza strefą',
-  far: 'Za daleko',
-  ready: 'Na tej prostej',
-  open: 'Otwarty',
-  used: 'Użyty',
-  off: 'Wyłączony w tym wyścigu',
-  wet: 'Wyłączony: mokry tor',
-  yellow: 'Żółta flaga',
-  neutral: 'Neutralizacja',
-};
-const drsName = ({ status, from }: Snapshot['drs']): string =>
-  status === 'locked' ? `Od ${from}. okr.` : DRS_NAME[status];
 /** Stan DRS słowem, a w strefie także zmierzony odstęp, od którego zależało prawo do otwarcia. */
 function Drs({ s }: { s: Snapshot }) {
-  const { status, gap, reason } = s.drs;
-  // bez nikogo przed sobą odstęp na linii pomiaru nic nie mówi
-  const alone = status === 'far' && (gap === null || gap >= 10);
-  const name = alone ? 'Nikt z przodu' : status === 'ready' && reason === 'naciśnij D' ? 'Dostępny' : drsName(s.drs);
+  const { status, gap } = s.drs;
+  const word = drsWord(s);
   return (
     <p className={`drs ${status}`} id="drs">
       <span>DRS</span>
-      <b>{name}</b>
-      {gap !== null && !alone && status !== 'outside' && status !== 'off' && (
+      <b>{word[0]!.toUpperCase() + word.slice(1)}</b>
+      {/* bez nikogo przed sobą odstęp na linii pomiaru nic nie mówi */}
+      {gap !== null && !alone(gap) && status !== 'outside' && status !== 'off' && (
         <small title="Odstęp na linii pomiaru">{gap.toFixed(3).replace('.', ',')} s</small>
       )}
     </p>
@@ -426,7 +412,7 @@ function Commands({ game, s, me }: { game: Game; s: Snapshot; me: CarRow }) {
       {manual && (
         <button
           id="c-drs"
-          className={`cmd${s.drs.status === 'ready' || s.drs.open ? '' : ' waiting'}${sent('drs')}`}
+          className={`cmd${s.drs.status === 'ready' || s.drs.open ? '' : ' waiting'}${s.drs.now && !s.drs.armed ? ' open-now' : ''}${sent('drs')}`}
           aria-pressed={s.drs.open}
           disabled={done(me)}
           {...press(() => game.pressDrs())}
@@ -434,7 +420,7 @@ function Commands({ game, s, me }: { game: Game; s: Snapshot; me: CarRow }) {
         >
           <b>DRS</b>
           <kbd>{keyName(s.keys.drs)}</kbd>
-          <small>{drsName(s.drs).toLowerCase()}</small>
+          <small>{drsWord(s)}</small>
         </button>
       )}
     </section>
@@ -460,7 +446,7 @@ function BoostButton({ game, s, me, sent }: { game: Game; s: Snapshot; me: CarRo
           <u key={k} style={{ '--full': Math.max(0, Math.min(1, store * 4 - k)).toFixed(2) } as CSSProperties} />
         ))}
       </i>
-      <small>{active ? 'działa' : (blocked ?? (impulses === 1 ? 'gotowy, 1 raz' : `gotowy, ${impulses} razy`))}</small>
+      <small>{active ? 'działa' : (blocked ?? `gotowy ×${impulses}`)}</small>
     </button>
   );
 }
@@ -471,7 +457,8 @@ function News({ game, s }: { game: Game; s: Snapshot }) {
     <div id="news">
       <FlagBanner s={s} />
       <StewardPanel game={game} s={s} />
-      <Battle s={s} />
+      {/* wąski ekran mieści jeden baner: ważny komunikat ma pierwszeństwo przed walką */}
+      {s.notice ? <NoticeBar s={s} /> : <Battle s={s} />}
       <Radio s={s} />
     </div>
   );

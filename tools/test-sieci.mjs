@@ -2,9 +2,10 @@
  * Gra przez sieć w prawdziwych przeglądarkach: zbudowany serwer jako osobny proces, każdy gracz we własnej przeglądarce,
  * a między nimi pośrednik TCP, który opóźnia albo przerywa połączenie. To nadal jeden komputer, a nie prawdziwy WireGuard.
  *
- *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|krotki|caly|monako|weekend]
+ *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|prezentacja|krotki|caly|monako|weekend]
  *
  * hud: gospodarz i gość z dużym HUD-em, opóźnieniem 400 ms, odświeżeniem i przerwą (około minuty).
+ * prezentacja: widok toru z góry przed startem u gospodarza i gościa, rewanż i pominięcie (około minuty).
  * krotki: pokój, sterowanie, obca strona, odświeżenie, przerwa 10 s i rewanż (około 1,5 minuty).
  * caly: pięć osób jedzie 3 okrążenia w czasie rzeczywistym, potem porównanie wyników i rewanż (około 5 minut).
  * monako: to samo w Monako, które wybiera gospodarz (około 4,5 minuty).
@@ -165,6 +166,11 @@ async function setup(port, delays, extra = '', again = null) {
         window.draw = renderer.render.bind(renderer);
         renderer.render = (...args) => (window.lastDraw = args);
       }, 5);
+      // prezentację przed startem ogląda tylko próba prezentacja, pozostałe pomijają ją tak jak gracz klawiszem
+      setInterval(() => {
+        const game = window.pitwall;
+        if (!window.film && game?.getSnapshot().intro?.live === false) game.skipIntro();
+      }, 50);
     });
     const url = `http://127.0.0.1:${i ? ports[i - 1] : port}/?pokoj=${code}${i ? '' : `#gospodarz=${key}`}`;
     await page.goto(url);
@@ -339,6 +345,70 @@ const suites = {
     );
     await host.shot('hud-gospodarz');
     await guest.shot('hud-gosc');
+    await w.stop();
+  },
+
+  /** Prezentacja toru przed startem: widzą ją gospodarz i gość, a światła zapalają się dopiero po niej i u obu naraz. */
+  async prezentacja() {
+    const w = await setup(7300, [100]);
+    const [host, guest] = [await w.open(0), await w.open(1)];
+    const all = [host, guest];
+    for (const p of all)
+      await p.page.evaluate(() => {
+        window.film = true;
+        window.seen = [];
+        setInterval(() => {
+          const { intro, held, step, screen, lights } = window.pitwall.getSnapshot();
+          const now = screen !== 'race' ? 'pokój' : (intro?.stage ?? (held ? 'czeka' : lights ? 'światła' : 'pola'));
+          if (window.seen.at(-1)?.now !== now) window.seen.push({ now, step, at: Date.now() });
+        }, 20);
+      });
+    const seen = (p) => p.page.evaluate(() => window.seen);
+    const names = (list) => list.map((x) => x.now).join(', ');
+    const begin = async () => {
+      await guest.page.click('.go');
+      await until('zgoda na start', async () => !(await host.page.isDisabled('.go')));
+      await host.page.click('.go');
+      for (const p of all) await until('prezentacja', async () => names(await seen(p)).includes('track'), 30000);
+    };
+    await begin();
+    for (const p of all) await until('światła', async () => names(await seen(p)).includes('światła'), 40000);
+    const lists = [await seen(host), await seen(guest)];
+    for (const [i, who] of ['gospodarz', 'gość'].entries()) {
+      const list = lists[i];
+      const show = list.filter((x) => x.now === 'track' || x.now === 'grid');
+      check(
+        `${who} widzi tor z góry, potem pola startowe, a wyścig stoi`,
+        show.map((x) => x.now).join() === 'track,grid' && show.every((x) => x.step === 0),
+        names(list),
+      );
+    }
+    const lit = lists.map((list) => list.find((x) => x.now === 'światła').at);
+    check('światła zapalają się u obu w tej samej chwili', Math.abs(lit[0] - lit[1]) < 700, `${lit[1] - lit[0]} ms`);
+
+    // rewanż rusza bez widoku z góry, a po powrocie do pokoju prezentacja jest znowu; gość pomija ją i czeka
+    for (const p of all) await p.page.evaluate(() => void (window.seen = []));
+    await host.page.evaluate(() => window.pitwall.client.start());
+    for (const p of all) await until('rewanż', async () => names(await seen(p)).includes('światła'));
+    check('rewanż rusza bez widoku z góry', !names(await seen(guest)).includes('track'), names(await seen(guest)));
+    await host.page.evaluate(() => window.pitwall.client.backToLobby());
+    for (const p of all) await p.page.waitForSelector('.osoby');
+    for (const p of all) await p.page.evaluate(() => void (window.seen = []));
+    await begin();
+    await guest.page.keyboard.press('Space');
+    await until('czekanie gościa', () => guest.page.isVisible('#czekamy'));
+    await wait(500);
+    check(
+      'gość pominął prezentację i czeka na gospodarza',
+      (await guest.snapshot()).step === 0 && names(await seen(host)).includes('track'),
+      names(await seen(guest)),
+    );
+    const faults = await guest.page.evaluate(layoutFaults);
+    check('napis o czekaniu nie psuje układu', !faults.length, faults.join('; '));
+    await host.page.keyboard.press('Space');
+    for (const p of all) await until('start po pominięciu', async () => (await p.snapshot()).step > 0, 5000);
+    check('gdy obie osoby pominą prezentację, start jest od razu', !(await guest.page.isVisible('#czekamy')));
+    check('bez błędów stron', !all.some((p) => p.errors.length), all.flatMap((p) => p.errors).join(' | '));
     await w.stop();
   },
 
@@ -802,7 +872,7 @@ suites.wypadek = async () => {
   );
   check(
     'na telefonie w pionie, bez dźwięku, widać zakaz wyprzedzania',
-    /nie wyprzedzaj/.test(views[2].words),
+    /zakaz wyprzedzania/.test(views[2].words),
     views[2].words.replace(/\s+/g, ' '),
   );
   await phone.shot('siec-telefon-safety-car');

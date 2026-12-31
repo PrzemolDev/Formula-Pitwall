@@ -58,6 +58,7 @@ Powody blokady poleceń skraca `SHORT` w `model.ts` do najwyżej 11 znaków. Now
 | tablica postoju i podsumowanie                       | nad paskiem poleceń                                                                |
 | światła, flagi, Safety Car, sędziowie, meta          | góra ekranu; po kilku sekundach zostaje krótki stan, dopóki obowiązuje             |
 | napis radia                                          | panel pod mapą, z historią i powtórzeniem ostatniej wiadomości                     |
+| wypadki, służby, DRS, pogoda                         | plansza u góry ekranu, opis w docs/KOMUNIKATY.md                                   |
 | komunikaty walki                                     | nad paskiem poleceń, w miejscu opisu kierowcy                                      |
 | podgląd rywala, „Wróć do mnie”                       | nad paskiem poleceń, polecenia dalej dotyczą własnego auta                         |
 | F1, F2, F8, Esc, utrata połączenia, wyniki           | bez zmian                                                                          |

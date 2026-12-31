@@ -162,7 +162,7 @@ describe('DRS: strefy, które na siebie zachodzą', () => {
     expect(s.view(1, first.end + 1, 2, no)).toMatchObject({ status: 'ready', zone: second.name });
     expect(s.update(1, second.activation + 1, 2, no, false)).toBe(true);
   });
-  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])(
     '%s: kto jedzie tuż za rywalem, otwiera skrzydło w każdej strefie, nigdy na hamulcu i nigdy między strefami',
     (trackId) => {
       const race = two({ trackId, drs: 'on' }, 4);

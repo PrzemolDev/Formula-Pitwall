@@ -208,8 +208,12 @@ export class Officials {
 
   /** Czy w tym miejscu trzeba zwolnić: odcinek z flagą albo ostatnie metry przed nim. */
   yellowAt(distance: number, time: number): boolean {
-    const { yellow } = this.state;
-    return yellow[this.sectorOf(distance)]! > time || yellow[this.sectorOf(distance + GAME.flagWarning)]! > time;
+    return this.yellowSector(distance, time) !== null;
+  }
+  /** Numer odcinka, z którego powodu trzeba tu zwolnić, albo null. */
+  yellowSector(distance: number, time: number): number | null {
+    const near = [this.sectorOf(distance), this.sectorOf(distance + GAME.flagWarning)];
+    return near.find((k) => this.state.yellow[k]! > time) ?? null;
   }
 
   /** Czy żółta flaga w odcinku tego auta albo tuż za nim świeci tylko z jego powodu. */

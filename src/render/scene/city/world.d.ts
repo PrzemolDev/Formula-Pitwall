@@ -67,6 +67,8 @@ export function buildCity(
 
 /** Punkt, który ma być widoczny mimo budynków (x, y, z) i promień odsłonięcia; 0 wyłącza. */
 export const reveal: THREE.Vector4;
+/** Miejsce pracy dźwigu (x, y, z) i promień, w którym drzewa się rozstępują; 0 wyłącza. */
+export const aid: THREE.Vector4;
 /** To samo znikanie dla innych materiałów stojących w mieście: kod shadera i jego liczby. */
 export const REVEAL_GLSL: string;
 /** Zanikanie poświaty i smug światła nad jezdnią przy bolidzie: kod shadera wierzchołków. */

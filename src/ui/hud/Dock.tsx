@@ -68,7 +68,7 @@ export const Now = quiet(function Now({ m, news }: { m: NowModel; news: Message 
 });
 
 /** Oglądany rywal albo Safety Car. O rywalu tylko to, co widać: nazwa, prędkość i postój. */
-export function Watching({ game, s }: { game: Game; s: Snapshot }) {
+export function Watching({ game, s, news }: { game: Game; s: Snapshot; news: Message | null }) {
   const safety = s.follow === SAFETY_CAR_ID;
   const row = s.rows.find((r) => r.id === s.follow);
   const speed = kmh((safety ? s.map.safetyCar?.speed : row?.speed) ?? 0);
@@ -78,7 +78,13 @@ export function Watching({ game, s }: { game: Game; s: Snapshot }) {
         <Icon n="camera" s={18} />
         Oglądasz
         <b className="name">{safety ? 'Safety Car' : s.people[s.follow]!.name}</b>
-        <span>{rivalStop(s) ?? `${speed} km/h · polecenia nadal dotyczą Twojego auta`}</span>
+        {news ? (
+          <span id="battle" className={news.tone}>
+            Twój bolid: <b>{news.text}</b>
+          </span>
+        ) : (
+          <span>{rivalStop(s) ?? `${speed} km/h · polecenia nadal dotyczą Twojego auta`}</span>
+        )}
       </p>
       <button className="primary" onClick={() => game.backToMe()}>
         <Icon n="back" s={18} />
@@ -116,7 +122,7 @@ export const Duel = quiet(function Duel({ m }: { m: DuelModel }) {
         </i>
         <small>
           {m.holds ? 'Bronisz' : 'Walka o'} P{m.position}
-          {m.drs && ' · DRS otwarty'}
+          {m.drs && ' · DRS aktywny'}
         </small>
       </div>
       <span className="dr">

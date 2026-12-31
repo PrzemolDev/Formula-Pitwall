@@ -576,10 +576,14 @@ export class Car {
     flap.position.y = own.position.y - down;
   }
 
+  /** Auto wisi na dźwigu, więc nie ma pod sobą cienia styku z ziemią. */
+  aloft = false;
+
   /** rear: jasność czerwonych tylnych lamp, 0..1. */
   set({ open, rear }: { open: number; rear: number }): void {
     if (this.dirty) this.refresh();
     mixShadows(this.shadow, OLD_SHADOW, this.contact);
+    if (this.aloft) this.shadow.visible = this.contact.mesh.visible = false;
     this.open += (open - this.open) * 0.12;
     for (const { flap } of this.bodies.values()) flap.rotation.z = FLAP_OPEN * this.open;
     this.lights.emissive.set('#ff2a1c').multiplyScalar(rear);

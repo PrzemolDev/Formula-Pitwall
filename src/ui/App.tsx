@@ -141,6 +141,7 @@ export function App({ game }: { game: Game }) {
   // podpowiedź o dźwięku ustępuje wszystkiemu, co dotyczy wyścigu
   const busy =
     s.message ||
+    s.notice ||
     s.card ||
     s.giveBack ||
     s.yellowHere ||
@@ -148,14 +149,15 @@ export function App({ game }: { game: Game }) {
     s.net?.status === 'lost' ||
     s.net?.status === 'refused';
   const race = s.screen === 'race' || s.replay !== null;
-  const hint = race && s.sound.waiting && !s.results && !s.replay && !s.intro && !s.podium && !s.panel && !busy;
+  const hint =
+    race && s.sound.waiting && !s.results && !s.replay && !s.intro && !s.held && !s.podium && !s.panel && !busy;
   if (status === 'no-graphics' || status === 'error' || s.broken)
     return <Problem noGraphics={status === 'no-graphics'} />;
   return (
     <div
       id="stage"
       ref={stage}
-      className={`${race ? 'race' : 'start'} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}`}
+      className={`${race ? 'race' : 'start'} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}${s.held ? ' waiting' : ''}`}
       style={{ '--hud': s.prefs.scale / 100 } as CSSProperties}
     >
       <canvas ref={canvas} aria-label="Widok wyścigu z helikoptera" />
@@ -182,6 +184,11 @@ export function App({ game }: { game: Game }) {
         <>
           <Hud game={game} s={s} />
           {s.intro && <Intro game={game} s={s} />}
+          {s.held && (
+            <p id="czekamy" role="status">
+              Start, gdy wszyscy będą gotowi
+            </p>
+          )}
           {s.panel && <Pause game={game} s={s} />}
         </>
       )}

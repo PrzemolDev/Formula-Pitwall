@@ -184,6 +184,8 @@ const U = {
   cFog: { value: new T.Color() },
   ...MOOD,
   uCar: { value: new T.Vector4(0, 0, 0, 0) },
+  /** Miejsce pracy dźwigu (x, y, z) i promień, w którym drzewa się rozstępują; 0 wyłącza. */
+  uAid: { value: new T.Vector4(0, 0, 0, 0) },
   uFoot: FX.walls,
   ...WEAR,
   ...SURFACE,
@@ -214,6 +216,10 @@ export const REVEAL_GLSL = `
       gHide=k; if(bayer()<k*1.01)discard;
     }
     void reveal(){ reveal(1.); }
+  `;
+/** Drzewa rozstępują się przy dźwigu służb, bo ramię z bolidem nie może przechodzić przez koronę. Potrzebuje bayer(). */
+const AID_GLSL = `uniform vec4 uAid;
+    void aid(){ if(uAid.w<=0.)return; float k=1.-smoothstep(uAid.w*.8,uAid.w,length(vW.xz-uAid.xz)); if(vW.y>uAid.y-3.&&bayer()<k*1.01)discard; }
   `;
 /** To samo dla poświaty lampy, która jest szeroka: liczy się też jezdnia 9 m od jej środka. */
 export const HALO = `
@@ -2587,8 +2593,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     }
     const tm = inject(
       new T.MeshStandardMaterial({ vertexColors: true, side: pr ? T.DoubleSide : T.FrontSide }),
-      'vec3 lf=texture2D(uN,(vW.xz+vW.y*.6)*.13).rgb;diffuseColor.rgb*=(.45+1.1*lf.g*(.6+.8*lf.r))*mix(1.,.5,uNight);gRough=1.;',
-      { reveal: true },
+      'aid();vec3 lf=texture2D(uN,(vW.xz+vW.y*.6)*.13).rgb;diffuseColor.rgb*=(.45+1.1*lf.g*(.6+.8*lf.r))*mix(1.,.5,uNight);gRough=1.;',
+      { reveal: true, head: AID_GLSL },
     );
     sway(tm, 'tree');
     track(tm);
@@ -2605,11 +2611,11 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           // bez mieszania, ale z zachowaną przezroczystością: tylko wtedy wygładzanie krawędzi obejmuje liście
           blending: T.NoBlending,
         }),
-        `float cut=leafCut(vR); if(cut<.02||(vR.z<.5&&gHide>.02))discard; diffuseColor.a=clamp(cut,0.,1.);
+        `aid(); float cut=leafCut(vR); if(cut<.02||(vR.z<.5&&gHide>.02))discard; diffuseColor.a=clamp(cut,0.,1.);
          float lump=texture2D(uN,(vW.xz+vW.y*.6)*.021).b; vec3 leaf=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.84)*leafLight*(.82+.42*lump);
          leaf=mix(leaf,leaf*vec3(1.16,1.04,.72),smoothstep(.6,1.,leafLight)*.7); diffuseColor.rgb=leaf*mix(1.,.5,uNight); gRough=.86;`,
         // karta z drugiej strony świeci tak samo jak z przodu, bo to ta sama korona
-        { reveal: true, uniforms: LEAF, head: LEAF_GLSL, normal: 'normal*=faceDirection;' },
+        { reveal: true, uniforms: LEAF, head: LEAF_GLSL + AID_GLSL, normal: 'normal*=faceDirection;' },
       );
       lm.defines.LEAFY = '';
       sway(lm, 'tree');
@@ -2710,5 +2716,6 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
 }
 
 export const reveal = U.uCar.value;
+export const aid = U.uAid.value;
 export const REVEAL = { uCar: U.uCar, uWay: U.uWay, uOB: U.uOB };
 export const clock = U.uTime;

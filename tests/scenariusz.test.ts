@@ -4,10 +4,11 @@ import { DEFAULT_SETUP, setupConfig, withPlayers } from '../src/sim/setup.ts';
 import { getTrack, wallAt, wallFace } from '../src/sim/track.ts';
 import { halfAcross } from '../src/sim/trouble.ts';
 import { wheelSpot } from '../src/render/scene/loose-wheel.ts';
-import { messageFor } from '../src/app/messages.ts';
+import { controlView } from '../src/app/control-view.ts';
 import { pack, unpack } from '../src/net/protocol.ts';
 import { stateHash } from '../src/sim/replay.ts';
 import type { RaceConfig } from '../src/sim/types.ts';
+import { noticeOf } from './helpers.ts';
 
 const config = (part: Partial<typeof DEFAULT_SETUP>, seed: number): RaceConfig =>
   setupConfig({ ...DEFAULT_SETUP, scenario: 'crash', ...part }, seed);
@@ -106,8 +107,8 @@ describe('Scenariusz: wypadek w połowie', () => {
   it('o utracie panowania i wypadku dowiaduje się gracz', () => {
     const race = new Race(config({ laps: 3 }, 4));
     untilSafetyCar(race);
-    const texts = race.events.map((e) => messageFor(e, 'prz', (id) => id.toUpperCase(), 1)?.text ?? '');
-    for (const part of ['traci panowanie nad bolidem', 'Wypadek!', 'Safety Car!'])
-      expect(texts.some((t) => t.includes(part))).toBe(true);
+    const texts = race.events.map((e) => noticeOf(race, e, 'prz'));
+    for (const part of ['traci panowanie', 'Wypadek: ']) expect(texts.some((t) => t.includes(part))).toBe(true);
+    expect(controlView(race, 'prz')?.title).toMatch(/^Safety Car/);
   });
 });

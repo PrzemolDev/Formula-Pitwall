@@ -58,6 +58,9 @@ import { CAMERAS } from './broadcast/cameras.data.ts';
 import { RecordedMarks, type RecordedTrail } from './recorded-marks.ts';
 import { slidesOf } from './slides.ts';
 import { crashShot, SAFETY_FILM } from './accident-film.ts';
+import { Rescue } from './rescue/index.ts';
+import type { RescueClock } from './rescue/timeline.ts';
+import { Ground } from './trackside/ground.ts';
 import { clearOfWall } from './clear-wall.ts';
 import { LooseWheel, wheelSpot } from './scene/loose-wheel.ts';
 import type { CarState } from '../sim/types.ts';
@@ -104,6 +107,8 @@ export interface CarPose {
   /** Koło z pękniętą oponą albo null i auto zabrane z toru. */
   readonly flat: number | null;
   readonly cleared: boolean;
+  /** Praca służb przy tym aucie: czasy z decyzji dyrekcji i siła uderzenia. Null, gdy nikt się nim nie zajmuje. */
+  readonly rescue: (RescueClock & { readonly hit: number }) | null;
   /** Scenariusz z wypadkiem: sekundy od utraty panowania i urwane koło z czasem od uderzenia. */
   readonly crash: number | null;
   readonly torn: (Torn & { readonly since: number }) | null;
@@ -244,6 +249,9 @@ export class RaceView {
   private sprayTime = 0;
   private readonly sparks = new Sparks();
   private readonly debris = new Debris();
+  private readonly rescue = new Rescue();
+  /** Rozbite auta z tej klatki: prawdziwe miejsce i miejsce na obrazie, także już zabrane, bo służby jeszcze wracają. */
+  private wrecks: ReadonlyArray<{ readonly pose: CarPose; readonly shown: number }> = [];
   private readonly skids = new Skids();
   private readonly wear = new Wear();
   private trackside: Trackside | null = null;
@@ -320,7 +328,7 @@ export class RaceView {
     this.loose = new LooseWheel(assets.loose);
     this.scene.add(this.loose.g);
     this.scene.add(this.ring, this.smoke.points, this.sparks.mesh, this.debris.mesh, this.crews.group, this.skids.mesh);
-    this.scene.add(this.garages.group);
+    this.scene.add(this.garages.group, this.rescue.group);
     this.scene.add(this.rain.mesh, this.patter.mesh, this.spray.mesh, this.rearLights.points);
     // te rzeczy rysują się po rozmyciu, a bez niego razem z resztą
     for (const o of [this.ring, this.rain.mesh, this.rearLights.points]) o.layers.set(OVER_BLUR);
@@ -381,6 +389,8 @@ export class RaceView {
     this.trackside.setNight(mood.night);
     this.scene.add(this.trackside.group);
     this.light([this.trackside.group]);
+    this.rescue.setTrack(track, new Ground(path, track, this.lane), planFor(track), this.trackside.list.objects);
+    this.rescue.light(this.world!.envI);
     this.cornerTags = track.corners.map((c) => {
       const el = document.createElement('div');
       el.className = 'corner';
@@ -495,6 +505,7 @@ export class RaceView {
     const followed = all.find((p) => p.id === followId) ?? all[0];
     // auto zabrane przez służby znika w całości: bolid, koło, podpis, pierścień i miejsce, którego szuka kamera
     const poses = stillThere(all);
+    this.wrecks = racing.flatMap((p, i) => (p.rescue && !p.pit ? [{ pose: p, shown: free[i]!.lateral }] : []));
     if (!world || !followed) return;
     this.clock += dt;
     MOOD.uRainT.value = this.clock % 1800;
@@ -615,6 +626,8 @@ export class RaceView {
     const later: THREE.Object3D[] = [this.smoke.points, this.sparks.mesh, this.debris.mesh, this.rearLights.points];
     if (this.mood.rain) later.push(this.spray.mesh, this.patter.mesh);
     if (this.mood.changing) later.push(this.spray.mesh, this.patter.mesh, this.rain.mesh);
+    const { x, y, z } = this.where(followed);
+    this.rescue.showAll({ x, y, z });
     const before = later.map((o) => o.visible);
     for (const o of later) o.visible = true;
     for (const { model } of this.cars.values()) model.show('far');
@@ -1124,6 +1137,11 @@ export class RaceView {
     return { bryla: !!this.cars.get(id)?.model.g.visible, podpis: this.labels.get(id)?.tag.hidden === false };
   }
 
+  /** Co z pracy służb jest teraz na obrazie: do testów i zgłoszeń. */
+  get services(): Rescue['shown'] {
+    return this.rescue.shown;
+  }
+
   /** Stan wyścigu dla paneli, flag, świateł startowych i telebimów. */
   setFacts(facts: TracksideFacts): void {
     this.facts = facts;
@@ -1276,6 +1294,7 @@ export class RaceView {
     this.smoke.dispose();
     this.sparks.dispose();
     this.debris.dispose();
+    this.rescue.dispose();
     this.skids.dispose();
     this.rain.dispose();
     this.patter.dispose();
@@ -1507,6 +1526,7 @@ export class RaceView {
     else
       this.carScale =
         wanted < this.carScale ? wanted : this.carScale + (wanted - this.carScale) * (1 - Math.exp(-1.5 * dt));
+    this.callServices(poses[0]?.step ?? 0);
     this.rearLights.begin();
     this.reds = [];
     // w mniejszej stawce reszta bolidów stoi ukryta, żeby zmiana liczby aut nie wymagała budowania ich od nowa
@@ -1537,7 +1557,7 @@ export class RaceView {
       if (car.model.g.parent !== this.scene) this.scene.add(car.model.g);
       if (car.model.noses.parent !== this.scene) this.scene.add(car.model.noses);
       const p = this.where(pose);
-      const { pit } = pose;
+      const { pit, torn } = pose;
       const slope = pit ? pit.slope * this.lane!.garages : pose.slope;
       const yaw = Math.atan(clamp(slope, -0.6, 0.6));
       const g = car.model.g;
@@ -1563,9 +1583,20 @@ export class RaceView {
           }),
         );
       } else {
-        const { torn, tyres } = pose;
+        const { tyres } = pose;
         car.model.setTyres(WHEELS.map((_, i) => (i === torn?.wheel ? null : tyres.compound)));
         if (torn) this.lost(torn, tyres.compound, g);
+      }
+      const held = pit ? null : this.rescue.carry(pose.id);
+      car.model.aloft = held?.aloft ?? false;
+      if (held) {
+        g.position.copy(held.position);
+        g.rotation.set(g.rotation.x * (1 - held.level), held.heading, g.rotation.z * (1 - held.level));
+        g.visible = held.seen;
+      }
+      if (torn) {
+        const spot = this.rescue.heldWheel(pose.id);
+        if (spot) this.loose.g.position.copy(spot);
       }
       g.scale.setScalar(scale);
       g.updateMatrixWorld();
@@ -1588,6 +1619,11 @@ export class RaceView {
       if (!this.recorded) {
         if (!pit) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
         this.slide(pose, p, g, water);
+      }
+      if (pose.rescue && !held && raceDt > 0) {
+        // rozbite auto dymi tym mocniej, im mocniejsze było uderzenie, a dym słabnie z czasem
+        const much = clamp(pose.rescue.hit / 14, 0.25, 1) * Math.exp(-pose.rescue.since / 30);
+        this.smoke.emit(g.localToWorld(new THREE.Vector3(-1.2, 0.5, 0)), 0, 0, this.carScale, raceDt * 0.09 * much);
       }
       // na mokrym opona paruje, a nie dymi
       if (water > 0.2) {
@@ -1612,6 +1648,22 @@ export class RaceView {
       }
       this.follow(pose, p, g);
     }
+  }
+
+  /** Służby przy rozbitych autach. Liczą się z tego samego kroku wyścigu co auta, więc pauza i powtórka też ich dotyczą. */
+  private callServices(step: number): void {
+    const jobs = this.wrecks.map(({ pose, shown }) => {
+      const { id, distance, lateral, yaw, torn, rescue } = pose;
+      return {
+        ...{ id, distance, lateral, shown, yaw },
+        clock: rescue!,
+        color: this.facts.order.find((e) => e.id === id)?.color ?? '#d9dadb',
+        wheel: torn && wheelSpot(this.track, torn, torn.since),
+      };
+    });
+    const simple = this.graphics.world === 0 || this.sparing;
+    this.rescue.update(jobs, { scale: this.carScale, simple, calm: this.still, time: step / STEPS_PER_SECOND });
+    this.world!.makeRoom?.(this.rescue.work.at, this.rescue.work.radius);
   }
 
   /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */

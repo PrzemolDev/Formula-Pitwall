@@ -163,7 +163,7 @@ Tor, który dopiero powstaje, nie potrzebuje tych kroków: `buduj`, `podglad` i 
 3. `src/render/scene/city/world.js`: wpis w `TRACKS` z importem na żądanie i plik wyglądu (`city/<tor>.js`): barwy tarek, udział drzew iglastych, światło.
 4. Aleja serwisowa: `docs/BOKSY.md`.
 5. Menu: opis, flaga i zdjęcie w `src/ui/menu/words.ts`.
-6. `npm run build:plik`, `npm run bariery`, znowu `npm run build:plik`, `npm run kamery -- <tor>` i znaki według `docs/OTOCZENIE-TORU.md`. Tor uliczny dopisz też w `tools/tory/sciany.mjs`.
+6. `npm run build:plik`, `npm run bariery`, znowu `npm run build:plik`, `npm run kamery -- <tor>` i znaki według `docs/OTOCZENIE-TORU.md`. Służby zabierające rozbite auta działają same; punkty dojazdu można dopisać w polu `rescue` planu toru. Tor uliczny dopisz też w `tools/tory/sciany.mjs`.
 
 ### Wygląd: wspólne materiały i plik `city/<tor>.js`
 
