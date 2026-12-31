@@ -1306,11 +1306,50 @@ suites.scenariusz = async () => {
   const seen = await Promise.all(all.map(state));
   check(
     'rozbił się bolid komputera, wszędzie tak samo',
-    seen.every((s) => s.id === 'var' && s.out === seen[0].out && s.wheel),
+    !['prz', 'lem', 'fer'].includes(seen[0].id) &&
+      seen.every((s) => s.id === seen[0].id && s.out === seen[0].out && s.wheel),
     JSON.stringify(seen[1]),
   );
   await until('Safety Car na torze', async () => (await Promise.all(all.map(state))).every((s) => s.sc), 200000);
   check('Safety Car wyjechał u wszystkich', true);
+  // służby i zabranie auta: każdy patrzy na ten sam wrak na własnym ekranie
+  const work = (p) =>
+    p.page
+      .evaluate((id) => {
+        const { session, view } = window.pitwall;
+        const { race } = session;
+        window.pitwall.watch(id);
+        const h = race.control.state.hazards.find((x) => x.driverId === id);
+        const { ludzie, wozy, parawany } = view.services;
+        const { bryla, podpis } = view.onScreen(id);
+        const cleared = race.car(id).out.cleared;
+        return { zostalo: h?.clearAt ? h.clearAt - race.time : null, ludzie, wozy, parawany, bryla, podpis, cleared };
+      }, seen[0].id)
+      .catch(() => ({}));
+  const best = all.map(() => null);
+  await until(
+    'praca służb u wszystkich',
+    async () => {
+      (await Promise.all(all.map(work))).forEach((s, i) => {
+        if (s.zostalo !== null && s.zostalo < 9 && s.zostalo > 2 && s.ludzie >= 2) best[i] ??= s;
+      });
+      return best.every(Boolean);
+    },
+    200000,
+  );
+  check(
+    'gospodarz i goście widzą porządkowych i wóz albo parawan przy wraku',
+    best.every((s) => s.wozy + s.parawany === 1),
+    JSON.stringify(best),
+  );
+  await until('wrak zabrany', async () => (await Promise.all(all.map(work))).every((s) => s.cleared), 60000);
+  await wait(500);
+  const gone = await Promise.all(all.map(work));
+  check(
+    'po zabraniu nikt nie widzi bolidu ani podpisu',
+    gone.every((s) => !s.bryla && !s.podpis),
+    JSON.stringify(gone[1]),
+  );
   const [, events] = await n.same('wyniki i cały rejestr są identyczne');
   check(
     'w rejestrze jest jeden wypadek ze scenariusza',

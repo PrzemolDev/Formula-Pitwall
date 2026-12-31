@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.7.5, 31 grudnia 2026
+
 ### Dodane
 
 - Wolne miejsce na szybkim okrążeniu. W treningu i kwalifikacjach wolne auto z wyprzedzeniem zjeżdża na jedną stronę prostej, lekko odpuszcza dopiero z boku i wraca na linię, gdy minie je cała grupa. Gdy nie ma miejsca, jedzie przewidywalnie i ustępuje przy pierwszej okazji. Tak samo jeżdżą gracze i komputer. Panel mówi, co się dzieje, na przykład „Szybkie auto za nami. Zostajemy po prawej.”.
