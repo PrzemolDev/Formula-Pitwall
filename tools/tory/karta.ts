@@ -18,6 +18,9 @@ const report = JSON.parse(readFileSync(new URL(`../../tory/${id}/raport.json`, i
 };
 const lane = pitLane(track)!;
 const n = heights.length;
+// 22, 23 i 24 okrążenia, ale 12, 13 i 14 okrążeń
+const lapsWord = (v: number): string =>
+  `${v} ${v % 10 >= 2 && v % 10 <= 4 && Math.floor(v / 10) % 10 !== 1 ? 'okrążenia' : 'okrążeń'}`;
 const pl = (x: number, digits = 0): string => x.toFixed(digits).replace('.', ',');
 console.log(
   JSON.stringify({
@@ -27,7 +30,7 @@ console.log(
     zakrety: track.corners.map((c) => ({ nazwa: c.name, s: c.s })),
     liczby: [
       ['Długość nitki w grze i oficjalna', `${pl(track.length)} m i ${info.length} m`],
-      ['Grand Prix', `${info.laps} okrążeń`],
+      ['Grand Prix', lapsWord(info.laps)],
       ['Różnica wysokości', `${pl(report.wysokosci.roznica_wysokosci_m, 1)} m`],
       ['Największe nachylenie', `${pl(report.wysokosci.najwieksze_nachylenie_proc, 1)}%`],
       ['Końce sektorów', track.sectorEnds.map((s) => `${pl(s)} m`).join(' i ')],
