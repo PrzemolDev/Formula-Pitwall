@@ -60,6 +60,8 @@ export interface Place {
   readonly picture?: string;
   /** Kolor karty toru, który nie ma jeszcze zdjęcia. */
   readonly color: string;
+  /** Nazwa na małej karcie, gdy pełna się na niej nie mieści. */
+  readonly short?: string;
 }
 const PLACES: Readonly<Record<string, Place>> = {
   monza: {
@@ -101,6 +103,7 @@ const PLACES: Readonly<Record<string, Place>> = {
     tip: 'Dobre wyjście z La Source daje cień aż do Les Combes. Tam najłatwiej wyprzedzić.',
     picture: spa,
     color: '#23402c',
+    short: 'Spa',
   },
 };
 export const placeInfo = (track: string): Place =>
