@@ -37,7 +37,7 @@ const TIMES: Names<'timeOfDay'> = { day: ['Dzień', 'pełne słońce'], night: [
 const WEATHERS: Names<'weather'> = {
   dry: ['Sucho', 'opony S, M i H'],
   rain: ['Ulewa', 'opony W, bez DRS'],
-  dynamic: ['Dynamiczna', 'może się zmienić, śledź prognozę'],
+  dynamic: ['Dynamiczna', 'może się zmienić'],
 };
 /** Przebieg zmiennej pogody. Pierwsze dwa losuje wyścig, a reszta to powtarzalne próby. */
 const SKIES: Readonly<Record<SkyPlan, readonly [string, string]>> = {
