@@ -5,7 +5,7 @@ import { lapsWord, skyText } from '../menu/words.ts';
 import { Icon } from '../Icon.tsx';
 import './broadcast.css';
 
-/** Prezentacja przed startem. W sieci przycisk skraca tylko własny obraz, bo czas wyścigu już płynie. */
+/** Prezentacja przed startem. W sieci przycisk skraca tylko własny obraz: światła czekają na wszystkich. */
 export function Intro({ game, s }: { game: Game; s: Snapshot }) {
   const { stage, driver, live } = s.intro!;
   const person = driver ? s.people[driver] : null;

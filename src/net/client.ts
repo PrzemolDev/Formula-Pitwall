@@ -242,17 +242,18 @@ export class NetClient {
       case 'race':
       case 'state': {
         const saved = m.t === 'state' ? m.saved : undefined;
-        const { race, config, names, stage } = m;
+        const { race, config, names, stage, hold } = m;
         const outbox = {
           order: (id: number, n: number, driverId: string, order: Order) =>
             this.status === 'online' && this.send({ t: 'cmd', race: id, n, driverId, ...order }),
+          placed: (id: number) => this.send({ t: 'placed', race: id }),
           check: (id: number, step: number, hash: string) => void this.send({ t: 'check', race: id, step, hash }),
           now: this.options.now,
         };
         const n = m.t === 'state' ? m.n : 0;
         // w weekendzie wybór opon dotyczy jednego wyścigu
         if (stage) this.tyres = null;
-        this.session = new RemoteSession({ race, config, names, stage }, this.driverId!, outbox, saved, n);
+        this.session = new RemoteSession({ race, config, names, stage }, this.driverId!, outbox, saved, n, hold);
         if (saved) this.restores++;
         this.startUntil = -Infinity;
         this.onRace(this.session, !saved);

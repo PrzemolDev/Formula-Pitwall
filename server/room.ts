@@ -119,6 +119,8 @@ interface Running {
   /** Część kwalifikacji, której przerwa ma już zapis, i czy wynik sesji jest już w weekendzie. */
   part: number;
   closed?: boolean;
+  /** Prezentacja przed startem: ile ms jeszcze najwyżej czekać i kto już jest gotowy. Null: czas wyścigu płynie. */
+  hold: { left: number; readonly placed: Set<string> } | null;
 }
 
 /** Kolejność, w jakiej goście dostają wolne auta. */
@@ -130,6 +132,8 @@ const COVER = 10_000;
 /** Gdy komputer gospodarza zatnie się na dłużej, wyścig po prostu trwa dłużej, zamiast przeskoczyć do przodu. */
 const LONGEST_STALL = 1000;
 const PING_REPORT = 2000;
+/** Najdłuższe czekanie na graczy, którzy oglądają prezentację albo wczytują tor. Prezentacja trwa 8 s. */
+export const HOLD = 20_000;
 /** Ile wiadomości na sekundę wolno wysłać jednej przeglądarce i jaki ma zapas. */
 const RATE = 20;
 const BURST = 60;
@@ -300,6 +304,9 @@ export class Room {
         return this.command(member, m);
       case 'check':
         return this.check(member, m);
+      case 'placed':
+        if (m.race === running?.info.race) running.hold?.placed.add(member.token);
+        return;
       case 'setup':
       case 'free':
       case 'start':
@@ -448,6 +455,7 @@ export class Room {
   }
 
   private start(): void {
+    const again = this.running !== null;
     this.finishRecording('przerwany');
     const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
     const humans = new Set(seats.values());
@@ -477,6 +485,8 @@ export class Room {
       // wznowiona sesja ma już za sobą część kroków i decyzji o pogodzie
       ...{ announced: session.race.step, told: session.race.log.length },
       part: half?.saved.session?.part ?? -1,
+      // tak jak solo: prezentację ma wyścig zaczęty z pokoju i wyścig weekendu, a rewanż rusza od razu
+      hold: (stage ? stage.kind === 'race' : !again) ? { left: HOLD, placed: new Set() } : null,
     };
     this.rest = 0;
     for (const x of this.members) {
@@ -489,7 +499,7 @@ export class Room {
     const what = stage ? stage.name : `${this.setup.laps} okr.`;
     this.log(`Wyścig ${info.race}: ${what}, ${Object.values(names).join(', ')}`);
     if (half) for (const x of this.members) this.sendState(x);
-    else this.toRacers({ t: 'race', ...info });
+    else this.toRacers({ t: 'race', ...info, hold: this.running.hold !== null });
     this.announce();
   }
 
@@ -553,6 +563,12 @@ export class Room {
     if (!running) return;
     const { race } = running.session;
     if (race.over) return;
+    if (running.hold) {
+      running.hold.left -= passed;
+      if (running.hold.left > 0 && this.late(running.hold.placed)) return;
+      running.hold = null;
+      return;
+    }
     this.cover(running, now);
     this.rest += passed / 1000;
     const steps = Math.floor(this.rest / DT + 1e-9);
@@ -577,6 +593,11 @@ export class Room {
         );
       this.log(`Wyścig ${running.info.race}, meta: ${table.join(', ')}`);
     }
+  }
+
+  /** Czy ktoś z połączonych graczy jeszcze ogląda prezentację albo wczytuje tor. */
+  private late(placed: ReadonlySet<string>): boolean {
+    return this.members.some((x) => x.racing && x.link && !placed.has(x.token));
   }
 
   /** Decyzje o pogodzie, które wyścig wydał w tym kroku. Idą przed potwierdzeniem kroku, więc każdy zastosuje je w porę. */
@@ -673,7 +694,8 @@ export class Room {
   private sendState(member: Member): void {
     const { running } = this;
     if (!running) return;
-    this.send(member, { t: 'state', ...running.info, saved: running.session.race.save(), n: member.lastCommand });
+    const hold = running.hold !== null;
+    this.send(member, { t: 'state', ...running.info, saved: running.session.race.save(), n: member.lastCommand, hold });
     this.send(member, { t: 'tick', race: running.info.race, step: running.session.race.step });
   }
 

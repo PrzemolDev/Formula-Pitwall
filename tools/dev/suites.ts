@@ -327,6 +327,7 @@ const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> =
   [/^src\/(render\/(broadcast|podium|recorded)|app\/(replay|broadcast)|ui\/broadcast)/, ['transmisja', 'ui']],
   [/^src\/audio\//, ['dzwiek', 'radio']],
   [/^src\/(ui\/BugReport|app\/(bug-report|zip))/, ['zgloszenie', 'wraki']],
+  [/^src\/render\/rescue\//, ['wraki', 'wypadek']],
   [
     /^src\/(ui\/(Notice|Stewards)|app\/(notices|messages|control-view))/,
     ['baner', 'baner-wypadek', 'walka', 'wypadek', 'ui'],
@@ -481,6 +482,7 @@ const NET: Readonly<Record<string, { port: number; limit: number }>> = {
   ulewa: { port: 6500, limit: 900 },
   scenariusz: { port: 6600, limit: 900 },
   weekend: { port: 7000, limit: 1200 },
+  prezentacja: { port: 7300, limit: 300 },
 };
 export const NET_NAMES = Object.keys(NET);
 const busy = (port: number): Promise<boolean> =>

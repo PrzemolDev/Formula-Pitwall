@@ -59,7 +59,7 @@ Wszystko w tej części tylko czyta stan wyścigu. Nie wysyła poleceń, nie uż
 
 Przewinięcie daje ten sam stan co oglądanie od startu (`tests/powtorka.test.ts`, `tests/transmisja.test.ts`). Zdarzenia sprzed miejsca, do którego przewinięto, nie są odgrywane drugi raz, a gumę i ślady na jezdni układa `src/render/recorded-marks.ts` z zapisanej drogi. `refusal()` w `src/sim/replay.ts` mówi, dlaczego zapisu nie da się obejrzeć, na przykład przez inny `MODEL_VERSION`. W trwającym wyścigu powtórki nie ma, także przez sieć: przycisk jest dopiero w wynikach.
 
-**Prezentacja i podium.** Przed startem z menu wyścig czeka na pierwszym kroku, najwyżej kilka sekund. W grze przez sieć prezentacja mieści się w odliczaniu i niczego nie wstrzymuje, więc pominięcie dotyczy tylko jednego gracza. Podium (`src/render/podium.ts`) otwiera się dopiero, gdy sędziowie zamknęli wszystkie sprawy, i jest osobną małą sceną zwalnianą po zamknięciu.
+**Prezentacja i podium.** Przed startem z menu wyścig czeka na pierwszym kroku, najwyżej kilka sekund. W grze przez sieć na pierwszym kroku trzyma wszystkich serwer (`hold` w `server/room.ts`): rusza, gdy każdy połączony gracz zgłosi `placed`, czyli obejrzał albo pominął prezentację i ma gotowy tor, najpóźniej po 20 s. Światła zapalają się więc u wszystkich naraz. Rewanż bez powrotu do pokoju nie czeka i ma tylko krótki przejazd po polach w trakcie odliczania. Podium (`src/render/podium.ts`) otwiera się dopiero, gdy sędziowie zamknęli wszystkie sprawy, i jest osobną małą sceną zwalnianą po zamknięciu.
 
 ## Jeden krok wyścigu
 
@@ -337,6 +337,10 @@ Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside
 ## Scenariusz z wypadkiem
 
 `src/sim/scenario.ts` wybiera miejsce w środkowym okrążeniu z ziarna wyścigu, a potem najbliższe odpowiednie auto prowadzone przez grę. Auto gracza nigdy nie jest wybierane. Dalej działają zwykłe mechanizmy: poślizg, uderzenie w bandę, uszkodzenia, żółta flaga i Safety Car. Dodatkowo odpada koło (`Retired.torn`), którego tor lotu jest gotowym wzorem w `loose-wheel.ts`, więc u każdego leży w tym samym miejscu. Ujęcia kamery są w `accident-film.ts`.
+
+## Służby przy rozbitym aucie
+
+`src/render/rescue` rysuje wóz z dźwigiem, porządkowych, parawan i odłamki. Dane idą w jedną stronę: `src/app/poses.ts` czyta z dyrekcji (`Hazard.since`, `Hazard.clearAt`) i ze zdarzenia `cleared` zegar każdego wraku, `timeline.ts` zamienia go na postęp kolejnych czynności, `plan.ts` wybiera sposób i miejsce wozu, a `scene.ts` liczy położenia ramienia, auta na haku i ludzi. Wszystko to czyste funkcje czasu, więc powtórka przewija się w obie strony, a gospodarz i goście widzą to samo. `index.ts` tylko ustawia bryły. Praca przy aucie zajmuje ostatnie 12 s przed jego zabraniem (`WORK`), a dojazd kończy się wcześniej nawet przy najkrótszej pracy służb. Punkty dojazdu i poprawki odcinków opisuje `docs/OTOCZENIE-TORU.md`.
 
 ## Bolid i jego wygląd
 

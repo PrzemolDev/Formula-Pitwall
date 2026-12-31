@@ -3,6 +3,7 @@
  * egzemplarze, więc oglądanie zapisu nie rusza obrazu trwającego wyścigu.
  */
 import type { CarPose, SafetyCarPose } from '../render/view.ts';
+import type { Hazard } from '../sim/control.ts';
 import { INTACT } from '../sim/damage.ts';
 import { slipYaw } from '../sim/locks.ts';
 import { DT } from '../sim/params.ts';
@@ -15,6 +16,20 @@ const turn = (from: number, to: number): number => {
   const d = (to - from) % (2 * Math.PI);
   return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
 };
+
+/** Zegar służb przy rozbitym aucie prosto z decyzji dyrekcji. Null, dopóki dyrekcja nie widzi stojącego auta. */
+function rescueClock(
+  race: Race,
+  hazards: readonly Hazard[],
+  driverId: string,
+  hit: number,
+  now: number,
+): CarPose['rescue'] {
+  const h = hazards.find((x) => x.driverId === driverId);
+  if (h) return { since: now - h.since, left: h.clearAt === null ? null : h.clearAt - now, gone: null, hit };
+  const done = race.events.findLast((e) => e.kind === 'cleared' && e.driverId === driverId);
+  return done ? { since: Infinity, left: 0, gone: Math.max(0, now - done.time), hit } : null;
+}
 
 export class Motion {
   private previous: Array<{ distance: number; lateral: number; yaw: number; u: number | null; w: number }> = [];
@@ -38,6 +53,7 @@ export class Motion {
   poses(race: Race, t: number): CarPose[] {
     const step = race.step - 1 + t;
     const now = race.time - DT + t * DT;
+    const wrecks = race.control?.state.hazards ?? [];
     return race.cars.map((c, i) => {
       const p = this.previous[i]!;
       const last = c.pits.at(-1);
@@ -58,6 +74,7 @@ export class Motion {
         slipping: c.slipFor > 0 && c.slipForce > 0.4 ? c.slipSide : 0,
         flat: c.burst && c.pit?.phase !== 'stop' && c.pit?.phase !== 'out' ? c.burst.wheel : null,
         cleared: !!c.out?.cleared,
+        rescue: c.out && rescueClock(race, wrecks, c.driverId, c.out.hit, now),
         crash: c.trouble?.cause === 'crash' ? now - c.trouble.since : null,
         torn: c.out?.torn ? { ...c.out.torn, since: now - c.out.at } : null,
         damage: c.damage,
@@ -104,7 +121,7 @@ export class Motion {
       slope: moved > 0.01 ? (sc.lateral - p.lateral) / moved : 0,
       tempo: 'save',
       ...{ yaw: 0, drs: false, spinning: false, locked: -1, slipping: 0, flat: null, cleared: false, damage: INTACT },
-      ...{ crash: null, torn: null },
+      ...{ crash: null, torn: null, rescue: null },
       tyres: race.cars[0]!.tyres,
       pit: sc.pit && {
         u: mix(p.u ?? sc.pit.u, sc.pit.u),

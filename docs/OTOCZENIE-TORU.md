@@ -121,6 +121,36 @@ Spis obiektów (`objects.ts`) jest jedynym źródłem położeń. Korzystają z 
 
 Sprawdza to `npx vitest run tests/zywe-otoczenie.test.ts tests/miejsca.test.ts`.
 
+## Służby przy rozbitym aucie
+
+Po wypadku wóz z dźwigiem i porządkowi zabierają bolid (`src/render/rescue`). Nowy tor dostaje to bez pracy: program sam mierzy, ile jest miejsca za bandą do ściany, trybuny, alei albo innego odcinka toru, i wybiera sposób:
+
+| Sposób    | Kiedy                                   | Co widać                                                                            |
+| --------- | --------------------------------------- | ----------------------------------------------------------------------------------- |
+| `dzwig`   | za bandą mieści się wóz                 | wóz stoi za bandą, przenosi auto nad nią na platformę i przykrywa plandeką          |
+| `pobocze` | do bandy jest daleko                    | wóz staje na szerokim poboczu 9 m od auta, a ekipa z niego wysiada i do niego wraca |
+| `oslona`  | mur, dom, aleja albo tunel tuż za bandą | porządkowi rozkładają parawan z dachem i auto znika dopiero pod nim                 |
+
+Wóz przyjeżdża od strony najbliższego punktu dojazdu. Bez wpisu są nimi `gates` i `vehicles`. Gdy program wybrał źle, w planie toru dopisz pole `rescue`. Żaden zakręt nie potrzebuje własnego kodu:
+
+```ts
+rescue: {
+  // punkty dojazdu: metry od linii startu i strona
+  access: list('900L 2700L 3150P'),
+  // odcinki poprawione ręcznie: od, do, strona, sposób i, jeśli trzeba, odległość środka wozu od osi toru
+  spots: [
+    { from: 1240, to: 1310, side: 1, how: 'oslona' },
+    { from: 2050, to: 2120, side: -1, how: 'dzwig', away: 15.5 },
+  ],
+},
+```
+
+- Czasu pracy nie ustala obraz, tylko dyrekcja wyścigu (`Hazard.clearAt`). Auto znika z hakiem i plandeką dokładnie w chwili, w której przestaje istnieć w symulacji, na każdym profilu grafiki tak samo.
+- Porządkowi czekają za bandą, dopóki dyrekcja nie pozwoli zacząć, nigdy nie stoją bliżej jezdni niż rozbite auto i są z powrotem za bandą, zanim odcinek się zwolni.
+- Drzewa w zasięgu ramienia rozstępują się na czas pracy (`makeRoom`).
+
+Sprawdza to `npx vitest run tests/sluzby.test.ts` na każdym torze z listy oraz próba `wraki` w przeglądarce.
+
 ## Obraz z toru na telebimach
 
 To próba, domyślnie wyłączona. Włącza ją suwak „Obraz z toru na telebimach” w trybie `?obraz`. Jedna klatka 512×288 powstaje najwyżej 10 razy na sekundę i tylko wtedy, gdy któryś ekran jest w kadrze i ma co najmniej 90 pikseli szerokości. Kosztuje około 80 do 100 dodatkowych wywołań rysowania w tej jednej klatce. Pełna realizacja transmisji to osobny etap.
