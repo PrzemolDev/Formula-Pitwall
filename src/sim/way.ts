@@ -18,6 +18,8 @@ export interface Gate {
   readonly to: number;
   /** O ile metrów szybki musi pod koniec odejść od linii, gdy wolny stoi przy samej krawędzi: 0 na szerokim odcinku. */
   readonly shift: number;
+  /** To samo na całej drodze mijania przed końcem odcinka: im mniej, tym lepsze miejsce. */
+  readonly cost: number;
 }
 
 /** Decyzja wolniejszego kierowcy. Należy do stanu sesji, więc przechodzi przez zapis i sieć. */
@@ -73,10 +75,15 @@ export function gatesOf(track: Track, clock: LapClock): readonly Gate[] {
       if (ok || from < 0) continue;
       const start = (from % n) * ds;
       const end = start + (i - from) * ds;
-      const shift = tight ? Math.max(NEED - edge + side * sample(track, track.lineLat, end), 0.1) : 0;
+      const shiftAt = (s: number): number =>
+        tight ? Math.max(NEED - edge + side * sample(track, track.lineLat, s), 0.1) : 0;
+      const shift = shiftAt(end);
       // szybki musi jeszcze zdążyć wrócić na linię przed hamowaniem
       const to = end - shift * WAY.back;
-      if (to - start >= (tight ? 2 : 1) * WAY.shortest) found.push({ side, from: start, to, shift });
+      let cost = shift;
+      for (let s = Math.max(start, to - WAY.passing); s < to; s += 10) cost = Math.max(cost, shiftAt(s));
+      if (cost <= WAY.dearest && to - start >= (tight ? 2 : 1) * WAY.shortest)
+        found.push({ side, from: start, to, shift, cost });
       from = -1;
     }
   }
@@ -188,7 +195,7 @@ export function makeWay(
   if (before && before.side !== 0) {
     const { side } = before;
     const moved = settled(side, me.lateral, before.lat) || offLine(track, side, me.distance, me.lateral);
-    const now = { gate: { side, from: 0, to: 0, shift: 0 }, from: me.distance, to: before.until };
+    const now = { gate: { side, from: 0, to: 0, shift: 0, cost: 0 }, from: me.distance, to: before.until };
     const left = before.until - me.distance;
     if (left > CAR.length) {
       for (let k = count; k > 0; k--) {
@@ -214,8 +221,8 @@ export function makeWay(
     const begin = Math.max(me.distance, way.from);
     if (++tried > WAY.choices) break;
     // na wąskim odcinku szybki musi odejść od linii, więc taki wybiera się tylko wtedy, gdy nie ma lepszego
-    if (chosen && way.gate.shift > chosen.way.gate.shift + (way.gate.shift > 0 && chosen.way.gate.shift > 0 ? 0.5 : 0))
-      continue;
+    const [cost, known] = [way.gate.cost, chosen?.way.gate.cost ?? Infinity];
+    if (cost > known + (cost > 0 && known > 0 ? 0.5 : 0)) continue;
     const at =
       secondsBetween(track, scene.fast, me.distance - first.gap, begin) -
       secondsBetween(track, scene.calm, me.distance, begin);
@@ -228,5 +235,13 @@ export function makeWay(
   }
   if (!chosen || chosen.way.from > me.distance) return { ...base, hurry: close };
   const { gate, to } = chosen.way;
+  // linia sama niesie teraz auto na tę stronę: nagła zmiana celu skończyłaby się na krawędzi i ostrym hamowaniem
+  const reach = me.speed * WAY.start;
+  const [was, now, soon] = [-reach, 0, reach].map((d) => gate.side * sample(track, track.lineLat, me.distance + d)) as [
+    number,
+    number,
+    number,
+  ];
+  if (Math.max(now - was, soon - now) > WAY.sideways * WAY.start) return { ...base, hurry: close };
   return { ...base, count: chosen.count, side: gate.side, lat: clearing(track, gate.side, me.distance, to), until: to };
 }

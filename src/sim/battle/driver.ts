@@ -2636,9 +2636,11 @@ export class BattleDriver {
       }
     }
     // obok auta, które na wolnym okrążeniu stoi już z boku, szybszy przejeżdża z zapasem, także tam, gdzie jest wąsko
+    let passing = false;
     for (const { car, ahead, beside, gap, closing } of all) {
       if (!ahead || beside || car.place === undefined || !car.lets || !car.open) continue;
       if (gap - CAR.length > 10 + Math.max(closing, 0) * WAY.seen) continue;
+      passing = true;
       const at = clamp(car.place - car.lets * SIDE, -edge, edge);
       if (car.lets > 0 && at < high) [high, highSpeed] = [at, 0];
       if (car.lets < 0 && at > low) [low, lowSpeed] = [at, 0];
@@ -2656,7 +2658,7 @@ export class BattleDriver {
     const cut =
       giving ||
       place !== null ||
-      (standing && low <= high && this.wouldCross(s, v, offset, low, high)) ||
+      ((standing || passing) && low <= high && this.wouldCross(s, v, offset, low, high)) ||
       (Math.abs(offset) > 0.5 &&
         (this.wouldRunWide(s, v, offset, edge) || this.wouldTouch(s, v, offset, low, lowSpeed, high, highSpeed)));
     const aim =

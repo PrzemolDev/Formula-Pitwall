@@ -2,7 +2,7 @@
  * Gra przez sieć w prawdziwych przeglądarkach: zbudowany serwer jako osobny proces, każdy gracz we własnej przeglądarce,
  * a między nimi pośrednik TCP, który opóźnia albo przerywa połączenie. To nadal jeden komputer, a nie prawdziwy WireGuard.
  *
- *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|prezentacja|krotki|caly|monako|weekend]
+ *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|prezentacja|krotki|caly|monako|weekend|dziesiatka]
  *
  * hud: gospodarz i gość z dużym HUD-em, opóźnieniem 400 ms, odświeżeniem i przerwą (około minuty).
  * prezentacja: widok toru z góry przed startem u gospodarza i gościa, rewanż i pominięcie (około minuty).
@@ -16,6 +16,7 @@
  * scenariusz: trzy osoby i bolid komputera, który rozbija się w połowie (około 5 minut).
  * weekend: gospodarz i gość jadą weekend ze sprintem w Spielbergu, z odświeżeniem w Q1, przerwą łącza w Q2 i serwerem
  * zamkniętym w połowie, a potem uruchomionym od nowa. Serwer liczy szybciej niż zegar (około 7 minut).
+ * dziesiatka: gospodarz i gość jadą pełne GP na dziesięć aut: trening, Q1–Q3, przepuszczanie, odprawa i wyścig (około 7 minut).
  * wypadek: cztery osoby, 5 okrążeń Monako, wypadek na pierwszym, odświeżenie i zerwane łącze za Safety Carem (około 8 minut).
  */
 import { spawn } from 'node:child_process';
@@ -1735,6 +1736,114 @@ suites.weekend = async () => {
       .flatMap((p) => p.errors)
       .join('; '),
   );
+  await w.stop();
+};
+
+/** Pełne GP na dziesięć aut we dwoje: trening z programem, Q1–Q3, odprawa i krótki wyścig. */
+suites.dziesiatka = async () => {
+  const w = await setup(7400, [40], hurry(5));
+  const pair = [await w.open(0), await w.open(1)];
+  const [host, guest] = pair;
+  const both = async (what, fn, ms) => until(what, async () => (await Promise.all(pair.map(fn))).every(Boolean), ms);
+  const text = async (p, css) => (await p.page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
+  const look = (p) =>
+    p.page.evaluate(() => {
+      const s = window.pitwall?.getSnapshot();
+      const race = window.pitwall?.session?.race;
+      const state = race?.session?.state;
+      return {
+        stage: s?.screen === 'race' ? (s.stage?.id ?? null) : null,
+        part: state?.part ?? null,
+        runners: state?.runners.map((r, i) => ({ id: race.cars[i].driverId, ...r })) ?? [],
+        contacts: race?.events.filter((e) => e.kind === 'contact').length ?? 0,
+        results: s?.weekend?.results ?? [],
+      };
+    });
+  const runner = async (p, id) => (await look(p)).runners.find((r) => r.id === id);
+  const go = async (id) => {
+    const ready = guest.page.locator('.pri.go:not(.done)');
+    if (await ready.count()) await ready.click();
+    await until(`zgoda na start: ${id}`, async () => !(await host.page.isDisabled('.pri.go')));
+    await host.page.click('.pri.go');
+    await both(`${id} u obu`, async (p) => (await look(p)).stage === id, 40000);
+  };
+  /** Kto zjeżdżał z drogi: zbierane u obu osób przez całą sesję. */
+  const aside = pair.map(() => new Set());
+  let contacts = 0;
+  const finish = async (id, ms) => {
+    await both(
+      `koniec: ${id}`,
+      async (p) => {
+        const v = await look(p);
+        for (const r of v.runners) if (r.way?.side) aside[pair.indexOf(p)].add(`${id} ${r.id}`);
+        if (id !== 'race') contacts = Math.max(contacts, v.contacts);
+        return v.results.at(-1)?.id === id;
+      },
+      ms,
+    );
+    const [a, b] = await Promise.all(pair.map(look));
+    check(`${id}: gospodarz i gość mają te same wyniki`, JSON.stringify(a.results) === JSON.stringify(b.results));
+    return a.results.at(-1);
+  };
+  const onward = async () => {
+    await host.page.locator('#results .pri.go').click({ timeout: 60000 });
+    await both('pokój wraca do weekendu', async (p) => (await look(p)).stage === null, 20000);
+    for (const p of pair) await p.page.evaluate(() => (location.hash = '#weekend'));
+    await both('ekran weekendu', async (p) => (await p.page.locator('.prog').count()) > 0);
+  };
+
+  for (const [i, p] of pair.entries()) {
+    await p.page.fill('#myname', ['Marta', 'Olek'][i]);
+    await p.page.press('#myname', 'Enter');
+  }
+  await both('nazwy w pokoju', async (p) => {
+    const seats = await text(p, '.osoby');
+    return seats.includes('Marta') && seats.includes('Olek');
+  });
+  await choose(
+    host,
+    '[data-track=spielberg]',
+    '[data-cars="10"]',
+    '[data-format=full]',
+    '#pick-practice',
+    '#laps-number=6',
+  );
+  await both('trening w programie', async (p) => /Trening/.test(await text(p, '.prog')));
+
+  await go('practice');
+  const [first, me] = await Promise.all(pair.map((p) => p.page.evaluate(() => window.pitwall.getSnapshot().me)));
+  await guest.page.click('[data-program=quali]');
+  await until('program gościa u gospodarza', async () => (await runner(host, me))?.program === 'quali');
+  await host.page.click('#ses-go');
+  // gość wyjeżdża dopiero podczas próby gospodarza: potem studzi opony i musi go przepuścić
+  await until('próba gospodarza', async () => (await runner(host, first)).stage === 'timed', 60000);
+  await guest.page.click('#ses-go');
+  await until('gość wyjeżdża u gospodarza', async () => (await runner(host, me)).stage !== 'garage');
+  await finish('practice', 400000);
+  check(
+    'gość robi miejsce i widzą to obie osoby',
+    aside.every((s) => s.has(`practice ${me}`)),
+    aside.map((s) => [...s].join()).join(' | '),
+  );
+  await onward();
+  await both('wnioski z treningu', async (p) => (await p.page.locator('#practice-study').count()) === 1);
+  await guest.shot('siec-dziesiatka-trening');
+
+  await go('quali');
+  for (const p of pair) await p.page.click('#ses-auto');
+  const quali = await finish('quali', 500000);
+  check('dziesięć aut jest w klasyfikacji raz', new Set(quali.rows.map((r) => r.driverId)).size === 10);
+  check('przepuszczanie bez kontaktów', contacts === 0, String(contacts));
+  await onward();
+  await both('odprawa z planem', async (p) => /radzi inżynier/i.test(await text(p, '#race-brief')));
+  await guest.shot('siec-dziesiatka-odprawa');
+
+  await go('race');
+  const race = await finish('race', 400000);
+  check('dziesięć aut w wynikach wyścigu', race.rows.length === 10);
+  check('serwer nie znalazł różnic w stanie', !/inny stan/.test(w.output()));
+  const errors = pair.flatMap((p) => p.errors);
+  check('bez błędów w konsoli', !errors.length, errors.join('; '));
   await w.stop();
 };
 
