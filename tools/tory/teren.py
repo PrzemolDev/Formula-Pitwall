@@ -25,7 +25,9 @@ class Teren:
             self.surowe["powierzchnia"] = self._w(kontrolny, X)
 
         okno, gladko = max(1, round(w["okno_m"] / ds)), w["wygladzenie_m"] / ds
-        dol = np.minimum.reduce([gaussian_filter1d(y, 6 / ds, mode="wrap") for y in self.surowe.values()])
+        # laserowy pomiar gruntu nie widzi drzew ani dachów, więc drugi model jest wtedy tylko kontrolą
+        self.brane = [self.surowe["teren"]] if w.get("grunt") else list(self.surowe.values())
+        dol = np.minimum.reduce([gaussian_filter1d(y, 6 / ds, mode="wrap") for y in self.brane])
         # korony i wiadukty tylko podnoszą odczyt, więc ziemia leży na dolnej obwiedni obu modeli
         dol = percentile_filter(dol, w["kwantyl"], size=okno, mode="wrap")
         y = gaussian_filter1d(dol, gladko, mode="wrap")
@@ -87,7 +89,7 @@ class Teren:
         y = self.jezdnia
         nach = (np.roll(y, -1) - y) / ds
         zmiana = (np.roll(nach, -1) - nach) / ds
-        rozrzut = np.max([gaussian_filter1d(v, 40 / ds, mode="wrap") for v in self.surowe.values()], 0) - y
+        rozrzut = np.max([gaussian_filter1d(v, 40 / ds, mode="wrap") for v in self.brane], 0) - y
         niepewne, od = [], None
         for i, zle in enumerate([*(rozrzut > 4), False]):
             if zle and od is None:

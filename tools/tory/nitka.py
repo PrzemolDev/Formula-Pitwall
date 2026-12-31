@@ -4,7 +4,8 @@ Robi nitkę toru dla symulacji (src/sim/<id>Line.ts) z punktów GPS leżących w
     npm run tor -- nitka <tor>              zapisuje plik
     npm run tor -- nitka <tor> --sprawdz    tylko porównuje z tym, co leży w repozytorium
 
-Metry są prawdziwe: elipsoida WGS84, bez rozciągania do długości oficjalnej. Pierwszy punkt źródła to linia startu.
+Metry są prawdziwe: elipsoida WGS84, bez rozciągania do długości oficjalnej. Pierwszy punkt źródła to linia startu, chyba
+że opis toru podaje w linia.start_m, ile metrów za pierwszym punktem ona leży.
 """
 
 import json
@@ -30,7 +31,7 @@ def nitka(tor):
     q = CubicSpline(t, P, bc_type="periodic")(np.linspace(0, t[-1], 200 * len(P)))
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
     n = round(s[-1] / KROK)
-    u = np.arange(n) * s[-1] / n
+    u = (np.arange(n) * s[-1] / n + tor.opis["linia"].get("start_m", 0)) % s[-1]
     return np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1]), float(s[-1])
 
 
@@ -43,9 +44,10 @@ def modul(tor):
         wiersze = "\n".join("  " + ", ".join(liczby[i : i + 20]) + "," for i in range(0, len(liczby), 20))
         return f"// prettier-ignore\nexport const {nazwa}_{co}: readonly number[] = [\n{wiersze}\n];\n"
 
+    ksztalt = tor.opis["linia"].get("autor", "f1-circuits (Tomislav Bacinger, MIT)")
     return (
         f"/**\n * Nitka toru {tor.opis['nazwa']}: środek jezdni co {dl / len(x):.3f} m, w metrach, x na wschód, z na południe.\n"
-        " * Kształt: f1-circuits (Tomislav Bacinger, MIT). Metry są prawdziwe, bez dociągania do długości oficjalnej.\n"
+        f" * Kształt: {ksztalt}. Metry są prawdziwe, bez dociągania do długości oficjalnej.\n"
         f" * Plik robi `npm run tor -- nitka {tor.id}` z danych w tory/{tor.id}/zrodla, nie zmieniaj go ręcznie.\n */\n"
         f"/** Długość nitki przed wygładzeniem; w tych metrach opisany jest tor. */\nexport const {nazwa}_LENGTH = {dl:.1f};\n"
         + tablica("X", x)

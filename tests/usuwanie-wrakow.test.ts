@@ -16,7 +16,7 @@ import type { CarState } from '../src/sim/types.ts';
 import { follow } from '../tools/wraki.ts';
 import { wreck } from './helpers.ts';
 
-const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'] as const;
+const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'] as const;
 const start = (track: string, laps: number, seed = 3): Race =>
   new Race(setupConfig({ ...DEFAULT_SETUP, track, laps, cars: 5 }, seed));
 /** Jedzie, aż prowadzący przejedzie tyle okrążeń. */

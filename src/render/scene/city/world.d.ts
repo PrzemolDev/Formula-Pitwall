@@ -1,6 +1,7 @@
 import type { Kerbs } from '../kerbs.ts';
 import type { Rail, ScenePath } from '../path.ts';
 import type { CrowdStand } from '../seats.ts';
+import type { Around } from '../../life/surroundings.ts';
 import type * as THREE from 'three';
 import type { Flood, Mood } from '../mood.ts';
 
@@ -14,6 +15,7 @@ export type Guide = (x: Float32Array, z: Float32Array) => { RL: Float32Array; BR
 
 export interface City {
   readonly G: THREE.Group;
+  readonly D: { readonly around?: Around };
   readonly P: {
     readonly BD: readonly [Float32Array, Float32Array];
     readonly rails: readonly Rail[];

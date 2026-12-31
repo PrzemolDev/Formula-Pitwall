@@ -83,7 +83,7 @@ describe('DRS: trzy różne rzeczy', () => {
     expect(s.look()?.title).not.toBe('DRS aktywny');
   });
 
-  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])(
     'na początku 2. okrążenia raz mówi „DRS dostępny”, także w automacie i bez rywala w zasięgu: %s',
     (trackId) => {
       for (const mode of ['auto', 'manual'] as const) {

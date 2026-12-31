@@ -87,6 +87,18 @@ Wycinki leżą w `tory/interlagos/zrodla`, razem ze `spis.json`:
 - wysokości do budowania: AWS Terrain Tiles (SRTM), a do kontroli i jako dolna granica Copernicus DEM GLO-30, z tym samym zastrzeżeniem co przy Monzy,
 - kolory: Sentinel-2, scena z 13 sierpnia 2025. Contains modified Copernicus Sentinel data 2025.
 
+## Dane Toru Poznań
+
+Wycinki leżą w `tory/poznan/zrodla`, razem ze `spis.json`:
+
+- oś jezdni, linia startu i wysokości jezdni: pomiar autora na ortofotomapie (nalot 17 września 2024, piksel 5 cm) i numerycznym modelu terenu (siatka 1 m) Głównego Urzędu Geodezji i Kartografii. Te dane są udostępniane bez opłat i bez licencji (art. 40a ust. 2 pkt 1 i art. 40c ust. 5 Prawa geodezyjnego i kartograficznego). Samego zdjęcia nie ma w repozytorium,
+- drogi toru, aleja „Depot”, bariery, wieże, pułapki żwirowe i tor kartingowy: OpenStreetMap, plik planety z 21 grudnia 2026, © OpenStreetMap contributors, ODbL 1.0. Powstają z nich `src/sim/pit/data.ts` (część Poznania) i `src/render/scene/rails/poznan.ts`,
+- budynki, drogi, woda, zieleń, lotnisko i ulica Bukowska: Overture Maps 2026-12-16.0, © OpenStreetMap contributors, ODbL 1.0. Wycinki i przerobione dane (`src/render/scene/city/poznan.data.js`) udostępniam na tej samej licencji,
+- wysokości okolicy: AWS Terrain Tiles, a do kontroli Copernicus DEM GLO-30, z tym samym zastrzeżeniem co przy Monzy,
+- kolory: Sentinel-2, scena z 26 czerwca 2026. Contains modified Copernicus Sentinel data 2026.
+
+Samochody, samoloty i ich malowanie są własne i nie przedstawiają prawdziwych marek ani linii lotniczych. Strona operatora toru i lista torów FIA posłużyły tylko do sprawdzenia wymiarów.
+
 Do sprawdzenia kształtu Spa i Interlagos posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
 
 Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry.

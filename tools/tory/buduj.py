@@ -11,6 +11,7 @@ Program nie zmienia toru jazdy, szerokości, band ani alei: czyta je z gry i ust
 import base64
 import io
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -309,6 +310,10 @@ class Budowa:
             return
         self.podjazdy.append({"x": c[0], "z": c[1], "kx": kier[0], "kz": kier[1], "w": w + 1, "dl": dl, "i": int(i)})
 
+    def inne_tory(self):
+        """Tor kartingowy i łączniki z mapy: leżą na ziemi jako asfalt, nie rosną na nich drzewa i nie należą do okrążenia."""
+        return [q for r, g in self.warstwa("osm") if r.get("highway") == "raceway" and r.get("area") == "yes" for q in wielokaty(shapely.make_valid(g))]
+
     # ---------- drzewa ----------
     def drzewa(self):
         l, u = self.l, self.o["drzewa"]
@@ -322,6 +327,7 @@ class Budowa:
             + [LineString(gladka(o["punkty"])).buffer(o["szerokosc"] / 2 + 1.5) for o in self.o.get("tory_betonowe", [])]
             + [LineString([(z["x"], z["z"]), (z["x"] + z["kx"] * z["dl"], z["z"] + z["kz"] * z["dl"])]).buffer(z["w"] / 2 + 5) for z in self.podjazdy]
             + self.woda
+            + self.inne_tory()
         )
         twarde, pas = STRtree(twarde), shapely.prepared.prep(self.pas.buffer(u["zapas_m"]))
         zasieg, ile = u["zasieg_m"], u["ile"]
@@ -418,6 +424,45 @@ class Budowa:
                 t = t.reshape(l.n, -1)
                 cel[q] = np.where(t.any(1), kroki[t.argmax(1)], 99.0)
 
+    # ---------- lotnisko i ruch na drodze ----------
+    def okolica(self):
+        """Droga z jadącymi samochodami i lotnisko w tle. Jezdnie jednokierunkowe mają w mapie kierunek jazdy."""
+        opis = self.o.get("okolica")
+        if not opis:
+            return None
+        dm = lambda P: np.round(np.asarray(P) * 10).astype(int).ravel().tolist()
+        jezdnie = []
+        ulice = [g for r, g in self.warstwa("drogi") if ((r.get("names") or {}).get("primary") or r.get("name")) in opis["ruch"] and g.geom_type == "LineString"]
+        # kawałki jednej jezdni łączą się tam, gdzie koniec jednego jest początkiem następnego
+        while ulice:
+            c = list(ulice.pop(0).coords)
+            while True:
+                k = next((k for k, g in enumerate(ulice) if math.dist(g.coords[0], c[-1]) < 0.5), None)
+                w = next((k for k, g in enumerate(ulice) if math.dist(g.coords[-1], c[0]) < 0.5), None) if k is None else None
+                if k is not None:
+                    c += list(ulice.pop(k).coords)[1:]
+                elif w is not None:
+                    c = list(ulice.pop(w).coords)[:-1] + c
+                else:
+                    break
+            t = LineString(c).intersection(self.obszar)
+            jezdnie += [e for e in linie(t) if e.length > 1000]
+        jezdnie.sort(key=lambda e: (-round(e.length), e.coords[0]))
+        lot = self.warstwa("okolica")
+        rodzaj = lambda *k: [g for r, g in lot if r.get("class") in k]
+        hale = [(r, q) for r, g in lot if r.get("class") not in ("international_airport", "runway", "taxiway", "apron", "airport_gate") for q in wielokaty(g)]
+        return {
+            "road": [dm(e.simplify(0.3).coords) for e in jezdnie],
+            "strip": [dm(e.simplify(0.5).coords) for g in rodzaj("runway") for e in linie(g)],
+            "taxi": [dm(e.simplify(0.5).coords) for g in rodzaj("taxiway") for e in linie(g)],
+            "apron": [dm(q.simplify(1).exterior.coords[:-1]) for g in rodzaj("apron") for q in wielokaty(g)],
+            # drogi kołowania po liniach z mapy, spisane w tor.json: z płyty na wschodni próg i z zachodniego końca na płytę
+            "out": dm(opis["kolowanie"]["start"]),
+            "home": dm(opis["kolowanie"]["powrot"]),
+            "gates": dm([g.coords[0] for g in rodzaj("airport_gate")]),
+            "halls": [[round(r.get("height") or (r.get("num_floors") or 0) * 4 or 11, 1), dm(orientuj(q.simplify(1)).exterior.coords[:-1])] for r, q in hale],
+        }
+
     # ---------- obrazy podłoża ----------
     def podloze(self, ramka, px, dokladnie):
         x0, z0, x1, z1 = ramka
@@ -460,6 +505,8 @@ class Budowa:
                 wstega(g, w, (124, 124, 127) if c != "track" else (142, 128, 100))
             elif dokladnie:
                 wstega(g, w, (158, 146, 120))
+        for q in self.inne_tory():
+            plama(q, (92, 92, 96))
         for o in self.o.get("tory_betonowe", []):
             wstega(LineString(gladka(o["punkty"])), o["szerokosc"], (150, 146, 136))
         for b in self.domy:
@@ -564,6 +611,7 @@ class Budowa:
             "oval": [
                 {
                     **{"w": o["szerokosc"], "h": o["pochylenie_m"], "up": o["nad_torem_m"]},
+                    **({"hill": 1} if o.get("nasyp") else {}),
                     "p": np.round(gladka(o["punkty"]) * 10).astype(int).ravel().tolist(),
                 }
                 for o in self.o.get("tory_betonowe", [])
@@ -571,6 +619,8 @@ class Budowa:
             "walk": [[l.s(k["i"]), round(k["g"].length / 2, 1)] for k in self.kladki],
             "dip": [[round(float(z[k]), 2) for k in ("x", "z", "kx", "kz", "w", "dl")] for z in self.podjazdy],
         }
+        if okolica := self.okolica():
+            d["around"] = okolica
         d["gi"] = obraz(self.podloze(ib, 2048, True), 80)
         d["go"] = obraz(self.podloze(ob, 1024, True), 78)
         d["ma"] = obraz(self.maska(), 86)

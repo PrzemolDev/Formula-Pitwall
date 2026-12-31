@@ -342,12 +342,16 @@ const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> =
   [/^src\/ui\/menu\/Finish/, ['menu', 'wyscig', 'kary']],
   [
     /^src\/ui\/menu\/(GrandPrix|Rules)/,
-    ['menu', 'ui', 'sterowanie', 'monako', 'spielberg', 'spa', 'interlagos', 'pogoda', 'kierowca'],
+    ['menu', 'ui', 'sterowanie', 'monako', 'spielberg', 'spa', 'interlagos', 'poznan', 'pogoda', 'kierowca'],
   ],
   [/^src\/ui\/menu\/|^src\/app\/(garage|history|season|prefs|keys|route|storage|profile-file)/, ['menu', 'ui']],
   [/^src\/sim\/monaco/, ['monako', 'wypadek']],
   [/^src\/(sim\/spa|render\/scene\/(city|heights)\/spa)/, ['spa']],
   [/^src\/(sim\/interlagos|render\/scene\/(city|heights)\/interlagos)/, ['interlagos']],
+  [
+    /^src\/(sim\/poznan|render\/scene\/(city|heights|rails)\/poznan|render\/life\/(surroundings|neighbours))/,
+    ['poznan'],
+  ],
   [
     /^src\/(sim|rules)\//,
     [

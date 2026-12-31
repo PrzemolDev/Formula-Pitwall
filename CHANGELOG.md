@@ -4,6 +4,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Szósty tor, dodatkowy: prawdziwa duża pętla Toru Poznań w Przeźmierowie w skali 1:1, z 14 zakrętami, jedną strefą DRS na prostej startowej, limitem 60 km/h w alei i barierami tam, gdzie stoją naprawdę. „Grand Prix Polski” to zmyślony weekend: pełny dystans ma 75 okrążeń.
+- Za ogrodzeniem Toru Poznań widać ulicę Bukowską z jadącymi samochodami i lotnisko Ławica, z którego startują i na którym lądują samoloty. W nocy świecą reflektory, okna terminalu i lampy pasa.
+
 ### Zmienione
 
 - Na początku 2. okrążenia u góry ekranu pojawia się plansza „DRS dostępny”, tak jak w transmisji wyścigu. Widać ją raz, przez 4 sekundy, w automacie i w trybie ręcznym, także przy oglądaniu rywala. Jeśli akurat jest żółta flaga albo ważniejsza wiadomość, plansza pokaże się zaraz po niej. Tak samo jest po restarcie i po deszczu. Wejście w strefę w trybie ręcznym ogłasza teraz osobna plansza „Strefa DRS, skrzydło gotowe”.

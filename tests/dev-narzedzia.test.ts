@@ -25,6 +25,18 @@ const picture = (
 };
 
 describe('scenariusze', () => {
+  it('nieznany tor w obcym pliku nie zatrzymuje wybranego scenariusza, a sprawdzenie całości go wykrywa', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scenariusze-'));
+    try {
+      writeFileSync(join(dir, 'dobry.json'), JSON.stringify({ id: 'dobry' }));
+      writeFileSync(join(dir, 'nowy.json'), JSON.stringify({ id: 'nowy', track: 'nieznany' }));
+      expect(loadScenarios(dir, ['dobry']).map((s) => s.id)).toEqual(['dobry']);
+      expect(() => loadScenarios(dir, ['nowy'])).toThrow('nie ma toru „nieznany”');
+      expect(() => loadScenarios(dir)).toThrow('nie ma toru „nieznany”');
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
   it('wszystkie pliki są poprawne i dają konfigurację', () => {
     for (const s of loadScenarios(SCENARIOS)) expect(configOf(s, s.seed).grid.length, s.id).toBeGreaterThan(0);
   });

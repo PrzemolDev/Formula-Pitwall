@@ -13,6 +13,7 @@ import { MONACO_X, MONACO_Z } from './monacoLine.ts';
 import { WALLS } from './walls.ts';
 import { MONZA_GPS } from './monzaGps.ts';
 import { WET } from './params.ts';
+import { POZNAN_LENGTH, POZNAN_X, POZNAN_Z } from './poznanLine.ts';
 import { SPA_LENGTH, SPA_X, SPA_Z } from './spaLine.ts';
 import { SPIELBERG_X, SPIELBERG_Z } from './spielbergLine.ts';
 import { pitEntryLanes } from './pit/line.ts';
@@ -711,7 +712,40 @@ const INTERLAGOS: TrackSource = {
   ],
 };
 
-const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA, INTERLAGOS];
+const POZNAN: TrackSource = {
+  id: 'poznan',
+  name: 'Tor Poznań',
+  line: { x: POZNAN_X, z: POZNAN_Z },
+  smoothing: 8,
+  officialLength: POZNAN_LENGTH,
+  // tor nie ma sektorów na stałe, więc to propozycja gry: trzy części o podobnym czasie, na prostych
+  sectorEnds: [1340, 2745],
+  // na zdjęciu lotniczym białe linie dzieli 11,5 m, z ich szerokością 11,7 m; operator podaje 12 m asfaltu
+  halfWidth: 5.85,
+  asphalt: { wear: 0.77, heat: 0.58, rain: 0.88 },
+  recovery: 0.42,
+  apart: 3.15,
+  // numery według operatora, nazwy zwyczajowe tylko tam, gdzie podaje je więcej niż jedno źródło
+  corners: [
+    { name: 'Duża patelnia', turns: 'R', from: 360, to: 715 },
+    { name: 'Zakręt 2', turns: 'R', from: 805, to: 1025 },
+    { name: 'Zakręt Sławińskiego', turns: 'L', from: 1150, to: 1275 },
+    { name: 'Zakręt 4', turns: 'L', from: 1410, to: 1567 },
+    { name: 'Zakręt 5', turns: 'R', from: 1570, to: 1710 },
+    { name: 'Mała patelnia', turns: 'R', from: 1965, to: 2080 },
+    { name: 'Zakręt 7', turns: 'L', from: 2180, to: 2274 },
+    { name: 'Zakręt 8', turns: 'R', from: 2277, to: 2460 },
+    { name: 'Zakręt 9', turns: 'R', from: 2610, to: 2705 },
+    { name: 'Zakręt 10', turns: 'L', from: 2790, to: 2865 },
+    { name: 'Zakręt 11', turns: 'L', from: 3020, to: 3074 },
+    { name: 'Zakręt 12', turns: 'R', from: 3076, to: 3134 },
+    { name: 'Zakręt 13', turns: 'R', from: 3136, to: 3246 },
+    { name: 'Zakręt 14', turns: 'R', from: 3665, to: 3850 },
+  ],
+  // jedyna prosta dość długa na DRS; pomiar odstępu przed ostatnim zakrętem
+  drs: [{ name: 'prosta startowa', detection: [null, 3640], activation: [null, 3895] }],
+};
+const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA, INTERLAGOS, POZNAN];
 
 /** Opis toru do menu. Nie wymaga budowania toru. */
 export interface TrackInfo {
@@ -742,6 +776,7 @@ export const TRACKS: readonly TrackInfo[] = [
   { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
   { id: SPA.id, name: SPA.name, length: 7004, lap: 105, laps: 44, stop: 16.2, traffic: 1.5 },
   { id: INTERLAGOS.id, name: INTERLAGOS.name, length: 4309, lap: 73, laps: 71, stop: 22.5, traffic: 1.5 },
+  { id: POZNAN.id, name: POZNAN.name, length: 4083, lap: 66, laps: 75, stop: 20.8, traffic: 1.5 },
 ];
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 

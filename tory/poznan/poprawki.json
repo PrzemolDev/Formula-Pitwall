@@ -1,0 +1,313 @@
+{
+  "usun": [],
+  "zmien": [],
+  "dodaj": [
+    {
+      "id": "trybuna-start",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Start",
+      "wysokosc": 9,
+      "punkty": [
+        [-65, -328.2],
+        [-45, -327.4],
+        [-24.9, -326.6],
+        [-5, -325.8],
+        [14.9, -325],
+        [35, -324.3],
+        [35.4, -337.3],
+        [15.3, -338],
+        [-4.5, -338.8],
+        [-24.4, -339.6],
+        [-44.4, -340.3],
+        [-64.4, -341.1]
+      ],
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "id": "trybuna-duza-patelnia",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Duża Patelnia",
+      "wysokosc": 8,
+      "punkty": [
+        [512.2, -217.9],
+        [514.7, -192.1],
+        [512.6, -166],
+        [506.3, -141.6],
+        [494.9, -117.2],
+        [505.3, -111.1],
+        [517.6, -137.6],
+        [524.4, -164],
+        [526.7, -192.2],
+        [524, -220.1]
+      ],
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "id": "trybuna-mala-patelnia",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Mała Patelnia",
+      "wysokosc": 8,
+      "punkty": [
+        [479.2, 53.2],
+        [465.4, 88.3],
+        [443.1, 109.6],
+        [425.6, 121.8],
+        [432.4, 131.7],
+        [450.3, 119.2],
+        [475.1, 95.3],
+        [491.1, 54.6]
+      ],
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "id": "trybuna-bukowska",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Bukowska",
+      "wysokosc": 8,
+      "punkty": [
+        [244.2, 341.5],
+        [219.2, 340.8],
+        [197.5, 338.7],
+        [175.9, 336.5],
+        [174.7, 348.5],
+        [196.3, 350.6],
+        [218.1, 352.8],
+        [244.8, 353.5]
+      ],
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    }
+  ],
+  "pobocza": [
+    {
+      "od": 0,
+      "do": 4078,
+      "strona": -1,
+      "rodzaj": "trawa",
+      "powod": "na zdjęciu lotniczym z 2024 roku za jezdnią jest trawa, a zdjęcie z satelity ma za duży piksel, żeby to pokazać"
+    },
+    {
+      "od": 300,
+      "do": 3920,
+      "strona": 1,
+      "rodzaj": "trawa",
+      "powod": "jak po lewej; na odcinku alei serwisowej zostaje asfalt"
+    },
+    {
+      "od": 3109,
+      "do": 3271,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 3701,
+      "do": 3915,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 3119,
+      "do": 3168,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 3708,
+      "do": 3873,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 3718,
+      "do": 3800,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 28,
+      "dalej": 30,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 3738,
+      "do": 3780,
+      "strona": -1,
+      "rodzaj": "zwir",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 1202,
+      "do": 1326,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 2801,
+      "do": 2933,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 1214,
+      "do": 1321,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 2829,
+      "do": 2876,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 2901,
+      "do": 2933,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 1222,
+      "do": 1291,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 28,
+      "dalej": 30,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 2841,
+      "do": 2858,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 28,
+      "dalej": 30,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 1229,
+      "do": 1244,
+      "strona": 1,
+      "rodzaj": "zwir",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "pułapka żwirowa z mapy, sprawdzona na zdjęciu lotniczym"
+    },
+    {
+      "od": 1814,
+      "do": 1846,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 2534,
+      "do": 2576,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 13,
+      "dalej": 15,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 1802,
+      "do": 1834,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 2551,
+      "do": 2586,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 20,
+      "dalej": 22,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 1787,
+      "do": 1819,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 28,
+      "dalej": 30,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 2571,
+      "do": 2591,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 28,
+      "dalej": 30,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 1779,
+      "do": 1801,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 1874,
+      "do": 1896,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 2244,
+      "do": 2266,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    },
+    {
+      "od": 2581,
+      "do": 2596,
+      "strona": 1,
+      "rodzaj": "asfalt",
+      "blizej": 37,
+      "dalej": 39,
+      "powod": "tu odchodzi tor kartingowy albo łącznik"
+    }
+  ],
+  "kladki": []
+}
