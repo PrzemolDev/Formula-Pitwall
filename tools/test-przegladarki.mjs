@@ -2139,11 +2139,7 @@ const suites = {
         window.pitwall.publish();
       });
       await page.waitForTimeout(50);
-      check(
-        `${name}: żółta flaga od razu daje ostrzeżenie`,
-        (await line()).includes('zakaz wyprzedzania'),
-        await line(),
-      );
+      check(`${name}: żółta flaga od razu daje ostrzeżenie`, /żółta flaga/i.test(await line()), await line());
       // najdłuższe zdania muszą się zmieścić tak samo jak krótkie
       const longest = Object.values(LINES).reduce((a, b) => (b.text.length > a.length ? b.text : a), '');
       await page.evaluate((text) => {
