@@ -21,6 +21,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Na początku 2. okrążenia u góry ekranu pojawia się plansza „DRS dostępny”, tak jak w transmisji wyścigu. Widać ją raz, przez 4 sekundy, w automacie i w trybie ręcznym, także przy oglądaniu rywala. Jeśli akurat jest żółta flaga albo ważniejsza wiadomość, plansza pokaże się zaraz po niej. Tak samo jest po restarcie i po deszczu. Wejście w strefę w trybie ręcznym ogłasza teraz osobna plansza „Strefa DRS, skrzydło gotowe”.
 - Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
 - Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
 - Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.

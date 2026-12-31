@@ -11,15 +11,17 @@ Ważne wiadomości pokazuje plansza u góry ekranu, taka jak w transmisji telewi
 
 ## Trzy różne rzeczy w DRS
 
-| Co się stało                                               | Plansza                                              | Kafelek                                                 |
-| ---------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
-| dyrekcja pozwoliła używać DRS (start, restart, po deszczu) | DRS dozwolony, o dostępności decyduje pomiar odstępu | poza strefą                                             |
-| pomiar zaliczony, strefa dopiero będzie                    | DRS przyznany na następną prostą                     | przyznany, a po naciśnięciu uzbrojony                   |
-| skrzydło wolno otworzyć teraz, tryb ręczny                 | DRS dostępny                                         | dostępny, z grubą ramką                                 |
-| skrzydło otwarte                                           | DRS aktywny                                          | aktywny, aż do zamknięcia                               |
-| pomiar niezaliczony                                        | Za daleko · 1,24 s albo Brak rywala przed Tobą       | za daleko, nikt przed                                   |
-| próba bez zgody                                            | DRS niedostępny i powód                              | powód                                                   |
-| blokada                                                    | DRS wyłączony przez deszcz                           | od 2. okr., mokry tor, żółta flaga, SC / VSC, wyłączony |
+| Co się stało                                                               | Plansza                                        | Kafelek                                                 |
+| -------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| dyrekcja pozwoliła używać DRS (początek 2. okrążenia, restart, po deszczu) | DRS dostępny, gdy do rywala jest mniej niż 1 s | poza strefą                                             |
+| pomiar zaliczony, strefa dopiero będzie                                    | DRS przyznany na następną prostą               | przyznany, a po naciśnięciu uzbrojony                   |
+| skrzydło wolno otworzyć teraz, tryb ręczny                                 | Strefa DRS, skrzydło gotowe                    | dostępny, z grubą ramką                                 |
+| skrzydło otwarte                                                           | DRS aktywny                                    | aktywny, aż do zamknięcia                               |
+| pomiar niezaliczony                                                        | Za daleko · 1,24 s albo Brak rywala przed Tobą | za daleko, nikt przed                                   |
+| próba bez zgody                                                            | DRS niedostępny i powód                        | powód                                                   |
+| blokada                                                                    | DRS wyłączony przez deszcz                     | od 2. okr., mokry tor, żółta flaga, SC / VSC, wyłączony |
+
+„DRS dostępny” pojawia się raz na początku 2. okrążenia, u każdego i w obu trybach, na 4 sekundy. Gdy trwa wtedy żółta flaga, zjazd do boksu albo ważniejsza wiadomość, plansza czeka i pokazuje się zaraz po nich.
 
 W automacie skrzydło otwiera się w tej samej chwili, w której wolno, więc od razu widać „DRS aktywny”. Ten sam wynik pomiaru nie wraca co okrążenie, chyba że do zgody brakuje mniej niż pół sekundy. Tryb zaawansowany dodaje zmierzony odstęp.
 
@@ -57,6 +59,6 @@ Zmiana pozycji przez zjazd rywala do boksu nie jest nazywana wyprzedzeniem.
 
 ## Brakujące nagrania
 
-Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dozwolony”, „Opony trzymają lepiej” oraz zdania o tym, po której stronie auto zostaje i co dalej po próbie. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
+Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dostępny”, „Opony trzymają lepiej” oraz zdania o tym, po której stronie auto zostaje i co dalej po próbie. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
 
 Porównanie przed zmianą i po niej: `grafika/hud-0-7-5.jpg`.

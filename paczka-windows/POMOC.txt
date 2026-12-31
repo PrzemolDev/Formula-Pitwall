@@ -49,8 +49,8 @@ Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nick
 TRZY PRÓBY WERSJI 0.7.5
 1. Wypadek i służby. Scenariusz "Wypadek w połowie", 10 bolidów. Niech ktoś obejrzy rozbity bolid kamerą "Pobocze".
    Sprawdźcie, czy u każdego wrak i jego podpis znikają w tej samej chwili, a mapa jest potem czysta.
-2. DRS w walce. Monza albo Spielberg, na sucho. Jedźcie tuż za sobą. Sprawdźcie, czy plansza "DRS dostępny" i otwarte
-   skrzydło pojawiają się wtedy, gdy się tego spodziewacie, i czy łatwo je zauważyć.
+2. DRS. Monza albo Spielberg, na sucho. Na początku 2. okrążenia u każdego powinna pojawić się plansza
+   "DRS dostępny". Potem jedźcie tuż za sobą i sprawdźcie, czy otwarte skrzydło łatwo zauważyć.
 3. Wypadek podczas oglądania rywala. Oglądajcie inny bolid, gdy zdarzy się wypadek. Sprawdźcie, czy widać planszę,
    czy decyzja o zjeździe jest cały czas pod ręką i czy "Wróć do mnie" od razu wraca do Waszego auta.
 
