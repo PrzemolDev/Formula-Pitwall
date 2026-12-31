@@ -366,12 +366,14 @@ describe('sesja na torze', () => {
     const meet = (stubborn: boolean) => {
       const race = new Race(config('quali', { cars: 5 }, 4, false));
       const { runners } = race.session!.state;
-      const at = (stage: string): number => runners.findIndex((r) => r.stage === stage);
+      const at = (...stages: string[]): number =>
+        runners.findIndex((r, i) => stages.includes(r.stage) && !race.cars[i]!.pit);
       const early = (i: number): boolean => i >= 0 && race.cars[i]!.distance % race.track.length < 1200;
-      run(race, () => early(at('timed')) && at('slow') >= 0, 900);
+      run(race, () => early(at('timed')) && at('out', 'cool') >= 0, 900);
       const fast = race.cars[at('timed')]!;
-      const slow = race.cars[at('slow')]!;
-      if (stubborn) race.session!.yields = () => false;
+      const slow = race.cars[at('out', 'cool')]!;
+      // uparty kierowca nie robi miejsca i nie przyspiesza
+      if (stubborn) Object.assign(race.session!, { giveWay: () => undefined, driving: () => null });
       const apart = (fast.distance - slow.distance) / race.track.length;
       slow.distance += Math.floor(apart) * race.track.length;
       while (slow.distance < fast.distance + 140) slow.distance += 10;

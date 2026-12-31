@@ -213,6 +213,9 @@ function Call({
           Strata ok. {seconds(f.loss)}, {order && !f.group ? shortPlace(f) : place(f)}
         </b>
         <small>
+          {order && s.rows.some((r) => r.id === s.me && r.burst) && (
+            <span className="bad">Pękła opona, więc zespół sam wzywa auto po nowe koła. </span>
+          )}
           {owed && (
             <span className="bad">
               {f.pass

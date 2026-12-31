@@ -202,6 +202,16 @@ function warmed(track: Track, { good }: Laps, { tyres, distance }: { tyres: Tyre
   return now;
 }
 
+/** Ile kondycji zabiera jedno samotne okrążenie na rozgrzanych oponach, które mają jej na początku tyle: wzorzec do treningu. */
+export function wearLap(on: Track, compound: Compound, tempo: Tempo, wear: number, water = 0): number {
+  const track = roadFor(on, compound, water);
+  const laps = lapsOf(track)[tempo];
+  let now = warmed(track, laps, { tyres: { ...freshTyres(compound, 0, 0), wear }, distance: 0 });
+  for (const { fourth, sixth, speed, time } of laps.good)
+    now = ageTyres(now, fourth, sixth, { speed, dirty: 0 }, track, time);
+  return wear - now.wear;
+}
+
 /** Ten sam tor ze zwykłym, krótkim życiem opon. */
 const shorts = new WeakMap<Road, Road>();
 function shortOf(track: Road): Road {

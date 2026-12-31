@@ -379,6 +379,7 @@ export class Race {
       get conditions() {
         return race.conditions;
       },
+      yellow: (distance) => this.officials.yellowAt(distance, this.time),
       announce: (kind, car, extra) =>
         race.say(kind, car, extra.reason ?? '', extra.rule ?? null, extra.lead ?? 0, extra.rivalId ?? null),
       reset: (i, side) => {
@@ -659,6 +660,7 @@ export class Race {
     switch (c.type) {
       case 'tempo':
         car.tempo = c.tempo;
+        this.session?.prefer(i, c.tempo);
         return;
       case 'defend':
         return this.defend(i);
@@ -1561,8 +1563,8 @@ export class Race {
       const giveTo = this.officials.giveTo(i, this.cars);
       const pit = this.pits?.heading(car) ? this.pits.lane.side : 0;
       const { session } = this;
-      // na wolnym okrążeniu nikt się nie ściga, ale nadal przepuszcza szybsze auto
-      const calm = session && !session.timed(i) && !session.yields(i) ? { pace: null } : null;
+      // na wolnym okrążeniu nikt się nie ściga: kierowca pilnuje odstępu i robi miejsce szybszym
+      const calm = session && !session.timed(i) ? { pace: null } : null;
       const neutral = this.control?.order(i, car, this.front) ?? calm;
       const energy =
         car.finishTime !== null
@@ -1583,6 +1585,7 @@ export class Race {
         hurt: car.damage === INTACT ? null : handling(car.damage),
         situation: car.finishTime === null && !session ? this.situation(car) : null,
         help: this.helped(i, neutral !== null || yellow),
+        letting: session?.driving(i) ?? null,
       });
     }
     const finished = car.finishTime !== null;

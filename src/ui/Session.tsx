@@ -9,6 +9,7 @@ import { STAGE_TEXT, type SectorView, type SessionRowView, type SessionView } fr
 import { TYRES } from '../render/scene/tyre.ts';
 import type { Compound, Tempo } from '../sim/params.ts';
 import { compoundName } from '../sim/pit/names.ts';
+import { PROGRAMMES, type Programme } from '../sim/quali.ts';
 import { clock, DASH, TEMPO_NAME } from './format.ts';
 import { press } from './press.ts';
 import './session.css';
@@ -92,6 +93,12 @@ export function SessionTower({ game, s, v, small }: { game: Game; s: Snapshot; v
   );
 }
 
+const PROGRAM: Readonly<Record<Programme, readonly [name: string, note: string]>> = {
+  engineer: ['Inżynier', 'na zmianę szybkie okrążenia i długie przejazdy'],
+  quali: ['Tempo kwalifikacyjne', 'pojedyncze szybkie okrążenia'],
+  race: ['Tempo wyścigowe', 'długi przejazd na jednym komplecie'],
+};
+
 const Sector = ({ n, v }: { n: number; v: SectorView }) => (
   <li className={v.mark ?? ''} title={v.mark === 'best' ? 'Najlepszy sektor tej części' : undefined}>
     <small>S{n}</small>
@@ -119,8 +126,11 @@ function story(v: SessionView): string {
         : 'Za mało czasu na następną próbę';
     return 'W garażu';
   }
+  if (mine.road) return mine.road;
+  if (mine.stage === 'prep') return 'Przygotowanie: opony i miejsce przed linią';
+  if (mine.stage === 'abort') return 'Próba przerwana. Szykujemy następną na tych oponach';
   if (mine.stage === 'out') return 'Okrążenie wyjazdowe: czas ruszy na linii mety';
-  if (mine.stage === 'slow') return 'Wolne okrążenie przed następną próbą';
+  if (mine.stage === 'cool') return 'Wolne okrążenie przed następną próbą';
   if (mine.stage === 'timed') return 'Okrążenie pomiarowe';
   if (mine.stage === 'in') return 'Wracasz do garażu';
   return mine.tries ? 'Twoje próby są skończone' : 'Bez próby w tej części';
@@ -135,6 +145,9 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
   const me = s.rows.find((r) => r.id === s.me)!;
   const idle = !timed && v.kind !== 'lap';
   const ended = v.kind === 'practice' ? 'Zakończ trening' : 'Kończę tę część';
+  // tempo wybrane na okrążeniu wyjazdowym obowiązuje od linii, więc przyciski są te same co na próbie
+  const paces = timed || (v.kind !== 'lap' && mine.active && ['out', 'prep', 'cool', 'abort'].includes(mine.stage));
+  const pace = timed ? me.tempo : mine.push;
   return (
     <section id="ses-run" className={small ? 'small' : ''} data-edge="bottom" aria-label="Twój przejazd">
       <div className="ses-top">
@@ -161,6 +174,21 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
         </ul>
       </div>
       <div className="ses-acts">
+        {v.kind === 'practice' && garage && (
+          <div role="group" aria-label="Program treningu" className="ses-programs">
+            {PROGRAMMES.map((p) => (
+              <button
+                key={p}
+                data-program={p}
+                aria-pressed={mine.program === p}
+                title={PROGRAM[p][1]}
+                onClick={() => game.run({ run: 'program', program: p })}
+              >
+                <b>{PROGRAM[p][0]}</b>
+              </button>
+            ))}
+          </div>
+        )}
         {garage && (
           <div role="group" aria-label="Opony na wyjazd" className="ses-tyres">
             {mine.tyres.map((c) => (
@@ -193,12 +221,14 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
             <kbd>{keyName(s.keys.box)}</kbd>
           </button>
         )}
-        {timed &&
+        {paces &&
           (['normal', 'attack'] as const satisfies readonly Tempo[]).map((t) => (
-            <button key={t} id={`c-${t}`} aria-pressed={me.tempo === t} {...press(() => game.setTempo(t))}>
+            <button key={t} id={`c-${t}`} aria-pressed={pace === t} {...press(() => game.setTempo(t))}>
               <b>{TEMPO_NAME[t]}</b>
               <kbd>{keyName(s.keys[t])}</kbd>
-              <small>{t === 'attack' ? 'szybciej, ale łatwiej o błąd' : 'pewniej'}</small>
+              <small>
+                {timed ? (t === 'attack' ? 'szybciej, ale łatwiej o błąd' : 'pewniej') : 'na następną próbę'}
+              </small>
             </button>
           ))}
         {timed && v.kind !== 'lap' && (
@@ -207,7 +237,13 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
             <small>bez zjazdu, na tych oponach</small>
           </button>
         )}
-        {mine.active && v.kind !== 'lap' && ['out', 'timed', 'slow'].includes(mine.stage) && (
+        {timed && v.kind !== 'lap' && (
+          <button id="ses-abort" onClick={() => game.run({ run: 'abort' })}>
+            <b>Przerwij próbę</b>
+            <small>zostajesz na torze do następnej</small>
+          </button>
+        )}
+        {mine.active && v.kind !== 'lap' && !['garage', 'in', 'done'].includes(mine.stage) && (
           <button id="ses-box" {...press(() => game.run({ run: 'box' }))}>
             <b>{timed ? 'Przerwij i zjedź' : 'Do garażu'}</b>
             <kbd>{keyName(s.keys.box)}</kbd>

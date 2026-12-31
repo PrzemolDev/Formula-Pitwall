@@ -27,6 +27,7 @@ import {
   SLIP,
   TEMPO,
   TROUBLE,
+  WAY,
   type Tempo,
   type TempoParams,
 } from '../params.ts';
@@ -43,6 +44,7 @@ import { KERB_USE } from '../kerbs.ts';
 import { KERBED, turnsBack } from '../routes.ts';
 import type { EventKind, GridEntry, Mode } from '../types.ts';
 import type { Neutral } from '../control.ts';
+import type { Letting } from '../quali.ts';
 import { neutralSpeed } from '../safety-car.ts';
 import { nextLuck } from '../locks.ts';
 import { arcsOf } from './arcs.ts';
@@ -145,6 +147,8 @@ export interface Orders {
   readonly situation?: Situation | null;
   /** Wyrównywanie rywalizacji: za kim cień jest teraz dłuższy; null, gdy pomoc jest wyłączona albo nie przysługuje. */
   readonly help?: { readonly rivalId: string; readonly kind: Exclude<HelpKind, 'off'> } | null;
+  /** Trening i kwalifikacje poza próbą: którą stroną i jak szybko jechać, żeby szybsze auto miało wolną linię. */
+  readonly letting?: Letting | null;
 }
 export const NO_ORDERS: Orders = { yellow: false, giveTo: null, drs: false, pit: 0, neutral: null, energy: null };
 
@@ -891,7 +895,7 @@ export class BattleDriver {
     }
     const { car, gap, side, closing } = behind;
     const time = (-gap - CAR.length) / Math.max(car.speed, 1);
-    const near = time < BATTLE.pressureGap && !this.laps(car, me) && aside(car) === 0;
+    const near = time < BATTLE.pressureGap && !this.laps(car, me) && aside(car) === 0 && !car.calm;
     const shown = Math.abs(side) > 1.5 && time < BATTLE.pressureGap / 2 ? 1 : 0;
     const rise = near ? (1 + shown + clamp(closing / 4, 0, 1)) / BATTLE.pressureRise : -1 / BATTLE.pressureFall;
     this.pressure = clamp(this.pressure + rise * step, 0, 1);
@@ -1083,7 +1087,7 @@ export class BattleDriver {
     this.dangers = [];
     if (!this.able('hazard') || me.finished || pace === 'coolDown' || this.orders.pit !== 0) return;
     const ahead = others
-      .filter((o) => o.ahead && !o.beside && aside(o.car) === 0)
+      .filter((o) => o.ahead && !o.beside && aside(o.car) === 0 && !o.car.open)
       .sort((a, b) => a.gap - b.gap)
       .map((o) => ({
         ...o,
@@ -1200,7 +1204,7 @@ export class BattleDriver {
         this.endDefence();
       }
     }
-    if (me.finished || this.orders.pit !== 0) {
+    if (me.finished || this.orders.pit !== 0 || this.orders.letting?.side) {
       // kto zjeżdża do boksu, ten już z nikim nie walczy
       if (this.orders.pit !== 0) this.endDefence();
       this.setMode('free');
@@ -1223,7 +1227,8 @@ export class BattleDriver {
     // auto, które ma kogoś obok i jest z tyłu tej pary, zawsze jest stroną atakującą
     // auto, które wypadło albo oddaje pozycję, nie jest rywalem, tylko przeszkodą do ominięcia
     const front = nearest(
-      others.filter((o) => aside(o.car) === 0),
+      // auto, które zeszło z linii na wolnym okrążeniu, nie jest ani rywalem, ani przeszkodą
+      others.filter((o) => aside(o.car) === 0 && !o.car.open),
       true,
     );
     const besideFront =
@@ -1257,7 +1262,8 @@ export class BattleDriver {
       else {
         const towing = front && front.gap < BATTLE.towEnd && Math.abs(front.side) < BATTLE.clearLateral;
         this.setMode(towing ? 'tow' : 'free', towing ? front.car.driverId : null);
-        if (front && !stop && this.defendUntil === null && clock.step % this.every === 0) {
+        // kto nie jedzie na czas, sam zrobi miejsce: atak na niego zepsułby tylko okrążenie
+        if (front && !front.car.calm && !stop && this.defendUntil === null && clock.step % this.every === 0) {
           this.considerAttack(me, others, front, z, pace);
           // rywal odjechał w bok: środek przestaje się opłacać, więc auto wraca w jego cień
           if (
@@ -2448,6 +2454,11 @@ export class BattleDriver {
       this.lane = this.escape!.side;
       return;
     }
+    const { letting } = this.orders;
+    if (letting?.side) {
+      if (this.lane !== letting.side && this.clearTo(me, others, letting.side)) this.lane = letting.side;
+      return;
+    }
     if (this.mode !== 'attack' && this.resolved(others, z)) {
       this.planned = true;
       this.lane = this.tried!.route;
@@ -2461,8 +2472,8 @@ export class BattleDriver {
       if (this.lane !== outside && this.clearTo(me, others, outside)) this.lane = outside;
       return;
     }
-    const left = others.some((o) => o.beside && o.side < 0 && !this.trails(o, z));
-    const right = others.some((o) => o.beside && o.side > 0 && !this.trails(o, z));
+    const left = others.some((o) => o.beside && o.side < 0 && !o.car.open && !this.trails(o, z));
+    const right = others.some((o) => o.beside && o.side > 0 && !o.car.open && !this.trails(o, z));
     if (left || right) {
       // komuś trzeba zostawić miejsce; przy aucie z obu stron zostaje na swoim pasie
       if (left === right) return;
@@ -2624,23 +2635,40 @@ export class BattleDriver {
         if (at > low) [low, lowSpeed] = [at, 0];
       }
     }
+    // obok auta, które na wolnym okrążeniu stoi już z boku, szybszy przejeżdża z zapasem, także tam, gdzie jest wąsko
+    let passing = false;
+    for (const { car, ahead, beside, gap, closing } of all) {
+      if (!ahead || beside || car.place === undefined || !car.lets || !car.open) continue;
+      if (gap - CAR.length > 10 + Math.max(closing, 0) * WAY.seen) continue;
+      passing = true;
+      const at = clamp(car.place - car.lets * SIDE, -edge, edge);
+      if (car.lets > 0 && at < high) [high, highSpeed] = [at, 0];
+      if (car.lets < 0 && at > low) [low, lowSpeed] = [at, 0];
+    }
     // gdy tor jazdy sam przesuwa się w stronę krawędzi, a auto jest już po tej stronie, kierowca nie kopiuje
     // jego kształtu, tylko celuje w punkt przed sobą
     const offset = me.lateral - laneLat;
     const wet = puddleGrip(underWheels(track, s, me.lateral), v);
     // oddając pozycję, trzyma się samej krawędzi, żeby rywal miał wolną resztę toru
     const giving = this.orders.giveTo !== null && z.toBrake > v * 1.2;
+    // wolne okrążenie: stałe położenie obok linii wyścigowej, dopóki szybsze auto nie przejedzie
+    const { letting = null } = this.orders;
+    const place = letting !== null && letting.lat !== null && this.lane === letting.side ? letting.lat : null;
     // przed stojącym albo ledwo jadącym autem nie jedzie dalej po swoim łuku, jeśli ten zaraz przetnie granicę: ruchu w bok nie da się urwać
     const cut =
       giving ||
-      (standing && low <= high && this.wouldCross(s, v, offset, low, high)) ||
+      place !== null ||
+      ((standing || passing) && low <= high && this.wouldCross(s, v, offset, low, high)) ||
       (Math.abs(offset) > 0.5 &&
         (this.wouldRunWide(s, v, offset, edge) || this.wouldTouch(s, v, offset, low, lowSpeed, high, highSpeed)));
-    const aim = giving
-      ? (sideOf(this.lane) || sign(me.lateral)) * edge
-      : cut
-        ? sample(track, lane.lat, s + v * BATTLE.preview)
-        : laneLat + this.dodge.off + this.sway;
+    const aim =
+      place !== null
+        ? place
+        : giving
+          ? (sideOf(this.lane) || sign(me.lateral)) * edge
+          : cut
+            ? sample(track, lane.lat, s + v * BATTLE.preview)
+            : laneLat + this.dodge.off + this.sway;
     const target = low > high ? (low + high) / 2 : clamp(aim, low, high);
     const advance = v / this.scale(lane.scale, s, offset);
     const drift = sample(track, lane.slope, s) * advance;
@@ -2791,6 +2819,9 @@ export class BattleDriver {
       wanted = Math.min(wanted, clamp((Math.max(lapping.car.speed - 9, v1 * 0.55) - v) * 1.5, -9, 9));
     // żółta flaga: kierowca zwalnia w widoczny sposób także na prostej
     if (this.orders.yellow) wanted = Math.min(wanted, clamp((BATTLE.yellowTop - v) * 1.5, -12, 9));
+    // wolne okrążenie: odpuszcza gaz dopiero wtedy, gdy zwolnił linię, i bez hamowania, które zaskoczyłoby auto z tyłu
+    if (letting !== null && letting.top !== null)
+      wanted = Math.min(wanted, clamp((letting.top - v) * 1.5, -WAY.coast, 9));
     // oddanie pozycji: na prostej auto zjeżdża z drogi i zdejmuje nogę z gazu, aż rywal będzie z przodu
     const taker = others.find((o) => o.car.driverId === this.orders.giveTo);
     if (taker && z.toBrake > v * 1.2 && taker.gap < CAR.length + 1 && taker.gap > -160)
@@ -2835,7 +2866,7 @@ export class BattleDriver {
       const steady = !dense && !o.car.official && o.car.loose === 0 && !squeezed(others, o);
       if (follow !== null && follow < own && steady && z.toBrake < v)
         follow += (own - follow) * this.spareRoom(me, o, z, pace);
-      const stop = this.stopsAhead(me, o);
+      const stop = o.car.open ? null : this.stopsAhead(me, o);
       if (stop !== null && (follow === null || stop < follow)) follow = stop;
       if (follow !== null && follow < wanted) {
         wanted = follow;
@@ -2846,7 +2877,8 @@ export class BattleDriver {
       if (low > high && o.beside && o.gap > 0.5)
         wanted = Math.min(wanted, Math.max(o.car.acceleration + (o.car.speed - 5 - v) * 5, -16));
       because('ratunek', o.car.driverId);
-      if (neutral && o.gap > 0.5 && aside(o.car) === 0) {
+      // auto na próbie, które właśnie minęło to wolne, odjeżdża samo: nie ma po co przed nim hamować
+      if (neutral && o.gap > 0.5 && aside(o.car) === 0 && !(letting && this.laps(o.car, me))) {
         // podczas neutralizacji auto z tyłu tej pary chowa się za to z przodu, nawet gdy jechały już obok siebie
         if (o.beside) wanted = Math.min(wanted, clamp((o.car.speed - 4 - v) * 1.5, -9, 9));
         else {
@@ -3015,7 +3047,9 @@ export class BattleDriver {
   private nips(me: Seen, { car, gap, closing }: Neighbour): boolean {
     const free = gap - CAR.length;
     if (free <= 0 || closing <= 0 || free > closing * BATTLE.nipTime) return false;
-    const side = car.lateral - me.lateral + (car.lateralSpeed - me.lateralSpeed) * (free / closing);
+    // przy aucie, które stoi już na swoim miejscu z boku, kierowca sam pilnuje odstępu: groźny byłby tylko ruch tamtego
+    const mine = car.open && car.place !== undefined ? 0 : me.lateralSpeed;
+    const side = car.lateral - me.lateral + (car.lateralSpeed - mine) * (free / closing);
     return Math.abs(side) < CAR.width + BATTLE.nipRoom;
   }
 
@@ -3035,6 +3069,8 @@ export class BattleDriver {
   private follow(me: Seen, o: Neighbour, z: ZoneAhead, pace: Pace, tailed: boolean): number | null {
     const { track } = this;
     const { car, gap } = o;
+    // wolna linia: sam mały odstęp wzdłuż toru nie jest powodem do hamowania, dopóki nadwozia się nie zbliżają
+    if (car.open && !this.nips(me, o)) return null;
     const v = me.speed;
     const now = Math.abs(o.side) < BATTLE.clearLateral || this.nips(me, o);
     const theirs = track.lanes[car.lane].lat;
