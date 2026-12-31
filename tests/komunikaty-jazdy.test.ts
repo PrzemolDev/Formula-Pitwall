@@ -67,12 +67,13 @@ describe('DRS: trzy różne rzeczy', () => {
     const { race } = s;
     // zgoda dyrekcji przychodzi na linii mety, a nie na pierwszym okrążeniu
     s.until(() => race.car(ME).lap === 2);
-    expect(s.titles).toEqual(['DRS dozwolony']);
+    expect(s.look()).toMatchObject({ title: 'DRS dostępny', own: false });
+    expect(s.titles).toEqual(['DRS dostępny']);
     s.until(() => drsOf(race).status === 'outside').until(() => drsOf(race).status === 'ready');
     expect(s.look()!.title).toBe('DRS przyznany na następną prostą');
     expect(word(race)).toBe('przyznany');
     s.until(() => drsOf(race).now);
-    expect(s.look()).toMatchObject({ title: 'DRS dostępny', own: true });
+    expect(s.look()).toMatchObject({ title: 'Strefa DRS', own: true });
     expect(word(race)).toBe('dostępny');
     race.submit({ type: 'drs', step: race.step, driverId: ME, drs: 'press' });
     s.until(() => drsOf(race).open, 1);
@@ -82,13 +83,55 @@ describe('DRS: trzy różne rzeczy', () => {
     expect(s.look()?.title).not.toBe('DRS aktywny');
   });
 
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+    'na początku 2. okrążenia raz mówi „DRS dostępny”, także w automacie i bez rywala w zasięgu: %s',
+    (trackId) => {
+      for (const mode of ['auto', 'manual'] as const) {
+        const s = new Screen(chase(mode, { trackId, laps: 4 }));
+        const { race } = s;
+        s.until(() => race.car(ME).lap === 3);
+        const said = s.shown.filter((n) => n.title === 'DRS dostępny');
+        expect(said, mode).toHaveLength(1);
+        expect(said[0], mode).toMatchObject({ tone: 'go', own: false, note: 'gdy do rywala jest mniej niż 1 s' });
+        expect(said[0]!.to - said[0]!.from, mode).toBeGreaterThan(3.5);
+      }
+    },
+  );
+
+  it('żółta flaga na linii mety tylko odkłada „DRS dostępny”, a drugi raz go nie ma', () => {
+    const s = new Screen(chase('manual'));
+    const { race } = s;
+    s.until(() => race.car(ME).lap === 1 && race.car(ME).distance > race.track.length - 60);
+    const flag = race.time + 6;
+    s.until(() => {
+      if (race.time < flag) race.officials.state.yellow[race.officials.sectorOf(race.car(ME).distance)] = race.time + 1;
+      return race.car(ME).lap === 2 && race.time >= flag;
+    });
+    const early = s.shown.filter((n) => n.title === 'DRS dostępny');
+    for (const n of early) expect(n.to - n.from).toBeLessThan(0.1);
+    const after = s.shown.length;
+    s.until(() => race.car(ME).lap === 3);
+    const late = s.shown.slice(after).filter((n) => n.title === 'DRS dostępny');
+    expect(late).toHaveLength(1);
+    expect(late[0]!.to - late[0]!.from).toBeGreaterThan(3.5);
+  });
+
+  it('wyłączony w ustawieniach i w deszczu nie zapowiada DRS', () => {
+    for (const extra of [{ drs: 'off' }, { weather: 'rain' }] as const) {
+      const s = new Screen(chase('manual', extra));
+      s.until(() => s.race.car(ME).lap === 3);
+      expect(s.titles).not.toContain('DRS dostępny');
+    }
+  });
+
   it('plansza pojawia się raz na strefę i sama znika, a stan zostaje na kafelku', () => {
     const s = new Screen(chase('manual'));
     const { race } = s;
-    s.until(() => drsOf(race).now);
+    // pierwszą prostą 2. okrążenia zajmuje „DRS dostępny”, więc patrzy na następną strefę
+    s.until(() => drsOf(race).status === 'outside' && race.car(ME).lap === 2).until(() => drsOf(race).now);
     const from = s.shown.length;
     while (drsOf(race).now) {
-      if (s.look()) expect(s.look()!.title).toBe('DRS dostępny');
+      if (s.look()) expect(s.look()!.title).toBe('Strefa DRS');
       expect(word(race)).toBe('dostępny');
       race.advance();
     }
@@ -102,9 +145,9 @@ describe('DRS: trzy różne rzeczy', () => {
 
   it('automat przechodzi prosto w „DRS aktywny”', () => {
     const s = new Screen(chase('auto'));
-    s.until(() => drsOf(s.race).open);
+    s.until(() => drsOf(s.race).status === 'outside' && s.race.car(ME).lap === 2).until(() => drsOf(s.race).open);
     expect(s.look()!.title).toBe('DRS aktywny');
-    expect(s.titles).not.toContain('DRS dostępny');
+    expect(s.titles).not.toContain('Strefa DRS');
   });
 
   it('plansze podają fakty jak w transmisji: żadna nie każe naciskać klawisza', () => {
