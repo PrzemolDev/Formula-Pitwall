@@ -10,7 +10,8 @@
         "track": "spa",
         "laps": 5,
         "timeOfDay": "day",
-        "weather": "dry"
+        "weather": "dry",
+        "cars": 10
       },
       "shots": [
         {
