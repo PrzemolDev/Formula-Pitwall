@@ -175,9 +175,9 @@ function advise(
   }
   if (falling === 'none' && surface !== 'dry' && surface !== 'line' && before?.falling !== 'none' && level > WORDS[0])
     return say('over', 'Deszcz ustał, ale poza linią wciąż jest ślisko');
-  // na mocno mokrym torze woda sama chłodzi bieżnik
+  // na mocno mokrym torze woda sama chłodzi bieżnik, a gdy pada, zaraz będzie jej więcej
   const { hot } = TYRES.compounds[now];
-  if (level < DRYING && car.tyres.temperature > hot + (before?.advice?.id === 'heat' ? 0 : HEAT))
+  if (falling === 'none' && level < DRYING && car.tyres.temperature > hot + (before?.advice?.id === 'heat' ? 0 : HEAT))
     return say('heat', 'Opony się przegrzewają: na prostych szukaj wody');
   return null;
 }

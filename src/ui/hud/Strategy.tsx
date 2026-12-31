@@ -160,6 +160,7 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
             <b>Pogoda</b> {m.weather.now}. {m.weather.ahead}
           </p>
           {/* spodziewana woda na linii jazdy na tej samej osi okrążeń */}
+          <small>Woda na torze</small>
           <p className="water" aria-label="Spodziewana woda na torze">
             <i style={{ left: 0, width: X(1), opacity: m.weather.water[0] ?? 0 }} />
             {m.weather.water.map((w, k) => (

@@ -1,7 +1,7 @@
 /** Zapis i odtworzenie wyścigu: ta sama konfiguracja i te same polecenia dają bit w bit ten sam stan. */
 import { rulesetName } from '../rules/fia2025.ts';
 import { textMark } from './mark.ts';
-import { MODEL_VERSION } from './params.ts';
+import { knownModel, MODEL_VERSION } from './params.ts';
 import { Race } from './race.ts';
 import type { Command, RaceConfig } from './types.ts';
 
@@ -88,7 +88,7 @@ const LONGEST = 60 * 60 * 60 * 12;
 
 /** Dlaczego tego zapisu nie da się wiernie odtworzyć w tej wersji gry, albo null, gdy się da. */
 export function refusal(rec: Recording): string | null {
-  if (rec.model !== MODEL_VERSION)
+  if (!knownModel(rec.model))
     return `Zapis pochodzi z wersji ${rec.model} modelu jazdy, a gra ma wersję ${MODEL_VERSION}.`;
   if (rec.rules !== rulesetName) return `Zapis powstał na przepisach ${rec.rules}, a gra ma przepisy ${rulesetName}.`;
   if (rec.configMark !== configMark(rec.config)) return 'Zapis jest uszkodzony: zmieniono obsadę wyścigu.';
