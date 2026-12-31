@@ -338,6 +338,10 @@ Kibice, wiatr, flagi i ludzie zza band (`src/render/life`, `src/render/trackside
 
 `src/sim/scenario.ts` wybiera miejsce w środkowym okrążeniu z ziarna wyścigu, a potem najbliższe odpowiednie auto prowadzone przez grę. Auto gracza nigdy nie jest wybierane. Dalej działają zwykłe mechanizmy: poślizg, uderzenie w bandę, uszkodzenia, żółta flaga i Safety Car. Dodatkowo odpada koło (`Retired.torn`), którego tor lotu jest gotowym wzorem w `loose-wheel.ts`, więc u każdego leży w tym samym miejscu. Ujęcia kamery są w `accident-film.ts`.
 
+## Służby przy rozbitym aucie
+
+`src/render/rescue` rysuje wóz z dźwigiem, porządkowych, parawan i odłamki. Dane idą w jedną stronę: `src/app/poses.ts` czyta z dyrekcji (`Hazard.since`, `Hazard.clearAt`) i ze zdarzenia `cleared` zegar każdego wraku, `timeline.ts` zamienia go na postęp kolejnych czynności, `plan.ts` wybiera sposób i miejsce wozu, a `scene.ts` liczy położenia ramienia, auta na haku i ludzi. Wszystko to czyste funkcje czasu, więc powtórka przewija się w obie strony, a gospodarz i goście widzą to samo. `index.ts` tylko ustawia bryły. Praca przy aucie zajmuje ostatnie 12 s przed jego zabraniem (`WORK`), a dojazd kończy się wcześniej nawet przy najkrótszej pracy służb. Punkty dojazdu i poprawki odcinków opisuje `docs/OTOCZENIE-TORU.md`.
+
 ## Bolid i jego wygląd
 
 `src/render/scene/car.ts` wczytuje jeden model w trzech wersjach, a wszystkie auta dzielą jego bryły. `livery.ts` maluje obraz nadwozia ze wzoru, kolorów i sponsorów, `tyre.ts` opony.

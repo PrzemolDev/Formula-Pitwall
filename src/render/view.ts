@@ -1137,6 +1137,11 @@ export class RaceView {
     return { bryla: !!this.cars.get(id)?.model.g.visible, podpis: this.labels.get(id)?.tag.hidden === false };
   }
 
+  /** Co z pracy służb jest teraz na obrazie: do testów i zgłoszeń. */
+  get services(): Rescue['shown'] {
+    return this.rescue.shown;
+  }
+
   /** Stan wyścigu dla paneli, flag, świateł startowych i telebimów. */
   setFacts(facts: TracksideFacts): void {
     this.facts = facts;
@@ -1658,6 +1663,7 @@ export class RaceView {
     });
     const simple = this.graphics.world === 0 || this.sparing;
     this.rescue.update(jobs, { scale: this.carScale, simple, calm: this.still, time: step / STEPS_PER_SECOND });
+    this.world!.makeRoom?.(this.rescue.work.at, this.rescue.work.radius);
   }
 
   /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */

@@ -96,7 +96,9 @@ describe.each(TRACKS.map((t) => t.id))('dojazd służb: %s', (id) => {
             wheel: { along: 21, away: wall(21) - 0.55 },
           });
           for (const p of crew) {
-            expect(p.away, `${plan.s} ${t}`).toBeGreaterThanOrEqual(Math.min(Math.abs(plan.lateral), wall(p.along)) - 1e-6);
+            expect(p.away, `${plan.s} ${t}`).toBeGreaterThanOrEqual(
+              Math.min(Math.abs(plan.lateral), wall(p.along)) - 1e-6,
+            );
             // zanim zacznie się praca i od chwili zabrania auta każdy jest za bandą albo za wozem na poboczu
             if (now.gone === null && now.left! > 0.6 && now.left! < WORK) continue;
             const safe = plan.method === 'pobocze' ? plan.away : wall(p.along);

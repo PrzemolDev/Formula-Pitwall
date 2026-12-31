@@ -148,6 +148,8 @@ export class Rescue {
   private readonly known = new Map<string, Known>();
   private readonly carried = new Map<string, Carried>();
   private readonly wheels = new Map<string, THREE.Vector3>();
+  /** Gdzie pracuje dźwig i jaki promień musi mieć wolny; 0: nigdzie. */
+  readonly work = { at: new THREE.Vector3(), radius: 0 };
   private people = 0;
   private pieces = 0;
 
@@ -244,7 +246,7 @@ export class Rescue {
 
   update(jobs: readonly RescueJob[], look: RescueLook): void {
     this.hide();
-    this.people = this.pieces = 0;
+    this.people = this.pieces = this.work.radius = 0;
     let n = 0;
     for (const job of jobs) if (!isOver(job.clock)) this.show(job, this.rig(n++), look);
     for (const [mesh, k] of [
@@ -260,6 +262,18 @@ export class Rescue {
     this.shards.count = this.pieces;
     this.shards.visible = this.pieces > 0;
     if (this.pieces) this.shards.instanceMatrix.needsUpdate = this.shards.instanceColor!.needsUpdate = true;
+  }
+
+  /** Ilu porządkowych, ile wozów i parawanów oraz ile odłamków jest na obrazie, i ile aut wisi na haku. */
+  get shown(): Readonly<Record<'ludzie' | 'wozy' | 'parawany' | 'odlamki' | 'wPowietrzu', number>> {
+    const up = this.rigs.filter((r) => r.g.visible);
+    return {
+      ludzie: this.people,
+      wozy: up.filter((r) => r.truck.visible).length,
+      parawany: up.filter((r) => r.screen.visible).length,
+      odlamki: this.pieces,
+      wPowietrzu: [...this.carried.values()].filter((c) => c.aloft).length,
+    };
   }
 
   /** Auto, którym zajmują się służby, albo null, gdy nadal stoi tam, gdzie się zatrzymało. */
@@ -316,6 +330,11 @@ export class Rescue {
       // na końcu widocznej drogi wóz wyłania się i znika płynnie
       rig.material.opacity = Math.min(smooth((job.clock.since - 0.3) / 0.8), 1 - smooth((stage.leave - 0.88) / 0.12));
       rig.beacon.visible = look.calm || (look.time * 2.4) % 1 < 0.55;
+      const room = 9.5 * k * Math.min(smooth(job.clock.since / 3), 1 - smooth((job.clock.gone ?? 0) / 5));
+      if (room > this.work.radius) {
+        this.work.at.set((truck.position.x + wreck.x) / 2, truck.position.y, (truck.position.z + wreck.z) / 2);
+        this.work.radius = room;
+      }
       this.crane(job, rig, plan, wreck, turned);
     }
     const wall = (along: number): number => sites.wall(s + along, side);
