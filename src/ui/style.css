@@ -342,6 +342,10 @@ select {
   white-space: nowrap;
 }
 
+/* na niskim ekranie telefonu wyżej stoi radio */
+#czekamy {
+  top: max(30%, 134px);
+}
 /* światła pojawiają się dopiero, gdy wszyscy są gotowi */
 .waiting #lights {
   visibility: hidden;
