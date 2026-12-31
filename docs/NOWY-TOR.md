@@ -18,6 +18,8 @@ Ponowne budowanie nigdy nie kasuje poprawek, bo leżą osobno. Ten sam zestaw pl
 
 ```
 npm run tor -- pobierz <tor>              dane do tory/<tor>/zrodla; jedyny krok, który potrzebuje sieci
+npm run tor -- nitka <tor>                nitka dla symulacji (src/sim/<tor>Line.ts) z punktów GPS w zrodla; --sprawdz tylko porównuje
+npm run aleje -- <tor>                    aleja serwisowa z tory/<tor>/aleja.json; --sprawdz tylko porównuje
 npm run tor -- buduj <tor>                plik dla gry, raport.json i profil.svg
 npm run tor -- buduj <tor> --sprawdz      czy budowanie daje to samo, co leży w repozytorium
 npm run tor -- sprawdz [tor]              kontrola bez przeglądarki i bez Pythona
@@ -60,6 +62,9 @@ Pobieranie, budowanie i podgląd potrzebują Pythona 3 z pakietami z `tools/tory
 - **`sezon` i `konfiguracja`** mówią, który układ odtwarzamy. Tor zmienia się z roku na rok, więc bez tego nie wiadomo, z czym porównywać.
 - **`linia`**: `z_gry: true` znaczy, że nitka jest już w `src/sim/track.ts` i stamtąd pochodzi. Tor w budowie może mieć `z_gry: false`, `polszerokosc` i własne `punkty`.
 - **`uklad`**: x na wschód, z na południe, metry od środka. Środek i skala muszą być takie same jak przy wczytywaniu nitki do gry. Gra rozciąga rzut GPS do oficjalnej długości, więc otoczenie rozciąga się tak samo. `obszar` ma być kwadratem.
+- **`elipsoida: true`** w `uklad` liczy metry na elipsoidzie WGS84. Używaj jej w nowych torach: na kuli tor w Belgii był o 0,3% za wąski w kierunku wschód-zachód, a tor w Brazylii o 0,4% za długi w kierunku północ-południe. Monza zostaje na kuli, bo jej otoczenie jest dopasowane do starszej nitki.
+- **`zrodla.nitka`** i **`linia.plik`**: kształt toru z f1-circuits (MIT) z przypiętego commita. `nitka` robi z niego plik dla symulacji.
+- **`nachylenie_max_proc`**: dozwolone nachylenie, gdy prawdziwa droga jest bardziej stroma niż 12%, jak Raidillon.
 - **`tory_betonowe`**: stare tory i wiadukty. `nad_torem_m` większe od zera robi jeden wiadukt nad jezdnią, a zero kładzie drogę na ziemi. Każdy koniec schodzi do ziemi.
 
 ### Skala i długości
@@ -71,6 +76,7 @@ Nie wyrównuj liczb na siłę. Każdy tor ma kilka długości i każda z nich je
 | Monza     | 5782,6  | 5793,0         | 5793                 | wygładzony ślad GPS jest rozciągnięty o 0,18% do długości oficjalnej, a otoczenie razem z nim                      |
 | Monako    | 3329,8  | 3298,7         | 3337                 | nitka zostaje na miejscu, bo tuż obok stoją domy; wygładzenie ścina ciasne zakręty, więc droga jest trochę krótsza |
 | Spielberg | 4306,1  | 4298,9         | 4326                 | jak w Monako                                                                                                       |
+| Spa       | 6993,9  | 6989,8         | 7004                 | prawdziwe metry bez dociągania: punkty GPS leżą rzadziej niż pomiar, a wygładzenie ścina szykany                   |
 
 Metry z mapy (zakręty, sektory, DRS) przelicza `buildTrack`. W otoczeniu nie przeliczaj ich drugi raz.
 
@@ -107,6 +113,12 @@ Obejrzyj `profil.svg`. Cienkie linie to surowe odczyty, gruba to jezdnia w grze,
 "poprawki": [{ "od": 560, "do": 640, "o": 0.8, "przejscie": 60, "powod": "garb znany z …" }]
 ```
 
+Dwa dalsze narzędzia, też z powodem przy każdym wpisie:
+
+- `"rowno": true` w poprawce łączy oba końce odcinka jednym łagodnym łukiem. Służy tam, gdzie oba modele widzą korony drzew przy samej jezdni, jak na prostej Kemmel w Spa.
+- `"ostre"` obok `poprawki` wygładza wybrany odcinek mniej niż resztę toru, gdy załamanie drogi jest prawdziwe, jak dolina przed Raidillon.
+- `"schodek_m"` w części `budynki` dzieli długie domy na zboczu na części, żeby na każdą przypadało najwyżej tyle metrów spadku. Bez tego dom ma jeden poziom dachu, a z niższego końca wysoką ścianę.
+
 ## 4. Poprawki autora: `poprawki.json`
 
 ```json
@@ -139,7 +151,8 @@ Tor, który dopiero powstaje, nie potrzebuje tych kroków: `buduj`, `podglad` i 
 2. `src/render/scene/path.ts`: ustawienia w `SETTINGS`. Tor stały z szerokimi poboczami ma `open: true`, a tor uliczny `city: true`. Wysokości trafiają do `MEASURED`.
 3. `src/render/scene/city/world.js`: wpis w `TRACKS` z importem na żądanie i plik wyglądu (`city/<tor>.js`): barwy tarek, udział drzew iglastych, światło.
 4. Aleja serwisowa: `docs/BOKSY.md`.
-5. `npm run build:plik`, `npm run bariery` i znaki według `docs/OTOCZENIE-TORU.md`. Tor uliczny dopisz też w `tools/tory/sciany.mjs`.
+5. Menu: opis, flaga i zdjęcie w `src/ui/menu/words.ts`.
+6. `npm run build:plik`, `npm run bariery`, znowu `npm run build:plik`, `npm run kamery -- <tor>` i znaki według `docs/OTOCZENIE-TORU.md`. Tor uliczny dopisz też w `tools/tory/sciany.mjs`.
 
 ### Wygląd: wspólne materiały i plik `city/<tor>.js`
 
@@ -182,6 +195,14 @@ Nie dopisuj warunku na nazwę toru do wspólnego shadera. Gdy tor potrzebuje cze
 - budynek, trybunę lub drzewo przed bandą,
 - **każdy koniec starego toru lub wiaduktu, który wisi w powietrzu albo leży na poboczu**, wiadukt niższy niż 4,5 m nad jezdnią i drogę położoną w poprzek toru,
 - zjazd pod tor, który wchodzi na pobocze lub w budynek, i kładkę bez podpór.
+
+Do opisu toru (`docs/tory/<tor>.md`) przydaje się karta z mapą, profilem i liczbami. Dodatkowo potrzebuje pakietu matplotlib:
+
+```
+node --experimental-strip-types tools/tory/karta.ts <tor> > karta.json
+npm run tor -- podglad <tor> podglad.png
+python3 tools/tory/karta.py karta.json podglad.png docs/grafika/tory/<tor>/karta.jpg
+```
 
 Potem obejrzyj tor: cały z góry (`podglad`) i z bliska w grze (`widok`), w dzień, w nocy i w ulewie. Na końcu uruchom:
 

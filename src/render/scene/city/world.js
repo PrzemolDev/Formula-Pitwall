@@ -25,12 +25,14 @@ import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, padd
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
 import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
+import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
 
 /* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
   monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
   monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
+  spa: { load: async () => (await import('./spa.data.js')).SPA, meta: SPA_META },
   spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
 export const hasSurroundings = (id) => id in TRACKS;

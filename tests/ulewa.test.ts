@@ -60,17 +60,18 @@ describe('ulewa w wyścigu', () => {
     expect(opened).toBeGreaterThan(0);
   });
 
-  it('w ulewie okrążenie jest wyraźnie wolniejsze, ale jazda pozostaje płynna', () => {
-    const lap = (change: Partial<RaceSetup>): number => {
-      const r = finish(race({ ...change, laps: 3 }));
-      return Math.min(...r.cars.flatMap((c) => c.lapTimes));
-    };
-    for (const track of ['monza', 'monaco', 'spielberg']) {
-      const [dry, wet] = [lap({ track }), lap({ track, ...RAIN })];
+  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
+    '%s: w ulewie okrążenie jest wyraźnie wolniejsze, ale jazda pozostaje płynna',
+    (track) => {
+      const lap = (change: Partial<RaceSetup>): number => {
+        const r = finish(race({ track, ...change, laps: 3 }));
+        return Math.min(...r.cars.flatMap((c) => c.lapTimes));
+      };
+      const [dry, wet] = [lap({}), lap(RAIN)];
       expect(wet / dry).toBeGreaterThan(1.06);
       expect(wet / dry).toBeLessThan(1.25);
-    }
-  });
+    },
+  );
 
   it('noc nie zmienia niczego w wyścigu: te same polecenia dają ten sam wynik co do kroku', () => {
     for (const weather of ['dry', 'rain'] as const) {
@@ -168,7 +169,7 @@ describe('ulewa w sieci', () => {
 
 describe('obraz i dźwięk ulewy', () => {
   it('kałuże leżą przy krawędziach i zawsze w tych samych miejscach, a linia jazdy jest prawie wolna', () => {
-    for (const id of ['monza', 'monaco', 'spielberg']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
       const track = getTrack(id, true);
       const count = (lateral: number): number => {
         let wet = 0;

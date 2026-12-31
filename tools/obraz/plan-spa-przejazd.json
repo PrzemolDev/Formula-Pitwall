@@ -1,0 +1,104 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "spa",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "spa-przejazd-1",
+          "at": {
+            "lap": 2,
+            "s": 860
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "spa-przejazd-2",
+          "at": {
+            "lap": 2,
+            "s": 960
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "spa-przejazd-3",
+          "at": {
+            "lap": 2,
+            "s": 1040
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "spa-przejazd-4",
+          "at": {
+            "lap": 2,
+            "s": 1120
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "spa-przejazd-5",
+          "at": {
+            "lap": 2,
+            "s": 1300
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "spa-przejazd-6",
+          "at": {
+            "lap": 2,
+            "s": 1900
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        }
+      ]
+    }
+  ]
+}

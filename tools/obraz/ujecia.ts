@@ -25,6 +25,8 @@ interface Shot {
   readonly camera?: Partial<Camera>;
   readonly zoom?: number;
   readonly shot?: 'own' | 'track';
+  /** Cała strona razem z panelami, tak jak widzi ją gracz. */
+  readonly panels?: boolean;
   readonly only?: readonly string[];
   /** Zamiast kroku: chwila, w której auto gracza stoi na stanowisku od tylu sekund. */
   readonly stopped?: number;
@@ -189,7 +191,17 @@ const one = async (race: Race): Promise<void> => {
           },
           { levels, posed: !!shot.poses, garage: shot.garage ?? null },
         );
-        writeFileSync(join(out, `${shot.id}-${name}.png`), Buffer.from(result.picture.split(',')[1]!, 'base64'));
+        const page = shot.panels
+          ? (await browser.run(() => {
+              document.querySelector('#proba-styl')?.remove();
+              window.pitwall.hud = true;
+            }),
+            await w.view())
+          : null;
+        writeFileSync(
+          join(out, `${shot.id}-${name}.png`),
+          page ?? Buffer.from(result.picture.split(',')[1]!, 'base64'),
+        );
         all.push({
           ujecie: shot.id,
           wariant: name,

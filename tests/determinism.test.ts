@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FixedLoop, MAX_STEPS } from '../src/sim/loop.ts';
-import { record, replay, stateHash, verify } from '../src/sim/replay.ts';
+import { record, replay, stateHash } from '../src/sim/replay.ts';
 import { RaceSession } from '../src/sim/session.ts';
 import { PLAYER_ID, RIVAL_ID, raceConfig } from '../src/sim/setup.ts';
 import type { Tempo } from '../src/sim/params.ts';
@@ -75,10 +75,9 @@ describe('ten sam wynik niezależnie od okoliczności', () => {
   it('zapis z innej wersji modelu jazdy jest odrzucany', () => {
     const rec = record(fullRace(3));
     expect(() => replay(rec)).not.toThrow();
-    expect(() => replay({ ...rec, model: 21 })).toThrow(/wersji/);
+    // od wersji 24 auto inaczej ociera się o bandę, więc starsze wyścigi mogłyby potoczyć się inaczej niż naprawdę
+    for (const model of [21, 22, 23]) expect(() => replay({ ...rec, model })).toThrow(/wersji/);
     expect(() => replay({ ...rec, model: rec.model + 1 })).toThrow(/wersji/);
-    // wersja 22 nie znała zmiennej pogody, a wyścig ze stałą pogodą jest w niej taki sam co do bitu
-    expect(verify({ ...rec, model: 22 }).matches).toBe(true);
   });
 
   it('zapis zrobiony, zanim zadziała ostatnie polecenie, też się odtwarza', () => {

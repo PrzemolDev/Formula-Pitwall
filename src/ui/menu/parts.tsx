@@ -117,8 +117,11 @@ export const FLAG_NAMES: Readonly<Record<Flag, string>> = {
   nl: 'Holandia',
   ie: 'Irlandia',
 };
+/** Kraje torów: flagi kierowców i te, które mają tylko tory. */
+export type Country = Flag | 'mc' | 'br';
+const COUNTRY_NAMES: Readonly<Record<Country, string>> = { ...FLAG_NAMES, mc: 'Monako', br: 'Brazylia' };
 /** Pasy flagi: pierwszy znak mówi, czy leżą poziomo (=), czy stoją pionowo (|). */
-const STRIPES: Readonly<Record<Flag, readonly [dir: '=' | '|', ...colors: string[]]>> = {
+const STRIPES: Readonly<Record<Country, readonly [dir: '=' | '|', ...colors: string[]]>> = {
   pl: ['=', '#ffffff', '#dc143c'],
   cz: ['=', '#ffffff', '#d7141a'],
   ua: ['=', '#0057b7', '#ffd700'],
@@ -131,13 +134,15 @@ const STRIPES: Readonly<Record<Flag, readonly [dir: '=' | '|', ...colors: string
   be: ['|', '#1a1a1a', '#fae042', '#ed2939'],
   nl: ['=', '#ae1c28', '#ffffff', '#21468b'],
   ie: ['|', '#169b62', '#ffffff', '#ff883e'],
+  mc: ['=', '#ce1126', '#ffffff'],
+  br: ['=', '#009739'],
 };
-export function FlagMark({ flag }: { flag: Flag | null | undefined }) {
+export function FlagMark({ flag }: { flag: Country | null | undefined }) {
   if (!flag) return null;
   const [dir, ...colors] = STRIPES[flag];
   const part = 12 / colors.length;
   return (
-    <svg className="fl" viewBox="0 0 18 12" role="img" aria-label={FLAG_NAMES[flag]}>
+    <svg className="fl" viewBox="0 0 18 12" role="img" aria-label={COUNTRY_NAMES[flag]}>
       {colors.map((c, i) =>
         dir === '=' ? (
           <rect key={i} y={i * part} width="18" height={part + 0.05} fill={c} />
@@ -146,6 +151,12 @@ export function FlagMark({ flag }: { flag: Flag | null | undefined }) {
         ),
       )}
       {flag === 'cz' && <path d="M0 0l9 6-9 6z" fill="#11457e" />}
+      {flag === 'br' && (
+        <>
+          <path d="M9 1.4L16.2 6 9 10.6 1.8 6z" fill="#fedd00" />
+          <circle cx="9" cy="6" r="2.5" fill="#012169" />
+        </>
+      )}
     </svg>
   );
 }

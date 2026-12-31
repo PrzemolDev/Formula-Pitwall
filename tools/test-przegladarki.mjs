@@ -4132,6 +4132,14 @@ suites.spielberg = () =>
     [60, 260, 330, 460, 900, 1140, 1265, 1400, 1960, 2080, 2270, 2600, 2900, 3650, 3870],
   );
 
+suites.spa = () =>
+  suites.monako(
+    'spa',
+    'Spa-Francorchamps',
+    9,
+    [120, 240, 500, 900, 1010, 1150, 1700, 2270, 2490, 2900, 3130, 3700, 4320, 4780, 4990, 5750, 6590, 6660],
+  );
+
 const chosen = process.argv.slice(2);
 for (const name of chosen.length ? chosen : Object.keys(suites)) {
   console.log(`\n== ${name}`);

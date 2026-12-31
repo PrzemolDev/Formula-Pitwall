@@ -12,6 +12,7 @@ import { MONACO_X, MONACO_Z } from './monacoLine.ts';
 import { WALLS } from './walls.ts';
 import { MONZA_GPS } from './monzaGps.ts';
 import { WET } from './params.ts';
+import { SPA_LENGTH, SPA_X, SPA_Z } from './spaLine.ts';
 import { SPIELBERG_X, SPIELBERG_Z } from './spielbergLine.ts';
 import { pitEntryLanes } from './pit/line.ts';
 import { fightLanes } from './routes.ts';
@@ -646,7 +647,40 @@ const SPIELBERG: TrackSource = {
   ],
 };
 
-const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG];
+const SPA: TrackSource = {
+  id: 'spa',
+  name: 'Spa-Francorchamps',
+  line: { x: SPA_X, z: SPA_Z },
+  smoothing: 8,
+  officialLength: SPA_LENGTH,
+  sectorEnds: [2124, 4908],
+  // średnia szerokość toru to około 11 m, od 8 m w lesie do 16 m na polach startowych
+  halfWidth: 5.5,
+  asphalt: { wear: 0.62, heat: 0.7, rain: 0.85 },
+  recovery: 0.7,
+  apart: 3.15,
+  corners: [
+    { name: 'La Source', turns: 'R', from: 155, to: 335 },
+    { name: 'Eau Rouge', turns: 'L', from: 860, to: 950 },
+    { name: 'Raidillon', turns: 'RL', from: 955, to: 1170 },
+    { name: 'Les Combes', turns: 'RL', from: 2200, to: 2430 },
+    { name: 'Malmedy', turns: 'R', from: 2460, to: 2590 },
+    { name: 'Bruxelles', turns: 'R', from: 2800, to: 3020 },
+    { name: 'Zakręt 9', turns: 'L', from: 3080, to: 3230 },
+    { name: 'Pouhon', turns: 'L', from: 3580, to: 4020 },
+    { name: 'Fagnes', turns: 'RL', from: 4240, to: 4560 },
+    { name: 'Campus', turns: 'R', from: 4710, to: 4870 },
+    { name: 'Paul Frère', turns: 'R', from: 4950, to: 5130 },
+    { name: 'Blanchimont', turns: 'L', from: 5660, to: 6100 },
+    { name: 'Bus Stop', turns: 'RL', from: 6510, to: 6720 },
+  ],
+  drs: [
+    { name: 'Kemmel', detection: [null, 660], activation: [null, 1474] },
+    { name: 'prosta startowa', detection: [null, 6408], activation: [null, 6698] },
+  ],
+};
+
+const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA];
 
 /** Opis toru do menu. Nie wymaga budowania toru. */
 export interface TrackInfo {
@@ -675,6 +709,7 @@ export const TRACKS: readonly TrackInfo[] = [
   { id: MONZA.id, name: MONZA.name, length: 5793, lap: 82, laps: 53, medium: 0.72, stop: 19.8, traffic: 1.5 },
   { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78, medium: 0.82, stop: 16.2, traffic: 6 },
   { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
+  { id: SPA.id, name: SPA.name, length: 7004, lap: 105, laps: 44, stop: 16.2, traffic: 1.5 },
 ];
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 
