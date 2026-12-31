@@ -85,7 +85,7 @@
   background: #2b2d32;
 }
 #tower button > b {
-  width: 16px;
+  width: 20px;
   font-size: 18px;
 }
 #tower i {
@@ -103,6 +103,24 @@
 }
 #tower .code {
   display: none;
+}
+/* cała duża stawka na małym ekranie: na chwilę zasłania panel własnego bolidu i daje się przewijać */
+#tower.all {
+  z-index: 6;
+  max-height: calc(100% - 2 * var(--gap));
+  overflow-y: auto;
+}
+#tower.all .whole {
+  position: sticky;
+  bottom: 0;
+  background: var(--ink);
+}
+#tower .whole {
+  justify-content: center;
+  height: 26px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mut);
 }
 #tower sup {
   font-size: 11px;
@@ -971,7 +989,7 @@
     gap: 6px;
   }
   #tower button > b {
-    width: 11px;
+    width: 16px;
   }
   #tower button > b,
   #tower button > span,

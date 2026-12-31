@@ -3,7 +3,6 @@ import { raceConfig, steadyConfig } from '../src/sim/setup.ts';
 import type { Tempo } from '../src/sim/params.ts';
 import { sample } from '../src/sim/track.ts';
 import type { CarState, GridEntry } from '../src/sim/types.ts';
-
 import { bodyGap } from '../tools/poscig.ts';
 
 export const KMH = 3.6;
@@ -96,3 +95,13 @@ export function wreck(race: Race, id: string, where: 'line' | 'edge'): CarState 
   car.out = { at: time, corner: 'próba', hit: 9, cleared: false };
   return car;
 }
+
+/** Czy obrysy dwóch bolidów na torze na siebie zachodzą. */
+export const crossing = (race: Race): string | null => {
+  const free = race.cars.filter((c) => !c.pit && !c.out?.cleared);
+  for (const [i, a] of free.entries())
+    for (const b of free.slice(i + 1))
+      if (Math.abs(a.distance - b.distance) < 6 && bodyGap(a, b, race.track.length) < -0.01)
+        return `${a.driverId} i ${b.driverId} w ${race.time.toFixed(2)} s`;
+  return null;
+};

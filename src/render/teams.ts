@@ -31,6 +31,11 @@ const HELMETS: Readonly<Record<string, readonly [string, string]>> = {
   fer: ['#efeaf9', '#6d49c9'],
   var: ['#c98d5a', '#1d1e22'],
   sor: ['#f3b43f', '#0f9a8f'],
+  tor: ['#ffffff', '#153a63'],
+  kal: ['#c8662b', '#e9dfc6'],
+  mir: ['#24476f', '#f08fb0'],
+  ber: ['#1a73a8', '#f0f3f5'],
+  nov: ['#ff7a2f', '#1f49c9'],
 };
 
 /** Fabryczny wygląd bolidu: barwy jego drużyny i jej nazwa w miejscach dla sponsorów. */

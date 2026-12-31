@@ -42,6 +42,7 @@ Powody blokady poleceń skraca `SHORT` w `model.ts` do najwyżej 11 znaków. Now
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | pasek okrążeń, czas wyścigu, opóźnienie łącza        | nagłówek tabeli; czas w trybie zaawansowanym, słabe łącze zawsze                   |
 | kolejność, odstępy, kary, opony, kliknięcie kierowcy | tabela; strzałka rozwija nazwisko, wiek opon i liczbę postojów                     |
+| cała stawka albo skrót                               | mały ekran: lider, Ty i sąsiedzi, przycisk pokazuje resztę                         |
 | odstęp do lidera albo poprzednika                    | przełącznik w nagłówku tabeli, zapamiętany                                         |
 | Safety Car w tabeli i na mapie                       | wiersz nad pierwszym miejscem i znak na mapie                                      |
 | prędkość, opony, uszkodzenia                         | panel bolidu; telemetria i czasy po rozwinięciu albo w trybie zaawansowanym        |

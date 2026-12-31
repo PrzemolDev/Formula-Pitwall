@@ -4,6 +4,17 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Wyścig dziesięciu bolidów. Przed startem wybierasz 5 albo 10 aut: w szybkim wyścigu, w sezonie i w pokoju ze znajomymi. Nowe wyścigi mają domyślnie 10, a rozpoczęte sezony i zapisane powtórki zostają przy swojej liczbie. Doszło pięcioro fikcyjnych kierowców z własnymi numerami, skrótami i malowaniami: Torvik, Kalnis, Miral, Bergen i Novari.
+- Zmniejszenie stawki w pokoju nikogo nie wyrzuca po cichu. Gdy ktoś siedzi w aucie, które by zniknęło, gospodarz widzi ostrzeżenie i sam decyduje o przesadzeniu.
+- Tabela wyścigu mieści całą dziesiątkę. Na małym ekranie pokazuje lidera, Ciebie i najbliższych rywali, a jeden przycisk otwiera pełną kolejność.
+
+### Zmienione
+
+- Luźny start dziesięciu aut ustawia je co 24 metry, więc cała stawka mieści się na prostej startowej.
+- Gra przez sieć ma nową wersję wiadomości (17). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
+
 ## 0.5.2, Playtest 1, 30 grudnia 2026
 
 ### Dodane

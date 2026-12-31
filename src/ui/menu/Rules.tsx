@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HELP } from '../../sim/params.ts';
 import { PIT_DATA } from '../../sim/pit/data.ts';
 import {
+  CAR_CHOICES,
   CHARACTER_CHOICES,
   CONTACT_CHOICES,
   CREW_CHOICES,
@@ -15,6 +16,7 @@ import {
   STOP_CHOICES,
   TIME_CHOICES,
   WEATHER_CHOICES,
+  type CarCount,
   type RaceSetup,
 } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
@@ -24,7 +26,11 @@ import { lapsWord, minutes } from './words.ts';
 type Names<K extends keyof RaceSetup> = Readonly<Record<RaceSetup[K] & string, readonly [name: string, note: string]>>;
 const LAYOUTS: Names<'layout'> = {
   close: ['Ciasny start', 'pola co 8 m, walka od pierwszego zakrętu'],
-  spread: ['Luźny start', 'pola co 50 m, najpierw porównanie tempa'],
+  spread: ['Luźny start', 'pola co kilkadziesiąt metrów, najpierw porównanie tempa'],
+};
+const CARS: Readonly<Record<CarCount, readonly [name: string, note: string]>> = {
+  5: ['5 bolidów', 'spokojniejszy wyścig, łatwiej śledzić wszystkich'],
+  10: ['10 bolidów', 'pełna stawka, więcej walki i ruchu w boksach'],
 };
 const TIMES: Names<'timeOfDay'> = { day: ['Dzień', 'pełne słońce'], night: ['Noc', 'przy reflektorach'] };
 const WEATHERS: Names<'weather'> = { dry: ['Sucho', 'opony S, M i H'], rain: ['Ulewa', 'opony W, bez DRS'] };
@@ -82,7 +88,8 @@ const first = <T extends string>(all: Readonly<Record<T, readonly [string, strin
 
 export interface RulesProps {
   readonly setup: RaceSetup;
-  readonly change: (part: Partial<RaceSetup>) => void;
+  /** move: gracze z bolidów, których nie ma w mniejszej stawce, dostaną inne. */
+  readonly change: (part: Partial<RaceSetup>, move?: boolean) => void;
   /** Zasady w pokoju zmienia tylko gospodarz, i tylko przed wyścigiem. */
   readonly disabled?: boolean;
 }
@@ -182,6 +189,48 @@ export function LapsField(p: { value: number; max: number; set: (n: number) => v
         onChange={(e) => type(e.target.value.replace(/\D/g, ''))}
         onBlur={() => put(Number(text))}
       />
+    </div>
+  );
+}
+/**
+ * Liczba bolidów. sitting: gracze, których bolidów nie ma w mniejszej stawce. Wtedy pierwsze kliknięcie tylko ostrzega,
+ * a dopiero osobny przycisk zmienia stawkę.
+ */
+export function CarsPick({ setup, change, disabled, sitting = [] }: RulesProps & { sitting?: readonly string[] }) {
+  const [asked, setAsked] = useState(false);
+  const warn = asked && sitting.length > 0 && setup.cars !== 5 && !disabled;
+  return (
+    <div className="stawka">
+      <Choice
+        legend="Bolidy w stawce"
+        data="cars"
+        list={CAR_CHOICES}
+        value={setup.cars}
+        names={(n) => CARS[n]}
+        pick={(cars) => {
+          const ask = cars < setup.cars && sitting.length > 0;
+          setAsked(ask);
+          if (!ask) change({ cars });
+        }}
+        disabled={disabled}
+      />
+      {warn && (
+        <p className="alert" role="alert">
+          <b>Ktoś straci swój bolid</b>
+          {sitting.join(', ')}: ten bolid nie jedzie w mniejszej stawce. Gra przesadzi na wolny.{' '}
+          <button
+            type="button"
+            className="lnk"
+            data-cars-move
+            onClick={() => {
+              setAsked(false);
+              change({ cars: 5 }, true);
+            }}
+          >
+            Zmień i przesadź
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -324,6 +373,7 @@ export function MoreRules({ setup, change, disabled }: RulesProps) {
 /** Zasady jednym spojrzeniem. */
 export function RulesList({ setup }: { setup: RaceSetup }) {
   const rows: ReadonlyArray<readonly [string, string]> = [
+    ['Bolidy', String(setup.cars)],
     ['Start', LAYOUTS[setup.layout][0]],
     ['Pora dnia', TIMES[setup.timeOfDay][0]],
     ['Pogoda', WEATHERS[setup.weather][0]],

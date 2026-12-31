@@ -280,7 +280,11 @@ describe('zderzenia: całe wyścigi', () => {
   /** Numery wyścigów z kontaktami w 0.4.5. Po zmianie jazdy kontaktów może w nich nie być, ale zostają jako regresja. */
   const EARLIER = [67, 74];
 
-  it('30, 60 i 120 klatek na sekundę dają ten sam wyścig z kontaktami i karami', () => {
+  // każdy wyścig osobno, bo wszystkie razem zbliżały się na zajętym komputerze do limitu czasu jednej próby
+  it.each([
+    ['ze zderzeniem', crashRace] as const,
+    ...EARLIER.map((n) => [`numer ${n}`, () => randomRace(10, n)] as const),
+  ])('30, 60 i 120 klatek na sekundę dają ten sam wyścig z kontaktami i karami: %s', (name, make) => {
     const run = (fps: number, make: () => Race): string => {
       const race = make();
       const loop = new FixedLoop(() => race.advance());
@@ -288,12 +292,10 @@ describe('zderzenia: całe wyścigi', () => {
       // przy małej liczbie klatek pętla mogła policzyć krok więcej już po mecie
       return JSON.stringify([race.order().map((c) => [c.driverId, c.finishTime, c.penalty, c.contacts]), race.events]);
     };
-    expect(run(60, crashRace)).toContain('"contact"');
-    for (const make of [() => crashRace(), ...EARLIER.map((n) => () => randomRace(10, n))]) {
-      const expected = run(60, make);
-      expect(run(30, make)).toBe(expected);
-      expect(run(120, make)).toBe(expected);
-    }
+    const expected = run(60, make);
+    if (name === 'ze zderzeniem') expect(expected).toContain('"contact"');
+    expect(run(30, make)).toBe(expected);
+    expect(run(120, make)).toBe(expected);
   });
 
   /** Obrócone auto dosuwa się do bariery wolniej niż 1 m/s, czyli za słabo, żeby gra zapisała uderzenie. */
