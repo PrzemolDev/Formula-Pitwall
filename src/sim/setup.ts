@@ -11,6 +11,7 @@ import { startPlans, timeOf, type StopPlan } from './pit/plan.ts';
 import type { CrewStyle } from './pit/crew.ts';
 import type { Compound } from './pit/state.ts';
 import type { GridEntry, PlannedTempo, RaceConfig, RivalPlan } from './types.ts';
+import type { SessionRules } from './quali.ts';
 
 export interface Driver {
   readonly id: string;
@@ -209,15 +210,16 @@ const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
 export const startTyre = (
   { track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>,
   sky: SkyStart | null = null,
+  tyreLaps = laps,
 ): Compound =>
-  (weather === 'dynamic' && sky ? skyStarts(track, laps, sky)[0]?.first : undefined) ??
-  firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ??
+  (weather === 'dynamic' && sky ? skyStarts(track, laps, sky, tyreLaps)[0]?.first : undefined) ??
+  firstPlan(startPlans(getTrack(track, weather === 'rain', tyreLaps), laps))?.first ??
   (weather === 'rain' ? 'W' : 'M');
 
-/** Plany od startu przy tych warunkach i tej prognozie, od najszybszego. */
-export function skyStarts(trackId: string, laps: number, sky: SkyStart): readonly StopPlan[] {
+/** Plany od startu przy tych warunkach i tej prognozie, od najszybszego. tyreLaps: dystans, na który dobrano opony. */
+export function skyStarts(trackId: string, laps: number, sky: SkyStart, tyreLaps = laps): readonly StopPlan[] {
   const { rain, outlook, unit } = sky;
-  const { road, level } = skyRoad(trackId, laps, sky);
+  const { road, level } = skyRoad(trackId, tyreLaps, sky);
   return wetStarts(road, laps, { time: 0, rain, over: rain, water: level, outlook, unit });
 }
 /** Tor taki, jaki będzie na starcie przy zmiennej pogodzie, i średnia woda na linii jazdy. */
@@ -248,16 +250,17 @@ function planOf(
   seed: number,
   rain: boolean,
   sky: SkyStart | null,
+  tyreLaps: number,
 ): Pick<StopPlan, 'first' | 'stops'> | null {
   const k = PLANNERS.indexOf(id);
   if (k < 0 || stops === 'none') return null;
   if (sky) {
     // przy zmiennej pogodzie zjazdy rozstrzygają się w wyścigu, a przed startem tylko opony na pierwsze okrążenia
-    const plans = skyStarts(trackId, laps, sky);
+    const plans = skyStarts(trackId, laps, sky, tyreLaps);
     const near = plans.filter((p) => p.time <= plans[0]!.time + PLAN_MARGIN);
     return near[(k + ((Math.imul(seed + 1, 2654435761) >>> 0) >>> 8)) % near.length]!;
   }
-  const track = getTrack(trackId, rain, laps);
+  const track = getTrack(trackId, rain, tyreLaps);
   const fair = startPlans(track, laps).filter(
     (p) =>
       (stops === 'auto' || p.stops.length === 1) &&
@@ -297,11 +300,12 @@ const grid = (
   cars = 5,
   humans: ReadonlySet<string> = SOLO,
   sky: SkyStart | null = null,
+  tyreLaps = laps,
 ): GridEntry[] =>
   roster(cars).map(({ id }, i) => {
     const own =
       withPlans && !(id === PLAYER_ID && humans.has(id)) ? plan(id, laps, trackInfo(trackId).length) : undefined;
-    const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain, sky) : null;
+    const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain, sky, tyreLaps) : null;
     const rival = own && chosen ? { ...own, stops: chosen.stops } : own;
     const entry = {
       driverId: id,
@@ -362,13 +366,32 @@ export const withPlace = (config: RaceConfig, driverId: string, place: number): 
   };
 };
 
+/** Ten sam wyścig z podaną kolejnością na polach: każdy kierowca stoi dokładnie na jednym. */
+export const withOrder = (config: RaceConfig, order: readonly string[]): RaceConfig => {
+  const slots = config.grid.map((g) => g.slot).sort((a, b) => a - b);
+  return {
+    ...config,
+    grid: order.map((id, i) => ({ ...config.grid.find((g) => g.driverId === id)!, slot: slots[i]! })),
+  };
+};
+
 /** Szybki wybór dystansu. Poza nim można podać każdą liczbę do długości prawdziwego Grand Prix (TrackInfo.laps). */
 export const LAP_CHOICES = [3, 5, 10] as const;
 export const lapsOn = (track: string, laps: number): number =>
   Math.min(trackInfo(track).laps, Math.max(1, Math.round(laps) || 1));
 
+/**
+ * race: sam wyścig, od razu na starcie. short: jedno okrążenie czasowe i wyścig. full: Q1, Q2, Q3 i wyścig.
+ * sprint: krótkie kwalifikacje do sprintu, sprint, osobne kwalifikacje i główny wyścig.
+ */
+export type WeekendFormat = 'race' | 'short' | 'full' | 'sprint';
+export const FORMAT_CHOICES: readonly WeekendFormat[] = ['race', 'short', 'full', 'sprint'];
+
 /** Wszystko, co można wybrać przed wyścigiem. Ten sam zestaw wybiera gracz solo i gospodarz pokoju. */
 export interface RaceSetup {
+  readonly format: WeekendFormat;
+  /** Trening przed kwalifikacjami. Bez weekendu nic nie znaczy. */
+  readonly practice: boolean;
   readonly track: string;
   readonly laps: number;
   /** Ile bolidów jedzie, razem z ludźmi. Wolnymi prowadzi komputer. */
@@ -409,6 +432,8 @@ export const CAR_PACE_CHOICES: ReadonlyArray<RaceSetup['carPace']> = ['equal', '
 /** Bez 'light': w pomiarach nic nie zmieniało, więc nie udaje w menu działającego wyboru. */
 export const HELP_CHOICES: ReadonlyArray<RaceSetup['help']> = ['off', 'friendly'];
 export const DEFAULT_SETUP: RaceSetup = {
+  format: 'race',
+  practice: false,
   track: 'monza',
   laps: 3,
   cars: 10,
@@ -428,12 +453,20 @@ export const DEFAULT_SETUP: RaceSetup = {
 /** Same wybory, bez niczego, co przyszło razem z nimi: wspólne dla przeglądarki i serwera. */
 export const setupOf = (from: RaceSetup): RaceSetup => {
   const { track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario } = from;
-  const { characters, carPace, help, sky } = from;
+  const { characters, carPace, help, sky, format, practice } = from;
   return {
+    ...{ format, practice },
     ...{ track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario },
     ...{ characters, carPace, help, sky },
   };
 };
+
+/** Sesja weekendu zamiast zwykłego wyścigu: dystans opon i pogody oraz przepisy treningu albo kwalifikacji. */
+export interface SessionExtra {
+  readonly tyreLaps?: number;
+  readonly skyLaps?: number;
+  readonly session?: SessionRules;
+}
 
 /** Pogoda wyścigu: co widać przed startem i ziarno całego przebiegu, które zna tylko strona prowadząca wyścig. */
 export function skyFor(
@@ -454,17 +487,19 @@ export function setupConfig(
   seed = 0,
   humans: ReadonlySet<string> = SOLO,
   skySeed = lockSeed(seed, 'pogoda'),
+  extra: SessionExtra = {},
 ): RaceConfig {
   const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters, carPace } = setup;
-  const sky = weather === 'dynamic' ? skyFor(track, laps, setup.sky, skySeed) : null;
+  const sky = weather === 'dynamic' ? skyFor(track, extra.skyLaps ?? laps, setup.sky, skySeed) : null;
   return {
     ...{ trackId: track, laps, timeOfDay, weather, scenario },
     grid: grid(
       ...([track, laps, layout, true, stops, seed, weather === 'rain'] as const),
-      ...([characters, carPace, setup.cars, humans, sky?.sky] as const),
+      ...([characters, carPace, setup.cars, humans, sky?.sky, extra.tyreLaps] as const),
     ),
     ...{ carPace, help: setup.help, drs, contacts, crew, seed },
     ...sky,
+    ...extra,
   };
 }
 export const raceConfig = (laps: number, layout: StartLayout = 'close', trackId = 'monza'): RaceConfig => ({

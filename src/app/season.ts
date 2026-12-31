@@ -2,12 +2,13 @@
  * Sezon na tym komputerze: kalendarz z dostępnych torów, wyniki rund i klasyfikacja. Wynik rundy zapisuje się raz,
  * w jej własnym miejscu, więc odświeżenie strony ani powtórzony wyścig nie przyznają punktów drugi raz.
  */
+import { POINTS } from '../rules/points.ts';
 import { CAR_CHOICES, type CarCount, type RaceSetup } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
 import type { RaceRecord } from './history.ts';
 import { isRecord, load, newId, save } from './storage.ts';
 
-export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const;
+export { POINTS } from '../rules/points.ts';
 
 export interface RoundRow {
   readonly id: string;

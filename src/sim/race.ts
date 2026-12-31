@@ -51,7 +51,7 @@ import { levelOf, resolveContacts, stopAtWall, type Body, type Touch } from './c
 import { crossingTime } from './crossing.ts';
 import { pitLane } from './pit/lane.ts';
 import { PitSystem, type PitMove } from './pit/system.ts';
-import { QualiSession, type SessionRules, type SessionState } from './quali.ts';
+import { QualiSession, RUNS, type SessionRules, type SessionState } from './quali.ts';
 import { DrsSystem, type DrsState, type DrsView } from './drs.ts';
 import { braking, clamp, scaled } from './motion.ts';
 import { RaceControl, type ControlState } from './control.ts';
@@ -566,7 +566,7 @@ export class Race {
               : command.type === 'sky'
                 ? this.sky !== null
                 : command.type === 'run'
-                  ? this.session !== null && ['go', 'box', 'again', 'auto'].includes(command.run)
+                  ? this.session !== null && RUNS.includes(command.run)
                   : ['defend', 'keep', 'direction', 'boost'].includes(command.type);
     if (!known) throw new Error('Nieznane polecenie.');
     if (!Number.isInteger(command.step) || command.step < this.step)

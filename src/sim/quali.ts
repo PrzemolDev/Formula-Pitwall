@@ -53,6 +53,8 @@ export interface Runner {
   tyres: Compound | null;
   /** Po tym okrążeniu pomiarowym jeszcze jedna próba bez zjazdu. */
   again: boolean;
+  /** Gracz skończył tę część: po powrocie do garażu już nie wyjedzie, więc nikt na niego nie czeka. */
+  quit: boolean;
   /** Dlaczego bieżące okrążenie się nie liczy; pusty tekst, gdy się liczy. */
   bad: string;
   attempts: Attempt[];
@@ -88,12 +90,14 @@ export interface SessionState {
   sectors: Array<number | null>;
 }
 
-/** Polecenie gracza w sesji: wyjazd na tych oponach, powrót do boksu, jeszcze jedna próba albo decyzje inżyniera. */
+/** Polecenie gracza w sesji: wyjazd na tych oponach, powrót do boksu, jeszcze jedna próba, decyzje inżyniera albo koniec. */
 export type RunOrder =
   | { readonly run: 'go'; readonly compound: Compound }
   | { readonly run: 'box' }
   | { readonly run: 'again'; readonly on: boolean }
-  | { readonly run: 'auto'; readonly on: boolean };
+  | { readonly run: 'auto'; readonly on: boolean }
+  | { readonly run: 'done' };
+export const RUNS: ReadonlyArray<RunOrder['run']> = ['go', 'box', 'again', 'auto', 'done'];
 
 /** To, czego sesja potrzebuje od wyścigu. */
 export interface SessionHost {
@@ -149,7 +153,7 @@ export class QualiSession {
     this.state = {
       ...{ part: 0, phase: 'run', start: 0, since: 0, results: [], drops: [], charged: 0, sectors: [null, null, null] },
       runners: cars.map(({ driverId }, i) => ({
-        ...{ stage: 'garage', auto: entries[i]!.rival !== undefined, go: null, tyres: null, again: false },
+        ...{ stage: 'garage', auto: entries[i]!.rival !== undefined, go: null, tyres: null, again: false, quit: false },
         ...{ bad: '', attempts: [], began: false, left: false, runs: 0, form: 1, lost: 0, blocker: null, since: 0 },
         passed: 0,
         luck: lockSeed(seed, `${driverId}/forma`),
@@ -329,6 +333,7 @@ export class QualiSession {
     if (order.run === 'auto') {
       if (this.apart) return 'w tej sesji wyjazd jest ustalony';
       runner.auto = order.on;
+      runner.quit = false;
       if (order.on && stage === 'garage') runner.go ??= time;
       else if (stage === 'garage') runner.go = null;
       return null;
@@ -345,6 +350,13 @@ export class QualiSession {
       return null;
     }
     if (this.apart) return 'masz jedno okrążenie i nie da się go przerwać';
+    if (order.run === 'done') {
+      Object.assign(runner, { quit: true, auto: false, again: false, go: null });
+      if (stage === 'garage') runner.stage = 'done';
+      // zaczęte okrążenie wolno dokończyć: może być najlepsze
+      else if (stage !== 'timed' && stage !== 'in') this.home(i);
+      return null;
+    }
     if (stage === 'garage') return 'auto stoi w garażu';
     if (order.run === 'again') {
       if (stage === 'in') return 'auto wraca już do garażu';
@@ -562,11 +574,13 @@ export class QualiSession {
         if (car.sectors.length > 0 && car.sectors.length < 3) this.sector(i);
         if (!this.apart) this.impeded(i, held[i]!);
       } else if (runner.stage === 'in' && car.pit?.phase === 'stop') {
-        Object.assign(runner, { stage: 'garage', go: null, since: time });
+        Object.assign(runner, { stage: runner.quit ? 'done' : 'garage', go: null, since: time });
         car.energy = 1;
       } else if (runner.stage === 'done' && this.apart && !car.pit && time - runner.since > SESSION.coolDown)
         this.park(i, step + 1);
     });
+    // trening jest dla ludzi: gdy wszyscy skończyli, rywale nie przedłużają go swoimi okrążeniami
+    if (this.rules.kind === 'practice' && state.phase === 'run' && this.finished()) return this.close(time);
     if (state.phase === 'run' && (time >= this.deadline || this.idle(time))) {
       Object.assign(state, { phase: 'flag', since: time });
       if (!this.apart) host.announce('part-flag', host.cars[0]!, { lead: state.part });
@@ -633,6 +647,11 @@ export class QualiSession {
     });
   }
 
+  private finished(): boolean {
+    const humans = this.state.runners.filter((_, i) => !this.host.entries[i]!.rival);
+    return humans.length > 0 && humans.every((r) => r.quit);
+  }
+
   private close(time: number): void {
     const { state, host } = this;
     const table = this.table();
@@ -664,6 +683,7 @@ export class QualiSession {
     Object.assign(state, { phase: 'run', start: time, since: time, sectors: [null, null, null] });
     state.runners.forEach((r, i) => {
       Object.assign(r, { stage: this.active(i) ? 'garage' : 'done', go: null, tyres: null, again: false, bad: '' });
+      r.quit = false;
       Object.assign(r, { attempts: [], began: false, left: false, runs: 0, lost: 0, blocker: null, since: time });
     });
     this.plan(time);
