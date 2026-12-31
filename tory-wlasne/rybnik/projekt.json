@@ -351,7 +351,20 @@
       "otoczenie": {
         "pas": 140,
         "budynki": [],
-        "modele": [],
+        "modele": [
+          {
+            "plik": "bazylika.glb",
+            "nazwa": "Bazylika św. Antoniego",
+            "gdzie": [
+              18.5498233,
+              50.0980071
+            ],
+            "obrot": 346.6,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w288916800"
+          }
+        ],
         "trybuny": [
           {
             "nazwa": "Trybuna Kościuszki",
@@ -796,7 +809,20 @@
       "otoczenie": {
         "pas": 140,
         "budynki": [],
-        "modele": [],
+        "modele": [
+          {
+            "plik": "bazylika.glb",
+            "nazwa": "Bazylika św. Antoniego",
+            "gdzie": [
+              18.5498233,
+              50.0980071
+            ],
+            "obrot": 346.6,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w288916800"
+          }
+        ],
         "trybuny": [
           {
             "nazwa": "Trybuna Kościuszki",
@@ -1078,7 +1104,20 @@
       "otoczenie": {
         "pas": 140,
         "budynki": [],
-        "modele": [],
+        "modele": [
+          {
+            "plik": "bazylika.glb",
+            "nazwa": "Bazylika św. Antoniego",
+            "gdzie": [
+              18.5498233,
+              50.0980071
+            ],
+            "obrot": 346.6,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w288916800"
+          }
+        ],
         "trybuny": [
           {
             "nazwa": "Trybuna Kościuszki",
@@ -1581,7 +1620,20 @@
       "otoczenie": {
         "pas": 140,
         "budynki": [],
-        "modele": [],
+        "modele": [
+          {
+            "plik": "bazylika.glb",
+            "nazwa": "Bazylika św. Antoniego",
+            "gdzie": [
+              18.5498233,
+              50.0980071
+            ],
+            "obrot": 346.6,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w288916800"
+          }
+        ],
         "trybuny": [
           {
             "nazwa": "Trybuna Kościuszki",

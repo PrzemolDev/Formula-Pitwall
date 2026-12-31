@@ -6,7 +6,7 @@ import type { TrackWorld } from './pack.ts';
 
 type Box = readonly [number, number, number, number];
 const AREAS: Readonly<Record<string, string>> = {
-  ...{ zabudowa: '#aba89b', zielen: '#84965f', las: '#63794a', plac: '#bfb6a5', parking: '#939395' },
+  ...{ zabudowa: '#a1a586', zielen: '#7f9a56', las: '#5f7a45', plac: '#bfb6a5', parking: '#939395' },
   ...{ kolej: '#8f887d', woda: '#55747c' },
 };
 const ORDER = ['zabudowa', 'zielen', 'las', 'plac', 'parking', 'kolej', 'woda'];
@@ -44,7 +44,7 @@ function painter(
 }
 
 function picture(w: TrackWorld, size: number, box: Box): HTMLCanvasElement {
-  const { x, path, k, c } = painter(size, box, '#aeab9d');
+  const { x, path, k, c } = painter(size, box, '#97a074');
   for (const name of ORDER)
     for (const [kind, r] of w.podloze.obszary)
       if (kind === name) {

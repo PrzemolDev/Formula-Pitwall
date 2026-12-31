@@ -30,6 +30,8 @@ import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
 import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
 
+const noShutters = (seed) => (Math.floor(seed * 5.1) + (((seed * 5.1) % 1) * 0.44)) / 5.1;
+
 /* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
   monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
@@ -1839,7 +1841,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       const gy = sum / c,
         top = gy + h,
         y0 = mh ? gy + mh : lo - 2.5,
-        seed = R(),
+        /* okiennice i balkony maluje shader z ziarna domu: tory z generatora biorą tylko ziarna bez okiennic */
+        seed = M.noShutters ? noShutters(R()) : R(),
         gl = h > tall && seed < 0.75 ? 1 : 0,
         /* z kamery wyścigu widać dachy tylko przy torze, więc tylko tam są dopracowane */
         dressed = detail > 0 && !mh && near(ring[0][0], ring[0][1], 130)[0] < 130;

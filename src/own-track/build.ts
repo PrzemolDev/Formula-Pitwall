@@ -325,6 +325,7 @@ function bridges(c: BuildTools, pack: TrackPack): void {
 }
 
 const SHOPS = ['#2f5d4a', '#7a2f2a', '#2b4668', '#c69a3b', '#3a3a3e', '#7d5a8c', '#a4562f', '#d8d2c4'];
+const PLASTER = ['#d8c39a', '#c9a27f', '#d9d3c4', '#a65f4a', '#c7cbb8', '#d6b98c', '#b9b3a6', '#cf9f86', '#bcc4c8'];
 /** Gzymsy, witryny, szyldy, markizy i lukarny na ścianach kamienic od strony toru. */
 function facades(c: BuildTools, pack: TrackPack): void {
   const { solid, lit, night } = c;
@@ -340,6 +341,7 @@ function facades(c: BuildTools, pack: TrackPack): void {
     });
     const out = area > 0 ? 1 : -1;
     const y = r.reduce((s, [x, z]) => s + c.hB(x, z), 0) / r.length;
+    const plaster = PLASTER[Math.floor(R() * PLASTER.length)]!;
     for (const k of walls) {
       const [p, q] = [r[k]!, r[(k + 1) % r.length]!];
       if (!p || !q) continue;
@@ -359,6 +361,8 @@ function facades(c: BuildTools, pack: TrackPack): void {
           a,
           color,
         );
+      // jednolity tynk zasłania okna rysowane na każdym zwykłym domu, bo kamienica ma własne, w równych osiach
+      if (height > 5.6) box(solid, L / 2, 3.9, L, height - 4.2, 0.06, plaster);
       const stone = ['#e6dcc6', '#d9cdb6', '#efe9da', '#cfc3ae'][Math.floor(R() * 4)]!;
       // cokół, gzyms nad parterem i gzyms wieńczący
       box(solid, L / 2, -1.5, L, 2, 0.14, '#8d877c');
@@ -374,7 +378,7 @@ function facades(c: BuildTools, pack: TrackPack): void {
       for (let j = 0; j < bays; j++) {
         const l = (j + 0.5) * wide;
         const door = R() < 0.24;
-        box(lit, l, door ? 0.1 : 0.65, wide * (door ? 0.36 : 0.72), door ? 2.5 : 2, 0.1, night ? '#e8c98a' : '#46555e');
+        box(lit, l, door ? 0.1 : 0.65, wide * (door ? 0.36 : 0.72), door ? 2.5 : 2, 0.1, night ? '#e8c98a' : '#2f3a41');
         if (door) box(solid, l, 0.1, wide * 0.17, 2.4, 0.16, '#5a4030');
         const sign = R() < 0.6 ? shop : SHOPS[Math.floor(R() * SHOPS.length)]!;
         box(solid, l, 2.95, wide * 0.82, 0.55, 0.2, sign);
@@ -388,7 +392,9 @@ function facades(c: BuildTools, pack: TrackPack): void {
         for (let f = 4.6; f + 1.9 < height - 0.6; f += 3.3) {
           box(solid, l, f - 0.18, wide * 0.42, 0.16, 0.22, stone);
           box(solid, l, f + 1.75, wide * 0.42, 0.2, 0.2, stone);
-          box(lit, l, f, wide * 0.32, 1.75, 0.09, night && R() < 0.45 ? '#ffdf9c' : '#4d5a62');
+          box(solid, l, f, wide * 0.36, 1.75, 0.1, '#e9e6de');
+          for (const part of [-1, 1])
+            box(lit, l + part * wide * 0.083, f + 0.1, wide * 0.14, 1.55, 0.13, night && R() < 0.4 ? '#ffdf9c' : '#2d363d');
         }
       }
       // lukarny i kominy nad gzymsem

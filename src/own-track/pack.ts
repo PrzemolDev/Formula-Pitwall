@@ -72,7 +72,7 @@ export const PACK_VERSION = 1;
 
 /** Wygląd wspólny dla torów z generatora: ulice, mury tuż przy jezdni i siatka nad nimi. */
 const LOOK = {
-  ...{ theme: 'day', open: true, streets: true, lanePits: true, flatLane: true, off: 0, wall: 2 },
+  ...{ theme: 'day', open: true, streets: true, lanePits: true, flatLane: true, noShutters: true, off: 0, wall: 2 },
   ...{
     kerb: ['#cf2f2a', '#efece2'],
     kerb2: null,
@@ -80,7 +80,7 @@ const LOOK = {
     con: 0.12,
     crown: ['#55703a', '#48622f', '#6b7d42', '#5d7038'],
   },
-  pal: ['#d9c9a8', '#c9a98a', '#d8d2c4', '#b8705a', '#c4b59a', '#cfd0c8', '#a99a86', '#d9b98a', '#b9c0b4'],
+  pal: ['#dccfae', '#cdb497', '#dedad0', '#a8604a', '#d0c6b0', '#d3d6d2', '#b9ad9c', '#dfc48f', '#c9c8ba', '#96503f'],
 };
 
 /** Dokłada tor do gry otwartej w tej karcie. Potem wybiera się go tak jak każdy inny. */
