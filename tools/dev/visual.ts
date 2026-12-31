@@ -305,6 +305,11 @@ const SCENES = [
   { name: 'suchy dzień, próbnie 22 auta', setup: {}, more: 17 },
   { name: 'nocna ulewa, próbnie 22 auta', setup: { timeOfDay: 'night', weather: 'rain' }, more: 17 },
 ] as const;
+/** Pomiar wybranego toru: stawka, jaką naprawdę jeździ gracz od wersji 0.6.0. */
+const TEN = [
+  { name: 'suchy dzień, start dziesięciu aut', setup: {}, more: 0 },
+  { name: 'nocna ulewa, start dziesięciu aut', setup: { timeOfDay: 'night', weather: 'rain' }, more: 0 },
+] as const;
 
 export interface Smooth {
   readonly fps: number;
@@ -343,10 +348,20 @@ const LIVE = { width: 1920, height: 1080, quality: 'high', live: true } as const
 export async function realGraphics(
   report: Report,
   s: Scenario,
-  { rounds = 0, seconds = 6, force = false }: { rounds?: number; seconds?: number; force?: boolean } = {},
+  {
+    rounds = 0,
+    seconds = 6,
+    force = false,
+    track,
+  }: { rounds?: number; seconds?: number; force?: boolean; track?: string | undefined } = {},
 ): Promise<void> {
   const from = performance.now();
-  const base = { kind: 'obraz', required: true, again: 'npm run auto -- karta' } as const;
+  const base = {
+    kind: 'obraz',
+    required: true,
+    again: `npm run auto -- karta${track ? ` --track ${track}` : ''}`,
+  } as const;
+  const scenes: ReadonlyArray<(typeof SCENES)[number] | (typeof TEN)[number]> = track ? TEN : SCENES;
   const whole = 'karta graficzna, gra na żywo';
   let game: GameWindow | null = null;
   try {
@@ -357,7 +372,7 @@ export async function realGraphics(
         ...{ ...base, id: whole, status: 'SKIP', seconds: since(from), problems: [] },
         note: `Tu nie ma karty graficznej (renderer ${game.graphics.kind}). Tę próbę trzeba zrobić na laptopie.`,
       });
-    const measured = (scene: (typeof SCENES)[number], unlimited: boolean) => ({
+    const measured = (scene: (typeof scenes)[number], unlimited: boolean) => ({
       ...scene,
       unlimited,
       runs: [] as Smooth[],
@@ -366,17 +381,20 @@ export async function realGraphics(
       seconds: 0,
       stats: {},
     });
-    const onScreen = SCENES.map((scene) => measured(scene, false));
-    const free = rounds ? SCENES.map((scene) => measured(scene, true)) : [];
+    const onScreen = scenes.map((scene) => measured(scene, false));
+    const free = rounds ? scenes.map((scene) => measured(scene, true)) : [];
     // sceny na zmianę, a nie jedna po drugiej: nagrzanie laptopa rozkłada się wtedy na wszystkie tak samo
-    for (const scenes of [onScreen, ...Array.from({ length: rounds }, () => free)])
-      for (const scene of scenes) {
+    for (const round of [onScreen, ...Array.from({ length: rounds }, () => free)])
+      for (const scene of round) {
         if (missingIn(scene.setup).length) continue;
         const begin = performance.now();
         // próbne auta zostają w widoku do zamknięcia okna, więc każda scena dostaje własne
         await game.close();
         game = await GameWindow.open({ ...LIVE, unlimited: scene.unlimited });
-        await game.start({ ...setupOf(s), ...scene.setup } as ReturnType<typeof setupOf>, s.seed);
+        await game.start(
+          { ...setupOf(s), ...(track && { track, cars: 10 }), ...scene.setup } as ReturnType<typeof setupOf>,
+          s.seed,
+        );
         if (scene.more) await game.crowd(grid22(scene.more));
         // 7 s rozgrzewki: shadery trafiają na kartę, gasną światła i pomiar obejmuje start całej stawki
         const frames = await game.frames(7, seconds);
@@ -387,7 +405,7 @@ export async function realGraphics(
         scene.seconds += since(begin);
       }
     for (const { name, unlimited, setup, runs, errors, frames, seconds, stats } of [...onScreen, ...free]) {
-      const id = `płynność${unlimited ? ' bez limitu ekranu' : ''}: ${name}`;
+      const id = `płynność${track ? ` ${track}` : ''}${unlimited ? ' bez limitu ekranu' : ''}: ${name}`;
       const missing = missingIn(setup);
       if (missing.length) {
         const note = `Gra nie ma jeszcze: ${missing.join(', ')}`;
