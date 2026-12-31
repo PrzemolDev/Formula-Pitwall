@@ -6,48 +6,43 @@
     "krok_m": 2.4981
   },
   "wysokosci": {
-    "roznica_wysokosci_m": 102.29,
-    "najwieksze_nachylenie_proc": 12.13,
-    "najwieksza_zmiana_nachylenia_na_metr": 0.004156,
+    "roznica_wysokosci_m": 100.83,
+    "najwieksze_nachylenie_proc": 12.33,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.001917,
     "na_mecie": {
-      "skok_wysokosci_m": 0.0025,
-      "skok_nachylenia": 0.000969
+      "skok_wysokosci_m": 0.0007,
+      "skok_nachylenia": 0.000286
     },
     "niepewne_odcinki": [
       {
-        "od": 85,
-        "do": 799,
+        "od": 87,
+        "do": 797,
         "o_m": 13.4
       },
       {
-        "od": 864,
-        "do": 984,
-        "o_m": 5.1
+        "od": 862,
+        "do": 987,
+        "o_m": 5.2
       },
       {
         "od": 1192,
         "do": 1719,
-        "o_m": 12.7
+        "o_m": 11.6
       },
       {
-        "od": 1799,
-        "do": 2018,
-        "o_m": 6.2
+        "od": 1801,
+        "do": 2016,
+        "o_m": 5.9
       },
       {
-        "od": 2318,
-        "do": 2406,
-        "o_m": 5.6
+        "od": 2508,
+        "do": 2668,
+        "o_m": 5.0
       },
       {
-        "od": 2546,
-        "do": 2675,
+        "od": 2765,
+        "do": 2883,
         "o_m": 4.7
-      },
-      {
-        "od": 2808,
-        "do": 2888,
-        "o_m": 4.6
       },
       {
         "od": 2973,
@@ -55,29 +50,39 @@
         "o_m": 15.3
       },
       {
-        "od": 4232,
-        "do": 4417,
+        "od": 3657,
+        "do": 3725,
+        "o_m": 4.2
+      },
+      {
+        "od": 4222,
+        "do": 4422,
         "o_m": 7.5
       },
       {
-        "od": 4724,
-        "do": 4869,
-        "o_m": 6.8
+        "od": 4711,
+        "do": 4866,
+        "o_m": 6.9
       },
       {
-        "od": 5026,
-        "do": 6038,
-        "o_m": 10.1
+        "od": 5029,
+        "do": 6023,
+        "o_m": 10.6
       },
       {
-        "od": 6110,
-        "do": 6173,
-        "o_m": 4.5
+        "od": 6118,
+        "do": 6195,
+        "o_m": 4.9
       },
       {
-        "od": 6388,
-        "do": 6615,
-        "o_m": 8.8
+        "od": 6380,
+        "do": 6613,
+        "o_m": 8.2
+      },
+      {
+        "od": 6800,
+        "do": 6875,
+        "o_m": 4.3
       }
     ]
   },
@@ -294,6 +299,6 @@
   "plik": {
     "nazwa": "src/render/scene/city/spa.data.js",
     "bajty": 577639,
-    "sha256": "6ade94e3e56d18f385f4a2d281c41cf1565ca2273856cc16abea2260e78b211b"
+    "sha256": "19612febfb3d3eaa018add7faacb34a0b420911e40473442b7536572de184a00"
   }
 }

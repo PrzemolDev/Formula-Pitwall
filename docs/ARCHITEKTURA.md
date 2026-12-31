@@ -226,6 +226,8 @@ Id toru jest częścią ustawień wyścigu, więc trafia do zapisu i do pokoju. 
 
 Spielberg też ma gotową nitkę z wysokością (`spielbergLine.ts`), ale leży na zboczu, więc `path.ts` ma dla niego ustawienie `slopes`: znaki, ekrany i siatki stoją na ziemi (`path.GY`), a nie na poziomie jezdni. W danych otoczenia włącza je razem z `snug`: banda omija trybuny, aleja wygładza uskok zbocza, a budynek boksów cofa się za bramy garaży. Na każdym torze z `city` auta w alei jadą po narysowanej nawierzchni (`path.LY`), bo obok toru aleja bywa niżej lub wyżej niż jezdnia.
 
+Spa to pierwszy tor zbudowany w całości z plików w repozytorium: nitkę (`spaLine.ts`) robi `npm run tor -- nitka spa`, aleję `npm run aleje -- spa`, a wysokości i otoczenie `npm run tor -- buduj spa`. Jego metry są prawdziwe (elipsoida WGS84), bez dociągania do długości oficjalnej. Opis i porównanie z rzeczywistością: `docs/tory/spa.md`.
+
 Monza to **tor stały** (`open` w `path.ts` i `city/monza.js`). Jej dane mają samo otoczenie (`own`), a nitkę bierze wprost z symulacji, więc auta jadą dokładnie po narysowanej jezdni. Bandy wynikają tylko z kształtu toru (`verge.ts`), a nie z domów, dlatego zmiana otoczenia nie przesuwa ich w symulacji. Boksy, mur i stanowiska ustawia `city/open.js` z alei, którą jadą auta. Ten sam plik rysuje stary owal, kładki i zjazdy dróg pod tor. Wysokości jezdni są w `heights/monza.ts`, w centymetrach na próbkę.
 
 Pełna droga od danych źródłowych do toru w grze jest w `docs/NOWY-TOR.md`. W skrócie, aby dodać tor:

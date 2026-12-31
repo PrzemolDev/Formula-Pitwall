@@ -4,6 +4,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Czwarty tor: Spa-Francorchamps w skali 1:1, z najdłuższym okrążeniem w grze (7 km) i wzniesieniami z prawdziwych danych. Aleja zaczyna się w Bus Stop i kończy za La Source, a DRS działa na Kemmel i na prostej startowej, tak jak w sezonie 2025. Tor jest w szybkim wyścigu, w pokoju, w sezonie i w powtórkach.
+- Na kartach torów w menu są flaga kraju i liczba okrążeń pełnego Grand Prix.
+
 ## 0.5.2, Playtest 1, 30 grudnia 2026
 
 ### Dodane

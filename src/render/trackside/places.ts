@@ -372,8 +372,7 @@ const SPA: TrackPlan = {
   ],
   tunnel: null,
   far: [0, 2],
-  // z lewej w tym samym miejscu stoi tablica 100, a znak po prawej zostaje
-  off: ['sektor-2-lewa'],
+  off: [],
   fix: {
     // po prawej biegnie aleja, a między nią i torem nie ma miejsca
     'panel-1': { s: 6829, side: -1 },
@@ -383,6 +382,8 @@ const SPA: TrackPlan = {
     // o kilka metrów dalej, żeby nie stały tuż przy tablicach odległości
     'panel-9': { s: 2755 },
     'posterunek-M18': { s: 6508 },
+    // tuż obok stoi tablica 100, więc znak sektora wisi wyżej
+    'sektor-2-lewa': { up: 1.6 },
   },
   // tor rallycrossowy: widać z niej własną arenę, a nie wyścig
   crowd: { 'trybuna-rx': 0 },

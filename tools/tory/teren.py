@@ -29,6 +29,10 @@ class Teren:
         # korony i wiadukty tylko podnoszą odczyt, więc ziemia leży na dolnej obwiedni obu modeli
         dol = percentile_filter(dol, w["kwantyl"], size=okno, mode="wrap")
         y = gaussian_filter1d(dol, gladko, mode="wrap")
+        for o in w.get("ostre", []):
+            # prawdziwe załamanie drogi, na przykład dolina przed podjazdem: mniej wygładzania tylko na tym odcinku
+            waga = self._recznie(np.zeros(len(y)), [{**o, "o": 1}], ds)
+            y = y + waga * (gaussian_filter1d(dol, o["wygladzenie_m"] / ds, mode="wrap") - y)
         y = self._recznie(y, w.get("poprawki", []), ds)
         self.jezdnia = y
         self.podstawa = float(y.min())
@@ -51,6 +55,16 @@ class Teren:
         s = np.arange(len(y)) * ds
         dl = len(y) * ds
         for p in poprawki:
+            if p.get("rowno"):
+                # odcinek, na którym pomiar widzi drzewa: droga łączy oba końce jednym łagodnym łukiem
+                a, b = round(p["od"] / ds), round(p["do"] / ds)
+                n, u = b - a, np.linspace(0, 1, b - a + 1)
+                ka, kb = (y[a] - y[a - 8]) / 8 * n, (y[b + 8] - y[b]) / 8 * n
+                y = y.copy()
+                y[a : b + 1] = (
+                    (2 * u**3 - 3 * u**2 + 1) * y[a] + (u**3 - 2 * u**2 + u) * ka + (3 * u**2 - 2 * u**3) * y[b] + (u**3 - u**2) * kb
+                )
+                continue
             srodek = (p["od"] + p["do"]) / 2
             polowa = (p["do"] - p["od"]) / 2
             t = np.abs((s - srodek + dl / 2) % dl - dl / 2)

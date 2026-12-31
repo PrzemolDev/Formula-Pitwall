@@ -245,7 +245,7 @@ describe('ujęcia kamery', () => {
   });
 
   it('kamera stoi przed bramą garażu i nad głowami na każdym torze', () => {
-    for (const id of ['monza', 'monaco', 'spielberg']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
       const lane = pitLane(getTrack(id))!;
       const stall = lane.stalls[0]!;
       for (const wheel of [0, 1, 2, 3]) {

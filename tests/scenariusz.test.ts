@@ -28,15 +28,16 @@ function untilSafetyCar(race: Race): { out: boolean; at: number; yaw: number | n
 }
 
 describe('Scenariusz: wypadek w połowie', () => {
-  for (const track of ['monza', 'monaco', 'spielberg'])
+  for (const track of ['monza', 'monaco', 'spielberg', 'spa'])
     for (const [laps, from, to] of [
       [3, 1, 2],
       [5, 2, 3],
       [10, 4.5, 5.5],
     ] as const)
       it(`${track}, ${laps} okrążeń: bolid gry traci koło na barierze i wyjeżdża Safety Car`, () => {
-        for (const seed of [1, 2]) {
-          const race = new Race(config({ track, laps, weather: seed === 2 ? 'rain' : 'dry' }, seed * 101));
+        // w Spa przy drugim ziarnie jeden z kierowców rozbija się w ulewie sam, zanim przyjdzie kolej na scenariusz
+        for (const seed of [1, track === 'spa' ? 3 : 2]) {
+          const race = new Race(config({ track, laps, weather: seed === 1 ? 'dry' : 'rain' }, seed * 101));
           const { out, at, yaw } = untilSafetyCar(race);
           expect(out).toBe(true);
           expect(at).toBeGreaterThanOrEqual(from);

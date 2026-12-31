@@ -34,15 +34,23 @@
   "wysokosci": {
     "okno_m": 70,
     "kwantyl": 40,
-    "wygladzenie_m": 28,
+    "wygladzenie_m": 65,
     "drzewa_m": 50,
     "poprawki": [
       {
-        "od": 1405,
-        "do": 1445,
-        "o": -7.5,
-        "przejscie": 100,
-        "powod": "oba modele terenu pokazują tu korony drzew przy samej jezdni; droga na Kemmel wznosi się równo, bez garbu"
+        "od": 1230,
+        "do": 1660,
+        "rowno": true,
+        "powod": "oba modele terenu pokazują przy samej jezdni korony drzew (garb i dołek o 3-5 m, których nie ma na drodze); prosta Kemmel wznosi się tu równo"
+      }
+    ],
+    "ostre": [
+      {
+        "od": 840,
+        "do": 1200,
+        "przejscie": 120,
+        "wygladzenie_m": 26,
+        "powod": "dolina Eau Rouge i podjazd Raidillon to prawdziwe załamania drogi, a szersze wygładzanie by je ścięło"
       }
     ]
   },

@@ -45,7 +45,7 @@ const solo = (laps = 4, more: Partial<RaceConfig> = {}): Race =>
   new Race({ trackId: 'monza', laps, grid: [{ driverId: ME, slot: 0, pace: 1, tempo: 'normal' }], ...more });
 
 describe('aleja jako droga', () => {
-  it.each(['monza', 'monaco', 'spielberg'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
     '%s: droga w wyścigu rośnie bez skoków, a jedenaście stanowisk leży w strefie limitu',
     (id) => {
       const track = getTrack(id);
@@ -317,7 +317,7 @@ describe('plan rywali i rada dla gracza', () => {
     expect(spielberg[1]!).toBeLessThan(spielberg[0]! - 4);
   });
 
-  it.each(['monza', 'monaco', 'spielberg'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
     '%s: rada bierze się ze zużycia: opony muszą dotrwać do zjazdu, a nowe do mety',
     (id) => {
       const track = getTrack(id);
@@ -438,7 +438,7 @@ describe('ten sam wynik u wszystkich', () => {
   });
 
   it('wyścig bez zjazdów jest co do bitu taki sam, jak gdyby alei w ogóle nie było', () => {
-    for (const id of ['monza', 'monaco', 'spielberg']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
       const race = new Race(raceConfig(3, 'close', id));
       const without = new Race(raceConfig(3, 'close', id));
       (without as { pits: unknown }).pits = null;

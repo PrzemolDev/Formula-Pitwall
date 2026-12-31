@@ -65,7 +65,7 @@ describe('ulewa w wyścigu', () => {
       const r = finish(race({ ...change, laps: 3 }));
       return Math.min(...r.cars.flatMap((c) => c.lapTimes));
     };
-    for (const track of ['monza', 'monaco', 'spielberg']) {
+    for (const track of ['monza', 'monaco', 'spielberg', 'spa']) {
       const [dry, wet] = [lap({ track }), lap({ track, ...RAIN })];
       expect(wet / dry).toBeGreaterThan(1.06);
       expect(wet / dry).toBeLessThan(1.25);
@@ -168,7 +168,7 @@ describe('ulewa w sieci', () => {
 
 describe('obraz i dźwięk ulewy', () => {
   it('kałuże leżą przy krawędziach i zawsze w tych samych miejscach, a linia jazdy jest prawie wolna', () => {
-    for (const id of ['monza', 'monaco', 'spielberg']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
       const track = getTrack(id, true);
       const count = (lateral: number): number => {
         let wet = 0;

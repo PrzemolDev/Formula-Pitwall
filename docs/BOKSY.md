@@ -31,7 +31,7 @@ Odgłosy mechaników rozpisuje z tego planu `src/audio/pit.ts`. Radio mówi o we
 - `src/sim/pit/lane.ts`: aleja to osobna droga. `u` to metry wzdłuż, `w` metry w stronę garaży. `car.distance` rośnie tak jak na torze, więc linia, okrążenia i kolejność działają bez wyjątków.
 - `system.ts`: wezwania, wjazd, ruch, kolejka, postój, wypuszczenie. Cały stan jest w aucie (`box`, `pit`, `pits`, `tyres`).
 - `crew.ts`: harmonogram mechaników ze skrótu ziarna wyścigu. Animacja (`src/render/pit/moves.ts`) tylko go odczytuje.
-- Nowy tor: `node --experimental-strip-types tools/aleje.ts <folder z JSON torów> monza monaco nowy`, bez zmian w kodzie. Aleja z tunelem w Yas Marina nie była próbowana.
+- Nowy tor: opisz aleję w `tory/<tor>/aleja.json` (strona, ogranicznik, stanowiska, linia startu i oś szybkiego pasa co około 10 m), a potem `npm run aleje -- <tor>`. Pozostałe aleje się nie zmieniają, a `--sprawdz` tylko porównuje. Aleje Monzy, Monako i Spielbergu powstały starszą drogą, z folderu z danymi torów. Aleja z tunelem w Yas Marina nie była próbowana.
 - `npm run boksy -- monza 0 20 14 4` liczy losowe postoje i wypisuje nałożenia aut. Szóste pole to tempo stawki, np. `0.45` jak za samochodem bezpieczeństwa.
 
 ## Obraz postoju

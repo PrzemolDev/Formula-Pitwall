@@ -335,9 +335,13 @@ const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> =
   [/^src\/(ui\/map|app\/map-view)/, ['minimapa', 'ui']],
   [/^src\/app\/(energy-view|tyres|damage-view|tip)/, ['boost', 'opona', 'szkody', 'ui']],
   [/^src\/ui\/menu\/Finish/, ['menu', 'wyscig', 'kary']],
-  [/^src\/ui\/menu\/(GrandPrix|Rules)/, ['menu', 'ui', 'sterowanie', 'monako', 'spielberg', 'pogoda', 'kierowca']],
+  [
+    /^src\/ui\/menu\/(GrandPrix|Rules)/,
+    ['menu', 'ui', 'sterowanie', 'monako', 'spielberg', 'spa', 'pogoda', 'kierowca'],
+  ],
   [/^src\/ui\/menu\/|^src\/app\/(garage|history|season|prefs|keys|route|storage|profile-file)/, ['menu', 'ui']],
   [/^src\/sim\/monaco/, ['monako', 'wypadek']],
+  [/^src\/(sim\/spa|render\/scene\/(city|heights)\/spa)/, ['spa']],
   [
     /^src\/(sim|rules)\//,
     ['ui', 'walka', 'kierowca', 'wyscig', 'boksy', 'opona', 'boost', 'kary', 'szkody', 'wypadek', 'monako', 'skutki'],
