@@ -30,7 +30,7 @@ describe('scenariusze', () => {
   });
   it('literówka w polu jest błędem, a nie cichym pominięciem', () => {
     expect(() => readScenario({ id: 'x', lapz: 3 }, 'x')).toThrow('lapz');
-    expect(() => readScenario({ id: 'x', track: 'spa' }, 'x')).toThrow('spa');
+    expect(() => readScenario({ id: 'x', track: 'atlantyda' }, 'x')).toThrow('atlantyda');
   });
   it('nieznane grze ustawienie pomija scenariusz, a dzień i sucho znaczą dotychczasową grę', () => {
     expect(missingIn({ nieznane: 'tak' })).toEqual(['nieznane=tak']);
