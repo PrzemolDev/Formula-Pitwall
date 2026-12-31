@@ -70,13 +70,12 @@ const timeTo = (race: Race, car: CarState, metres: number, each: () => void = ()
 
 describe('przepuszczanie', () => {
   it.each([
-    ['monza', 'dry', 0.1],
-    ['spielberg', 'dry', 0.1],
+    ['monza', 'dry', 900, 0.1],
+    ['spielberg', 'dry', 900, 0.1],
     // w Monaco nie ma szerokiej prostej, więc oba auta mijają się w ciasnym miejscu
-    ['monaco', 'dry', 0.25],
-    ['monza', 'rain', 0.4],
-  ])('%s, %s: szybkie auto mija wolne bez kontaktu i bez wyraźnej straty', (track, weather, most) => {
-    const at = 900;
+    ['monaco', 'dry', 900, 0.25],
+    ['monza', 'rain', 900, 0.4],
+  ])('%s, %s, %i m: szybkie auto mija wolne bez kontaktu i bez wyraźnej straty', (track, weather, at, most) => {
     const alone = scene(track, [{ stage: 'timed', at, behind: 1.5 }], weather);
     const free = timeTo(alone.race, alone.cars[0]!, 3000);
     const met = scene(
@@ -120,6 +119,50 @@ describe('przepuszczanie', () => {
     expect(race.events.filter((e) => e.kind === 'contact')).toEqual([]);
   });
 
+  it('gdy linia sama niesie go do krawędzi, wolny czeka ze zjazdem, zamiast ratować się hamowaniem', () => {
+    // Interlagos, wyjście na prostą startową: szybki siedzi tuż za wolnym
+    const { race, cars } = scene('interlagos', [
+      { stage: 'timed', at: 1250, behind: 1 },
+      { stage: 'cool', at: 1250 },
+    ]);
+    const [fast, slow] = cars as [CarState, CarState];
+    let [hardest, widest] = [0, 0];
+    while (slow.distance % race.track.length < 4250) {
+      race.advance();
+      if (slow.distance % race.track.length < 3800) continue;
+      hardest = Math.min(hardest, slow.acceleration, fast.acceleration);
+      widest = Math.max(widest, Math.abs(fast.lateral), Math.abs(slow.lateral));
+    }
+    expect(hardest).toBeGreaterThan(-10);
+    expect(widest).toBeLessThan(race.track.halfWidth);
+  });
+  it.each([
+    ['poznan', 2000, 1],
+    ['spa', 2500, 2],
+  ])('%s: aż do mijania albo do mety szybki nie musi oddać swojej linii', (track, at, behind) => {
+    const { race, cars } = scene(track, [
+      { stage: 'timed', at, behind },
+      { stage: 'cool', at },
+    ]);
+    const [fast, slow] = cars as [CarState, CarState];
+    let aside = 0;
+    while (fast.distance < Math.min(slow.distance + 10, race.track.length * 3)) {
+      race.advance();
+      if (slow.distance - fast.distance < 10) aside = Math.max(aside, Math.abs(line(race, fast)));
+    }
+    expect(aside).toBeLessThan(1.6);
+  });
+  it('na falującej prostej w Poznaniu trzy szybkie auta mijają dwa wolne bez kontaktu', () => {
+    const { race } = scene('poznan', [
+      { stage: 'timed', at: 0, behind: 1.5 },
+      { stage: 'timed', at: 0, behind: 4.5 },
+      { stage: 'timed', at: 0, behind: 7.5 },
+      { stage: 'cool', at: 0 },
+      { stage: 'cool', at: 45 },
+    ]);
+    seconds(race, 110, () => undefined);
+    expect(race.events.filter((e) => e.kind === 'contact')).toEqual([]);
+  });
   it('dwa wolne auta nie zajmują obu stron toru naraz', () => {
     const { race, session, cars } = scene('monza', [
       { stage: 'timed', at: 900, behind: 2.5 },

@@ -82,7 +82,8 @@ export function gatesOf(track: Track, clock: LapClock): readonly Gate[] {
       const to = end - shift * WAY.back;
       let cost = shift;
       for (let s = Math.max(start, to - WAY.passing); s < to; s += 10) cost = Math.max(cost, shiftAt(s));
-      if (to - start >= (tight ? 2 : 1) * WAY.shortest) found.push({ side, from: start, to, shift, cost });
+      if (cost <= WAY.dearest && to - start >= (tight ? 2 : 1) * WAY.shortest)
+        found.push({ side, from: start, to, shift, cost });
       from = -1;
     }
   }
