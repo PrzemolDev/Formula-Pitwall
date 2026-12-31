@@ -84,6 +84,7 @@ export function privateRules(folder = PRIVATE) {
  * adresu e-mail szukamy w nim tylko tam, gdzie może być naprawdę: w opisach obrazu i we wszystkim poza nim.
  */
 function withoutPixels(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return withoutScan(bytes);
   const png = bytes.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n';
   const webp = bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
   if (!png && !webp) return null;
@@ -98,6 +99,24 @@ function withoutPixels(bytes) {
     if (!/^(IDAT|VP8 |VP8L|ALPH)$/.test(kind)) kept.push(bytes.subarray(at, end));
     at = end;
     if (kind === 'IEND') break;
+  }
+  kept.push(bytes.subarray(at));
+  return Buffer.concat(kept).toString('latin1');
+}
+
+/** To samo dla JPEG: szumem są tylko dane po nagłówku skanu, a opisy, komentarze i wszystko za obrazem zostaje. */
+function withoutScan(bytes) {
+  const kept = [];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xd9) {
+    const scan = bytes[at + 1] === 0xda;
+    const end = at + 2 + bytes.readUInt16BE(at + 2);
+    if (end > bytes.length) break;
+    kept.push(bytes.subarray(at, end));
+    at = end;
+    // koniec skanu to pierwszy znacznik inny niż wypełnienie (FF00) i wznowienie (FFD0-FFD7)
+    if (scan)
+      while (at < bytes.length && (bytes[at] !== 0xff || bytes[at + 1] === 0 || (bytes[at + 1] & 0xf8) === 0xd0)) at++;
   }
   kept.push(bytes.subarray(at));
   return Buffer.concat(kept).toString('latin1');

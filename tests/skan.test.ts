@@ -72,4 +72,22 @@ describe('strażnik prywatności', () => {
     expect(picture(end, Buffer.from(` ${mail} `))).toEqual(['adres e-mail']);
     expect(picture(chunk('IDAT', glue(' ghp', '_', 'A1'.repeat(18))), end)).toEqual(['token GitHub']);
   });
+  it('w zdjęciu JPEG też pomija tylko szum, a nie komentarz ani dopisek za obrazem', () => {
+    const mail = glue('ktos', '@', 'poczta.pl');
+    const part = (mark: number, body: string): Buffer => {
+      const head = Buffer.from([0xff, mark, 0, 0]);
+      head.writeUInt16BE(body.length + 2, 2);
+      return Buffer.concat([head, Buffer.from(body, 'latin1')]);
+    };
+    const noise = (text: string): Buffer =>
+      Buffer.concat([part(0xda, 'abc'), Buffer.from(` ${text} \xff\x00 ${text} `, 'latin1')]);
+    const end = Buffer.from([0xff, 0xd9]);
+    const picture = (...parts: Buffer[]): string[] =>
+      check('a.jpg', Buffer.concat([Buffer.from([0xff, 0xd8]), ...parts])).map((p) => p.why);
+    expect(picture(noise(mail), end)).toEqual([]);
+    expect(picture(part(0xfe, ` ${mail} `), noise('x'), end)).toEqual(['adres e-mail']);
+    expect(picture(noise('x'), part(0xfe, ` ${mail} `), noise('y'), end)).toEqual(['adres e-mail']);
+    expect(picture(noise('x'), end, Buffer.from(` ${mail} `))).toEqual(['adres e-mail']);
+    expect(picture(noise(glue('ghp', '_', 'A1'.repeat(18))), end)).toEqual(['token GitHub', 'token GitHub']);
+  });
 });

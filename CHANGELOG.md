@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.6.0, 31 grudnia 2026
+
 ### Dodane
 
 - Wyścig dziesięciu bolidów. Przed startem wybierasz 5 albo 10 aut: w szybkim wyścigu, w sezonie i w pokoju ze znajomymi. Nowe wyścigi mają domyślnie 10, a rozpoczęte sezony i zapisane powtórki zostają przy swojej liczbie. Doszło pięcioro fikcyjnych kierowców z własnymi numerami, skrótami i malowaniami: Torvik, Kalnis, Miral, Bergen i Novari.
@@ -23,10 +25,12 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Luźny start dziesięciu aut ustawia je co 24 metry, więc cała stawka mieści się na prostej startowej.
 - Model jazdy ma numer 24. Powtórki i zapisy z wersji 0.5.2 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Gra przez sieć ma nową wersję wiadomości (18). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
+- Dalekie auta rysują się lżej, żeby dziesiątka na ekranie nie zabierała płynności: cztery koła powstają naraz, a znikają szczegóły wielkości piksela.
 
 ### Poprawione
 
 - Auto, które po wypadnięciu z toru stanęło przy zwężającym się poboczu, wraca na tor w kilkanaście sekund. Wcześniej mogło ocierać się o barierę nawet dwie minuty.
+- Na telefonie w pionie napis radia nie zachodzi na podpis Twojego auta, gdy w tej samej chwili widać komunikat o walce.
 
 ## 0.5.2, Playtest 1, 30 grudnia 2026
 
