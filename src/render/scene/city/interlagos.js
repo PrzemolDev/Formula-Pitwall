@@ -10,6 +10,8 @@ export const INTERLAGOS_META = {
   pitWall: 3.1,
   /* aleja biegnie bokiem zbocza, więc bez tego przechylałaby się razem z nim */
   flatLane: true,
+  /* nitki w środku toru leżą na różnych wysokościach, więc teren i bandy między nimi są gęstsze */
+  steep: true,
   con: 0.08,
   crown: ['#5b7a38', '#4a6a30', '#6f8a45', '#7d8f4c'],
 };

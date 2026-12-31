@@ -930,6 +930,15 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           b = Math.min(EXT[1][i], h + 6);
         for (const d of [-a, -(a + h) / 2, -h, -h * 0.5, 0, h * 0.5, h, (b + h) / 2, b])
           dig(P.X[i] - P.TZ[i] * d, P.Z[i] + P.TX[i] * d, P.Y[i] + P.bankH(i, d) - 0.14);
+        /* między nitkami na różnej wysokości skarpa zaczyna się jeszcze przed bandą, więc rzadka siatka terenu przebijałaby pobocze */
+        if (M.steep && verge)
+          for (const q of [0, 1])
+            for (let d = h + 7; d < verge.BD[q][i] + 1; d += 1.5) {
+              const e = q ? d : -d,
+                x = P.X[i] - P.TZ[i] * e,
+                z = P.Z[i] + P.TX[i] * e;
+              if (near(x, z, 60, true)[0] > d - 0.3) dig(x, z, surf(x, z) - 0.14);
+            }
       }
     for (let r = 0; r < 2; r++)
       for (let k = 0; k < PL.N; k++)
@@ -1568,7 +1577,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
-  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb }) : []);
+  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb, fine: M.steep }) : []);
   for (const side of M.open ? [] : [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
@@ -2221,7 +2230,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     const q = (l, d) => {
       const x = PL.X[k] - PL.TZ[k] * d + PL.TX[k] * l,
         z = PL.Z[k] + PL.TX[k] * d + PL.TZ[k] * l;
-      return [x, surf(x, z) + 0.1 + PL.lift[k], z];
+      return [x, M.flatLane ? P.laneY(x, z) + 0.07 : surf(x, z) + 0.1 + PL.lift[k], z];
     };
     solid.quad(q(-0.4, -laneW), q(0.4, -laneW), q(0.4, laneW), q(-0.4, laneW), '#f4f1ea');
   }

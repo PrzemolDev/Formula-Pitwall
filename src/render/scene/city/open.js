@@ -66,10 +66,11 @@ export function lanePath(P, lane, surf) {
 
 /* ---------- bandy ---------- */
 /* Ściana w miejscu bandy z symulacji: na prostych mur z reklamami, przed zakrętem pas osłony i trzy rzędy opon. */
-export function openBarriers({ P, verge, corn, solid, ads, kerb }) {
+/* fine: krótsze odcinki. Na zewnątrz ciasnego łuku długi odcinek ścinałby go do środka, a na skarpie stałby za nisko. */
+export function openBarriers({ P, verge, corn, solid, ads, kerb, fine = false }) {
   const { N, ds } = P,
     rails = [],
-    st = 3,
+    st = fine ? 1 : 3,
     H = 1.15,
     /* reklamy powtarzają się całą liczbę razy, a ostatni odcinek kończy się dokładnie na linii startu */
     adLen = (N * ds) / Math.round((N * ds) / 64),
@@ -86,7 +87,7 @@ export function openBarriers({ P, verge, corn, solid, ads, kerb }) {
           const r = P.at(p.s, (p.d + o) * side);
           return [r.x, p.y + h, r.z];
         },
-        k = (i / st) | 0,
+        k = (i / 3) | 0,
         u0 = (a.s / adLen) % 1,
         u1 = u0 + (step * ds) / adLen,
         corner = corn(i) > 0.3 || P.BR[i] > 0.3,
