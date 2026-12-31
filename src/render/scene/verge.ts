@@ -41,12 +41,21 @@ export function openVerge(path: ScenePath): OpenVerge {
   const BD = [line(-1), line(1)] as const;
   /* banda stoi wszędzie poza aleją, miejscami bez pobocza i wnętrzem ciasnych łuków, gdzie zwinęłaby się w ostry klin
      tuż przy tarce */
-  const standing = (i: number, side: number): boolean => {
-    if (side === (cfg.pitSide ?? 1) && isPit(i)) return false;
-    if (reach(side)[i]! < 13) return false;
-    let tight = 0;
-    for (let k = -9; k <= 9; k++) tight = Math.max(tight, K[mod(i + k, N)]! * side * BD[side > 0 ? 1 : 0][i]!);
-    return tight <= 0.62;
+  const room = (i: number, side: number): boolean =>
+    !(side === (cfg.pitSide ?? 1) && isPit(i)) && reach(side)[i]! >= 13;
+  const tight = (i: number, side: number): boolean => {
+    let most = 0;
+    for (let k = -9; k <= 9; k++) most = Math.max(most, K[mod(i + k, N)]! * side * BD[side > 0 ? 1 : 0][i]!);
+    return most > 0.62;
   };
+  /* przerwa krótsza niż 15 m to nie wnętrze łuku, tylko dziura w ogrodzeniu, więc banda biegnie tam dalej */
+  const hole = (i: number, side: number): boolean => {
+    let long = 1;
+    for (const o of [-1, 1])
+      for (let j = mod(i + o, N); !room(j, side) || tight(j, side); j = mod(j + o, N))
+        if (!room(j, side) || ++long * ds >= 15) return false;
+    return true;
+  };
+  const standing = (i: number, side: number): boolean => room(i, side) && (!tight(i, side) || hole(i, side));
   return { BD, standing, isPit };
 }
