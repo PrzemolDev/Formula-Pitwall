@@ -1,0 +1,97 @@
+{
+  "usun": [],
+  "zmien": [
+    {
+      "id": "6232057f-549a-4dfb-8a40-95f8110826eb",
+      "name": "Trybuna Meta",
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    },
+    {
+      "id": "e3ed404f-89ca-418d-a88d-b325205738c3",
+      "name": "Trybuna Start",
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    },
+    {
+      "id": "9c4f9855-226a-4377-9d11-3e7dee5f899a",
+      "name": "Trybuna S do Senna",
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    }
+  ],
+  "dodaj": [
+    {
+      "id": "trybuna-podjazd",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Podjazd",
+      "wysokosc": 9,
+      "punkty": [
+        [-276.3, 19.1],
+        [-275.3, 40.3],
+        [-272.5, 61.9],
+        [-268.5, 82.4],
+        [-263.8, 102.6],
+        [-258.7, 122],
+        [-253.8, 141.1],
+        [-266.4, 144.3],
+        [-271.2, 125.3],
+        [-276.3, 105.9],
+        [-281.2, 85.1],
+        [-285.3, 64.1],
+        [-288.2, 41.4],
+        [-289.3, 19.4]
+      ],
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    },
+    {
+      "id": "trybuna-reta-1",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Reta Oposta 1",
+      "wysokosc": 8,
+      "punkty": [
+        [298.8, 375.9],
+        [303.6, 356.6],
+        [308.6, 337.3],
+        [313.6, 318],
+        [318.6, 298.6],
+        [323.6, 279.1],
+        [328.4, 259.7],
+        [333.2, 240.2],
+        [342.9, 242.6],
+        [338.2, 262],
+        [333.3, 281.6],
+        [328.3, 301.1],
+        [323.3, 320.5],
+        [318.2, 339.9],
+        [313.3, 359.1],
+        [308.5, 378.3]
+      ],
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    },
+    {
+      "id": "trybuna-reta-2",
+      "rodzaj": "grandstand",
+      "nazwa": "Trybuna Reta Oposta 2",
+      "wysokosc": 8,
+      "punkty": [
+        [337.9, 220.8],
+        [342.7, 201.5],
+        [347.5, 182.2],
+        [352.5, 162.9],
+        [357.5, 143.6],
+        [362.6, 124.3],
+        [367.7, 105],
+        [372.8, 85.7],
+        [382.5, 88.3],
+        [377.4, 107.6],
+        [372.3, 126.8],
+        [367.2, 146.1],
+        [362.2, 165.4],
+        [357.2, 184.6],
+        [352.4, 203.9],
+        [347.6, 223.2]
+      ],
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    }
+  ],
+  "pobocza": [],
+  "kladki": []
+}

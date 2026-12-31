@@ -18,6 +18,7 @@ import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
 import { BUILD } from './facade.js';
 import { landmarks } from './land.js';
+import { INTERLAGOS_META } from './interlagos.js';
 import { MONACO_META } from './monaco.js';
 import { MONZA_META } from './monza.js';
 import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, paddock, underpass } from './open.js';
@@ -31,6 +32,7 @@ import { SPIELBERG_META } from './spielberg.js';
 const TRACKS = {
   monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
   monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
+  interlagos: { load: async () => (await import('./interlagos.data.js')).INTERLAGOS, meta: INTERLAGOS_META },
   spa: { load: async () => (await import('./spa.data.js')).SPA, meta: SPA_META },
   spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
@@ -1291,7 +1293,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       );
     }
     /* po wewnętrznej zakrętu na zboczu ziemia ma uskok w połowie drogi między nitkami; aleja przechodzi go łagodnie */
-    if (M.snug)
+    const level = M.snug || M.flatLane;
+    if (level)
       for (let j = 0; j < 4; j++)
         for (let r = 0; r < 3; r++) {
           const y = row.map((c) => c[j][1]);
@@ -1311,7 +1314,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     /* i nie przechyla się na bok razem ze zboczem, a przy stanowiskach jest całkiem płaska */
     row.forEach((c, k) => {
       const flat = (c[1][1] + c[2][1]) / 2,
-        f = lerp(M.snug ? 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]) : 0, 0.97, boxes(k));
+        f = lerp(level ? 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]) : 0, 0.97, boxes(k));
       for (const e of c) e[1] = lerp(e[1], flat, f);
     });
     {
@@ -2085,7 +2088,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   }
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
-  if (M.open) paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain });
+  if (M.open) paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: M.pitWall });
   else {
     const TE = TEAMS,
       s0 = gar.s0,

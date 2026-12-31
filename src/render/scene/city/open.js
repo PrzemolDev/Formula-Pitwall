@@ -128,7 +128,8 @@ const inside = (ring, x, z) => {
   return odd;
 };
 
-export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
+/* gap: odległość muru od osi alei. Tam, gdzie aleja biegnie tuż przy torze, mur musi stać bliżej niej. */
+export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain, gap = 4.4 }) {
   const sd = pit.side,
     { d: front } = pit.face,
     pt = (s, d, h = 0) => {
@@ -146,7 +147,8 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
   };
   const onRoad = (p, gap) => {
     const [d, q] = P.near(p.x, p.z, 130);
-    return d < P.HW[q] + gap || nearLane(p) < gap;
+    // za nitką po drugiej stronie padoku liczy się też jej pobocze, aż do bandy
+    return d < (P.BD ? Math.max(P.BD[0][q], P.BD[1][q]) : P.HW[q]) + gap || nearLane(p) < gap;
   };
   /* domy i trybuny z mapy: ciężarówka staje tylko tam, gdzie naprawdę jest pusty plac */
   const mid = pt((pit.face.s0 + pit.face.s1) / 2, 60),
@@ -194,7 +196,7 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
       box(solid, front + 7.8 + (k % 3), 8, 2.4, 1.1, 1.8, '#9da1a5');
       if (h === 1) {
         box(solid, front + 5, 8, 4.8, 0.12, 1.4, t.c1);
-        /* stanowisko dowodzenia na murku */
+        /* stanowisko dowodzenia na murku, jeśli jest na nie miejsce */
         /* przy węższym pasie między torem a aleją przysuwa się do murku, żeby daszek nie wisiał nad aleją */
         const m = Math.min(13.2, laneLat(s) - 3.6),
           w = pt(s, m),
@@ -202,12 +204,14 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
             const p = pt(s, d);
             g.box(p.x, w.y + up, p.z, L, H, wd, a, c);
           };
-        desk(solid, m, 0, 5.4, 1.2, 1.4, '#2a2c31');
-        desk(solid, m, 2.7, 6, 0.18, 2.6, t.c1);
-        desk(lit, m - 0.3, 1.3, 4.2, 0.7, 0.1, '#7fb8dc');
-        for (const o of [-2.6, 2.6]) {
-          const c = pt(s + o, m + 0.9);
-          solid.tube([c.x, w.y, c.z], [c.x, w.y + 2.7, c.z], 0.07, '#b9bcc0', 4);
+        if (m > P.HW[0] + 3) {
+          desk(solid, m, 0, 5.4, 1.2, 1.4, '#2a2c31');
+          desk(solid, m, 2.7, 6, 0.18, 2.6, t.c1);
+          desk(lit, m - 0.3, 1.3, 4.2, 0.7, 0.1, '#7fb8dc');
+          for (const o of [-2.6, 2.6]) {
+            const c = pt(s + o, m + 0.9);
+            solid.tube([c.x, w.y, c.z], [c.x, w.y + 2.7, c.z], 0.07, '#b9bcc0', 4);
+          }
         }
         /* oznaczenie stanowiska: linie ustawienia auta i poprzeczka przed nosem */
         const q = (l, e) => {
@@ -231,11 +235,17 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
     }
   }
   /* mur między torem a aleją: tam, gdzie aleja jest dość daleko od jezdni */
-  const wallLat = (s) => Math.min(11.6, laneLat(s) - 4.4),
+  const wallLat = (s) => Math.min(11.6, laneLat(s) - gap),
     edge = P.HW[0] + 1.6;
   for (let s = Math.ceil(pit.in); s < pit.out; s += 6) {
     if (Math.min(wallLat(s), wallLat(s + 6)) < edge) continue;
-    if ([0, 2, 4, 6].some((o) => nearLane(pt(s + o, wallLat(s + o))) < 2.6)) continue;
+    /* obie ściany muru: od strony toru i od strony alei */
+    if (
+      [0, 2, 4, 6].some(
+        (o) => nearLane(pt(s + o, wallLat(s + o))) < 2.6 || nearLane(pt(s + o, wallLat(s + o) + 0.5)) < 2.4,
+      )
+    )
+      continue;
     const at = (q, o, h) => {
       const p = pt(q, wallLat(q) + o);
       return [p.x, p.y + h, p.z];
