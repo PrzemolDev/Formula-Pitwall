@@ -304,7 +304,7 @@ describe('sesja na torze', () => {
     expect(kinds).not.toContain('sc');
     const table = race.session!.state.results[0]!;
     expect(table.at(-1)!.driverId).toBe(car.driverId);
-    expect(table.filter((r) => r.time !== null).length).toBeGreaterThanOrEqual(8);
+    expect(table.filter((r) => r.best !== null).length).toBeGreaterThanOrEqual(8);
   });
 
   it('trening kończy się od razu, gdy gracz ma dość', () => {
