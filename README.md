@@ -16,7 +16,7 @@ Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzis
 - Walka koło w koło z cieniem aerodynamicznym, DRS, Boostem, zderzeniami i decyzjami sędziów.
 - Opony, które się zużywają, grzeją i pękają, oraz postoje w alei serwisowej.
 - Uszkodzenia konkretnych części auta, żółta flaga, VSC i Safety Car.
-- Dzień i noc, sucha nawierzchnia i ulewa.
+- Dzień i noc, sucha nawierzchnia, ulewa i zmienna pogoda z prognozą.
 - Własne malowanie bolidu, sezon, dźwięk silników i radio z inżynierem.
 - Wyścig 5 albo 10 bolidów, w 1 do 5 osób przez przeglądarkę.
 

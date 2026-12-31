@@ -139,7 +139,7 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
                   <TyreIcon t={t.id} />
                   <span>
                     <b>{t.name}</b>
-                    <small>{t.id === m.suggested ? 'zalecane' : `nowe na ${pl(t.laps)} okr.`}</small>
+                    <small>{t.id === m.suggested ? 'zalecane' : (t.slower ?? `nowe na ${pl(t.laps)} okr.`)}</small>
                   </span>
                 </span>
                 <span className="p">
@@ -154,6 +154,21 @@ export const Strategy = quiet(function Strategy({ game, m, close }: { game: Game
         </div>
         <i className="cut" />
       </div>
+      {m.weather && (
+        <div className="sky">
+          <p>
+            <b>Pogoda</b> {m.weather.now}. {m.weather.ahead}
+          </p>
+          {/* spodziewana woda na linii jazdy na tej samej osi okrążeń */}
+          <small>Woda na torze</small>
+          <p className="water" aria-label="Spodziewana woda na torze">
+            <i style={{ left: 0, width: X(1), opacity: m.weather.water[0] ?? 0 }} />
+            {m.weather.water.map((w, k) => (
+              <i key={k} style={{ left: X(k + 1), width: X(1), opacity: w }} title={`Okr. ${m.from + k + 1}`} />
+            ))}
+          </p>
+        </div>
+      )}
       {line && (
         <p className="way" role="status">
           <b>{line.title}</b> {line.why}

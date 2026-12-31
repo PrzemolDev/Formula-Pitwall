@@ -106,7 +106,8 @@ describe('zły zapis', () => {
     return tape.problem;
   };
   it('inna wersja gry, przepisów i zmieniona obsada mają własny powód', () => {
-    expect(reason({ model: rec.model - 1 })).toMatch(/wersji/);
+    expect(reason({ model: 21 })).toMatch(/wersji/);
+    expect(reason({ model: rec.model + 1 })).toMatch(/wersji/);
     expect(reason({ rules: 'stare' })).toMatch(/przepisach/);
     expect(reason({ config: { ...rec.config, laps: 2 } })).toMatch(/uszkodzony/);
     expect(reason({ step: 1.5 })).toMatch(/uszkodzony/);

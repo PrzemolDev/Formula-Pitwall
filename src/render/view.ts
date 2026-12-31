@@ -12,8 +12,8 @@ import { Eye, toneOf } from './scene/tone.ts';
 import { setContactLight, setSun } from './scene/contact.ts';
 import { Car as CarModel, type CarAssets, type Detail } from './scene/car.ts';
 import { LiveryPainter } from './scene/livery.ts';
-import { DAY, MOOD, pickLights, sameMood, setWater, shadowOf, shadowWidth } from './scene/mood.ts';
-import type { Flood, Mood, RedLight } from './scene/mood.ts';
+import { DAY, MOOD, pickLights, pourWater, sameMood, setWater, shadowOf, shadowWidth } from './scene/mood.ts';
+import type { Flood, Mood, RedLight, SkyView } from './scene/mood.ts';
 import { Rain } from './scene/rain.ts';
 import { keepSharp, MotionBlur, OVER_BLUR, streak } from './scene/motion-blur.ts';
 import { RearLights, RearSignal } from './scene/rear-lights.ts';
@@ -62,7 +62,7 @@ import { clearOfWall } from './clear-wall.ts';
 import { LooseWheel, wheelSpot } from './scene/loose-wheel.ts';
 import type { CarState } from '../sim/types.ts';
 import type { Tyres } from '../sim/tyres.ts';
-import { STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
+import { COMPOUNDS, DRY_COMPOUNDS, isSlick, STEPS_PER_SECOND, type Tempo } from '../sim/params.ts';
 import { SAFETY_CAR_ID } from '../sim/seen.ts';
 import { pitLane, type PitLane } from '../sim/pit/lane.ts';
 import { PIT } from '../sim/pit/params.ts';
@@ -231,6 +231,11 @@ export class RaceView {
   /** Nowa scena: rzeczy, które w wyścigu pojawiają się później, trzeba raz narysować zawczasu. */
   private cold = true;
   private mood: Mood = DAY;
+  /** Zmienna pogoda w tej klatce. */
+  private sky: SkyView | null = null;
+  /** Ile ze światła i barw ulewy ma teraz scena (0..1), i wartość, dla której ostatnio je przeliczono. */
+  private gloom = 0;
+  private dressed = -1;
   /** Światła garaży, stałe dla toru, i czerwone lampy aut z tej klatki. */
   private floods: readonly Flood[] = [];
   private reds: RedLight[] = [];
@@ -552,6 +557,7 @@ export class RaceView {
     this.shafts.update(this.mood);
     const under = followed.pit ? 0 : underRoof(this.track, followed.distance);
     this.open = this.eye.update(under, this.mood, dt, snap, FX.eye.value);
+    this.changeSky(world);
     this.lightAndLine(c, world);
     // w przybliżeniu z pobocza kłęby dymu i iskry są większe tak samo jak auta
     const wide = low ? this.camera.fov : FOV;
@@ -606,12 +612,15 @@ export class RaceView {
     this.lightAndLine(c, world);
     const later: THREE.Object3D[] = [this.smoke.points, this.sparks.mesh, this.debris.mesh, this.rearLights.points];
     if (this.mood.rain) later.push(this.spray.mesh, this.patter.mesh);
+    if (this.mood.changing) later.push(this.spray.mesh, this.patter.mesh, this.rain.mesh);
     const before = later.map((o) => o.visible);
     for (const o of later) o.visible = true;
     for (const { model } of this.cars.values()) model.show('far');
     if (this.closeUps) this.showCloseUp(followed.id);
     if (this.safetyCar.g.visible) this.safetyCar.showAll();
-    if (this.lane) this.crews.showAll(c, this.mood.rain);
+    // w ulewie w alei leżą tylko opony W, na sucho wszystkie slicki, a przy zmiennej pogodzie każde
+    const { rain, changing } = this.mood;
+    if (this.lane) this.crews.showAll(c, changing ? COMPOUNDS : rain ? ['W'] : DRY_COMPOUNDS);
     // wszystkie programy naraz: karta składa je równolegle, a nie po jednym na każdą nową rzecz
     this.renderer.compile(this.scene, this.camera);
     if (this.blurs) this.blur.render(this.renderer, this.scene, this.camera, { y: c.y, tx: 1, tz: 0, metres: 1 });
@@ -634,7 +643,8 @@ export class RaceView {
     const { y, tx, tz } = this.where(followed);
     this.mirror.update(this.renderer, this.scene, this.camera, y);
     const { night, rain } = this.mood;
-    const heat = able && this.fluency.decor && !night && !rain ? FX.heat.value * lowShot(this.camera) : 0;
+    const clear = night || rain ? 0 : 1 - this.gloom;
+    const heat = able && this.fluency.decor && clear > 0 ? clear * FX.heat.value * lowShot(this.camera) : 0;
     if (!able || (this.streak < 0.03 && heat < 0.01)) this.renderer.render(this.scene, this.camera);
     else {
       const motion = { y, tx, tz, metres: this.streak, heat: [heat, time % 600] as const };
@@ -642,13 +652,46 @@ export class RaceView {
     }
   }
 
+  /** Pogoda tej klatki prosto z wyścigu albo null, gdy jest stała. */
+  setSky(sky: SkyView | null): void {
+    this.sky = this.mood.changing ? sky : null;
+  }
+  /** Zmienna pogoda: chmury gaszą słońce, a deszcz dokłada mgłę. Barwy zmieniają się o niewidoczny krok, a nie co klatkę. */
+  private changeSky(world: World): void {
+    const { sky } = this;
+    if (!sky) {
+      this.gloom = 0;
+      return;
+    }
+    pourWater(sky);
+    this.life?.setRain(sky.rain);
+    this.gloom = 0.6 * smooth(0.45, 1, sky.cloud) + 0.4 * smooth(0, 0.6, sky.rain);
+    if (Math.abs(this.gloom - this.dressed) < 0.004) return;
+    this.dressed = this.gloom;
+    world.adapt(this.gloom);
+    const { sky: colors, sunDir, fog, sunColor: sun } = world.th;
+    this.air.adapt(this.gloom, { sky: colors, sunDir, fog, sun }, { ...world.wet, sun: world.wet.sunColor });
+    const tint = new THREE.Color(fog).lerp(new THREE.Color(world.wet.fog), this.gloom);
+    if (this.scene.background instanceof THREE.Color) this.scene.background.copy(tint);
+    const misty = sky.rain > 0.1;
+    setContactLight({ night: this.mood.night, rain: misty });
+    this.smoke.points.layers.set(misty ? 0 : OVER_BLUR);
+  }
+
   /** Deszcz, woda spod kół i światła najbliższe temu, na co patrzy kamera. */
   private weather(c: CameraState, world: World, raceDt: number, pixels: number, followed: CarPose): void {
     const { night, rain } = this.mood;
     this.rearLights.end(pixels, this.size.h * this.renderer.getPixelRatio(), this.carScale);
-    if (!night && !rain) return;
+    const { sky } = this;
+    if (!night && !rain && !sky) return;
     pickLights(this.floods, this.reds, c.x, c.z, smooth(420, 900, c.dist));
-    if (!rain) return;
+    if (!rain && !sky) return;
+    if (sky) {
+      // opad nad oglądanym miejscem: front przechodzi przez tor, więc nie wszędzie pada tak samo
+      const here = sky.water.rainAt(followed.distance);
+      this.rain.fall(here);
+      this.patter.part = here;
+    }
     const eye = this.camera.position;
     const away = eye.distanceTo(new THREE.Vector3(c.x, c.y, c.z));
     // przy ujęciu z ziemi deszcz otacza kamerę, a z góry wypełnia drogę między nią a torem
@@ -709,7 +752,9 @@ export class RaceView {
   }
 
   /** Ile wody jest pod kołami: w tunelu tylko tyle, ile auta wniosły na pierwsze metry. */
-  private waterAt({ distance, pit }: CarPose): number {
+  private waterAt({ distance, lateral, pit }: CarPose): number {
+    const { sky } = this;
+    if (sky) return pit ? sky.water.side[0]! : sky.water.at(distance, lateral);
     if (!this.mood.rain) return 0;
     return pit ? 1 : soaked(this.track, distance);
   }
@@ -1194,10 +1239,11 @@ export class RaceView {
     const { lane } = this;
     const { length } = this.track;
     const tunnel = car.pit ? 0 : underRoof(this.track, car.distance);
-    if (!this.mood.rain) return { tunnel, rain: null };
+    const { sky } = this;
+    if (!this.mood.rain && !sky) return { tunnel, rain: null };
     const water = this.waterAt(car);
     const deep =
-      car.pit || !this.mood.rain
+      car.pit || water === 0
         ? 0
         : Math.max(...[-0.8, 0.8].map((d) => puddleAt(this.track, car.distance, car.lateral + d)));
     const toStall =
@@ -1206,7 +1252,13 @@ export class RaceView {
       .filter((p) => p !== car && !p.pit && !car.pit)
       .map((p) => mod(p.distance - car.distance, length));
     const pitRoof = 1 - smooth(4, 30, toStall);
-    return { tunnel, rain: { pitRoof, tunnel, water, puddle: deep * water, ahead: Math.min(...gaps, 999) } };
+    return {
+      tunnel,
+      rain: {
+        ...{ pitRoof, tunnel, water, puddle: deep * water, ahead: Math.min(...gaps, 999) },
+        falling: sky ? sky.water.rainAt(car.distance) : 1,
+      },
+    };
   }
 
   dispose(): void {
@@ -1267,7 +1319,8 @@ export class RaceView {
     this.scene.add(this.air.sky, this.shafts.mesh);
     const { night, rain } = this.mood;
     setContactLight(this.mood);
-    setWater(this.track, rain, night ? '#4c566b' : '#c4d2dc');
+    setWater(this.track, this.mood, night ? '#4c566b' : '#c4d2dc');
+    this.dressed = -1;
     this.setDrops();
     this.garages.setLight(night, rain);
     this.floods = night ? [...world.floods, ...this.garageLights()] : [];
@@ -1284,7 +1337,7 @@ export class RaceView {
   private setDrops(): void {
     const { night, rain } = this.mood;
     const { weather } = this.graphics;
-    const part = rain ? (this.sparing ? SPARING : 1) : 0;
+    const part = rain || this.mood.changing ? (this.sparing ? SPARING : 1) : 0;
     this.rain.setup(Math.round(DROPS[weather] * part), night);
     this.patter.setup(Math.round(DROPS[weather] * part * 0.31), night);
     this.smoke.setTone(night ? 'rgb(62%, 63%, 69%)' : rain ? 'rgb(80%, 82%, 84%)' : 'rgb(94%, 94%, 93%)');
@@ -1420,7 +1473,8 @@ export class RaceView {
   private shineBack(pose: CarPose, g: THREE.Group, shine: number): void {
     const { rain, night } = this.mood;
     const [bx, bz] = [-Math.cos(g.rotation.y), Math.sin(g.rotation.y)];
-    const level = shine * (night && !rain ? 0.6 : 1);
+    const wet = rain || MOOD.uSoak.value > 0;
+    const level = shine * (night && !wet ? 0.6 : 1);
     const add = (x: number, y: number, z: number, wide: number): THREE.Vector3 => {
       const at = g.localToWorld(new THREE.Vector3(x, y, z));
       this.rearLights.add(at.x, at.y, at.z, bx, bz, level, wide);
@@ -1431,7 +1485,7 @@ export class RaceView {
     const { rear } = this.wreck(pose);
     if (!rear[0]) add(WING_LAMPS.x, WING_LAMPS.y, -WING_LAMPS.z, GLOW.side);
     if (!rear[1]) add(WING_LAMPS.x, WING_LAMPS.y, WING_LAMPS.z, GLOW.side);
-    if (rain || night) this.reds.push({ x: x + bx * 0.5, y: y + 0.1, z: z + bz * 0.5, power: shine, back: [bx, bz] });
+    if (wet || night) this.reds.push({ x: x + bx * 0.5, y: y + 0.1, z: z + bz * 0.5, power: shine, back: [bx, bz] });
   }
 
   private placeCars(poses: readonly CarPose[], dt: number, raceDt: number, close: boolean, snap: boolean): void {
@@ -1455,13 +1509,14 @@ export class RaceView {
       car.model.g.visible = false;
       car.pose = null;
     }
-    const { rain } = this.mood;
-    const spots = rain ? poses.map((p) => this.where(p)) : [];
+    const wet = this.mood.rain || MOOD.uSoak.value > 0;
+    const spots = wet ? poses.map((p) => this.where(p)) : [];
     let index = -1;
     this.loose.hide();
     if (this.recorded && poses[0]) {
       const { skids, wear, path } = this;
-      const dry = (s: number): boolean => !rain || soaked(this.track, s) <= 0.2;
+      const { sky } = this;
+      const dry = (s: number): boolean => (sky ? sky.water.at(s, 0) : wet ? soaked(this.track, s) : 0) <= 0.2;
       this.recorded.marks.show(Math.floor(poses[0].step) + 1, snap, {
         ...{ skids, wear, path, dry },
         halfWidth: this.track.halfWidth,
@@ -1511,7 +1566,7 @@ export class RaceView {
         speed: pose.speed,
         acceleration: pose.acceleration,
         full: pose.energy >= 1,
-        warned: pose.tyres.compound === 'W' || pit !== null || this.warned(pose.distance),
+        warned: !isSlick(pose.tyres.compound) || pit !== null || this.warned(pose.distance),
         waiting: this.facts.phase === 'countdown',
       };
       const shine = car.signal.update(facts, raceDt, this.clock, index * 0.37, this.still, snap);
@@ -1522,7 +1577,7 @@ export class RaceView {
       car.model.setWheels(car.wheels);
       this.ride(car, pose, scale, raceDt, snap);
       this.floor(car, pose, p, raceDt, snap, water);
-      if (rain && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
+      if (wet && water > 0.02 && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
       if (!this.recorded) {
         if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
         this.slide(pose, p, g, water);
@@ -1687,7 +1742,7 @@ export class RaceView {
         time,
         brake: acceleration < -2.5 ? 1 : 0,
         lights: !parked,
-        night: this.mood.night ? 1 : this.mood.rain ? 0.35 : 0,
+        night: this.mood.night ? 1 : this.mood.rain ? 0.35 : 0.35 * this.gloom,
       },
       ...{ flap: before.flap, forward: acceleration },
       sideways: pit ? 0 : sample(this.track, this.track.curvature, pose.distance) * speed * speed * FX.ride.value,

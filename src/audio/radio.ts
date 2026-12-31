@@ -3,8 +3,10 @@
  * Wszystko dzieje się u gracza, więc w grze przez sieć każdy słyszy tylko swoje radio, a wynik wyścigu się nie zmienia.
  * Dokładne liczby zostają na ekranie: zdania nie są sklejane z cyfr.
  */
+import type { WeatherAdviceId, WeatherView } from '../app/weather-view.ts';
 import type { Intent } from '../sim/battle/driver.ts';
 import type { Escort } from '../sim/control.ts';
+import type { Compound } from '../sim/params.ts';
 import type { RaceEvent } from '../sim/types.ts';
 import { PIT_MISS } from '../sim/pit/names.ts';
 import { LOCAL, type LocalLine } from '../local.ts';
@@ -57,13 +59,15 @@ export interface RadioFacts {
   readonly restarts?: boolean;
   /** Gracza czeka jeszcze postój, a teraz zjazd kosztowałby mniej. */
   readonly cheapStop?: boolean;
+  /** Zmienna pogoda i rada o oponach. Bez tego pola warunki są stałe. */
+  readonly weather?: WeatherView;
   /** Najważniejsza teraz rada strategiczna. Ta sama w tej samej sytuacji ma ten sam klucz. */
   readonly tip?: { readonly id: keyof typeof TIPS; readonly key: string } | null;
   /** W alei serwisowej odstępy na torze nic nie znaczą. */
   readonly inPit?: boolean;
   /** Przyjęte wezwanie do boksu. */
   readonly box?: {
-    readonly compound: 'S' | 'M' | 'H' | 'W';
+    readonly compound: Compound;
     readonly lap: number;
     readonly penalty?: 'drive' | 'stop';
   } | null;
@@ -102,6 +106,31 @@ const TIPS = {
   lockups: ['blokujesz', 1, 1],
   boost: ['masz-energie', 1, 0.5],
 } as const satisfies Record<string, readonly [line: LineId, rank: number, hold: number]>;
+
+/**
+ * Pogoda: zdanie do każdej rady, ważność i odpowiedź kierowcy. Rada musi się utrzymać przez chwilę, a ta sama nie wraca
+ * przez kilka minut, więc zmienny deszcz nie zamienia radia w potok uwag.
+ */
+const SKY: Readonly<Record<WeatherAdviceId, readonly [line: LineId, rank: number, reply?: LineId]>> = {
+  'to-i': ['pogoda-na-i', 2, 'k-mokro-tu'],
+  'sector-1': ['pogoda-sektor-1', 2, 'k-mokro-tu'],
+  'sector-2': ['pogoda-sektor-2', 2, 'k-mokro-tu'],
+  'sector-3': ['pogoda-sektor-3', 2, 'k-mokro-tu'],
+  'to-w': ['pogoda-na-w', 2],
+  flood: ['pogoda-ulewa', 3],
+  'back-i': ['pogoda-w-na-i', 2, 'k-schnie'],
+  'to-slick': ['pogoda-sucha', 2, 'k-schnie'],
+  wait: ['pogoda-czekaj', 2],
+  home: ['pogoda-do-mety', 2],
+  drops: ['pogoda-kropi', 2, 'k-kropi'],
+  over: ['pogoda-ustal', 1],
+  soon: ['pogoda-blisko', 2],
+  ahead: ['pogoda-za-2-4', 1],
+  heat: ['pogoda-grzeje', 1],
+};
+/** Tyle sekund rada o pogodzie musi trwać i tyle nie wraca. */
+const SKY_HOLD = 4;
+const SKY_REST = 200;
 
 export interface PitFacts {
   /** Jedzie do mechaników albo czeka na wolne stanowisko. */
@@ -258,6 +287,12 @@ export class Radio {
   /** Czas, który minął od ostatniej oceny sytuacji (s). */
   private owed = 0;
   private battles = 0;
+  /** Rada o pogodzie: ta, która właśnie trwa, od ilu sekund, i ostatnia wypowiedziana. */
+  private skies: { id: WeatherAdviceId | null; held: number; said: WeatherAdviceId | null } = {
+    id: null,
+    held: 0,
+    said: null,
+  };
   private near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
   private told = { start: false, finish: false, waiting: false, rain: false };
   /** Rada, która teraz obowiązuje, od kiedy, i te, które już padły. */
@@ -293,6 +328,7 @@ export class Radio {
     this.tip = { key: '', since: 0, said: new Set() };
     this.pit = { call: '', early: false, held: false, clean: true };
     this.slow = SLOW;
+    this.skies = { id: null, held: 0, said: null };
   }
 
   /** Jedno zdarzenie z rejestru wyścigu. */
@@ -508,6 +544,10 @@ export class Radio {
       case 'sc-stays':
         this.slow = { ...this.slow, ends: false };
         return say('sc-zostaje', during);
+      case 'drs-wet':
+      case 'drs-dry':
+        this.wetDrs(e.kind === 'drs-wet');
+        return true;
       case 'vsc-ending':
         return say(this.next('vsc-koniec', 'vsc-koniec-2'), during);
       case 'sc-in': {
@@ -716,6 +756,34 @@ export class Radio {
     if (id) this.add(id, { rank: lead > 10 ? ORDER : DANGER, wait: 5, topic: 'opony', valid: moving });
   }
 
+  /** Pogoda i opony: rada, która trwa od kilku sekund i jeszcze nie padła. */
+  private sky(f: RadioFacts, step: number): void {
+    const advice = f.weather?.advice;
+    const { skies } = this;
+    if (advice?.id !== skies.id) Object.assign(skies, { id: advice?.id ?? null, held: 0 });
+    if (!advice || f.neutral === undefined || f.inPit || f.trouble || f.time < 12) return;
+    skies.held += step;
+    if (skies.held < SKY_HOLD || skies.said === advice.id) return;
+    // nagranie mówi o dwóch do czterech okrążeniach, więc pada tylko wtedy, gdy to prawda; resztę pokazuje ekran
+    const [front] = f.weather.ahead;
+    if (advice.id === 'ahead' && !(front && front.from >= 1.5 && front.to <= 5)) return;
+    if (advice.id === 'wait' && !f.weather.ahead.some((a) => a.falling === 'none' && a.to < 2.5)) return;
+    const [line, rank, reply] = SKY[advice.id];
+    skies.said = advice.id;
+    this.add(line, {
+      ...{ rank, wait: 10, topic: `pogoda ${advice.id}`, rest: SKY_REST, ...(reply && { reply }) },
+      valid: (g) => moving(g) && !g.inPit && g.weather?.advice?.id === advice.id,
+    });
+  }
+
+  /** Dyrekcja wyłącza DRS na mokrym torze i przywraca go, gdy linia wyschnie: dotyczy wszystkich. */
+  private wetDrs(shut: boolean): void {
+    this.add(shut ? 'pogoda-drs-nie' : 'pogoda-drs-tak', {
+      ...{ rank: ORDER, wait: 15, topic: 'pogoda drs', rest: 30 },
+      valid: (g) => moving(g) && !g.inPit && g.weather?.drsShut === shut,
+    });
+  }
+
   /** Rada z powodem: jedno zdanie na sytuację, dopóki nadal jest prawdziwe. */
   private advise(id: keyof typeof TIPS, key: string): void {
     const [line, rank] = TIPS[id];
@@ -838,7 +906,7 @@ export class Radio {
         ? 'box-nastepne'
         : pit.early && pit.call === call && byName
           ? byName
-          : ({ S: 'box-s', M: 'box-m', H: 'box-h', W: 'box-w' } as const)[box.compound];
+          : ({ S: 'box-s', M: 'box-m', H: 'box-h', I: 'box-i', W: 'box-w' } as const)[box.compound];
     this.add(id, {
       ...{ rank: ORDER, wait: 8, topic: 'zjazd', valid: same },
       ...{ reply: !now ? 'k-przyjalem' : f.neutral ? 'k-dobry-moment' : 'k-zjezdzam', answered: true },
@@ -894,7 +962,12 @@ export class Radio {
       if (f.time < 14 && now !== f.grid) this.add(now < f.grid ? 'start-zysk' : 'start-strata', { valid: racing });
     }
     // raz na wyścig i dopiero po pierwszych zakrętach, gdy gracz może już słuchać
-    if (f.rain && !told.rain && f.time > 22) {
+    if (f.weather && !told.rain && f.time > 16) {
+      told.rain = true;
+      if (f.weather.ahead.length && !f.weather.advice)
+        this.add('pogoda-start-zmienna', { rank: ORDER, wait: 30, valid: (g) => moving(g) && !g.inPit && !g.yellow });
+    }
+    if (f.rain && !f.weather && !told.rain && f.time > 22) {
       told.rain = true;
       this.add('deszcz-drs', { rank: ORDER, wait: 40, valid: (g) => moving(g) && !g.inPit && !g.yellow });
     }
@@ -926,6 +999,7 @@ export class Radio {
     }
     this.strategy(f);
     this.wet(f, step);
+    this.sky(f, step);
     this.gaps(f, step);
   }
 

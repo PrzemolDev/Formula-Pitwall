@@ -116,7 +116,7 @@ function search(
 }
 
 /** Od najszybszego. Przy równym czasie najpierw twardsze opony: dają więcej swobody, gdy wyścig potoczy się inaczej. */
-const ORDER: readonly Compound[] = ['H', 'M', 'S', 'W'];
+const ORDER: readonly Compound[] = ['H', 'M', 'S', 'I', 'W'];
 const EVEN = 0.2;
 const sorted = (plans: StopPlan[]): readonly StopPlan[] => {
   const rank = ({ time }: StopPlan): number => Math.round(time / EVEN);
@@ -199,6 +199,8 @@ export interface Outlook {
   readonly saving: number;
   /** Plan zakłada zjazd, który gracz już zamówił albo właśnie rozważa. */
   readonly ordered: boolean;
+  /** Plan zależy od zmiennej pogody, więc obowiązuje, jeśli prognoza się sprawdzi. */
+  readonly sky?: true;
 }
 /**
  * Plan dla gracza: następne zjazdy z zakresem okrążeń, w którym wynik jest prawie ten sam. order: zjazd już wybrany, więc

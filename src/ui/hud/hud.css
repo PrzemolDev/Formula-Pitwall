@@ -2302,6 +2302,36 @@
         white-space: nowrap;
       }
     }
+    /* pogoda na tej samej osi okrążeń co opony */
+    .sky {
+      display: grid;
+      grid-template-columns: 148px 1fr;
+      align-items: center;
+      row-gap: 5px;
+      font-size: 14px;
+      color: var(--mut);
+      > p:first-child {
+        grid-column: 1 / -1;
+        b {
+          margin-right: 6px;
+          color: #fff;
+        }
+      }
+      .water {
+        position: relative;
+        grid-column: 2;
+        height: 7px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: #2a3138;
+        i {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          background: #46a6ee;
+        }
+      }
+    }
     .axis,
     .plan {
       display: grid;
@@ -2598,7 +2628,8 @@
         gap: 6px;
         b {
           font-size: 14.6px;
-          letter-spacing: -0.01em;
+          font-stretch: 86%;
+          letter-spacing: -0.015em;
         }
         .ty {
           width: 30px;

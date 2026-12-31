@@ -1,4 +1,5 @@
-import type { Compound, Tempo } from './params.ts';
+import type { SkyChange, SkyPlan, SkyStart } from './weather.ts';
+import { compoundsOn, type Compound, type Tempo } from './params.ts';
 import type { LaneId } from './track.ts';
 import type { Persona } from './battle/traits.ts';
 import type { HelpKind } from './battle/help.ts';
@@ -51,8 +52,18 @@ export interface RaceConfig {
   readonly grid: readonly GridEntry[];
   /** Pora dnia: tylko wygląd, bez wpływu na osiągi. Bez tego pola (stare zapisy): dzień. */
   readonly timeOfDay?: 'day' | 'night';
-  /** 'rain': ulewa przez cały wyścig, wszyscy na oponach W, bez DRS. Bez tego pola (stare zapisy): sucho. */
-  readonly weather?: 'dry' | 'rain';
+  /**
+   * 'rain': ulewa przez cały wyścig, wszyscy na oponach W, bez DRS. 'dynamic': pogoda zmienia się w trakcie, a sky mówi,
+   * co o niej wiadomo przed startem. Bez tego pola (stare zapisy): sucho.
+   */
+  readonly weather?: 'dry' | 'rain' | 'dynamic';
+  readonly sky?: SkyStart;
+  readonly skyPlan?: SkyPlan;
+  /**
+   * Ziarno pogody. Ma je tylko strona prowadząca wyścig, bo zdradza cały przebieg. Bez niego wyścig dostaje pogodę
+   * z poleceń 'sky': tak jest u znajomych i w powtórce.
+   */
+  readonly skySeed?: number;
   /** 'crash': w połowie wyścigu jeden z bolidów prowadzonych przez grę rozbija się i wyjeżdża Safety Car. */
   readonly scenario?: 'none' | 'crash';
   /**
@@ -84,6 +95,9 @@ export interface RaceConfig {
   };
 }
 
+/** Mieszanki, które wolno założyć przy tej pogodzie. */
+export const compoundsFor = ({ weather }: Pick<RaceConfig, 'weather'>): readonly Compound[] =>
+  compoundsOn({ wet: weather === 'rain', ...(weather === 'dynamic' && { water: {} }) });
 /** Opony, na których auto rusza. */
 export const startTyres = ({ weather }: Pick<RaceConfig, 'weather'>, { tyres }: Pick<GridEntry, 'tyres'>): Compound =>
   weather === 'rain' ? 'W' : (tyres ?? 'M');
@@ -149,8 +163,22 @@ export interface ServeCommand {
   readonly driverId: string;
   readonly lap: number;
 }
+/** Decyzja o pogodzie na najbliższe sekundy. Dotyczy wszystkich, więc driverId jest dowolnym autem z wyścigu. */
+export interface SkyCommand extends SkyChange {
+  readonly type: 'sky';
+  readonly step: number;
+  readonly driverId: string;
+}
 export type Command =
-  BoostCommand | ServeCommand | TempoCommand | DefendCommand | DrsCommand | KeepCommand | DirectionCommand | PitCommand;
+  | SkyCommand
+  | BoostCommand
+  | ServeCommand
+  | TempoCommand
+  | DefendCommand
+  | DrsCommand
+  | KeepCommand
+  | DirectionCommand
+  | PitCommand;
 
 /** Polecenie gracza bez kroku i kierowcy: te dopisuje sesja. Decyzje dyrekcji nie należą do poleceń gracza. */
 type Bare<C> = C extends Command ? Omit<C, 'step' | 'driverId'> : never;
@@ -280,6 +308,9 @@ export type EventKind =
   | 'feint'
   /** Ulewa: kierowca wyjechał z chmury wody za rywalem. */
   | 'spray'
+  /** Dyrekcja wyłączyła DRS na mokrym torze albo przywróciła go, gdy linia wyschła. */
+  | 'drs-wet'
+  | 'drs-dry'
   | 'refused'
   /** Kontakt; lead to siła 1, 2 albo 3. driverId: kto uderzył, rivalId: kogo. */
   | 'contact'

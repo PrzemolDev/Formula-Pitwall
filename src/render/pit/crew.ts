@@ -177,7 +177,7 @@ export class CrewModels {
     this.lamps.castShadow = false;
     // barwy od razu: program dla brył bez nich byłby inny niż ten, którego użyje pierwszy postój
     for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps]) mesh.setColorAt(0, METAL);
-    for (const c of ['S', 'M', 'H', 'W'] as const)
+    for (const c of ['S', 'M', 'H', 'I', 'W'] as const)
       for (const front of [true, false])
         this.tyres.set(c + front, many(front ? wheels.front : wheels.rear, tyreMaterial(TYRES[c]), CREWS * 4));
   }
@@ -220,9 +220,8 @@ export class CrewModels {
   }
 
   /** Po jednej sztuce wszystkiego w podanym miejscu: do przygotowania karty graficznej przed wyścigiem. */
-  showAll({ x, y, z }: Readonly<Record<'x' | 'y' | 'z', number>>, rain: boolean): void {
-    // w ulewie w alei leżą tylko opony W, a na sucho wszystkie poza nimi
-    const tyres = [...this.tyres].flatMap(([key, mesh]) => (key.startsWith('W') === rain ? [mesh] : []));
+  showAll({ x, y, z }: Readonly<Record<'x' | 'y' | 'z', number>>, sets: readonly string[]): void {
+    const tyres = [...this.tyres].flatMap(([key, mesh]) => (sets.includes(key[0]!) ? [mesh] : []));
     for (const mesh of [this.limbs, this.bodies, this.heads, this.boxes, this.lamps, ...tyres]) {
       mesh.setMatrixAt(0, this.local.makeTranslation(x, y, z));
       mesh.instanceMatrix.needsUpdate = true;

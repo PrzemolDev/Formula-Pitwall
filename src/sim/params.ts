@@ -9,7 +9,10 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 22;
+export const MODEL_VERSION = 23;
+/** Starsze wersje, w których wyścig ze stałą pogodą jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
+export const SAME_MODELS: readonly number[] = [22];
+export const knownModel = (model: number): boolean => model === MODEL_VERSION || SAME_MODELS.includes(model);
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
 export const STEPS_PER_SECOND = 60;
@@ -102,14 +105,22 @@ export const TEMPO: Readonly<Record<Tempo, TempoParams>> = {
 /** Jazda po mecie: spokojny zjazd, bez wpływu na wyniki. Gdy wszyscy skończą, auta zatrzymują się na torze. */
 export const COOL_DOWN: TempoParams = { lateral: 0.55, brake: 0.4, traction: 0.5, power: 0.5 };
 
-/** Opony na suchy tor: S miękka, M pośrednia, H twarda. W: pełne deszczowe, jedyne w czasie ulewy. */
+/** Opony na suchy tor: S miękka, M pośrednia, H twarda. I: przejściowe na wilgotny tor. W: deszczowe, jedyne w stałej ulewie. */
 export type DryCompound = 'S' | 'M' | 'H';
-export type Compound = DryCompound | 'W';
+export type RainCompound = 'I' | 'W';
+export type Compound = DryCompound | RainCompound;
 export const DRY_COMPOUNDS: readonly DryCompound[] = ['S', 'M', 'H'];
 const WET_COMPOUNDS: readonly Compound[] = ['W'];
-/** Opony, które wolno założyć na tym torze: w czasie ulewy tylko deszczowe, na suchym tylko gładkie. */
-export const compoundsOn = ({ wet }: { readonly wet: boolean }): readonly Compound[] =>
-  wet ? WET_COMPOUNDS : DRY_COMPOUNDS;
+/** Wszystkie mieszanki w stałej kolejności: na niej opiera się skrót stanu, więc nową dopisuje się na końcu. */
+export const COMPOUNDS: readonly Compound[] = ['S', 'M', 'H', 'W', 'I'];
+const ALL_COMPOUNDS: readonly Compound[] = ['S', 'M', 'H', 'I', 'W'];
+export const isSlick = (compound: Compound): compound is DryCompound => compound !== 'I' && compound !== 'W';
+/**
+ * Opony, które wolno założyć na tym torze: w stałej ulewie tylko deszczowe, na stale suchym tylko gładkie, a przy
+ * zmiennej pogodzie każde.
+ */
+export const compoundsOn = ({ wet, water }: { readonly wet: boolean; readonly water?: object }): readonly Compound[] =>
+  wet ? WET_COMPOUNDS : water ? ALL_COMPOUNDS : DRY_COMPOUNDS;
 
 /**
  * Ulewa. hold: jaka część przyczepności suchego toru zostaje na nowych oponach deszczowych. Działa tak samo na
@@ -132,6 +143,99 @@ export const WATER = {
   mistSpread: 0.02,
 } as const;
 
+/**
+ * Pogoda zmienna. Czasy zjawisk są w jednostkach (skyUnit): na 5 okrążeniach jednostka to nieco ponad pół okrążenia,
+ * a w pełnym wyścigu trzy. Woda i opad: 0 sucho, 1 ulewa, taka jak przy stałym ustawieniu „Ulewa”.
+ */
+export const DYNAMIC = {
+  /** Długość odcinka toru z własną ilością wody (m). */
+  zone: 250,
+  /** Do tylu metrów od linii jazdy leży woda z linii, a od tylu już ta spoza niej. */
+  near: 1.3,
+  far: 3.6,
+  /** Jaka część jednego i drugiego stanu to okrążenia: jednostka rośnie z długością wyścigu, od i do tylu okrążeń. */
+  unitLaps: 12,
+  unit: [0.55, 3],
+  /** Jak szybko woda dochodzi do poziomu opadu i jak szybko schnie (1/jednostkę), i ile schnie zawsze. */
+  fill: 1.4,
+  dry: 0.2,
+  air: 0.06,
+  /** Na linii jazdy zostaje mniej wody i szybciej z niej znika. */
+  lineShare: 0.9,
+  lineDry: 1.4,
+  /** Przejazd auta wyciera linię: siła, najmniejsza prędkość (m/s) i ile zostaje, gdy dalej pada. */
+  wipe: 6.6,
+  wipeFrom: 15,
+  wipeLeaves: 0.85,
+  /** Odpływ: najsłabszy i najlepszy odcinek względem średniego. */
+  drain: [0.7, 1.35],
+  /** O tyle jednostek później front dochodzi do pierwszego i ostatniego odcinka toru. */
+  lag: [0.04, 0.5],
+  /** Od tylu zaczynają się mżawka, deszcz i ulewa. */
+  words: [0.04, 0.3, 0.7],
+  /** Prognoza: jak daleko sięga (jednostki), jak szybko traci dokładność i jak pewna jest daleko i blisko. */
+  horizon: 5,
+  vague: 0.22,
+  sure: [0.45, 0.95],
+  falseUntil: 0.8,
+  cloudAhead: 2.5,
+  /** Szansa startu w deszczu i wyścigu bez deszczu: przy zwykłej i dużej zmienności. */
+  wetStart: [0.14, 0.25],
+  stayDry: [0.3, 0.06],
+  /** Droga hamowania, na którą kierowca patrzy, czy jest mokra: prędkość do kwadratu dzielona przez tyle metrów. */
+  look: 60,
+  /** Ile przyczepności kierowca odejmuje w myślach za wodę 1, gdy porównuje dwie drogi. */
+  damp: 0.4,
+  /** Co ile zmienia się przyczepność, dla której liczone są wzorce czasu okrążenia. */
+  holdStep: 0.065,
+  /** Woda, od której w zagłębieniach stają kałuże, i ta, przy której są pełne. */
+  pools: [0.45, 0.85],
+  /** Od tylu wody auta podnoszą mgłę i przy tylu jest ona pełna. */
+  mist: [0.2, 0.75],
+  /** W planach: ile razy szybciej schnie linia, po której jeżdżą auta, i o ile sekund lepszy musi być zjazd, żeby się w nim znalazł. */
+  sweptBy: 1.1,
+  /** Rywal zjeżdża, gdy rachunek daje mu tyle sekund (od najśmielszego do najostrożniejszego), a na świeżych oponach więcej. */
+  callMargin: [1.5, 5],
+  keepLaps: 2,
+  keepMargin: 6,
+  planMargin: 1.5,
+  /** DRS: dyrekcja wyłącza go przy takiej wodzie na najbardziej mokrym odcinku, a przywraca dopiero przy mniejszej. */
+  drsOff: 0.3,
+  drsOn: 0.14,
+} as const;
+
+/**
+ * Przyczepność opon zależnie od ilości wody, względem opony pośredniej na suchym torze. Punkty łączy linia prosta.
+ * Slicki tracą ją od pierwszych kropel, przejściówki są najlepsze na mokrym, ale nie zalanym torze, a deszczowe przy 1
+ * mają dokładnie tyle, co w stałej ulewie.
+ */
+export const SURFACE = {
+  slick: [
+    [0, 1],
+    [0.08, 0.965],
+    [0.2, 0.87],
+    // głębsza woda: gładka opona płynie po niej, zamiast ją odprowadzać
+    [0.35, 0.74],
+    [0.5, 0.62],
+    [0.7, 0.47],
+    [1, 0.38],
+  ],
+  I: [
+    [0, 0.93],
+    [0.1, 0.922],
+    [0.3, 0.88],
+    [0.5, 0.815],
+    [0.7, 0.74],
+    [1, 0.64],
+  ],
+  W: [
+    [0, 0.84],
+    [0.3, 0.82],
+    [0.6, 0.78],
+    [1, 0.74],
+  ],
+} as const;
+
 export interface CompoundParams {
   /** Przyczepność nowej opony względem pośredniej. */
   readonly grip: number;
@@ -151,6 +255,8 @@ export const TYRES = {
     S: { grip: 1.015, wear: 1.55, cold: 66, hot: 95 },
     M: { grip: 1, wear: 1, cold: 72, hot: 98 },
     H: { grip: 0.985, wear: 0.82, cold: 77, hot: 101 },
+    // przejściówki lubią chłodną, wilgotną nawierzchnię, a na suchej szybko się przegrzewają
+    I: { grip: 0.93, wear: 1.05, cold: 45, hot: 82, melt: 2, blanket: 60 },
     // woda chłodzi bieżnik, więc opona deszczowa pracuje w niższej temperaturze i nie potrzebuje mocnych koców, ale jej
     // miękkie klocki szybko tracą przyczepność po przegrzaniu: bez tego stały Atakuj w ulewie nie miałby żadnej ceny
     W: { grip: WET.hold, wear: 1, cold: 38, hot: 73, melt: 3, blanket: 55 },
@@ -796,6 +902,9 @@ export const BATTLE = {
   mistDelay: 0.08,
   /** Woda w strefie hamowania po stronie ataku: ile metrów kosztuje metr drogi bez przyczepności. */
   wetBraking: 1,
+  /** Zmienna pogoda: od tylu wody kierowca szuka lepszego miejsca na prostej, a od tylu nie dogrzewa opon za Safety Carem. */
+  dodgeFrom: 0.05,
+  columnWet: 0.35,
   /** O tyle mniej gazu w kałuży. */
   gentleGas: 0.25,
   /** Osobowość: o ile metrów śmielej atakuje najbardziej agresywny kierowca. */

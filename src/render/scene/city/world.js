@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { along, pitLane } from '../../../sim/pit/lane.ts';
 import { PIT } from '../../../sim/pit/params.ts';
+import { DYNAMIC } from '../../../sim/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { DEMO, FX } from '../../effects.ts';
@@ -141,6 +142,8 @@ THEMES.nightrain = {
 };
 
 /* ---------- wspólne fragmenty shaderów ---------- */
+/* tak samo szeroka wytarta linia jak w wyścigu (water-state.ts) */
+const WET_LINE = `${DYNAMIC.near.toFixed(2)},${DYNAMIC.far.toFixed(2)}`;
 const DIPS = 8;
 const U = {
   uN: { value: null },
@@ -252,10 +255,10 @@ const GLSL = `
     /* droga schodząca pod tor potrzebuje dziury w ziemi */
     void dips(){for(int i=0;i<${DIPS};i++){vec2 q=vW.xz-uDip[i].xy,a=vec2(dot(q,uDip[i].zw),abs(q.x*uDip[i].w-q.y*uDip[i].z));if(a.x>0.&&a.x<uDipL[i].y&&a.y<uDipL[i].x)discard;}}
     /* pod dachem tunelu nie pada, ale koła wnoszą trochę wody na pierwsze metry */
-    float soakAt(float s){
-      if(uTun.y<=uTun.x)return uSoak;
+    float soakAt(float s,float off){
+      float w=pour(s,off); if(uTun.y<=uTun.x)return w;
       float k=smoothstep(uTun.x-1.,uTun.x+9.,s)*(1.-smoothstep(uTun.y-9.,uTun.y+1.,s));
-      return uSoak*max(1.-k,k*.6*exp(-max(s-uTun.x,0.)/55.));
+      return w*max(1.-k,k*.6*exp(-max(s-uTun.x,0.)/55.));
     }
     /* w mieście pod domami zdjęcie z góry jest prawie czarne i po odsłonięciu jezdni wyglądało jak dziura: leży tam bruk */
     vec3 paved(vec3 c){ return mix(c,vec3(.40,.39,.37),uSurfK*uStreet*(1.-smoothstep(.05,.20,dot(c,vec3(.3,.55,.15))))*(1.-smoothstep(.0,.02,c.g-max(c.r*1.04,c.b)))); }
@@ -330,7 +333,7 @@ const ROAD = `
     /* guma: szeroki ciemny pas i pojedyncze smugi opon, bo z góry to one pokazują linię jazdy */
     if(uSurfK>0.){ vec2 trail=vec2(texture2D(uN,vec2(d*.23,s*.0016)).g,texture2D(uN,vec2(d*.61,s*.0031)).r); float body=exp(-d*d/5.2);
       ru=mix(ru,(ru*.95+body*(.10+.10*brk))*(.55+1.05*smoothstep(.34,.66,trail.x)),uSurfK); tw*=1.+.5*uSurfK*smoothstep(.4,.6,trail.y); }
-    gRough=.93; ${worn('soakAt(s)', 0.7, 0.32)} ${soaked('soakAt(s)')}
+    gRough=.93; float away=smoothstep(${WET_LINE},abs(lat-line)); ${worn('soakAt(s,away)', 0.7, 0.32)} ${soaked('soakAt(s,away)')}
     float ew=smoothstep(aw,-aw,abs(abs(lat)-(H-.22))-.11); c=mix(c,vec3(.86,.85,.81)*(.75+.35*f.r),ew*.92);
     if(vQ.x>.5){
       float q=s>uLen*.5?s-uLen:s,inn=step(abs(lat),H-.35);
@@ -357,7 +360,7 @@ const VERGE = `dips();
     float pv=smoothstep(.45,.5,vQ.y+n*.6)*inb; vec3 pc=cPaved*(.72+.52*f.r)*(.85+.3*h.g)*mix(1.,.9,uNight); if(uSurfK>0.)pc=mix(pc,tarmac(cPaved*vec3(1.04,1.,.95)*1.08,vW.xz,floor(ad/4.2),s+60.,.8)*mix(1.,.9,uNight),uSurfK);
     float st=step(.5,fract((ad*.7+s)/16.))*smoothstep(.35,.7,vR.w)*step(H+2.,ad)*(1.-uStreet); pc=mix(pc,cStripe*(.7+.5*f.r)*mix(1.,.8,uNight),st*.34);
     c=mix(c,pc*mix(1.,pool(s,ad),smoothstep(40.,16.,ad)),pv);
-    gRough=.96; float lat=vR.x,sw=soakAt(s); c*=mix(1.,.76,sw*(1.-pv)*mix(1.,smoothstep(ext,ext-14.,ad),uOpen)); ${soaked('sw*pv')}
+    gRough=.96; float lat=vR.x,sw=soakAt(s,1.); c*=mix(1.,.76,sw*(1.-pv)*mix(1.,smoothstep(ext,ext-14.,ad),uOpen)); ${soaked('sw*pv')}
     /* pod bandą asfalt i trawa widzą mniej nieba: ciemny pas przy samej podstawie i lekki kawałek dalej */
     float gap=abs(ad-bd); c*=1.-uFoot*(.42*exp(-gap/.28)+.2*exp(-gap/1.1))*(1.-.35*uNight);
     c*=tunnel(s,ad); diffuseColor.rgb=c;`;
@@ -1250,7 +1253,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     return a.y;
   };
   {
-    const PIT = `float lat=vR.x,s=vR.y;vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb;vec3 c=cPaved*(.66+.46*f.r)*(.85+.3*h.g);if(uSurfK>0.)c=mix(c,tarmac(cPaved*vec3(1.03,1.,.96)*.98,vW.xz,floor(lat/4.),s+31.,.5),uSurfK);float aw=max(fwidth(lat),.02);c=mix(c,vec3(.88),(1.-smoothstep(.09,.09+aw,abs(abs(lat)-vR.z)))*.9);gRough=.93;${soaked('uSoak')}c*=pool(s,lat);diffuseColor.rgb=c;`;
+    const PIT = `float lat=vR.x,s=vR.y;vec3 f=texture2D(uN,vW.xz*.42).rgb,h=texture2D(uN,vW.xz*.05).rgb;vec3 c=cPaved*(.66+.46*f.r)*(.85+.3*h.g);if(uSurfK>0.)c=mix(c,tarmac(cPaved*vec3(1.03,1.,.96)*.98,vW.xz,floor(lat/4.),s+31.,.5),uSurfK);float aw=max(fwidth(lat),.02);c=mix(c,vec3(.88),(1.-smoothstep(.09,.09+aw,abs(abs(lat)-vR.z)))*.9);gRough=.93;${soaked('pour(0.,1.)')}c*=pool(s,lat);diffuseColor.rgb=c;`;
     /* szerokość alei; tam, gdzie zachodzi na jezdnię toru, jest przycięta do jej krawędzi */
     const cut = (k) => {
       const w = laneW + 0.2,
@@ -1493,7 +1496,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           ],
         ),
         mk(
-          `float s=vR.y,lat=vR.x;vec3 f=texture2D(uN,vW.xz*.42).rgb;vec3 c=cPaved*(.9+.4*f.r)*1.22;gRough=.9;${soaked('uSoak')}c*=pool(s,lat);diffuseColor.rgb=c;`,
+          `float s=vR.y,lat=vR.x;vec3 f=texture2D(uN,vW.xz*.42).rgb;vec3 c=cPaved*(.9+.4*f.r)*1.22;gRough=.9;${soaked('pour(0.,1.)')}c*=pool(s,lat);diffuseColor.rgb=c;`,
           -5,
         ),
         { order: 5 },
@@ -2641,8 +2644,26 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   G.traverse((o) => {
     if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = th.envI;
   });
+  /* zmienna pogoda: ta sama scena przechodzi od suchego światła (0) do światła ulewy (1) */
+  const wetTh = THEMES[mood.night ? 'nightrain' : 'rain'],
+    tint = new T.Color(),
+    blend = (target, a, b, k) => target.set(a).lerp(tint.set(b), k);
+  const adapt = (k) => {
+    blend(sun.color, th.sun, wetTh.sun, k);
+    blend(hemi.color, th.hemi[0], wetTh.hemi[0], k);
+    blend(hemi.groundColor, th.hemi[1], wetTh.hemi[1], k);
+    blend(U.cFog.value, th.fog, wetTh.fog, k);
+    if (!M.asph) blend(U.cAsph.value, th.asph, wetTh.asph, k);
+    blend(U.cGravel.value, th.gravel, wetTh.gravel, k);
+    blend(U.cPaved.value, th.paved, wetTh.paved, k);
+    const dry = night > 0.9 ? 0.55 : 1;
+    sun.userData.shade = dry + ((night ? 0.4 : 0.35) - dry) * k;
+    return { sun: th.sunI + (wetTh.sunI - th.sunI) * k, sky: th.hemi[2] + (wetTh.hemi[2] - th.hemi[2]) * k };
+  };
   return {
     id,
+    adapt,
+    wetTh,
     P,
     D,
     M,

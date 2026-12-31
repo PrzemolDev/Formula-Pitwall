@@ -10,6 +10,7 @@ import type { Traffic } from './pit/system.ts';
 import { profileSpeed, roadTempo, speedProfile, withGrip } from './profile.ts';
 import { around, SAFETY_CAR_ID, type Seen, type Trace } from './seen.ts';
 import { sample, type Track } from './track.ts';
+import { canBeWet } from './water.ts';
 
 /** Zwykły obiekt, więc przechodzi przez sieć i zapis tak samo jak auta kierowców. */
 export interface SafetyCarState {
@@ -87,7 +88,8 @@ export function escortMove(
   obstacles: readonly Obstacle[],
 ): Pick<SafetyCarState, 'distance' | 'lateral' | 'lateralSpeed' | 'speed' | 'acceleration'> {
   const { top, sideways, sidePush, sideMost, edge } = SAFETY_CAR;
-  const params = track.wet ? RAIN_PARAMS : SAFETY_CAR.params;
+  // przy zmiennej pogodzie jedzie tak, jakby wszędzie mogła stać woda
+  const params = canBeWet(track) ? RAIN_PARAMS : SAFETY_CAR.params;
   const line = track.lanes[0];
   const { distance: s, speed: v, lateral } = me;
   const profile = speedProfile(track, params);

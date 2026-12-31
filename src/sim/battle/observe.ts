@@ -3,12 +3,12 @@
  * jak szybko jadą i skręcają, czy hamują, co mają uszkodzone, na jakich oponach jadą i od kiedy. Polecenia tempa i obrony,
  * zamierzony tor jazdy, zamiar ataku i prawdziwy stan opon zostają w aucie, którego dotyczą.
  */
-import { lapsAt } from '../forecast.ts';
+import { lapsAt, roadFor } from '../forecast.ts';
 import { handling, type Damage } from '../damage.ts';
-import type { Compound } from '../params.ts';
+import { TYRES, type Compound } from '../params.ts';
 import type { Seen } from '../seen.ts';
 import { sample, type LaneId, type Track } from '../track.ts';
-import { freshTyres, tyreGrip, type Tyres } from '../tyres.ts';
+import { freshTyres, onWater, tyreGrip, type Tyres } from '../tyres.ts';
 
 /** Na tyle sekund naprzód ruch w bok pokazuje, dokąd auto zjeżdża. */
 const LOOK = 0.4;
@@ -31,7 +31,8 @@ export function laneSeen(track: Track, car: Pick<Seen, 'distance' | 'speed' | 'l
 
 const lives = new WeakMap<Track, Map<Compound, number>>();
 /** Ile okrążeń zwykle wytrzymuje nowy komplet: wie to każdy, kto zna mieszankę. */
-function lifeOf(track: Track, compound: Compound): number {
+function lifeOf(on: Track, compound: Compound): number {
+  const track = roadFor(on, compound);
   let known = lives.get(track);
   if (!known) lives.set(track, (known = new Map()));
   let life = known.get(compound);
@@ -41,7 +42,8 @@ function lifeOf(track: Track, compound: Compound): number {
 }
 
 /** Rozgrzana opona: temperatury rywala nie widać, więc kierowca zakłada, że mieści się w oknie pracy. */
-const warm = (track: Track): number => (track.wet ? 60 : 85);
+const warm = (track: Track, compound: Compound): number =>
+  track.water ? (TYRES.compounds[compound].cold + TYRES.compounds[compound].hot) / 2 : track.wet ? 60 : 85;
 /** Mniejszej kondycji nie da się odgadnąć z samej liczby okrążeń. */
 const LEAST_WEAR = 0.1;
 
@@ -49,7 +51,7 @@ const LEAST_WEAR = 0.1;
 export function gripSeen(track: Track, { compound, set, fittedAt }: Tyres, distance: number): number {
   const laps = Math.max(0, distance - fittedAt) / track.length;
   const wear = Math.max(LEAST_WEAR, 1 - laps / lifeOf(track, compound));
-  return tyreGrip({ compound, set, fittedAt, wear, temperature: warm(track) });
+  return tyreGrip({ compound, set, fittedAt, wear, temperature: warm(track, compound) });
 }
 
 /** To samo auto oczami innych. */
@@ -57,7 +59,11 @@ export const fromOutside = (track: Track, own: Seen, tyres: Tyres, damage: Damag
   ...own,
   tempo: own.shown,
   lane: laneSeen(track, own),
-  grip: gripSeen(track, tyres, own.distance) * handling(damage).hold,
+  // wodę na torze i rodzaj opon rywala widzi każdy
+  grip:
+    gripSeen(track, tyres, own.distance) *
+    handling(damage).hold *
+    (own.water === undefined ? 1 : onWater(tyres.compound, own.water)),
   mode: 'free',
   rivalId: null,
 });

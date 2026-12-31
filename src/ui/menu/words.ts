@@ -15,8 +15,11 @@ export function count(n: number, one: string, few: string, many: string): string
 export const lapsWord = (n: number): string => count(n, 'okrążenie', 'okrążenia', 'okrążeń');
 
 type Mood = Pick<RaceSetup, 'timeOfDay' | 'weather'>;
+const SKY: Readonly<Record<RaceSetup['weather'], string>> = { dry: 'sucho', rain: 'ulewa', dynamic: 'zmienna pogoda' };
+/** Pogoda wybrana w zasadach, jednym słowem. */
+export const skyText = (weather: RaceSetup['weather']): string => SKY[weather];
 export const moodText = ({ timeOfDay, weather }: Mood): string =>
-  `${timeOfDay === 'night' ? 'noc' : 'dzień'}, ${weather === 'rain' ? 'ulewa' : 'sucho'}`;
+  `${timeOfDay === 'night' ? 'noc' : 'dzień'}, ${skyText(weather)}`;
 /** Krótki opis warunków do wyników: null, gdy jest zwyczajnie, czyli sucho i w dzień. */
 export const moodName = (mood: Mood): string | null =>
   mood.timeOfDay === 'day' && mood.weather === 'dry' ? null : moodText(mood);
@@ -27,11 +30,11 @@ export const characterOf = (
   { characters }: Pick<RaceSetup, 'characters'>,
 ): readonly [string, string] | null => (characters === 'varied' ? PERSONA_NAMES[CHARACTERS[id]!] : null);
 
-/** O tyle dłuższe jest okrążenie w czasie ulewy. */
-const RAIN_LAP = 1.15;
+/** O tyle dłuższe jest okrążenie w czasie ulewy, a przy zmiennej pogodzie średnio. */
+const LONGER: Readonly<Record<RaceSetup['weather'], number>> = { dry: 1, rain: 1.15, dynamic: 1.06 };
 /** Czas wyścigu w minutach. Zależy od toru i pogody. */
 export function minutes({ track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>): string {
-  const n = Math.round((laps * trackInfo(track).lap * (weather === 'rain' ? RAIN_LAP : 1)) / 60);
+  const n = Math.round((laps * trackInfo(track).lap * LONGER[weather]) / 60);
   return n < 60 ? count(n, 'minuta', 'minuty', 'minut') : `${Math.floor(n / 60)} godz. ${n % 60} min`;
 }
 export const kilometres = (metres: number): string => `${(metres / 1000).toFixed(1).replace('.', ',')} km`;

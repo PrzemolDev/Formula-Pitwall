@@ -114,6 +114,16 @@ export interface Track {
   /** Ulewa: ten sam tor z wodą na asfalcie. hold: jaka część przyczepności na nim zostaje (1 na suchym). */
   readonly wet: boolean;
   readonly hold: number;
+  /** Zmienna pogoda: woda na torze w tym wyścigu. Taki tor jest własnością jednego wyścigu, a geometrię ma wspólną. */
+  readonly water?: TrackWater;
+}
+/** To, co o wodzie na torze trzeba wiedzieć do jazdy, obrazu i dźwięku. 0: sucho, 1: jak w stałej ulewie. */
+export interface TrackWater {
+  at(distance: number, lateral: number): number;
+  rainAt(distance: number): number;
+  /** Średnia na linii jazdy z ostatniego przeliczenia i jaką część przyczepności suchego toru dają przy niej właściwe opony. */
+  readonly level: number;
+  readonly hold: number;
 }
 
 /**

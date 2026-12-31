@@ -3,7 +3,7 @@
  * samo jak u gracza, i zbiera decyzje kierowców z ostatnich sekund.
  */
 import type { Moment } from '../../src/app/bug-report.ts';
-import { MODEL_VERSION } from '../../src/sim/params.ts';
+import { knownModel, MODEL_VERSION } from '../../src/sim/params.ts';
 import { NOTEBOOK, type Decision } from '../../src/sim/battle/skills.ts';
 import { Race } from '../../src/sim/race.ts';
 import { configMark, stateHash, type Recording } from '../../src/sim/replay.ts';
@@ -83,11 +83,10 @@ export async function bugReport(
     });
   }
   const { recording: rec } = JSON.parse(saved) as { recording: Recording };
-  if (rec.model !== MODEL_VERSION || rec.configMark !== configMark(rec.config)) {
-    const note =
-      rec.model !== MODEL_VERSION
-        ? `Zgłoszenie jest z wersji ${rec.model} modelu jazdy, a te źródła mają ${MODEL_VERSION}. Użyj źródeł tej wersji gry: ${facts.gra}`
-        : 'Zapis wyścigu w zgłoszeniu jest uszkodzony.';
+  if (!knownModel(rec.model) || rec.configMark !== configMark(rec.config)) {
+    const note = !knownModel(rec.model)
+      ? `Zgłoszenie jest z wersji ${rec.model} modelu jazdy, a te źródła mają ${MODEL_VERSION}. Użyj źródeł tej wersji gry: ${facts.gra}`
+      : 'Zapis wyścigu w zgłoszeniu jest uszkodzony.';
     return void report.add({ ...base, status: 'ERROR', seconds: seconds(), note, problems: [], files: names });
   }
   const history = JSON.parse(text('historia.json') ?? '[]') as Moment[];

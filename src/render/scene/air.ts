@@ -82,6 +82,8 @@ export class Air {
   readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly far = new THREE.Vector3();
   private mood: Mood = { night: false, rain: false };
+  /** Zmienna pogoda: ile z zachmurzenia i przymglenia ulewy widać teraz (0..1). */
+  private wet = 0;
 
   constructor() {
     this.sky = new THREE.Mesh(
@@ -127,6 +129,7 @@ export class Air {
   /** Nowy tor albo inna pora dnia. */
   dress(mood: Mood, theme: AirTheme): void {
     this.mood = mood;
+    this.wet = 0;
     const { night, rain } = mood;
     const u = this.sky.material.uniforms;
     (u['uTop']!.value as THREE.Color).set(theme.sky[0]);
@@ -141,14 +144,31 @@ export class Air {
     Object.assign(AIR.uAirSun.value, { x: x / long, y: y / long, z: z / long, w: night || rain ? 0 : 1 });
   }
 
+  /** Niebo między suchym (dry) a tym z ulewy (wet). */
+  adapt(k: number, dry: AirTheme, wet: Pick<AirTheme, 'fog' | 'sky' | 'sun'>): void {
+    this.wet = k;
+    const { night } = this.mood;
+    const u = this.sky.material.uniforms;
+    const mix = (a: string, b: string): THREE.Color => new THREE.Color(a).lerp(new THREE.Color(b), k);
+    (u['uTop']!.value as THREE.Color).copy(mix(dry.sky[0], wet.sky[0]));
+    (u['uLow']!.value as THREE.Color).copy(mix(dry.sky[1], wet.sky[1]));
+    (u['uSunC']!.value as THREE.Color).copy(mix(dry.sun, wet.sun));
+    const cover = night ? 0.2 : 0.55;
+    u['uCover']!.value = cover + (1 - cover) * k;
+    const tint = mix(dry.sky[1], wet.sky[1]).lerp(mix(dry.fog, wet.fog), 0.5);
+    Object.assign(AIR.uAirTint.value, { x: tint.r, y: tint.g, z: tint.b });
+    AIR.uAirSun.value.w = night ? 0 : 1 - k;
+  }
+
   /** time: zegar sceny (s). */
   update(time: number, camera: THREE.PerspectiveCamera): void {
     const { night, rain } = this.mood;
+    const dry = night ? DENSE.night : DENSE.day;
     const { x, y, z, w } = {
       x: (time * DRIFT[0]) % 1000,
       y: (time * DRIFT[1]) % 1000,
-      z: night || rain ? 0 : SHADE * FX.clouds.value,
-      w: (rain ? DENSE.rain : night ? DENSE.night : DENSE.day) * FX.air.value,
+      z: night || rain ? 0 : SHADE * (1 - this.wet) * FX.clouds.value,
+      w: (rain ? DENSE.rain : dry + (DENSE.rain - dry) * this.wet) * FX.air.value,
     };
     Object.assign(AIR.uAir.value, { x, y, z, w });
     camera.updateMatrixWorld();

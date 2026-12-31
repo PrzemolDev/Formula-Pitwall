@@ -6,6 +6,7 @@ import { lapsAt } from '../../sim/forecast.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { hardest } from '../../sim/pit/advice.ts';
 import { startPlans } from '../../sim/pit/plan.ts';
+import type { StopPlan } from '../../sim/pit/plan.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import type { Track } from '../../sim/track.ts';
 import { freshTyres } from '../../sim/tyres.ts';
@@ -21,9 +22,15 @@ export interface Plan {
 export const life = (track: Track, compound: Compound): number =>
   lapsAt(track, { tyres: freshTyres(compound, 0, 0), distance: 0 }, 'normal');
 
-/** Po jednym, najszybszym planie na każde opony, na których można ruszyć. Ten sam rachunek prowadzi rywali. */
-export function plansFor(track: Track, laps: number): readonly Plan[] {
-  const all = startPlans(track, laps);
+/**
+ * Po jednym, najszybszym planie na każde opony, na których można ruszyć. Ten sam rachunek prowadzi rywali. all: gotowe
+ * plany, gdy pogoda ma się zmieniać.
+ */
+export function plansFor(
+  track: Track,
+  laps: number,
+  all: readonly StopPlan[] = startPlans(track, laps),
+): readonly Plan[] {
   const best = all.length ? Math.min(...all.map((p) => p.time)) : 0;
   return compoundsOn(track).map((first) => {
     const plan = all.find((p) => p.first === first);

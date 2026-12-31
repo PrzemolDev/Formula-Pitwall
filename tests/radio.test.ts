@@ -54,7 +54,8 @@ describe('radio', () => {
       expect(recorded(id as LineId), id).toMatch(/^data:audio/);
       expect(text.length).toBeGreaterThan(3);
       expect(seconds).toBeGreaterThan(0.3);
-      expect(seconds).toBeLessThan(4);
+      // prognoza to dwa zdania ze zlecenia i pada tylko wtedy, gdy jest na nią czas
+      expect(seconds).toBeLessThan(id === 'pogoda-za-2-4' ? 6 : 4);
       expect(who).toBe(id.startsWith('k-') ? 'driver' : 'engineer');
     }
   });
@@ -612,7 +613,10 @@ describe('radio w neutralizacji, na chłodnych oponach i w ulewie', () => {
     },
   ];
   /** Kwestie dodane w etapie 15.7: 35 inżyniera i 25 kierowcy. */
-  const NEW = Object.keys(LINES).slice(Object.keys(LINES).indexOf('sc-dojazd-1')) as LineId[];
+  const NEW = Object.keys(LINES).slice(
+    Object.keys(LINES).indexOf('sc-dojazd-1'),
+    Object.keys(LINES).indexOf('box-i'),
+  ) as LineId[];
 
   it('każda z 60 nowych kwestii ma sytuację, w której naprawdę pada', () => {
     expect(NEW.filter((id) => LINES[id].who === 'engineer')).toHaveLength(35);
@@ -628,6 +632,46 @@ describe('radio w neutralizacji, na chłodnych oponach i w ulewie', () => {
       }
     }
     expect(NEW.filter((id) => !heard.has(id))).toEqual([]);
+  });
+
+  it('każda kwestia o pogodzie ma sytuację, w której naprawdę pada', () => {
+    const SKY = Object.keys(LINES).slice(Object.keys(LINES).indexOf('box-i'));
+    const heard = new Set<string>();
+    const listen = (s: ReturnType<typeof setup>): void => s.said.forEach((id) => heard.add(id));
+    const ahead = [{ from: 2, to: 4, falling: 'rain', chance: 70 }];
+    const stops = [{ from: 1, to: 2, falling: 'none', chance: 80 }];
+    const ids = [
+      ...['to-i', 'sector-1', 'sector-2', 'sector-3', 'to-w', 'flood', 'back-i', 'to-slick'],
+      ...['wait', 'home', 'drops', 'over', 'soon', 'ahead', 'heat'],
+    ];
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    for (const id of ids) {
+      const s = setup('full');
+      const weather = { advice: { id, text: '', compound: null }, ahead: id === 'wait' ? stops : ahead, drsShut: true };
+      const facts = { weather, neutral: false } as unknown as Partial<RadioFacts>;
+      s.run(30, facts);
+      if (id === 'to-i') {
+        s.tell(event('drs-wet', 'prz', null));
+        s.run(40);
+        s.tell(event('drs-dry', 'prz', null), {
+          weather: { ...weather, drsShut: false },
+        } as unknown as Partial<RadioFacts>);
+        s.run(12);
+      }
+      listen(s);
+    }
+    const missing = SKY.filter((id) => !heard.has(id));
+    // zjazd po przejściówki i zapowiedź na starcie mają własne próby niżej
+    expect(missing).toEqual(['box-i', 'pogoda-start-zmienna']);
+    const pit = setup('full');
+    pit.tell(event('pit-order', 'prz', null), { box: { compound: 'I', lap: 2 } } as unknown as Partial<RadioFacts>);
+    expect(pit.run(8)).toContain('box-i');
+    const start = setup('full', false);
+    start.run(60, {
+      ...{ time: 0.1, lap: 1, neutral: false },
+      weather: { advice: null, ahead, drsShut: false },
+    } as unknown as Partial<RadioFacts>);
+    expect(start.said).toContain('pogoda-start-zmienna');
   });
 
   it('po zjeździe do alei, zmianie flagi i restarcie nie wracają stare sugestie', () => {

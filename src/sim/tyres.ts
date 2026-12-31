@@ -4,7 +4,7 @@
  * Wszystko liczy się z tego, co koła naprawdę robią (hamowanie, skręt, gaz), a nie z nazwy tempa. Tempo wpływa na opony
  * tylko dlatego, że kierowca jedzie wtedy bliżej granicy przyczepności. Same działania + - * / i pierwiastek.
  */
-import { CAR, DT, TYRES, type Compound, type CompoundParams } from './params.ts';
+import { CAR, DT, isSlick, SURFACE, TYRES, WET, type Compound, type CompoundParams } from './params.ts';
 import { brakeLimit, lateralLimit, resistance } from './profile.ts';
 import type { Track } from './track.ts';
 
@@ -60,6 +60,34 @@ export function heatGrip(compound: Compound, temperature: number): number {
 export const tyreGrip = ({ compound, wear, temperature }: Tyres): number =>
   TYRES.compounds[compound].grip * wearGrip(wear) * heatGrip(compound, temperature);
 
+/** Przyczepność nowej opony przy tej ilości wody (0..1), względem pośredniej na suchym torze. */
+export function surfaceGrip(compound: Compound, water: number): number {
+  const points: ReadonlyArray<readonly [number, number]> = isSlick(compound) ? SURFACE.slick : SURFACE[compound];
+  let [w0, g0] = points[0]!;
+  for (const [w, g] of points) {
+    if (water <= w) return w === w0 ? g : g0 + ((g - g0) * (water - w0)) / (w - w0);
+    [w0, g0] = [w, g];
+  }
+  return g0;
+}
+/** To samo jako mnożnik do tyreGrip: 1 przy warunkach, dla których podana jest przyczepność mieszanki. */
+export const onWater = (compound: Compound, water: number): number =>
+  surfaceGrip(compound, water) / (isSlick(compound) ? 1 : TYRES.compounds[compound].grip);
+/** Przyczepność właściwych opon przy tej ilości wody: do tego kierowca porównuje swoje. */
+export function bestGrip(water: number): number {
+  const [a, b, c] = [surfaceGrip('M', water), surfaceGrip('I', water), surfaceGrip('W', water)];
+  const most = a > b ? a : b;
+  return most > c ? most : c;
+}
+/**
+ * Asfalt widziany przez opony przy tej ilości wody: woda chłodzi, a słabsza przyczepność przenosi mniejszą siłę, więc
+ * zużycie i ciepło maleją razem z nią. Przy wodzie 1 opona deszczowa ma dokładnie warunki stałej ulewy.
+ */
+export function asphaltAt({ wear, heat, rain = 1 }: Track['asphalt'], compound: Compound, water: number) {
+  const hold = onWater(compound, water);
+  return { wear: wear * (1 + (rain - 1) * water) * hold, heat: heat * (1 + (WET.heat - 1) * water) * hold };
+}
+
 /** Co auto robi w tym kroku: skręt toru jazdy (1/m, bez znaku) i jak bardzo jedzie w zawirowaniach za rywalem (0..1). */
 export interface TyreUse {
   readonly speed: number;
@@ -90,7 +118,7 @@ export function ageTyres(
   fourth: number,
   sixth: number,
   { speed, dirty }: Pick<TyreUse, 'speed' | 'dirty'>,
-  { asphalt }: Track,
+  { asphalt }: Pick<Track, 'asphalt'>,
   dt: number,
 ): Tyres {
   const { compound, wear, temperature } = tyres;
@@ -107,7 +135,7 @@ export function ageTyres(
 
 /** Jeden krok wyścigu. */
 /** hold: jaka część przyczepności zostaje uszkodzonemu autu. Jedzie wolniej, ale opony pracują tak samo ciężko. */
-export function useTyres(tyres: Tyres, use: TyreUse, track: Track, hold = 1): Tyres {
+export function useTyres(tyres: Tyres, use: TyreUse, track: Pick<Track, 'asphalt'>, hold = 1): Tyres {
   const load = tyreLoad(use, tyreGrip(tyres) * hold);
   const square = load * load;
   return ageTyres(tyres, square * square, square * square * square, use, track, DT);

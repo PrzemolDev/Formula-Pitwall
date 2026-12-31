@@ -20,10 +20,13 @@ import {
   roster,
   setupConfig,
   setupOf,
+  skyFor,
   startTyre,
   withTyres,
 } from '../src/sim/setup.ts';
 import type { Compound } from '../src/sim/pit/state.ts';
+import { compoundsFor, type RaceConfig } from '../src/sim/types.ts';
+import type { SkyStart } from '../src/sim/weather.ts';
 import {
   CHECK_EVERY,
   cleanName,
@@ -82,6 +85,8 @@ interface Running {
   readonly session: RaceSession;
   readonly hashes: Map<number, string>;
   announced: number;
+  /** Ile wpisów dziennika poleceń sprawdzono już pod kątem decyzji o pogodzie. */
+  told: number;
   checks: number;
   differences: number;
   saved: boolean;
@@ -102,11 +107,20 @@ const BIG = 16_384;
 /** Ile ostatnich odpowiedzi na polecenia gracza pamięta pokój. */
 const REMEMBERED = 40;
 
+/** Konfiguracja dla graczy: bez ziarna pogody, które zdradza cały jej przebieg. */
+const openConfig = ({ skySeed: _, ...config }: RaceConfig): RaceConfig => config;
+
 export class Room {
   private members: Member[] = [];
   private setup = DEFAULT_SETUP;
   private running: Running | null = null;
   private races = 0;
+  /**
+   * Ziarno pogody najbliższego wyścigu. Losuje się osobno, bo ziarno wyścigu znają wszyscy, i zmienia dopiero po starcie,
+   * więc przestawianie ustawień w tę i z powrotem nie losuje gospodarzowi wygodniejszej pogody.
+   */
+  private skySeed = newSeed();
+  private outlook: { readonly key: string; readonly sky: SkyStart } | null = null;
   private last: number;
   private rest = 0;
   private reported = 0;
@@ -358,12 +372,17 @@ export class Room {
     this.finishRecording('przerwany');
     const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
     const humans = new Set(seats.values());
-    const usual = startTyre(this.setup);
-    const tyres = Object.fromEntries(this.members.map((x) => [x.driverId, x.tyres ?? usual]));
-    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed(), humans), tyres), seats);
+    const usual = startTyre(this.setup, this.forecast);
+    const allowed = compoundsFor(this.setup);
+    const tyres = Object.fromEntries(
+      this.members.map((x) => [x.driverId, x.tyres && allowed.includes(x.tyres) ? x.tyres : usual]),
+    );
+    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed(), humans, this.skySeed), tyres), seats);
+    this.skySeed = newSeed();
+    this.outlook = null;
     const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
-    const info = { race: ++this.races, config: session.race.config, names };
-    this.running = { info, session, hashes: new Map(), announced: 0, checks: 0, differences: 0, saved: false };
+    const info = { race: ++this.races, config: openConfig(session.race.config), names };
+    this.running = { info, session, hashes: new Map(), announced: 0, told: 0, checks: 0, differences: 0, saved: false };
     this.rest = 0;
     for (const x of this.members) {
       x.racing = true;
@@ -390,6 +409,7 @@ export class Room {
     this.rest = Math.max(0, this.rest - steps * DT);
     for (let i = 0; i < steps && !race.over; i++) {
       race.advance();
+      this.tellSky(running);
       if (race.step % CHECK_EVERY === 0) running.hashes.set(race.step, stateHash(race, false));
     }
     if (race.step - running.announced >= TICK_EVERY || race.over) {
@@ -405,6 +425,15 @@ export class Room {
             `${i + 1}. #${driver(c.driverId).number} ${this.who(c.driverId)}${c.penalty ? ` (kary: ${c.penalty} s)` : ''}`,
         );
       this.log(`Wyścig ${running.info.race}, meta: ${table.join(', ')}`);
+    }
+  }
+
+  /** Decyzje o pogodzie, które wyścig wydał w tym kroku. Idą przed potwierdzeniem kroku, więc każdy zastosuje je w porę. */
+  private tellSky(running: Running): void {
+    const { log } = running.session.race;
+    for (; running.told < log.length; running.told++) {
+      const command = log[running.told]!;
+      if (command.type === 'sky') this.toRacers({ t: 'cmd', race: running.info.race, command });
     }
   }
 
@@ -429,8 +458,18 @@ export class Room {
       })),
       races: this.races,
       ...this.setup,
+      forecast: this.forecast,
       waiting: this.waiting(),
     };
+  }
+
+  /** Warunki i prognoza najbliższego wyścigu, gdy pogoda ma się zmieniać. */
+  private get forecast(): SkyStart | null {
+    const { track, laps, weather, sky } = this.setup;
+    if (weather !== 'dynamic') return null;
+    const key = `${track} ${laps} ${sky}`;
+    if (this.outlook?.key !== key) this.outlook = { key, sky: skyFor(track, laps, sky, this.skySeed).sky };
+    return this.outlook.sky;
   }
 
   private finishRecording(note: string): void {

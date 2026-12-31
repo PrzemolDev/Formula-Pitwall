@@ -99,7 +99,7 @@ const Calendar = ({ season, next }: { season: SeasonData; next: number | null })
           <small>
             {r.result ? (out ? 'Ty: nie ukończono' : `Ty: P${place}`) : i === next ? 'następna' : `runda ${i + 1}`}
             <Ic name={r.timeOfDay === 'night' ? 'night' : 'sun'} />
-            {r.weather === 'rain' && <Ic name="rain" />}
+            {r.weather !== 'dry' && <Ic name={r.weather === 'rain' ? 'rain' : 'shift'} />}
           </small>
         </li>
       );
@@ -179,6 +179,7 @@ function NewSeason({ game }: { game: Game }) {
     cars: 10,
     night: 'every',
     rain: 'never',
+    changing: 'never',
   });
   const row = <T extends string | number>(
     legend: string,
@@ -236,6 +237,7 @@ function NewSeason({ game }: { game: Game }) {
       )}
       {row('Rundy nocne', 'night', MIXES)}
       {row('Rundy w ulewie', 'rain', MIXES)}
+      {row('Rundy ze zmienną pogodą', 'changing', MIXES)}
       <button className="pri">Rozpocznij sezon</button>
     </form>
   );

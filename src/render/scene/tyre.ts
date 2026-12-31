@@ -15,7 +15,7 @@ export const TYRES = {
   S: { color: '#e8392b', name: 'SOFT' },
   M: { color: '#f3c92b', name: 'MEDIUM' },
   H: { color: '#f2f0ea', name: 'HARD' },
-  I: { color: '#3fae55', name: 'INTER' },
+  I: { color: '#3fae55', name: 'INTER', tread: true },
   W: { color: '#2f7fd6', name: 'WET', tread: true },
 } as const satisfies Record<string, Compound>;
 

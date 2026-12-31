@@ -58,13 +58,14 @@ export interface SeasonPlan {
   readonly rounds: number;
   readonly laps: number;
   readonly cars: CarCount;
-  /** Rundy nocne i w ulewie: wszystkie, co druga albo żadna. */
+  /** Rundy nocne, w ulewie i ze zmienną pogodą: wszystkie, co któraś albo żadna. Ulewa ma pierwszeństwo. */
   readonly night: Mix;
   readonly rain: Mix;
+  readonly changing: Mix;
 }
 export const ROUND_CHOICES = [2, 4, 6] as const;
 
-export function newSeason({ name, rounds, laps, cars, night, rain }: SeasonPlan, at: number): Season {
+export function newSeason({ name, rounds, laps, cars, night, rain, changing }: SeasonPlan, at: number): Season {
   const has = (mix: Mix, on: boolean): boolean => mix === 'always' || (mix === 'every' && on);
   return {
     id: newId(),
@@ -76,7 +77,7 @@ export function newSeason({ name, rounds, laps, cars, night, rain }: SeasonPlan,
       track: TRACKS[i % TRACKS.length]!.id,
       // przy dwóch torach zwykłe „co druga” dawałoby noc zawsze na tym samym, więc noc zmienia się co cały obieg torów
       timeOfDay: has(night, Math.floor(i / TRACKS.length) % 2 === 1) ? 'night' : 'day',
-      weather: has(rain, i % 3 === 2) ? 'rain' : 'dry',
+      weather: has(rain, i % 3 === 2) ? 'rain' : has(changing, i % 2 === 1) ? 'dynamic' : 'dry',
       result: null,
       raceId: null,
     })),
@@ -158,7 +159,7 @@ const roundOk = (v: unknown): boolean =>
   isRecord(v) &&
   TRACKS.some((t) => t.id === v['track']) &&
   ['day', 'night'].includes(String(v['timeOfDay'])) &&
-  ['dry', 'rain'].includes(String(v['weather'])) &&
+  ['dry', 'rain', 'dynamic'].includes(String(v['weather'])) &&
   (v['raceId'] === null || text(v['raceId'])) &&
   (v['result'] === null || (Array.isArray(v['result']) && v['result'].every(rowOk)));
 export function readCareer(v: unknown = load(KEY)): Career {
