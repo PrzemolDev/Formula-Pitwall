@@ -1338,7 +1338,7 @@ export class RaceView {
     this.world = world;
     this.scene.add(world.G);
     this.endLife();
-    this.life = new Life(this.path, this.mood, world.G, planFor(this.track).crowd);
+    this.life = new Life(this.path, this.mood, world.G, planFor(this.track).crowd, world.around);
     this.scene.add(this.life.group);
     // światła jednakowe w każdym przebiegu, inaczej karta składałaby materiały od nowa co klatkę
     world.G.traverse((o) => {

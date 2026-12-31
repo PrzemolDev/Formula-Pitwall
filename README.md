@@ -12,7 +12,7 @@ Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzis
 
 ## Co już działa
 
-- Pięć torów: Monza, Monako, Spielberg, Spa-Francorchamps i Interlagos, od jednego okrążenia do pełnego dystansu Grand Prix.
+- Sześć torów: Monza, Monako, Spielberg, Spa-Francorchamps, Interlagos i dodatkowy Tor Poznań, od jednego okrążenia do pełnego dystansu Grand Prix.
 - Weekend Grand Prix: trening, kwalifikacje Q1, Q2 i Q3, sprint i wyścig. Można go przerwać i dokończyć później.
 - Walka koło w koło z cieniem aerodynamicznym, DRS, Boostem, zderzeniami i decyzjami sędziów.
 - Opony, które się zużywają, grzeją i pękają, oraz postoje w alei serwisowej.
@@ -110,7 +110,7 @@ Własne nazwy kierowców i kwestie radiowe z imieniem trzymaj w folderze `prywat
 Kod gry nie ma jeszcze licencji otwartej: wszystkie prawa zastrzeżone, dopóki właściciel nie zdecyduje inaczej. Materiały innych autorów zachowują własne licencje, a ich pełna lista jest w [docs/LICENCJE.md](docs/LICENCJE.md). Najważniejsze:
 
 - model bolidu: „2026 Redbull RB22 3D Model”, Tyler_Dave, Sketchfab, CC BY 4.0, wersja przerobiona i bez logo,
-- dane otoczenia torów Monako, Monza, Spielberg, Spa i Interlagos: © autorzy OpenStreetMap i Overture Maps Foundation, ODbL 1.0,
+- dane otoczenia torów Monako, Monza, Spielberg, Spa, Interlagos i Poznań: © autorzy OpenStreetMap i Overture Maps Foundation, ODbL 1.0,
 - głosy w radiu są wygenerowane komputerowo i nie należą do żadnej prawdziwej osoby.
 
 Gra jest niezależnym projektem. Nie jest związana z Formułą 1, FIA, właścicielami torów, Red Bullem ani z żadną drużyną. Drużyny, sponsorzy i kierowcy w grze są fikcyjni.

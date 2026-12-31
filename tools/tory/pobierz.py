@@ -1,7 +1,7 @@
 """
 Pobiera dane źródłowe toru do tory/<id>/zrodla i zapisuje, skąd i kiedy pochodzą.
 
-    python tools/tory/pobierz.py <tor> [nitka] [mapa] [wysokosci] [satelita]
+    python tools/tory/pobierz.py <tor> [nitka] [osm] [mapa] [wysokosci] [satelita]
 
 Wycinki są małe i leżą w repozytorium, więc do zbudowania toru sieć nie jest potrzebna. Ten program uruchamia się tylko
 wtedy, gdy trzeba dodać tor albo odświeżyć jego dane.
@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import requests
 import shapely
+from shapely.geometry import shape
 
 from wspolne import Tor, Uklad, suma, zapisz_cechy, zapisz_json, zapisz_siatke
 
@@ -157,6 +158,30 @@ def mapa(tor, ramka, spis):
         print(f"{plik.name}: {len(cechy)} obiektów, {plik.stat().st_size / 1e3:.0f} KB", flush=True)
 
 
+def okolica(tor, ramka, spis):
+    """Lotnisko, które widać z toru, choć leży już poza jego mapą: pasy, płyty, stanowiska i większe budynki."""
+    wydanie = tor.opis["zrodla"]["mapa"]["wydanie"]
+    ramka = tor.opis["zrodla"]["okolica"]["ramka"]
+    pobrane = {n: warstwa(wydanie, *WARSTWY[n], ramka) for n in ("urzadzenia", "budynki")}
+    klasy = ("international_airport", "runway", "taxiway", "apron", "airport_gate")
+    cechy = [c for c in pobrane["urzadzenia"] if c["properties"].get("class") in klasy]
+    teren = shapely.union_all([shape(c["geometry"]).buffer(0) for c in cechy if c["properties"]["class"] == klasy[0]])
+    prog = tor.opis["zrodla"]["okolica"].get("najmniej_m2", 400)
+    uklad = Uklad(tor.opis)
+    for c in pobrane["budynki"]:
+        g = shape(c["geometry"])
+        if g.intersects(teren) and uklad.ksztalt(g).area > prog:
+            cechy.append(c)
+    plik = tor.zrodla / "okolica.geojson"
+    zapisz_cechy(plik, cechy)
+    spis[plik.name] = {
+        "zrodlo": f"Overture Maps {wydanie}, theme=base/type=infrastructure i theme=buildings/type=building, tylko lotnisko",
+        "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+        "obiekty": len(cechy),
+    }
+    print(f"{plik.name}: {len(cechy)} obiektów, {plik.stat().st_size / 1e3:.0f} KB", flush=True)
+
+
 # ---------- wysokości ----------
 def kafle(ramka, z=14):
     """AWS Terrain Tiles (Terrarium): wysokość w metrach w kaflach Web Mercator."""
@@ -236,6 +261,8 @@ def wysokosci(tor, ramka, spis):
         ("teren", kafle, "AWS Terrain Tiles; dane: ", "budowanie"),
         ("powierzchnia", glo30, "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus DS 2014-2018, licencja Copernicus", "tylko kontrola"),
     ):
+        if f"wysokosci-{nazwa}.png" in tor.opis["zrodla"].get("reczne", []):
+            continue  # plik autora z dokładniejszego źródła, opisany w spis.json
         w_punktach, skad = zrodlo(ramka)
         if zrodlo is kafle:
             licencja += dostawcy(skad)
@@ -290,6 +317,44 @@ def satelita(tor, ramka, spis):
         print(f"{plik.name}: {szer}x{wys}, {plik.stat().st_size / 1e3:.0f} KB", flush=True)
 
 
+# ---------- wybrane drogi OpenStreetMap: tor, tarki, bariery, wieże ----------
+def osm(tor, ramka, spis):
+    """Overture nie ma torów wyścigowych, a OpenStreetMap ma. Obiekty wskazują numery dróg w tor.json."""
+    from planeta import DROGA, WEZEL, Planeta
+
+    z = tor.opis["zrodla"]["osm"]
+    planeta = Planeta(z["wydanie"])
+    drogi = planeta.znajdz(DROGA, {*z["nitka"], *z["obiekty"]})
+    wezly = planeta.znajdz(WEZEL, {n for d in drogi.values() for n in d["wezly"]})
+    pominiete = ("addr:", "phone", "email", "website", "contact:", "source")
+
+    def cecha(i):
+        d = drogi[i]
+        p = [wezly[n] for n in d["wezly"]]
+        pole = d["wezly"][0] == d["wezly"][-1] and (d["opis"].get("area") == "yes" or not {"highway", "barrier"} & set(d["opis"]))
+        opis = {k: v for k, v in sorted(d["opis"].items()) if not k.startswith(pominiete)}
+        return {
+            "type": "Feature",
+            "properties": {"id": i, **opis},
+            "geometry": {"type": "Polygon", "coordinates": [p]} if pole else {"type": "LineString", "coordinates": p},
+        }
+
+    petla = [n for i in z["nitka"] for n in drogi[i]["wezly"][:-1]]
+    for a, b in zip(z["nitka"], [*z["nitka"][1:], z["nitka"][0]]):
+        if drogi[a]["wezly"][-1] != drogi[b]["wezly"][0]:
+            raise SystemExit(f"Droga {b} nie zaczyna się tam, gdzie kończy się {a}")
+    opis = {"name": tor.opis["nazwa"], "drogi": z["nitka"], "zakrety": [[drogi[i]["opis"].get("name", ""), len(drogi[i]["wezly"]) - 1] for i in z["nitka"]]}
+    linia = {"type": "Feature", "properties": opis, "geometry": {"type": "LineString", "coordinates": [wezly[n] for n in petla]}}
+    for nazwa, cechy in ((tor.opis["linia"]["plik"], [linia]), ("osm.geojson", [cecha(i) for i in z["obiekty"]])):
+        zapisz_cechy(tor.zrodla / nazwa, cechy)
+        spis[nazwa] = {
+            "zrodlo": f"OpenStreetMap, planet-{z['wydanie']}.osm.pbf, wybrane drogi według numerów w tor.json",
+            "licencja": "ODbL-1.0, © OpenStreetMap contributors",
+            "obiekty": len(cechy),
+        }
+        print(f"{nazwa}: {len(cechy)} obiektów", flush=True)
+
+
 # ---------- nitka: f1-circuits ----------
 def nitka(tor, ramka, spis):
     z = tor.opis["zrodla"]["nitka"]
@@ -311,9 +376,9 @@ def main():
     x0, z0, x1, z1 = tor.opis["uklad"]["obszar"]
     ramka = Uklad(tor.opis).ramka(x0, z0, x1, z1)
     spis = tor.spis()
-    for krok in co or [*(["nitka"] if "nitka" in tor.opis["zrodla"] else []), "mapa", "wysokosci", "satelita"]:
+    for krok in co or [*(k for k in ("nitka", "osm") if k in tor.opis["zrodla"]), "mapa", *(["okolica"] if "okolica" in tor.opis["zrodla"] else []), "wysokosci", "satelita"]:
         nowe = {}
-        {"nitka": nitka, "mapa": mapa, "wysokosci": wysokosci, "satelita": satelita}[krok](tor, ramka, nowe)
+        {"nitka": nitka, "osm": osm, "mapa": mapa, "okolica": okolica, "wysokosci": wysokosci, "satelita": satelita}[krok](tor, ramka, nowe)
         for plik, wpis in nowe.items():
             wpis["pobrano"] = datetime.date.today().isoformat()
             wpis["sha256"] = suma((tor.zrodla / plik).read_bytes())

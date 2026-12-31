@@ -67,6 +67,14 @@ Pobieranie, budowanie i podgląd potrzebują Pythona 3 z pakietami z `tools/tory
 - **`nachylenie_max_proc`**: dozwolone nachylenie, gdy prawdziwa droga jest bardziej stroma niż 12%, jak Raidillon.
 - **`tory_betonowe`**: stare tory i wiadukty. `nad_torem_m` większe od zera robi jeden wiadukt nad jezdnią, a zero kładzie drogę na ziemi. Każdy koniec schodzi do ziemi.
 
+- **`tory_betonowe` z `"nasyp": true`**: wiadukt, do którego droga dojeżdża po prawdziwym nasypie z danych wysokości. Płyta podnosi się nad ziemię tylko tyle, ile brakuje.
+- **`zrodla.osm`**: numery dróg z OpenStreetMap, gdy tor jest tam narysowany. `planeta.py` wyjmuje je z oficjalnej kopii planety, bez pobierania całego pliku.
+- **`zrodla.reczne`**: pliki, które powstały z pomiaru autora, a nie z pobrania. Muszą mieć w `spis.json` źródło, licencję, datę i sumę.
+- **`wysokosci.grunt`**: dokładniejszy model gruntu zamiast siatki 30 m.
+- **`okolica`**: ruch i lotnisko za ogrodzeniem. `zrodla.okolica` podaje ramkę do pobrania, `ruch` nazwy ulic z samochodami, a `kolowanie` drogi samolotów spod terminalu na pas i z powrotem.
+
+Dwa polecenia dla torów z dokładną mapą: `npm run tor -- bandy <tor>` zapisuje barierki z mapy do `src/render/scene/rails/<tor>.ts`, a `npm run tor -- makieta <tor>` składa samodzielną stronę HTML z nitką, wysokościami i wymiarami.
+
 ### Skala i długości
 
 Nie wyrównuj liczb na siłę. Każdy tor ma kilka długości i każda z nich jest poprawna:
@@ -78,6 +86,7 @@ Nie wyrównuj liczb na siłę. Każdy tor ma kilka długości i każda z nich je
 | Spielberg  | 4306,1  | 4298,9         | 4326                 | jak w Monako                                                                                                       |
 | Spa        | 6993,9  | 6989,8         | 7004                 | prawdziwe metry bez dociągania: punkty GPS leżą rzadziej niż pomiar, a wygładzenie ścina szykany                   |
 | Interlagos | 4293,0  | 4289,7         | 4309                 | prawdziwe metry bez dociągania, tak jak w Spa                                                                      |
+| Poznań     | 4080,2  | 4078,3         | 4083                 | pomiar środka między białymi liniami na zdjęciu lotniczym, bez dociągania                                          |
 
 Metry z mapy (zakręty, sektory, DRS) przelicza `buildTrack`. W otoczeniu nie przeliczaj ich drugi raz.
 

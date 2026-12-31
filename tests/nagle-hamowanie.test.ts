@@ -127,7 +127,7 @@ describe('obrona i odpowiedź na nią', () => {
 
 describe('tarki', () => {
   it('kierowca korzysta z nich tylko tam, gdzie leżą, i nigdy przy bandzie ani w ulewie', () => {
-    for (const id of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])
       for (const side of [-1, 1] as const) {
         const track = getTrack(id);
         const room = kerbRoom(track, side);

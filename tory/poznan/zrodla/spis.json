@@ -1,0 +1,106 @@
+{
+  "budynki.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=buildings/type=building",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 3664,
+    "pobrano": "2026-12-31",
+    "sha256": "ceba368bee7514fffae44f660dbd6f2c19d21f4c83e6c96af14d880512ba0612"
+  },
+  "drogi.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=transportation/type=segment",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 981,
+    "pobrano": "2026-12-31",
+    "sha256": "a0cc7c620e95c1b9d0340706eb18c2a613ce4266122a1525d60446c5f6552dd3"
+  },
+  "nitka.geojson": {
+    "zrodlo": "OpenStreetMap, planet-261221.osm.pbf, wybrane drogi według numerów w tor.json",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors",
+    "obiekty": 1,
+    "pobrano": "2026-12-31",
+    "sha256": "95bc0f1ef00c8b444e36a939224d7798e7fc827d628bf3e1aa869010d8fde2f6"
+  },
+  "okolica.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=infrastructure i theme=buildings/type=building, tylko lotnisko",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 146,
+    "pobrano": "2026-12-31",
+    "sha256": "72a4c758b1eb41fad06bab172a374271998ac5f460ecf5f1da84e4c2c3828aaa"
+  },
+  "osm.geojson": {
+    "zrodlo": "OpenStreetMap, planet-261221.osm.pbf, wybrane drogi według numerów w tor.json",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors",
+    "obiekty": 134,
+    "pobrano": "2026-12-31",
+    "sha256": "fce72a003f2e48cc0414d3b4a8c540789a10598474ed434a83053c39e55f9244"
+  },
+  "pomiar.geojson": {
+    "zrodlo": "Główny Urząd Geodezji i Kartografii, ortofotomapa, nalot 2024-09-17, piksel 5 cm, usługa WMS HighResolution; odczyt autora: środek między białymi liniami, pierwszy punkt na namalowanej linii startu",
+    "licencja": "dane PZGiK udostępniane bez opłat i bez licencji: art. 40a ust. 2 pkt 1 lit. d, e oraz art. 40c ust. 5 Prawa geodezyjnego i kartograficznego (zmiana: Dz.U. 2020 poz. 782); samego zdjęcia w repozytorium nie ma",
+    "obiekty": 3,
+    "pobrano": "2026-12-31",
+    "sha256": "c6d33a7a19e7dfd526cea654e6277d39ff613cfba516720cfe2c05e9d4809a84"
+  },
+  "satelita-kolory.png": {
+    "zrodlo": "Copernicus Sentinel-2 L2A, 33/U/XU/2026/6/S2C_33UXU_20260626_0_L2A",
+    "licencja": "Zawiera zmodyfikowane dane Copernicus Sentinel 2026",
+    "pobrano": "2026-12-31",
+    "sha256": "68fe8ca3d3e0223eaa13837369ccd90edc8eb8cf87bdf1abdb6554641c324725"
+  },
+  "satelita-podczerwien.png": {
+    "zrodlo": "Copernicus Sentinel-2 L2A, 33/U/XU/2026/6/S2C_33UXU_20260626_0_L2A",
+    "licencja": "Zawiera zmodyfikowane dane Copernicus Sentinel 2026",
+    "pobrano": "2026-12-31",
+    "sha256": "4bdff48e31de8940cd5f6b5c1a59a6cd3cf398f433f5f434343858b0d4625979"
+  },
+  "teren.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=land",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 117,
+    "pobrano": "2026-12-31",
+    "sha256": "7e7a9108fa56009c3d3f233ca66d8a5e19b5b90863c8d9fa22006bbcd968fc12"
+  },
+  "urzadzenia.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=infrastructure",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 1697,
+    "pobrano": "2026-12-31",
+    "sha256": "52e29f42ed7aa297cb76c52327fa4670913d1540ff9dda0fdfec928d43b00a14"
+  },
+  "uzytkowanie.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=land_use",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 308,
+    "pobrano": "2026-12-31",
+    "sha256": "36e398cbfe1ecf1281349200c3a6d546b16958b40d2f40b96a08d81b9082a8a5"
+  },
+  "woda.geojson": {
+    "zrodlo": "Overture Maps 2026-12-16.0, theme=base/type=water",
+    "licencja": "ODbL-1.0, © OpenStreetMap contributors, Overture Maps Foundation",
+    "obiekty": 57,
+    "pobrano": "2026-12-31",
+    "sha256": "fc4a321913d4258029e5b5fd473a8a138fd1500a05eebe8c2d414dbeff208ecf"
+  },
+  "wysokosci-powierzchnia.png": {
+    "zrodlo": [
+      "Copernicus_DSM_COG_10_N52_00_E016_00_DEM"
+    ],
+    "licencja": "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus DS 2014-2018, licencja Copernicus",
+    "rola": "tylko kontrola",
+    "krok_m": 10,
+    "zero_cm": 8270,
+    "wartosc_cm": 1,
+    "pobrano": "2026-12-31",
+    "sha256": "38e8386cf9ca5045a8536ddbe8bb3c8b417003265cd6f0fa1524ba347d25c868"
+  },
+  "wysokosci-teren.png": {
+    "zrodlo": "Główny Urząd Geodezji i Kartografii, numeryczny model terenu 1 m z lotniczego skaningu laserowego, usługa WCS, układ wysokości PL-KRON86-NH; zmniejszony do siatki 5 m",
+    "licencja": "dane PZGiK udostępniane bez opłat i bez licencji: art. 40a ust. 2 pkt 1 lit. d, e oraz art. 40c ust. 5 Prawa geodezyjnego i kartograficznego (zmiana: Dz.U. 2020 poz. 782)",
+    "rola": "budowanie",
+    "krok_m": 5,
+    "zero_cm": 8181,
+    "wartosc_cm": 1,
+    "pobrano": "2026-12-31",
+    "sha256": "afab7e3e6e513a468e2181eb8181be38f4ca9af37046ed2ac4d692b9df5569c2"
+  }
+}

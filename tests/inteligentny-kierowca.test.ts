@@ -278,7 +278,7 @@ describe('10. równe szanse', () => {
     [...race.config.grid].sort((a, b) => a.slot - b.slot).map((e) => race.car(e.driverId).lapTimes);
 
   it('kolejność aut w konfiguracji nie wpływa na walkę', () => {
-    for (const trackId of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos']) {
+    for (const trackId of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan']) {
       const [a, b, c, d] = grid(IDS) as [GridEntry, GridEntry, GridEntry, GridEntry];
       const one = drive(new Race(config({ trackId, grid: [a, b, c, d] })));
       const two = drive(new Race(config({ trackId, grid: [d, b, a, c] })));

@@ -11,10 +11,13 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trzy programy treningu: tempo kwalifikacyjne, tempo wyścigowe i inżynier. Po sesji są trzy krótkie wnioski: które opony, kiedy zjechać i gdzie tracisz czas. Każdy mówi, czy pochodzi z Twoich okrążeń, z okrążeń stawki czy z obliczeń, i na ilu okrążeniach się opiera. Pominięcie treningu niczego nie zabiera.
 - Odprawa przed wyścigiem w weekendzie: plan, który radzi inżynier, i druga możliwość, każdy z oponami, oknem zjazdu i powodem. Uwzględnia dystans, pole startowe, pogodę i zużycie z treningu. Gdy trening był suchy, a wyścig ma być mokry, mówi, że te dane niewiele pomogą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
+- Szósty tor, dodatkowy: prawdziwa duża pętla Toru Poznań w Przeźmierowie w skali 1:1, z 14 zakrętami, jedną strefą DRS na prostej startowej, limitem 60 km/h w alei i barierami tam, gdzie stoją naprawdę. „Grand Prix Polski” to zmyślony weekend: pełny dystans ma 75 okrążeń.
+- Za ogrodzeniem Toru Poznań widać ulicę Bukowską z jadącymi samochodami i lotnisko Ławica, z którego startują i na którym lądują samoloty. W nocy świecą reflektory, okna terminalu i lampy pasa.
 
 ### Poprawione
 
 - Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
+- W Monako bolid nie zapada się już bokiem w nawierzchnię tuż za wjazdem do alei serwisowej. Napis z ograniczeniem prędkości na asfalcie leży równo także na pochyłości i nie chowa się w nim do połowy.
 
 ### Zmienione
 

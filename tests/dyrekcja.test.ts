@@ -16,7 +16,7 @@ import { getTrack, mod } from '../src/sim/track.ts';
 import type { CarState, EventKind, GridEntry, RaceConfig } from '../src/sim/types.ts';
 import { noticeOf, wreck } from './helpers.ts';
 
-const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'] as const;
+const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'] as const;
 const until = (race: Race, ready: () => boolean, onStep?: () => void): void => {
   while (!ready()) {
     if (race.over || race.time > 2500) throw new Error('Nie doczekano się.');

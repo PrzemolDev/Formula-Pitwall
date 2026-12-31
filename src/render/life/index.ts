@@ -9,7 +9,9 @@ import type { ScenePath } from '../scene/path.ts';
 import { Crowd } from './crowd.ts';
 import { Flags } from './flags.ts';
 import { Helicopter } from './helicopter.ts';
+import { Neighbours } from './neighbours.ts';
 import { fights, heardCheers, hushAt, type CrowdFacts, type SeenCar } from './pulse.ts';
+import type { Around } from './surroundings.ts';
 import { setWind, sway } from './wind.ts';
 
 export interface LifeFrame {
@@ -28,15 +30,17 @@ export class Life {
   readonly crowd: Crowd;
   private readonly flags: Flags;
   private readonly helicopter: Helicopter;
+  private readonly neighbours: Neighbours | null;
   private readonly length: number;
   private rain: number;
 
-  /** world: narysowane otoczenie; trawa na jego ziemi też dostaje wiatr. fill: widownia z planu toru. */
+  /** world: narysowane otoczenie; trawa na jego ziemi też dostaje wiatr. fill: widownia z planu toru. around: droga i lotnisko obok toru. */
   constructor(
     path: ScenePath,
     mood: { readonly night: boolean; readonly rain: boolean },
     world: THREE.Object3D | null = null,
     fill: Readonly<Record<string, number>> = {},
+    around: Around | null = null,
   ) {
     this.length = path.len;
     this.rain = Number(mood.rain);
@@ -44,6 +48,8 @@ export class Life {
     this.flags = new Flags(path, mood.night);
     this.helicopter = new Helicopter(path, mood.rain);
     this.group.add(this.crowd.group, this.flags.group, this.helicopter.group);
+    this.neighbours = around && new Neighbours(around, path.GY ?? (() => 0), mood.night);
+    if (this.neighbours) this.group.add(this.neighbours.group);
     world?.traverse((o) => {
       const m = (o as THREE.Mesh).material;
       // ziemię i pobocza poznaje się po wspólnej funkcji, która liczy ich kolor
@@ -61,6 +67,7 @@ export class Life {
     setWind(time, this.rain, FX.wind.value, calm);
     this.flags.update();
     this.helicopter.update(time, cars);
+    this.neighbours?.update(time, calm);
     const { length } = this;
     this.crowd.update({
       time,
@@ -80,5 +87,6 @@ export class Life {
     this.crowd.dispose();
     this.flags.dispose();
     this.helicopter.dispose();
+    this.neighbours?.dispose();
   }
 }

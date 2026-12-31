@@ -1,0 +1,143 @@
+{
+  "tor": "Tor Poznań",
+  "nitka": {
+    "dlugosc_m": 4078.29,
+    "probki": 1632,
+    "krok_m": 2.4989
+  },
+  "wysokosci": {
+    "roznica_wysokosci_m": 3.35,
+    "najwieksze_nachylenie_proc": 1.43,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.000499,
+    "na_mecie": {
+      "skok_wysokosci_m": 0.0002,
+      "skok_nachylenia": 5.7e-05
+    },
+    "niepewne_odcinki": []
+  },
+  "obiekty": {
+    "budynki": 1600,
+    "trybuny": 4,
+    "drzewa": 10000,
+    "zjazdy_pod_tor": 0,
+    "kladki": 0,
+    "woda": 3
+  },
+  "trybuny": [
+    {
+      "id": "trybuna-duza-patelnia",
+      "s": 554.8,
+      "wysokosc_m": 8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-mala-patelnia",
+      "s": 2059.1,
+      "wysokosc_m": 8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-bukowska",
+      "s": 2436.5,
+      "wysokosc_m": 8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-start",
+      "s": 4075.8,
+      "wysokosc_m": 9,
+      "dach": false
+    }
+  ],
+  "zmiany_wobec_mapy": [
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-bukowska",
+      "s": 0,
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-duza-patelnia",
+      "s": 0,
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-mala-patelnia",
+      "s": 0,
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-start",
+      "s": 0,
+      "powod": "nie ma jej na mapie: tymczasowa trybuna na zmyślone Grand Prix Polski, dodatek do gry"
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Trybuna Duża Patelnia",
+      "s": 554.8,
+      "m": 0.7
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Trybuna Mała Patelnia",
+      "s": 2059.1,
+      "m": 2.3
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Trybuna Bukowska",
+      "s": 2436.5,
+      "m": 0.8
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "f11d6646-21de-4b8f-931f-991652800bd3",
+      "s": 0.0,
+      "m2": 36
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "c06eca32-d90d-4b7a-aebb-3cfe65a1d6ff",
+      "s": 15.0,
+      "m2": 140
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5db2c341-59b5-4996-8fa4-e9d79736f245",
+      "s": 85.0,
+      "m2": 1051
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "54977688-b8de-4619-8406-a14e86ebe635",
+      "s": 189.9,
+      "m2": 16
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "00f8b281-c5fb-4e24-ba29-a3283441addd",
+      "s": 284.9,
+      "m2": 1
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "673937b4-aab1-4328-b3ae-a43a7e4bcf6f",
+      "s": 559.8,
+      "m2": 43
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "af8290d2-7eda-4b40-b0d1-34eb568a1e68",
+      "s": 4073.3,
+      "m2": 29
+    }
+  ],
+  "plik": {
+    "nazwa": "src/render/scene/city/poznan.data.js",
+    "bajty": 656764,
+    "sha256": "0e660c684dae252c07c659c7e8397e690267fc00d64df8f8011bc486fb21982e"
+  }
+}

@@ -419,7 +419,7 @@ const INTERLAGOS: TrackPlan = {
   ),
   screens: [
     { s: 340, side: -1, width: 8 },
-    { s: 640, side: -1, width: 8 },
+    { s: 820, side: -1, width: 8 },
     { s: 1100, side: -1, width: 8 },
     { s: 1480, side: -1, width: 8 },
     { s: 1840, side: -1, width: 8 },
@@ -454,6 +454,35 @@ const INTERLAGOS: TrackPlan = {
   },
 };
 
+/**
+ * Tor Poznań nie ma mapy FIA z wyścigu, więc panele, ekrany i kamery to oprawa dodana na zmyślone Grand Prix. Prawdziwe
+ * jest sześć wież porządkowych z OpenStreetMap: tam stoją posterunki W1-W6, a pozostałe wypełniają przerwy między nimi.
+ */
+const POZNAN = (track: Track): TrackPlan => ({
+  ...automaticPlan(track),
+  lights: list(
+    `127L 382L 600L 860L 1060P 1190P 1440P 1640P 1890L 2150L 2380L 2620L 2790P 2960P 3140L 3380L 3640L 3830L`,
+  ),
+  posts: [
+    ...posts(
+      `1 90L, 2 300L, 3 500L, W1 716L, 4 960P, 5 1160P, 6 1420P, 7 1660P, W2 1901L, 8 2110L, W3 2279P, W4 2559L`,
+    ),
+    ...posts(`9 2760P, 10 2972P, W5 3176L, 11 3400L, 12 3620L, W6 3904L`),
+  ],
+  // wewnątrz pętli kilka nitek biegnie obok siebie, więc duże ekrany stoją tylko tam, gdzie za nimi jest las
+  screens: [
+    { s: 3985, side: -1, width: 9 },
+    { s: 230, side: -1, width: 8 },
+    { s: 820, side: -1, width: 8 },
+    { s: 1800, side: -1, width: 8 },
+    { s: 2510, side: -1, width: 8 },
+    { s: 3300, side: -1, width: 8 },
+    { s: 3590, side: -1, width: 8 },
+  ],
+  // na początku ogranicznika aleja biegnie tuż przy jezdni i lewy znak stałby na asfalcie; prawy zostaje
+  off: ['limit-start-lewy'],
+});
+
 /** Plany z map torów. Zamiast gotowego planu może stać funkcja, która bierze automatyczny i zmienia tylko to, co znamy. */
 const PLANS: Readonly<Record<string, TrackPlan | ((track: Track) => TrackPlan)>> = {
   monza: MONZA,
@@ -461,6 +490,7 @@ const PLANS: Readonly<Record<string, TrackPlan | ((track: Track) => TrackPlan)>>
   spielberg: SPIELBERG,
   spa: SPA,
   interlagos: INTERLAGOS,
+  poznan: POZNAN,
 };
 
 /** Najkrótsze hamowanie (m), przed którym staje jeszcze tablica 200. */
