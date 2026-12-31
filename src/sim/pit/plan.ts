@@ -274,7 +274,7 @@ function ranged(
   });
 }
 /** Okna zjazdów dla planu sprzed startu. */
-export const windowsOf = (
+export const spansOf = (
   track: Track,
   laps: number,
   { first, stops }: Pick<StopPlan, 'first' | 'stops'>,

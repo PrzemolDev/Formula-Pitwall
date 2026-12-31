@@ -6,7 +6,7 @@
 import { lapsAt } from '../sim/forecast.ts';
 import type { Compound } from '../sim/params.ts';
 import { compoundName } from '../sim/pit/names.ts';
-import { startPlans, windowsOf, type Outlook, type StopPlan, type WearFactors } from '../sim/pit/plan.ts';
+import { startPlans, spansOf, type Outlook, type StopPlan, type WearFactors } from '../sim/pit/plan.ts';
 import { firstPlan, skyRoad, skyStarts } from '../sim/setup.ts';
 import { getTrack, trackInfo, type Track } from '../sim/track.ts';
 import { freshTyres } from '../sim/tyres.ts';
@@ -122,7 +122,7 @@ function briefOf(
       parts: [p.first, ...p.stops.map((s) => s.compound)].map((c, i) => [c, ends[i]! - (ends[i - 1] ?? 0)] as const),
       stops: dynamic
         ? p.stops.map((s) => ({ ...s, from: Math.max(1, s.lap - 1), to: Math.min(toGo - 1, s.lap + 1) }))
-        : windowsOf(road, toGo, p, factors ?? undefined),
+        : spansOf(road, toGo, p, factors ?? undefined),
       saving: Math.ceil(p.saving ?? 0),
       behind: p.time - quickest,
       why,
