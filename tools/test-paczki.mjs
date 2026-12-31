@@ -18,7 +18,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { rerun } from './dev/bug.ts';
 import { unzip } from './dev/zip.ts';
-import { DRIVERS } from '../src/sim/setup.ts';
+import { DEFAULT_SETUP } from '../src/sim/setup.ts';
 
 const load = () => {
   for (const base of [import.meta.url, '/opt/node22/lib/node_modules/'])
@@ -281,7 +281,7 @@ const parts = {
       const r = await results(page);
       check(
         `${track}${mood[0]?.includes('night') ? ', nocna ulewa' : ', dzień'}: pełny wyścig i wyniki`,
-        done && r.track === track && r.order.length === DRIVERS.length && !!(await page.$('#results table')),
+        done && r.track === track && r.order.length === DEFAULT_SETUP.cars && !!(await page.$('#results table')),
         `${r.laps} okr., ${r.order.join()}`,
       );
       if (track !== 'spielberg') await menu();

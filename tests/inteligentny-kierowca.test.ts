@@ -301,7 +301,7 @@ describe('10. równe szanse', () => {
     const personas = (characters: RaceSetup['characters'], layout: RaceSetup['layout'] = 'close') =>
       setupConfig({ ...DEFAULT_SETUP, characters, layout }).grid.map((e) => e.persona);
     expect(DEFAULT_SETUP.characters).toBe('equal');
-    expect(personas('equal')).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(personas('equal')).toEqual(Array(DEFAULT_SETUP.cars).fill(undefined));
     expect(new Set(personas('varied'))).toEqual(new Set(PERSONA_IDS));
     expect(personas('varied', 'spread')).toEqual(personas('varied'));
     // miejsce zajęte przez człowieka zachowuje charakter, a traci plan rywala

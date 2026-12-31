@@ -646,7 +646,7 @@ const suites = {
       for (let k = 0; k < 8; k++) {
         await wait(500);
         const open = await wings(all[0]);
-        if (open > 0 && open < 5) someOpen++;
+        if (open > 0 && open < 10) someOpen++;
       }
       await Promise.all(all.map((p, k) => p.page.keyboard.press(keys[(i + k) % keys.length])));
       const lap =

@@ -4,6 +4,7 @@ import { DRY_COMPOUNDS, TEMPOS } from '../sim/params.ts';
 import type { Compound } from '../sim/pit/state.ts';
 import type { SavedRace } from '../sim/race.ts';
 import {
+  CAR_CHOICES,
   CHARACTER_CHOICES,
   CONTACT_CHOICES,
   CREW_CHOICES,
@@ -23,12 +24,13 @@ import { TRACKS } from '../sim/track.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
 export const CHECK_EVERY = 300;
-export const MAX_PLAYERS = DRIVERS.length;
+/** Tylu ludzi mieści pokój. Bolidów może być więcej: wolnymi jedzie komputer. */
+export const MAX_PLAYERS = 5;
 export const NAME_LENGTH = 14;
 
 /** Kody zamknięcia połączenia, po których przeglądarka nie próbuje łączyć się sama. */
@@ -60,7 +62,8 @@ export type FromClient =
   | { readonly t: 'look'; readonly look: Look | null }
   /** Opony, na których chcę ruszyć. W ulewie wszyscy i tak mają deszczowe. */
   | { readonly t: 'tyres'; readonly compound: Compound }
-  | ({ readonly t: 'setup' } & RaceSetup)
+  /** move: gospodarz wie, że mniejsza stawka przesadzi graczy na inne bolidy. Bez tego serwer odmawia. */
+  | ({ readonly t: 'setup'; readonly move?: boolean } & RaceSetup)
   | { readonly t: 'free'; readonly driverId: string }
   /** after: numer wyścigu, po którym ma ruszyć następny. Druga kopia tego samego polecenia już nic nie zaczyna. */
   | { readonly t: 'start'; readonly after: number }
@@ -209,6 +212,7 @@ export function readClient(text: string): FromClient | null {
           ) &&
           int(m.laps) &&
           m.laps === lapsOn(String(m.track), Number(m.laps)) &&
+          one(m.cars, CAR_CHOICES) &&
           one(m.layout, LAYOUT_CHOICES) &&
           one(m.drs, DRS_CHOICES) &&
           one(m.contacts, CONTACT_CHOICES) &&
@@ -219,7 +223,8 @@ export function readClient(text: string): FromClient | null {
           one(m.scenario, SCENARIO_CHOICES) &&
           one(m.characters, CHARACTER_CHOICES) &&
           one(m.carPace, CAR_PACE_CHOICES) &&
-          one(m.help, HELP_CHOICES)
+          one(m.help, HELP_CHOICES) &&
+          (m.move === undefined || typeof m.move === 'boolean')
         );
       case 'start':
         return int(m.after);

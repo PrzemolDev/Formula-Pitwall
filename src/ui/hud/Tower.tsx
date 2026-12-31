@@ -133,6 +133,16 @@ export const Tower = quiet(function Tower({ game, m, calm }: { game: Game; m: To
           />
         ))}
       </ol>
+      {m.table && (
+        <button
+          className="whole"
+          aria-expanded={m.table === 'full'}
+          onClick={() => game.setPrefs({ fullTower: m.table === 'short' })}
+        >
+          <Icon n={m.table === 'full' ? 'up' : 'down'} s={16} />
+          {m.table === 'full' ? 'Skróć tabelę' : `Cała tabela, ${m.cars} aut`}
+        </button>
+      )}
     </section>
   );
 });
@@ -145,7 +155,14 @@ interface RowProps {
   readonly toggle: () => void;
 }
 function Row({ game, r, open, moved, toggle }: RowProps) {
-  const state = [r.me && 'me', r.watched && 'watched', r.dead && 'dead', open && 'open', moved].filter(Boolean);
+  const state = [
+    r.me && 'me',
+    r.watched && 'watched',
+    r.dead && 'dead',
+    r.skipped && 'skip',
+    open && 'open',
+    moved,
+  ].filter(Boolean);
   return (
     <li data-id={r.id} className={['row', ...state].join(' ')}>
       <button

@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { Game, NetState, Snapshot } from '../../app/game.ts';
 import { linkOf } from '../../app/invitation.ts';
 import { TEAM_LOOKS } from '../../render/teams.ts';
-import { NAME_LENGTH, type Player, type RoomState } from '../../net/protocol.ts';
-import { DRIVERS } from '../../sim/setup.ts';
+import { MAX_PLAYERS, NAME_LENGTH, type Player, type RoomState } from '../../net/protocol.ts';
+import { roster } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
 import { versionText } from '../../version.ts';
 import { copyText } from '../copy.ts';
 import { JoinForm } from './Join.tsx';
 import { colorsOf, Drv, FlagMark, Foot, Ic, Outline, Screen, shown, Ty } from './parts.tsx';
-import { LapsPick, LayoutPick, MoreRules, MoodPick, RulesList, ScenarioPick } from './Rules.tsx';
+import { CarsPick, LapsPick, LayoutPick, MoreRules, MoodPick, RulesList, ScenarioPick } from './Rules.tsx';
 import { count, lapsWord, minutes, moodText } from './words.ts';
 import picture from './img/monza.jpg';
 
@@ -20,6 +20,10 @@ const online = (net: NetState | null): Online | null =>
   net?.room && net.status === 'online' ? { ...net, room: net.room } : null;
 const mine = ({ room, driverId }: Online): Player | undefined => room.players.find((p) => p.driverId === driverId);
 
+/** Gracze w bolidach, których nie ma w mniejszej stawce. */
+export const seatsLost = (room: RoomState, people: Snapshot['people']): readonly string[] =>
+  room.players.filter((p) => roster(5).every((d) => d.id !== p.driverId)).map((p) => people[p.driverId]!.name);
+
 /** Zaproszenie od znajomego: nick, numer i jeden przycisk. */
 export function Invited({ game, s }: { game: Game; s: Snapshot }) {
   const net = online(s.net);
@@ -27,7 +31,7 @@ export function Invited({ game, s }: { game: Game; s: Snapshot }) {
   const { room } = net;
   const host = room.players.find((p) => p.host);
   const others = room.players.filter((p) => p.driverId !== net.driverId);
-  const free = DRIVERS.length - room.players.length;
+  const free = MAX_PLAYERS - room.players.length;
   return (
     <Screen name="link" scale={s.prefs.scale} picture={picture}>
       <div className="inv">
@@ -192,7 +196,7 @@ export function RoomSetup({ game, s }: { game: Game; s: Snapshot }) {
               <li>Pokój otworzy się sam w przeglądarce. Wybierz zasady i wyślij znajomym link.</li>
             </ol>
             <p className="cap">
-              <b>{DRIVERS.length}</b> miejsc, każdy na siebie. Wolnymi bolidami pojedzie komputer.
+              Miejsca dla <b>{MAX_PLAYERS}</b> osób, każdy na siebie. Resztą z 5 albo 10 bolidów pojedzie komputer.
             </p>
           </section>
         </div>
@@ -207,7 +211,7 @@ export function RoomSetup({ game, s }: { game: Game; s: Snapshot }) {
 function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
   const { room } = net;
   const disabled = !net.host || room.phase === 'race';
-  const rules = { setup: room, change: (part: object) => game.client!.setup(part), disabled };
+  const rules = { setup: room, change: (part: object, move?: boolean) => game.client!.setup(part, move), disabled };
   return (
     <Screen name="pokoj" scale={s.prefs.scale} picture={picture}>
       <div className="scr">
@@ -216,8 +220,9 @@ function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
           <section className="card">
             <h2>Wyścig</h2>
             <LapsPick {...rules} />
+            <CarsPick {...rules} sitting={seatsLost(room, s.people)} />
             <MoodPick {...rules} />
-            <ScenarioPick {...rules} noRivals={room.players.length >= DRIVERS.length} />
+            <ScenarioPick {...rules} noRivals={room.players.length >= room.cars} />
             <LayoutPick {...rules} />
           </section>
           <section className="card">
@@ -231,7 +236,7 @@ function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
               </details>
             )}
             <p className="cap">
-              <b>{DRIVERS.length}</b> miejsc, każdy na siebie
+              Miejsca dla <b>{MAX_PLAYERS}</b> osób, każdy na siebie
             </p>
           </section>
         </div>
@@ -289,7 +294,7 @@ export function Lobby({ game, s }: { game: Game; s: Snapshot }) {
               </p>
             )}
             <ol className="osoby" aria-label="Bolidy">
-              {DRIVERS.map((d) => (
+              {roster(room.cars).map((d) => (
                 <Seat
                   key={d.id}
                   {...{ s, net, id: d.id, locked: running }}
@@ -357,9 +362,7 @@ const statusText = ({ room, problem }: Online): string =>
   (room.phase === 'race'
     ? 'Wyścig już trwa. Dołączysz do następnego, zostań na tej stronie.'
     : (room.waiting ??
-      (room.players.length < DRIVERS.length
-        ? 'Wszyscy gotowi. Wolnymi bolidami pojedzie komputer.'
-        : 'Wszyscy gotowi.')));
+      (room.players.length < room.cars ? 'Wszyscy gotowi. Wolnymi bolidami pojedzie komputer.' : 'Wszyscy gotowi.')));
 
 /** Gospodarz rozpoczyna wyścig, a goście zgłaszają gotowość. */
 function StartButton({ game, net }: { game: Game; net: Online }) {

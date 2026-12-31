@@ -27,7 +27,11 @@ const light = (people: People): People =>
   );
 
 const recordingOk = (v: unknown): v is Recording =>
-  isRecord(v) && isRecord(v['config']) && Array.isArray(v['commands']) && typeof v['step'] === 'number';
+  isRecord(v) &&
+  isRecord(v['config']) &&
+  Array.isArray(v['config']['grid']) &&
+  Array.isArray(v['commands']) &&
+  typeof v['step'] === 'number';
 
 /** Uszkodzony wpis znika sam. Wygląd i nazwy przechodzą te same kontrole co dane z sieci. */
 function read(v: unknown): Stored | null {
@@ -35,7 +39,8 @@ function read(v: unknown): Stored | null {
   const { id, me, recording, people } = v;
   if (!recordingOk(recording) || !isRecord(people)) return null;
   const out: Record<string, Person> = {};
-  for (const d of DRIVERS) {
+  const { grid } = recording.config;
+  for (const d of DRIVERS.filter(({ id: x }) => grid.some((g) => g.driverId === x))) {
     const p = people[d.id];
     if (!isRecord(p) || typeof p['name'] !== 'string' || typeof p['code'] !== 'string') return null;
     const look = readLook(p['look']) ?? TEAM_LOOKS[d.id]!;

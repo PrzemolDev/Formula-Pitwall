@@ -89,7 +89,7 @@ async function runner(): Promise<(job: Job) => Line> {
   const { zoneAhead } = (await load('src/sim/corners.ts')) as unknown as typeof import('../src/sim/corners.ts');
 
   const configOf = ({ track, laps, cast, carPace, help, seed }: Job): RaceConfig => {
-    const chosen = { ...setup.DEFAULT_SETUP, track, laps, weather, stops, carPace, help };
+    const chosen = { ...setup.DEFAULT_SETUP, cars: 5, track, laps, weather, stops, carPace, help };
     const base = setup.setupConfig(chosen as Parameters<typeof setup.setupConfig>[0], seed);
     let state = 7 + seed * 31;
     const random = (): number => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;

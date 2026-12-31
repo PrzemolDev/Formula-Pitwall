@@ -1,7 +1,7 @@
 import type { Game, Snapshot } from '../../app/game.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName, compoundNote } from '../../sim/pit/names.ts';
-import { DRIVERS, startOrder } from '../../sim/setup.ts';
+import { roster, startOrder } from '../../sim/setup.ts';
 import { getTrack, trackInfo } from '../../sim/track.ts';
 import { lapsText } from '../format.ts';
 import { CarTop, Foot, Screen, Ty } from './parts.tsx';
@@ -17,7 +17,8 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
   const tyres = compoundsOn(track);
   const chosen = plan.weather === 'rain' ? 'W' : s.startTyre;
   const plans = plansFor(track, plan.laps);
-  const order = s.net ? DRIVERS.map((d) => d.id) : startOrder(s.me, s.startPlace);
+  const all = roster(plan.cars).map((d) => d.id);
+  const order = s.net ? all : startOrder(s.me, s.startPlace, all);
   const choice = [!s.net && 'pole startowe', tyres.length > 1 && 'pierwsze opony'].filter(Boolean).join(' i ');
   const season = s.round === null ? null : s.career.season;
   return (
@@ -39,9 +40,9 @@ export function StartGrid({ game, s }: { game: Game; s: Snapshot }) {
           </div>
         </header>
         <div className="cols st">
-          <section className="card gridc">
+          <section className={`card gridc n${order.length}`}>
             {!s.net && (
-              <fieldset className="pick place">
+              <fieldset className={`pick place n${order.length}`}>
                 <legend>Twoje pole startowe</legend>
                 {order.map((id, i) => (
                   <button

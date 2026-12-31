@@ -114,11 +114,12 @@ export class NetClient {
   setReady(on: boolean): void {
     this.send({ t: 'ready', on });
   }
-  setup(change: Partial<RaceSetup>): void {
+  /** move: zgoda na przesadzenie graczy, których bolidów nie ma w mniejszej stawce. */
+  setup(change: Partial<RaceSetup>, move = false): void {
     if (!this.room) return;
     const next = setupOf({ ...this.room, ...change });
     // po zmianie toru na taki z krótszym Grand Prix dystans skraca się razem z nim
-    this.send({ t: 'setup', ...next, laps: lapsOn(next.track, next.laps) });
+    this.send({ t: 'setup', ...next, laps: lapsOn(next.track, next.laps), ...(move && { move }) });
   }
   freeSeat(driverId: string): void {
     this.send({ t: 'free', driverId });

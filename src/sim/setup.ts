@@ -23,9 +23,20 @@ const CARS: readonly Driver[] = [
   { id: 'prz', number: 17, name: 'Gracz', code: 'GRA', team: 0 },
   { id: 'var', number: 36, name: 'Varga', code: 'VAR', team: 7 },
   { id: 'sor', number: 52, name: 'Sorel', code: 'SOR', team: 3 },
+  // druga piątka: jedzie tylko w dziesięciobolidowej stawce
+  { id: 'tor', number: 8, name: 'Torvik', code: 'TOR', team: 2 },
+  { id: 'kal', number: 41, name: 'Kalnis', code: 'KAL', team: 5 },
+  { id: 'mir', number: 68, name: 'Miral', code: 'MIR', team: 6 },
+  { id: 'ber', number: 90, name: 'Bergen', code: 'BER', team: 9 },
+  { id: 'nov', number: 77, name: 'Novari', code: 'NOV', team: 10 },
 ];
 /** Na własnym komputerze nazwy mogą być inne (src/local.ts). Wyścig ich nie używa, liczą się tylko identyfikatory. */
 export const DRIVERS: readonly Driver[] = CARS.map((d) => ({ ...d, ...LOCAL.drivers[d.id] }));
+/** Liczba bolidów w wyścigu do wyboru. Mniejsza stawka to zawsze początek pełnej listy kierowców. */
+export const CAR_CHOICES = [5, 10] as const;
+export type CarCount = (typeof CAR_CHOICES)[number];
+/** Skład wyścigu z tyloma bolidami: jedyne miejsce, które decyduje, kto jedzie. */
+export const roster = (cars: number): readonly Driver[] => DRIVERS.slice(0, cars);
 export const PLAYER_ID = 'prz';
 export const RIVAL_ID = 'lem';
 
@@ -82,6 +93,66 @@ const PLANS: Readonly<Record<string, { defends: boolean; tempos: ReadonlyArray<r
       [19800, 'attack'],
     ],
   },
+  // tylko w pokoju, w którym nikt nie wziął tego bolidu: gracz solo prowadzi go sam
+  prz: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [5900, 'save'],
+      [9200, 'normal'],
+      [13600, 'attack'],
+      [18200, 'normal'],
+    ],
+  },
+  tor: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [6300, 'save'],
+      [9600, 'attack'],
+      [14800, 'normal'],
+      [21000, 'save'],
+    ],
+  },
+  kal: {
+    defends: false,
+    tempos: [
+      [0, 'normal'],
+      [3600, 'attack'],
+      [8600, 'normal'],
+      [16200, 'save'],
+      [20000, 'attack'],
+    ],
+  },
+  mir: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [8800, 'save'],
+      [12600, 'attack'],
+      [17400, 'normal'],
+    ],
+  },
+  ber: {
+    defends: false,
+    tempos: [
+      [0, 'normal'],
+      [4800, 'save'],
+      [7600, 'normal'],
+      [11600, 'attack'],
+      [16800, 'normal'],
+    ],
+  },
+  nov: {
+    defends: true,
+    tempos: [
+      [0, 'normal'],
+      [6900, 'attack'],
+      [12000, 'normal'],
+      [15600, 'save'],
+      [18900, 'attack'],
+    ],
+  },
 };
 const plan = (id: string, laps: number, length: number): RivalPlan | undefined => {
   const found = PLANS[id];
@@ -98,15 +169,27 @@ export const CHARACTERS: Readonly<Record<string, Persona>> = {
   prz: 'balanced',
   var: 'aggressive',
   sor: 'balanced',
+  tor: 'defender',
+  kal: 'aggressive',
+  mir: 'patient',
+  ber: 'balanced',
+  nov: 'aggressive',
 };
 
-/** Ustawienie na starcie: ciasne pola co 8 m albo dawny rozstaw co 48-64 m, w którym najpierw widać samo tempo. */
+/** Ustawienie na starcie: ciasne pola co 8 m albo luźne, w którym najpierw widać samo tempo. */
 export type StartLayout = 'close' | 'spread';
-const SLOTS: Readonly<Record<StartLayout, readonly number[]>> = {
-  close: [0, 1, 2, 3, 4],
-  spread: [0, 6, 14, 21, 28],
+/**
+ * Pola luźnego startu: pięć aut stoi co 48-64 m, a większa stawka mieści się na tym samym odcinku, czyli co 24 m.
+ * Dłuższy rząd zaczynałby się w Monako już za ostatnim zakrętem.
+ */
+const SPREAD_SLOTS = [0, 6, 14, 21, 28];
+const SPREAD_STEP = 3;
+const slotOf = (layout: StartLayout, i: number, cars: number): number =>
+  layout === 'close' ? i : cars <= SPREAD_SLOTS.length ? SPREAD_SLOTS[i]! : i * SPREAD_STEP;
+const PACE: Readonly<Record<string, number>> = {
+  ...{ fer: 1.003, lem: 1, prz: 1, var: 0.998, sor: 1 },
+  ...{ tor: 1.002, kal: 0.999, mir: 1.001, ber: 0.998, nov: 1 },
 };
-const PACE: Readonly<Record<string, number>> = { fer: 1.003, lem: 1, prz: 1, var: 0.998, sor: 1 };
 
 /** Jaka część różnicy od wspólnej bazy zostaje przy każdym ustawieniu osiągów. */
 const SPREAD: Readonly<Record<RaceSetup['carPace'], number>> = { equal: 0, near: 0.5, varied: 1 };
@@ -123,7 +206,7 @@ export const startTyre = ({ track, laps, weather }: Pick<RaceSetup, 'track' | 'l
   firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ?? (weather === 'rain' ? 'W' : 'M');
 
 /** Kolejność, w jakiej rywale wybierają spośród równie dobrych planów. Ziarno wyścigu ją przesuwa, więc nikt nie ma stale lepszego. */
-const PLANNERS = ['fer', 'lem', 'var', 'sor'];
+const PLANNERS = [...DRIVERS.map((d) => d.id).filter((id) => id !== PLAYER_ID), PLAYER_ID];
 /** O tyle sekund i taką część całego czasu plan rywala może być wolniejszy od najlepszego: dalej różnica jest mniejsza niż wpływ walki. */
 const PLAN_MARGIN = 2;
 const PLAN_PART = 0.0008;
@@ -157,13 +240,16 @@ function planOf(
   const dice = Math.imul(seed + 1, 2654435761) >>> 0;
   const plan = close[(k + (dice >>> 8)) % close.length]!;
   // sąsiednie okrążenia są zwykle równie dobre, więc auta z tym samym planem nie zjeżdżają wszystkie naraz
-  const shift = ((dice >>> (24 + k)) & 1) === 1 ? 1 : 0;
+  const shift = ((dice >>> ((24 + k) % 32)) & 1) === 1 ? 1 : 0;
   const moved = { first: plan.first, stops: plan.stops.map((s) => ({ ...s, lap: s.lap + shift })) };
   const time = timeOf(track, laps, moved);
   return time !== null && time <= most ? moved : plan;
 }
 /** Numer stanowiska w alei to numer drużyny, bo każda drużyna ma jedno. */
 const boxOf = (id: string): number => DRIVERS.find((d) => d.id === id)!.team;
+
+/** Bez pokoju człowiek prowadzi zawsze ten sam bolid. */
+const SOLO: ReadonlySet<string> = new Set([PLAYER_ID]);
 
 const grid = (
   trackId: string,
@@ -175,14 +261,17 @@ const grid = (
   rain = false,
   characters: RaceSetup['characters'] = 'equal',
   carPace: RaceSetup['carPace'] = 'varied',
+  cars = 5,
+  humans: ReadonlySet<string> = SOLO,
 ): GridEntry[] =>
-  DRIVERS.map(({ id }, i) => {
-    const own = withPlans ? plan(id, laps, trackInfo(trackId).length) : undefined;
+  roster(cars).map(({ id }, i) => {
+    const own =
+      withPlans && !(id === PLAYER_ID && humans.has(id)) ? plan(id, laps, trackInfo(trackId).length) : undefined;
     const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain) : null;
     const rival = own && chosen ? { ...own, stops: chosen.stops } : own;
     const entry = {
       driverId: id,
-      slot: SLOTS[layout][i]!,
+      slot: slotOf(layout, i, cars),
       pace: 1 + (PACE[id]! - 1) * SPREAD[carPace],
       tempo: 'normal' as const,
       box: boxOf(id),
@@ -220,7 +309,7 @@ export const PLAYER_PLACE = DRIVERS.findIndex((d) => d.id === PLAYER_ID) + 1;
 export const startOrder = (
   driverId = PLAYER_ID,
   place = PLAYER_PLACE,
-  ids: readonly string[] = DRIVERS.map((d) => d.id),
+  ids: readonly string[] = roster(DEFAULT_SETUP.cars).map((d) => d.id),
 ): readonly string[] => {
   const rest = ids.filter((id) => id !== driverId);
   return rest.length === ids.length ? ids : rest.toSpliced(place - 1, 0, driverId);
@@ -248,6 +337,8 @@ export const lapsOn = (track: string, laps: number): number =>
 export interface RaceSetup {
   readonly track: string;
   readonly laps: number;
+  /** Ile bolidów jedzie, razem z ludźmi. Wolnymi prowadzi komputer. */
+  readonly cars: CarCount;
   readonly layout: StartLayout;
   readonly drs: NonNullable<RaceConfig['drs']>;
   readonly contacts: NonNullable<RaceConfig['contacts']>;
@@ -284,6 +375,7 @@ export const HELP_CHOICES: ReadonlyArray<RaceSetup['help']> = ['off', 'friendly'
 export const DEFAULT_SETUP: RaceSetup = {
   track: 'monza',
   laps: 3,
+  cars: 10,
   layout: 'close',
   drs: 'on',
   contacts: 'full',
@@ -298,25 +390,32 @@ export const DEFAULT_SETUP: RaceSetup = {
 };
 /** Same wybory, bez niczego, co przyszło razem z nimi: wspólne dla przeglądarki i serwera. */
 export const setupOf = (from: RaceSetup): RaceSetup => {
-  const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario } = from;
+  const { track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario } = from;
   const { characters, carPace, help } = from;
   return {
-    ...{ track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario },
+    ...{ track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario },
     ...{ characters, carPace, help },
   };
 };
 
-/** seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do zapisu. */
+/**
+ * seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do
+ * zapisu. humans: kierowcy prowadzeni przez ludzi. Wolny bolid gracza dostaje w pokoju plan tak jak każdy inny.
+ */
 export const setupConfig = (
   { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, ...rest }: RaceSetup,
   seed = 0,
+  humans: ReadonlySet<string> = SOLO,
 ): RaceConfig => ({
   trackId: track,
   laps,
   timeOfDay,
   weather,
   scenario,
-  grid: grid(track, laps, layout, true, stops, seed, weather === 'rain', rest.characters, rest.carPace),
+  grid: grid(
+    ...([track, laps, layout, true, stops, seed, weather === 'rain'] as const),
+    ...([rest.characters, rest.carPace, rest.cars, humans] as const),
+  ),
   carPace: rest.carPace,
   help: rest.help,
   drs,

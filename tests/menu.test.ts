@@ -82,7 +82,10 @@ describe('zapisy gracza', () => {
       look: { ...TEAM_LOOKS['prz']!, number: 42, team: 'Zorza GP' },
       liveries: addLivery([], 'Morska', TEAM_LOOKS['lem']!)!,
       history: [record('a')],
-      career: { season: newSeason({ name: 'Liga', rounds: 2, laps: 53, night: 'never', rain: 'never' }, 5), past: [] },
+      career: {
+        season: newSeason({ name: 'Liga', rounds: 2, laps: 53, cars: 10, night: 'never', rain: 'never' }, 5),
+        past: [],
+      },
       prefs: { ...DEFAULT_PREFS, scale: 110 },
       keys: assign(DEFAULT_KEYS, 'box', 'KeyV'),
     };
@@ -118,7 +121,7 @@ describe('historia i sezon', () => {
     expect(duel.score[0] + duel.score[1]).toBe(2);
   });
   it('druga próba dopisania tej samej rundy nic nie zmienia', () => {
-    const season = newSeason({ name: '', rounds: 2, laps: 3, night: 'every', rain: 'every' }, 1);
+    const season = newSeason({ name: '', rounds: 2, laps: 3, cars: 5, night: 'every', rain: 'every' }, 1);
     expect(season.name).not.toBe('');
     const one = withResult(season, 0, record('a'));
     expect(nextRound(one)).toBe(1);
@@ -128,7 +131,7 @@ describe('historia i sezon', () => {
     const two = withResult(one, 1, record('b'));
     expect(nextRound(two)).toBeNull();
     const table = standings(two);
-    expect(table.map((r) => r.points)).toEqual([50, 36, 30, 24, 20]);
+    expect(table.map((r) => r.points)).toEqual([50, 36, 30, 24, 20, 16, 12, 8, 4, 2]);
     const past = closeSeason({ season: two, past: [] }, 'prz', 9);
     expect(past.season).toBeNull();
     expect(past.past[0]).toMatchObject({ rounds: 2, champion: table[0]!.name });

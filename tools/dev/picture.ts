@@ -184,7 +184,8 @@ export class GameWindow {
   /** Ustawia na starcie wyścig z zapisu, z tą samą stawką i tymi samymi poleceniami, i pokazuje jego tor. */
   async replay({ config, commands }: Recording, me: string, follow: string): Promise<void> {
     const { trackId: track, timeOfDay = 'day', weather = 'dry', laps } = config;
-    await this.start({ ...DEFAULT_SETUP, track, timeOfDay, weather, laps }, config.seed ?? 0);
+    const cars = config.grid.length === 10 ? 10 : 5;
+    await this.start({ ...DEFAULT_SETUP, cars, track, timeOfDay, weather, laps }, config.seed ?? 0);
     await this.browser.run(
       ({ config, commands, me, follow }) => {
         const g = window.pitwall;

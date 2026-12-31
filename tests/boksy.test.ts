@@ -357,29 +357,32 @@ describe('plan rywali i rada dla gracza', () => {
     expect(race.events.filter((e) => e.kind === 'burst').map((e) => e.driverId)).toEqual([ME]);
   });
 
-  it('w wyścigu na 10 okrążeń każdy rywal staje raz, według swojego planu albo okrążenie później, i dojeżdża do mety', () => {
-    const race = new Race(setupConfig({ ...DEFAULT_SETUP, laps: 10 }, 1));
-    until(race, () => race.over);
-    for (const c of race.cars) {
-      // gracz nie słucha rad i jedzie na pękniętej oponie: może skończyć zdublowany, a gdy pęknie w zakręcie, w barierze
-      if (c.driverId === ME) {
-        expect(race.events.some((e) => e.kind === 'burst' && e.driverId === ME)).toBe(true);
-        if (c.finishTime === null) expect(c.out).not.toBeNull();
-        continue;
+  it.each([5, 10] as const)(
+    'w wyścigu %i aut na 10 okrążeń każdy rywal staje raz, według swojego planu albo okrążenie później, i dojeżdża do mety',
+    (cars) => {
+      const race = new Race(setupConfig({ ...DEFAULT_SETUP, laps: 10, cars }, 1));
+      until(race, () => race.over);
+      for (const c of race.cars) {
+        // gracz nie słucha rad i jedzie na pękniętej oponie: może skończyć zdublowany, a gdy pęknie w zakręcie, w barierze
+        if (c.driverId === ME) {
+          expect(race.events.some((e) => e.kind === 'burst' && e.driverId === ME)).toBe(true);
+          if (c.finishTime === null) expect(c.out).not.toBeNull();
+          continue;
+        }
+        expect(c.finishTime).not.toBeNull();
+        expect(c.lapTimes).toHaveLength(10);
+        expect(c.pits).toHaveLength(1);
       }
-      expect(c.finishTime).not.toBeNull();
-      expect(c.lapTimes).toHaveLength(10);
-      expect(c.pits).toHaveLength(1);
-    }
-    // zjazd można odłożyć o jedno okrążenie, gdy wyjazd wypadłby w korku
-    const calls = race.events.filter((e) => e.kind === 'pit-order' && e.driverId !== ME);
-    expect(calls).toHaveLength(4);
-    for (const e of calls) {
-      const { lap } = race.config.grid.find((g) => g.driverId === e.driverId)!.rival!.stops![0]!;
-      expect([lap, lap + 1]).toContain(e.lead);
-    }
-    expect(race.events.some((e) => e.kind === 'burst' && e.driverId !== ME)).toBe(false);
-  });
+      // zjazd można odłożyć o jedno okrążenie, gdy wyjazd wypadłby w korku
+      const calls = race.events.filter((e) => e.kind === 'pit-order' && e.driverId !== ME);
+      expect(calls).toHaveLength(cars - 1);
+      for (const e of calls) {
+        const { lap } = race.config.grid.find((g) => g.driverId === e.driverId)!.rival!.stops![0]!;
+        expect([lap, lap + 1]).toContain(e.lead);
+      }
+      expect(race.events.some((e) => e.kind === 'burst' && e.driverId !== ME)).toBe(false);
+    },
+  );
 });
 
 describe('ten sam wynik u wszystkich', () => {

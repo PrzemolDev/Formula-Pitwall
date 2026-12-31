@@ -135,7 +135,7 @@ describe('pogoń', () => {
   it('równe bolidy przejeżdżają pierwszą szykanę Monzy bez kontaktu, także z ustawień, w których się zderzały', () => {
     // przed poprawką: 1 i 3 to atak bez szans na zrównanie się przed skrętem, a 2 to najechanie na auto, które zwolniło w łuku
     for (const seed of [1, 2, 3]) {
-      const base = setupConfig({ ...DEFAULT_SETUP, laps: 3, stops: 'none' }, seed);
+      const base = setupConfig({ ...DEFAULT_SETUP, cars: 5, laps: 3, stops: 'none' }, seed);
       const size = base.grid.length;
       const race = new Race({ ...base, grid: base.grid.map((g, i) => ({ ...g, slot: (i + seed) % size })) });
       while (race.time < 25) race.advance();
