@@ -680,7 +680,7 @@ const INTERLAGOS: TrackSource = {
   sectorEnds: [1178, 3115],
   // średnia szerokość toru to około 12 m
   halfWidth: 5.9,
-  asphalt: { wear: 0.72, heat: 0.47, rain: 1 },
+  asphalt: { wear: 0.71, heat: 0.5, rain: 1 },
   recovery: 0.42,
   apart: 3.15,
   corners: [
