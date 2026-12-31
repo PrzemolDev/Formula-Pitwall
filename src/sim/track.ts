@@ -680,8 +680,8 @@ const INTERLAGOS: TrackSource = {
   sectorEnds: [1178, 3115],
   // średnia szerokość toru to około 12 m
   halfWidth: 5.9,
-  asphalt: { wear: 0.62, heat: 0.7, rain: 0.85 },
-  recovery: 0.7,
+  asphalt: { wear: 0.72, heat: 0.47, rain: 1 },
+  recovery: 0.42,
   apart: 3.15,
   corners: [
     { name: 'S do Senna', turns: 'LR', from: 230, to: 515 },
@@ -731,7 +731,7 @@ export const TRACKS: readonly TrackInfo[] = [
   { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78, medium: 0.82, stop: 16.2, traffic: 6 },
   { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
   { id: SPA.id, name: SPA.name, length: 7004, lap: 105, laps: 44, stop: 16.2, traffic: 1.5 },
-  { id: INTERLAGOS.id, name: INTERLAGOS.name, length: 4309, lap: 72, laps: 71, stop: 20, traffic: 1.5 },
+  { id: INTERLAGOS.id, name: INTERLAGOS.name, length: 4309, lap: 73, laps: 71, stop: 22.5, traffic: 1.5 },
 ];
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 
