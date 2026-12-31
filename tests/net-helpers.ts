@@ -41,6 +41,8 @@ export interface Player {
   raw(text: string): void;
   readonly session: RemoteSession;
   readonly frames: { largest: number };
+  /** Ogląda prezentację przed startem, więc nie zgłasza gotowości. */
+  watching: boolean;
 }
 
 export function world(options: Partial<RoomOptions> = {}) {
@@ -119,6 +121,8 @@ export function world(options: Partial<RoomOptions> = {}) {
     let client = make();
     // klatki obrazu tak jak w przeglądarce
     setInterval(() => {
+      // gra zgłasza gotowość po prezentacji; tutaj od razu, chyba że gracz ją jeszcze ogląda
+      if (!player.watching) client.session?.place();
       const steps = client.session?.loop.advance(0.016) ?? 0;
       frames.largest = Math.max(frames.largest, steps);
     }, 16);
@@ -131,6 +135,7 @@ export function world(options: Partial<RoomOptions> = {}) {
       },
       wire,
       frames,
+      watching: false,
       refresh: () => {
         client.stop();
         client = make();

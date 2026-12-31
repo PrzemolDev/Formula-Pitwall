@@ -328,7 +328,8 @@ select {
   text-underline-offset: 3px;
   padding: 8px 0;
 }
-#soundhint {
+#soundhint,
+#czekamy {
   position: absolute;
   left: 50%;
   top: 30%;
@@ -339,6 +340,15 @@ select {
   padding: 8px 14px;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* na niskim ekranie telefonu wyżej stoi radio */
+#czekamy {
+  top: max(30%, 134px);
+}
+/* światła pojawiają się dopiero, gdy wszyscy są gotowi */
+.waiting #lights {
+  visibility: hidden;
 }
 
 /* ---- pokój gry przez sieć ---- */

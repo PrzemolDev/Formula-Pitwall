@@ -30,6 +30,8 @@ const ANSWER_TIME = 4000;
 export interface Outbox {
   /** Zwraca false, gdy nie ma połączenia. */
   order(race: number, n: number, driverId: string, order: Order): boolean;
+  /** Gracz jest gotowy na światła. Zwraca false, gdy nie ma połączenia. */
+  placed(race: number): boolean;
   check(race: number, step: number, hash: string): void;
   now(): number;
 }
@@ -46,14 +48,26 @@ export class RemoteSession {
   private lastNumber = 0;
   readonly loop: RemoteLoop;
   private readonly out: Outbox;
+  private readonly hold: boolean;
+  private placed = false;
 
-  constructor(info: RaceInfo, me: string, out: Outbox, saved?: SavedRace, lastNumber = 0) {
+  constructor(info: RaceInfo, me: string, out: Outbox, saved?: SavedRace, lastNumber = 0, hold = false) {
+    this.hold = hold;
     this.info = info;
     this.me = me;
     this.out = out;
     this.race = saved ? Race.load(info.config, saved) : new Race(info.config);
     this.lastNumber = lastNumber;
     this.loop = new RemoteLoop(this, out);
+  }
+
+  /** Serwer trzyma wszystkich na polach startowych, aż każdy obejrzy prezentację. */
+  get held(): boolean {
+    return this.hold && this.loop.clock.confirmed === 0;
+  }
+  /** Zgłasza raz, że ten gracz jest gotowy na światła. */
+  place(): void {
+    if (this.held && !this.placed) this.placed = this.out.placed(this.info.race);
   }
 
   setTempo(_client: string, driverId: string, tempo: Tempo): CommandResult {

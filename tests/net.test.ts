@@ -7,6 +7,7 @@ import { raceConfig } from '../src/sim/setup.ts';
 import type { Tempo } from '../src/sim/params.ts';
 import type { Race } from '../src/sim/race.ts';
 import { random } from './helpers.ts';
+import { HOLD } from '../server/room.ts';
 import { HOST_KEY, Wire, world } from './net-helpers.ts';
 
 let w: ReturnType<typeof world>;
@@ -256,6 +257,80 @@ describe('wspólny wyścig', () => {
     expect(w.room.agreement.checks).toBeGreaterThan(20);
     expect(w.room.agreement.differences).toBe(0);
     expect(host!.client.restores + guest!.client.restores).toBe(0);
+  });
+
+  it('światła czekają, aż wszyscy obejrzą prezentację, i zapalają się u wszystkich naraz', () => {
+    w = world();
+    const host = w.join(new Wire(20), true);
+    const guest = w.join(new Wire(80, 20));
+    host.watching = guest.watching = true;
+    w.run(1);
+    guest.client.setReady(true);
+    w.run(1);
+    host.client.start();
+    w.run(5);
+    expect(host.session.held && guest.session.held).toBe(true);
+    host.watching = false;
+    w.run(3);
+    // gospodarz już skończył, ale gość jeszcze patrzy
+    expect([w.room.race!.step, host.session.race.step, guest.session.race.step]).toEqual([0, 0, 0]);
+    guest.watching = false;
+    w.run(1);
+    expect(host.session.held || guest.session.held).toBe(false);
+    expect(host.session.race.step).toBeGreaterThan(30);
+    expect(Math.abs(host.session.race.step - guest.session.race.step)).toBeLessThan(20);
+    expect(w.same([host, guest])).toBe(true);
+    // rewanż nie ma prezentacji, więc na nikogo nie czeka
+    host.watching = guest.watching = true;
+    host.client.start();
+    w.run(1);
+    expect(host.session.held).toBe(false);
+    expect(w.room.race!.step).toBeGreaterThan(30);
+  });
+
+  it('kto nie zgłasza gotowości, wstrzymuje start najwyżej na chwilę, a rozłączony wcale', () => {
+    w = world();
+    const host = w.join(new Wire(), true);
+    const guest = w.join();
+    w.run(1);
+    guest.watching = true;
+    guest.client.setReady(true);
+    w.run(1);
+    host.client.start();
+    w.run(HOLD / 1000 - 1);
+    expect(w.room.race!.step).toBe(0);
+    w.run(2);
+    expect(w.room.race!.step).toBeGreaterThan(30);
+    host.client.backToLobby();
+    w.run(1);
+    guest.client.setReady(true);
+    w.run(1);
+    host.client.start();
+    w.run(1);
+    expect(w.room.race!.step).toBe(0);
+    guest.client.stop();
+    w.run(1);
+    expect(w.room.race!.step).toBeGreaterThan(30);
+  });
+
+  it('odświeżenie strony w trakcie prezentacji nie blokuje startu', () => {
+    w = world();
+    const host = w.join(new Wire(), true);
+    const guest = w.join();
+    w.run(1);
+    host.watching = guest.watching = true;
+    guest.client.setReady(true);
+    w.run(1);
+    host.client.start();
+    w.run(2);
+    host.watching = false;
+    guest.refresh();
+    w.run(1);
+    expect(guest.session.held).toBe(true);
+    guest.watching = false;
+    w.run(1);
+    expect(w.room.race!.step).toBeGreaterThan(30);
+    expect(w.same([host, guest])).toBe(true);
   });
 
   it('dwa szybkie kliknięcia rewanżu zaczynają jeden wyścig', () => {

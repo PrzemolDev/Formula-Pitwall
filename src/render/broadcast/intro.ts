@@ -2,7 +2,7 @@
 import { mod } from '../../sim/track.ts';
 import type { CameraState } from '../camera.ts';
 
-/** Długości obu części (s). W sieci czas wyścigu już płynie, więc zostaje sam krótki przejazd. */
+/** Długości obu części (s). live: rewanż przez sieć, w którym czas wyścigu już płynie, więc zostaje sam krótki przejazd. */
 export const INTRO = { track: 3.6, grid: 4.4, live: 2.4 };
 export interface IntroStage {
   readonly stage: 'track' | 'grid';
