@@ -252,7 +252,8 @@ export class RaceTalk {
     const was = this.rivals.get(id);
     const seen = field[id];
     if (!was || !seen || f.inPit) return;
-    this.rivals.delete(id);
+    // auto z tyłu zostaje w pamięci do własnego postoju: dopiero wtedy wiadomo, kto wygrał podcięcie
+    if (was.ahead) this.rivals.delete(id);
     const fresh: Valid = (g) => clear(g) && !g.inPit && g.time - f.time < 20;
     // gracz zjechał wcześniej i dzięki temu wyprzedził auto, które było przed nim
     if (was.ahead && this.stops.before === id && before(f, f.me, id)) {

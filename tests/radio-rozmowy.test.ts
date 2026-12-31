@@ -523,6 +523,68 @@ describe('trening i kwalifikacje', () => {
     expect(safe.run(6, quali({ place: 7, stage: 'garage' }, { margin: 0.3 }))).toEqual([]);
   });
 
+  it('wyjazd i powrót: powód podaje symulacja, a zdanie pada także w alei', () => {
+    const go = (reason: string, x: Change): string | undefined => {
+      const t = setup('standard', x);
+      t.tell('run-go', 'prz', { reason });
+      return t.run(6)[0];
+    };
+    const out = { stage: 'out' };
+    const alley = { inPit: true };
+    const some = [attempt(90)];
+    expect(go('S', quali(out, {}, alley))).toBe('kw-wyjazd');
+    expect(go('H', session(out, { attempts: some }, alley))).toBe('tr-twarde');
+    expect(go('M', session(out, { attempts: some }, alley))).toBe('tr-posrednie');
+    expect(go('M', session(out, { programme: 'quali' }, alley))).toMatch(/^tr-szybki/);
+    expect(go('M', session(out, {}, alley))).toMatch(/^tr-dlugi/);
+    expect(go('S', quali({ stage: 'garage' }, {}, alley))).toBeUndefined();
+
+    const plan = (reason: string, x: Change): string | undefined => {
+      const t = setup('standard', x);
+      t.tell('run-plan', 'prz', { reason });
+      return t.run(6)[0];
+    };
+    const home = { stage: 'in' };
+    expect(plan('fresh', quali(home))).toBe('kw-nowe');
+    expect(plan('fresh', quali(home, { latest: -5 }))).toBeUndefined();
+    expect(plan('safe', quali(home, { margin: 0.8 }))).toBe('kw-zapas');
+    expect(plan('safe', quali(home, { margin: 0.1 }))).toBeUndefined();
+    expect(plan('time', quali(home))).toBe('kw-koniec-czasu');
+    expect(plan('called', quali(home))).toBeUndefined();
+    expect(plan('programme', session(home, { attempts: [attempt(90), attempt(90.1)] }))).toMatch(/^tr-dane/);
+    expect(plan('programme', session(home, { attempts: some }))).toBe('tr-malo');
+
+    const late = setup('standard', quali({ stage: 'in' }));
+    late.tell('run-late', 'prz');
+    expect(late.run(4)).toEqual(['kw-spozniony']);
+    const other = setup('standard', quali({ stage: 'in' }));
+    other.tell('run-late', 'var');
+    expect(other.run(4)).toEqual([]);
+    const slow = setup('standard', quali({ stage: 'in' }));
+    slow.tell('impeding', 'prz', { rivalId: 'var' });
+    expect(slow.run(4)).toEqual(['kw-blokada']);
+  });
+
+  it('dwie mieszanki: dopiero gdy każda ma po dwa czyste okrążenia', () => {
+    const on = (compounds: string[]): string[] => {
+      const attempts = compounds.map((compound) => ({ ...attempt(90), compound }));
+      return setup('standard', session({ stage: 'garage' })).run(
+        12,
+        session({ stage: 'garage' }, { attempts, own: [30, 30, 30], tops: [null, null, null] }, { inPit: true }),
+      );
+    };
+    expect(on(['M', 'M', 'H', 'H'])).toContain('tr-dwie');
+    expect(on(['M', 'M', 'H'])).not.toContain('tr-dwie');
+  });
+
+  it('kolejne auto za pierwszym: zostajemy po tej samej stronie', () => {
+    const way = (next: boolean) => quali({ stage: 'cool' }, { way: { side: 1, next } as never });
+    const t = setup('standard', quali({ stage: 'cool' }));
+    t.run(5, way(false));
+    expect(t.run(5, way(true))).toEqual(['kw-nastepny-1']);
+    expect(t.run(5, way(true))).toEqual([]);
+  });
+
   it('przerwaną próbę potwierdza raz, a ukończonej nie nazywa przerwaną', () => {
     const on = { timed: true, stage: 'timed' };
     expect(setup('standard', quali(on)).run(4, quali({ stage: 'abort' }))).toEqual(['kw-przerwana']);
@@ -532,7 +594,10 @@ describe('trening i kwalifikacje', () => {
   it('w garażu mówi o sektorach tylko z trzech czystych okrążeń i ze znanym czasem stawki', () => {
     const laps = [attempt(90), attempt(90.1), attempt(90.2)];
     const at = (own: number[], tops: Array<number | null> = [30, 30, 30], attempts = laps) =>
-      setup('standard', session({ stage: 'garage' })).run(20, session({ stage: 'garage' }, { attempts, own, tops }, { inPit: true }));
+      setup('standard', session({ stage: 'garage' })).run(
+        20,
+        session({ stage: 'garage' }, { attempts, own, tops }, { inPit: true }),
+      );
     expect(at([30, 30, 30])).toEqual(['tr-sektory']);
     expect(at([30, 30.6, 30])).toEqual(['tr-sektor-2']);
     expect(at([30, 30, 30], [30, null, 30])).toEqual([]);
@@ -580,5 +645,142 @@ describe('tryby i pamięć', () => {
     const t = setup('captions');
     expect(t.run(3, { lap: 5, behind: 2 })).toEqual([]);
     expect(t.radio.log[0]?.text).toBe(LINES['za-2'].text);
+  });
+});
+
+describe('rzadkie sytuacje', () => {
+  const full = (x: Change = {}) => setup('full', x);
+
+  it('awaria auta z przodu daje miejsce, a auta z daleka nic nie zmienia', () => {
+    const out = { order: ['prz', 'lem', 'ala', 'var'], detail: { field: others({ var: { out: true } }) } };
+    const near = setup();
+    near.tell('retired', 'var');
+    expect(near.run(6, out)).toContain('rywal-odpadl');
+    const far = setup('standard', { order: ['ala', 'var', 'prz', 'lem'] });
+    far.tell('retired', 'ala');
+    expect(far.run(6)).not.toContain('rywal-odpadl');
+  });
+
+  it('auto, które zjechało wcześniej i jest teraz z przodu, wygrało podcięcie', () => {
+    const at = (order: string[]): string[] => {
+      const t = setup();
+      t.tell('pit-entry', 'lem', {}, { behind: 1 });
+      t.run(20);
+      t.tell('pit-exit', 'lem');
+      t.run(5, { inPit: true });
+      const change: Change = { inPit: false, order, detail: { stop: { slower: 0, waited: 0, retry: false } } };
+      t.tell('pit-exit', 'prz', {}, change);
+      return t.run(12);
+    };
+    expect(at(['var', 'lem', 'prz', 'ala'])).toContain('podciecie-nie');
+    expect(at(['var', 'prz', 'lem', 'ala'])).not.toContain('podciecie-nie');
+  });
+
+  it('opony, które trzymają dłużej, i starsze opony rywala z przodu', () => {
+    expect(full().run(10, { lap: 5, detail: { drift: () => 2 } })).toEqual(['trzymaja-dluzej', 'k-trzymaja']);
+    expect(
+      full().run(10, { lap: 5, detail: { drift: () => 2 }, box: { compound: 'H', lap: 9 } as never }),
+    ).not.toContain('trzymaja-dluzej');
+    const older = (age: number): Change => ({
+      lap: 5,
+      ahead: 2.6,
+      detail: { age: 2, field: others({ var: { age } }) },
+    });
+    expect(setup().run(10, older(12))).toEqual(['stare-przed']);
+    expect(setup().run(10, older(3)).join()).not.toContain('stare-przed');
+  });
+
+  it('prognoza wyjazdu: ruch na torze', () => {
+    const call = (exit: 'crowd' | null): string[] =>
+      setup().run(12, { box: { compound: 'H', lap: 4 } as never, detail: { exit: () => exit } });
+    expect(call('crowd')).toContain('wyjazd-ruch');
+    expect(call(null)).not.toContain('wyjazd-ruch');
+  });
+
+  it('Safety Car: mechanicy po decyzji gracza i praca służb, gdy kolejka długo czeka', () => {
+    const sc: Change = { neutral: true, escort: { place: 'in', away: false } as never };
+    const wrecks = [{ driverId: 'ala', working: true, onTrack: false, ahead: 900 }] as never;
+    const t = setup('standard', { ahead: 3, behind: 3 });
+    t.run(20, sc);
+    expect(t.run(12, { box: { compound: 'H', lap: 4 } as never })).toContain('sc-mechanicy');
+    const race = setup();
+    expect(race.run(12, { box: { compound: 'H', lap: 4 } as never })).not.toContain('sc-mechanicy');
+    expect(setup('standard').run(110, { ...sc, detail: { wrecks } })).toContain('czekamy');
+    expect(setup('standard').run(110, sc)).not.toContain('czekamy');
+  });
+
+  it('uszkodzenia: kierowca opisuje tę część, która jest uszkodzona', () => {
+    const hit = (reason: string, pays: boolean): string[] => {
+      const t = full({ hurt: { pays, planned: false } as never });
+      t.tell('damage', 'prz', { reason });
+      return t.run(9);
+    };
+    expect(hit('wing||heavy', true)).toEqual(['skrzydlo-ciezkie', 'k-skret']);
+    expect(hit('rear||heavy', false)).toEqual(['tyl-uszkodzony', 'k-tyl-niespokojny']);
+    expect(hit('wing||light', false)[1]).toBe('k-da-sie');
+    expect(hit('rear||light', false)).toEqual([]);
+  });
+
+  it('naprawa przy postoju i brak zdania, gdy była w planie od początku', () => {
+    const plan = (before: boolean): string[] =>
+      setup('standard', { hurt: { pays: false, planned: before } as never }).run(8, {
+        hurt: { pays: false, planned: true } as never,
+      });
+    expect(plan(false)).toContain('szkoda-postoj');
+    expect(plan(true)).not.toContain('szkoda-postoj');
+  });
+
+  it('sucha linia i czysty radar pasują do tego, co widać na torze', () => {
+    const view = (x: Partial<WeatherView>): Change => ({
+      weather: {
+        ...{
+          falling: 'none',
+          trend: 'steady',
+          surface: 'dry',
+          sectors: ['dry', 'dry', 'dry'],
+          ahead: [],
+          advice: null,
+        },
+        ...{ drsShut: false, water: [] },
+        ...x,
+      },
+    });
+    const wet = view({ surface: 'wet', sectors: ['wet', 'wet', 'wet'] });
+    const line = view({ surface: 'line', sectors: ['line', 'line', 'line'] });
+    expect(setup('standard', wet).run(8, line)).toContain('sucha-linia');
+    expect(setup('standard', view({})).run(8, line)).not.toContain('sucha-linia');
+    const cloud = view({ ahead: [{}] as never });
+    expect(setup('standard', cloud).run(8, view({}))).toContain('radar-czysty');
+    expect(setup('standard', view({})).run(8, view({}))).not.toContain('radar-czysty');
+  });
+
+  it('przed światłami: tor, pole i deszcz zgadzają się z wyścigiem, a przy krótkim odliczaniu radio milczy', () => {
+    const grid = (x: Partial<RadioFacts>, toStart = 9): string | undefined => {
+      const said: string[] = [];
+      const radio = new Radio({ say: (id) => said.push(id), hush: () => undefined });
+      const wait = (from: number): void => {
+        for (let t = from; t > 0; t -= 0.05) radio.update({ ...FACTS, ...x, time: -t, toStart: t }, 0.05);
+      };
+      wait(9);
+      said.length = 0;
+      radio.reset();
+      wait(toStart);
+      return said[0];
+    };
+    const middle = { order: ['var', 'lem', 'prz', 'ala', 'x', 'y'], grid: 3 };
+    for (const [track, id] of [
+      ['monza', 'start-monza'],
+      ['monaco', 'start-monako'],
+      ['spielberg', 'start-spielberg'],
+      ['spa', 'start-spa'],
+      ['interlagos', 'start-interlagos'],
+      ['poznan', 'start-poznan'],
+    ] as const)
+      expect(grid({ ...middle, track })).toBe(id);
+    expect(grid({ ...middle, track: 'nieznany' })).toBe('start-1');
+    expect(grid({ grid: 1 })).toBe('start-pierwszy');
+    expect(grid({ grid: 4 })).toBe('start-z-tylu');
+    expect(grid({ rain: true })).toMatch(/^start-(deszcz|mokro)$/);
+    expect(grid(middle, 1.5)).toBeUndefined();
   });
 });
