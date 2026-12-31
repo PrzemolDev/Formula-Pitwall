@@ -335,6 +335,32 @@ describe('sesja na torze', () => {
     }
   });
 
+  it('deszcz w trakcie kwalifikacji: inżynierowie zmieniają opony, a każda część liczy tylko swoje czasy', () => {
+    const race = new Race(config('quali', { cars: 10, weather: 'dynamic', sky: 'cycle' }, 5, false));
+    const { state } = race.session!;
+    const used = [new Set<string>(), new Set<string>(), new Set<string>()];
+    run(
+      race,
+      () => {
+        state.runners.forEach((r, i) => {
+          if (r.stage === 'timed') used[state.part]!.add(race.cars[i]!.tyres.compound);
+        });
+        return race.phase === 'finished';
+      },
+      3600,
+    );
+    expect([...used[0]!]).toEqual(['S']);
+    expect([...used[1]!].some((c) => c !== 'S')).toBe(true);
+    expect(state.results.map((r) => r.length)).toEqual([10, 8, 5]);
+    for (const rows of state.results) {
+      const times = rows.flatMap((r) => (r.best ? [r.best.time] : []));
+      expect(times).toEqual([...times].sort((x, y) => x - y));
+      // kto nie ma czasu, jest za tymi, którzy go mają, i widzi powód
+      expect(rows.slice(times.length).every((r) => !r.best && r.note)).toBe(true);
+    }
+    expect(new Set(classification(state.results)).size).toBe(10);
+  });
+
   it('kto przytrzyma szybkie auto, traci trzy pola, a przepuszczający nie traci nic', () => {
     // to samo spotkanie dwa razy: raz wolne auto zjeżdża z drogi, raz uparcie na niej zostaje
     const meet = (stubborn: boolean) => {

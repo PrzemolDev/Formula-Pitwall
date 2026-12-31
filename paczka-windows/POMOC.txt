@@ -7,8 +7,8 @@ ZASADY POKOJU
 Może jechać od 2 do {OSOB} osób. Wszyscy dostają ten sam link, a każdy bierze inny bolid.
 Każda osoba musi mieć własny profil WireGuard do tunelu gospodarza. Ten sam profil na dwóch komputerach naraz
 zrywa połączenie.
-"Zmień tor" i "Zmień zasady" otwierają wybór toru, liczby okrążeń (od 1 do pełnego Grand Prix: Monza 53, Monako 78,
-Spielberg 71), pory dnia, pogody i scenariusza. Zmienia się to od razu u wszystkich.
+"Zmień tor" i "Zmień zasady" otwierają wybór toru, liczby okrążeń (od 1 do pełnego Grand Prix), liczby bolidów,
+pory dnia, pogody i przebiegu weekendu. Zmienia się to od razu u wszystkich. Wolne bolidy prowadzi komputer.
 Linku gospodarza z czarnego okna nie wysyłaj nikomu.
 Po odświeżeniu strony albo zerwaniu połączenia wracasz do swojego bolidu. Do tego czasu jedzie on dalej
 w ostatnio wybranym tempie.
@@ -18,6 +18,18 @@ STEROWANIE W WYŚCIGU
 1, 2, 3 tempo (Oszczędzaj, Normalnie, Atakuj), Q obrona, E Boost, B zjazd do boksu, M widok całego toru.
 Na telefonie te same polecenia są na przyciskach na dole ekranu. Boost działa po pierwszym zakręcie wyścigu.
 Przy złamanym przednim skrzydle lista opon ma dodatkowy wybór "Nowe skrzydło".
+
+
+WEEKEND GRAND PRIX
+Krótkie GP to jedno okrążenie czasowe i wyścig. Pełne GP to trening dla chętnych, Q1, Q2, Q3 i wyścig.
+Weekend ze sprintem to kwalifikacje do sprintu, sprint, kwalifikacje i wyścig. Program z czasem i punktami widać przed
+startem.
+W kwalifikacjach wybierasz opony i chwilę wyjazdu albo klikasz "Zdaj się na inżyniera".
+Między sesjami widać wyniki, pola startowe i prognozę. W pokoju następną sesję uruchamia
+gospodarz, gdy wszyscy są gotowi.
+Weekend można przerwać między sesjami. Solo: menu pokaże przycisk do kontynuowania. W pokoju: serwer zapisuje weekend
+w folderze "zapisy", więc po jego ponownym uruchomieniu można go wznowić. Wtedy link jest nowy,
+a każdy wchodzi pod tym samym nickiem co wcześniej.
 
 
 GRĘ OTWIERAJ TYLKO PRZEZ START.CMD
@@ -32,6 +44,15 @@ PIERWSZA PRÓBA
 4. Gospodarz klika "Rewanż w tym samym pokoju". Nikt nie potrzebuje nowego linku.
 5. Jeśli coś się różni, naciśnijcie F8 na obu komputerach i zachowajcie oba pliki.
 Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
+
+
+TRZY PRÓBY WERSJI 0.7.0
+1. Wspólny zjazd w deszczu. 10 bolidów, pogoda Dynamiczna, 10 okrążeń. Gdy zacznie padać, zjedźcie na tym samym
+   okrążeniu. Sprawdźcie, czy kolejka do boksów jedzie płynnie i czy każdy wyjeżdża na swoich oponach.
+2. Walka o Q3. Pełne GP, 10 bolidów. Wyjedźcie na ostatnią próbę w Q2 tuż przed końcem czasu. Porównajcie, czy
+   na obu ekranach są te same czasy i ta sama granica awansu.
+3. Weekend ze sprintem z przerwą. Po sprincie zamknijcie czarne okno, uruchomcie START.cmd jeszcze raz i wznówcie
+   weekend. Na końcu porównajcie punkty i pola startowe.
 
 
 GDY ZNAJOMY NIE MOŻE SIĘ POŁĄCZYĆ

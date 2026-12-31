@@ -14,6 +14,7 @@ echo   1  Pelny test z grafika, kilka minut (Enter)
 echo   2  Szybkie sprawdzenie, okolo pol minuty
 echo   3  Pokaz wyscig prowadzony przez komputer, w oknie, 4 razy szybciej
 echo   4  Co na tym komputerze da sie sprawdzic
+echo   5  Plynnosc z 5 i 10 autami: start, nocna ulewa, wspolny zjazd, restart, okolo 6 minut
 echo.
 set "WYBOR=1"
 set /p "WYBOR=  Wpisz numer i nacisnij Enter: "
@@ -22,6 +23,7 @@ if "%WYBOR%"=="1" set "ZESTAW=test-full"
 if "%WYBOR%"=="2" set "ZESTAW=test-quick"
 if "%WYBOR%"=="3" set "ZESTAW=wyscig --okno --predkosc 4"
 if "%WYBOR%"=="4" set "ZESTAW=doctor"
+if "%WYBOR%"=="5" set "ZESTAW=karta --stawki --ile 1"
 if not defined ZESTAW set "ZESTAW=test-full"
 echo.
 echo   Trwa test. Zeby przerwac, nacisnij Ctrl+C.

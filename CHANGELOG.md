@@ -2,7 +2,7 @@
 
 Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficjalne wydanie powstanie dopiero po ukończeniu gry. Układ według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/).
 
-## Następna wersja
+## 0.7.0, 31 grudnia 2026
 
 ### Dodane
 
@@ -13,9 +13,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Ekran między sesjami: wyniki, pola startowe z wyjaśnieniem każdej zmiany, prognoza, opony i punkty.
 - Weekend można przerwać i dokończyć później, także po zamknięciu serwera, a nawet między Q1 i Q2. Pogoda i rywale zostają ci sami. Kto straci połączenie w kwalifikacjach, wraca do swojego auta, a w tym czasie jedzie za niego inżynier.
 - Inżynier mówi w kwalifikacjach o Twoim okrążeniu, awansie i skasowanym czasie (18 nowych nagrań).
+- Piąty tor: Interlagos w skali 1:1, jazda przeciwnie do ruchu wskazówek zegara. Aleja leży po lewej i ma osobny wyjazd za Curva do Sol, a po Junção jedzie się pod górę aż do mety. DRS działa na Reta Oposta i na prostej startowej, tak jak w sezonie 2025.
 
 ### Zmienione
 
+- Plany opon przed startem mówią, ile okrążeń trzeba oszczędzać, gdy jeden komplet ma dojechać do mety. Bez tego opony pękały na ostatnim okrążeniu.
 - Model jazdy ma numer 25. Zwykły wyścig jest taki sam jak w 0.6.0, więc jego powtórki nadal się otwierają.
 - Gra przez sieć ma nową wersję wiadomości (19). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
 
@@ -27,7 +29,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Zmniejszenie stawki w pokoju nikogo nie wyrzuca po cichu. Gdy ktoś siedzi w aucie, które by zniknęło, gospodarz widzi ostrzeżenie i sam decyduje o przesadzeniu.
 - Tabela wyścigu mieści całą dziesiątkę. Na małym ekranie pokazuje lidera, Ciebie i najbliższych rywali, a jeden przycisk otwiera pełną kolejność.
 - Czwarty tor: Spa-Francorchamps w skali 1:1, z najdłuższym okrążeniem w grze (7 km) i wzniesieniami z prawdziwych danych. Aleja zaczyna się w Bus Stop i kończy za La Source, a DRS działa na Kemmel i na prostej startowej, tak jak w sezonie 2025. Tor jest w szybkim wyścigu, w pokoju, w sezonie i w powtórkach.
-- Piąty tor: Interlagos w skali 1:1, jazda przeciwnie do ruchu wskazówek zegara. Aleja leży po lewej i ma osobny wyjazd za Curva do Sol, a po Junção jedzie się pod górę aż do mety. DRS działa na Reta Oposta i na prostej startowej, tak jak w sezonie 2025.
 - Na kartach torów w menu są flaga kraju i liczba okrążeń pełnego Grand Prix.
 - Pogoda „Dynamiczna” obok „Sucho” i „Ulewa”. Chmury, mżawka, deszcz i ulewa przychodzą i odchodzą płynnie, a czasem mimo prognozy nie spada nic. Zmiany pasują do długości wyścigu, także krótkiego. W ustawieniach możesz wybrać dużą zmienność albo powtarzalną próbę, na przykład krótki deszcz albo start w ulewie.
 - Woda na torze. Deszcz dochodzi do sektorów po kolei, w zagłębieniach woda stoi dłużej, auta wycierają suchą linię, a w tunelu w Monako jest sucho. Od wody zależą prędkość, droga hamowania, uślizgi oraz ciepło i zużycie opon. Kierowcy omijają mokre miejsca, gdy mają wolną drogę.

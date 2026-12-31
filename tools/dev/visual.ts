@@ -310,6 +310,23 @@ const TEN = [
   { name: 'suchy dzień, start dziesięciu aut', setup: {}, more: 0 },
   { name: 'nocna ulewa, start dziesięciu aut', setup: { timeOfDay: 'night', weather: 'rain' }, more: 0 },
 ] as const;
+/** Odbiór wersji 0.6.0 i 0.7.0: te same cztery chwile wyścigu z pięcioma i z dziesięcioma autami. */
+const NIGHT = { timeOfDay: 'night', weather: 'rain' } as const;
+const FIVE_TEN = ([5, 10] as const).flatMap(
+  (cars) =>
+    [
+      { name: `start, ${cars} aut`, setup: { cars, laps: 10 }, more: 0 },
+      { name: `nocna ulewa, ${cars} aut`, setup: { ...NIGHT, cars, laps: 10 }, more: 0 },
+      { name: `wspólny zjazd w nocnej ulewie, ${cars} aut`, setup: { ...NIGHT, cars, laps: 10 }, more: 0, at: 'zjazd' },
+      { name: `restart po Safety Car, ${cars} aut`, setup: { cars, laps: 10 }, more: 0, at: 'restart' },
+    ] as const,
+);
+interface Scene {
+  readonly name: string;
+  readonly setup: Readonly<Record<string, unknown>>;
+  readonly more: number;
+  readonly at?: 'zjazd' | 'restart';
+}
 
 export interface Smooth {
   readonly fps: number;
@@ -353,15 +370,16 @@ export async function realGraphics(
     seconds = 6,
     force = false,
     track,
-  }: { rounds?: number; seconds?: number; force?: boolean; track?: string | undefined } = {},
+    fiveTen = false,
+  }: { rounds?: number; seconds?: number; force?: boolean; track?: string | undefined; fiveTen?: boolean } = {},
 ): Promise<void> {
   const from = performance.now();
   const base = {
     kind: 'obraz',
     required: true,
-    again: `npm run auto -- karta${track ? ` --track ${track}` : ''}`,
+    again: `npm run auto -- karta${fiveTen ? ' --stawki' : ''}${track ? ` --track ${track}` : ''}`,
   } as const;
-  const scenes: ReadonlyArray<(typeof SCENES)[number] | (typeof TEN)[number]> = track ? TEN : SCENES;
+  const scenes: readonly Scene[] = fiveTen ? FIVE_TEN : track ? TEN : SCENES;
   const whole = 'karta graficzna, gra na żywo';
   let game: GameWindow | null = null;
   try {
@@ -372,7 +390,7 @@ export async function realGraphics(
         ...{ ...base, id: whole, status: 'SKIP', seconds: since(from), problems: [] },
         note: `Tu nie ma karty graficznej (renderer ${game.graphics.kind}). Tę próbę trzeba zrobić na laptopie.`,
       });
-    const measured = (scene: (typeof scenes)[number], unlimited: boolean) => ({
+    const measured = (scene: Scene, unlimited: boolean) => ({
       ...scene,
       unlimited,
       runs: [] as Smooth[],
@@ -396,8 +414,10 @@ export async function realGraphics(
           s.seed,
         );
         if (scene.more) await game.crowd(grid22(scene.more));
-        // 7 s rozgrzewki: shadery trafiają na kartę, gasną światła i pomiar obejmuje start całej stawki
-        const frames = await game.frames(7, seconds);
+        if (scene.at) await game.until(scene.at);
+        // 7 s rozgrzewki: shadery trafiają na kartę, gasną światła i pomiar obejmuje start całej stawki. Zjazd całej
+        // dziesiątki trwa około 10 s od pierwszego auta w alei, więc tam rozgrzewka jest krótsza, a pomiar dłuższy
+        const frames = scene.at ? await game.frames(3, seconds + 3) : await game.frames(7, seconds);
         scene.frames += frames.length;
         scene.runs.push(smoothness(frames));
         scene.stats = await game.stats();
