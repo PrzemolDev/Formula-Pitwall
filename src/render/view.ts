@@ -59,7 +59,8 @@ import { RecordedMarks, type RecordedTrail } from './recorded-marks.ts';
 import { slidesOf } from './slides.ts';
 import { crashShot, SAFETY_FILM } from './accident-film.ts';
 import { Rescue } from './rescue/index.ts';
-import type { RescueClock } from './rescue/timeline.ts';
+import { serviceShot } from './rescue/shot.ts';
+import { isSwitchedOff, type RescueClock } from './rescue/timeline.ts';
 import { Ground } from './trackside/ground.ts';
 import { clearOfWall } from './clear-wall.ts';
 import { LooseWheel, wheelSpot } from './scene/loose-wheel.ts';
@@ -864,7 +865,10 @@ export class RaceView {
       }
     }
     let shot: BroadcastShot | null = null;
-    if (angle === 'side') {
+    if (angle === 'side' && followed.rescue) {
+      const indoors = underRoof(this.track, followed.distance) > 0;
+      shot = serviceShot(this.path, followed, { indoors, zoom: this.broadcast.zoom });
+    } else if (angle === 'side') {
       const others = poses.filter((p) => p !== followed && !p.pit).map(at);
       shot = this.broadcast.side(at(followed), others, this.free.w / this.size.h, dt, snap);
     } else if (angle === 'board') shot = this.onBoard(followed.id);
@@ -944,8 +948,10 @@ export class RaceView {
   }
 
   /** Czy ta kamera pokazałaby teraz to auto. Pyta o to reżyser, zanim zmieni ujęcie. */
-  sees(angle: Angle, { distance, pit }: { readonly distance: number; readonly pit: unknown }): boolean {
-    if (angle === 'heli' || angle === 'board') return true;
+  sees(angle: Angle, car: { readonly distance: number; readonly pit: unknown; readonly out?: unknown }): boolean {
+    const { distance, pit, out } = car;
+    // przy rozbitym aucie stoi kamera, która pokazuje służby
+    if (angle === 'heli' || angle === 'board' || (angle === 'side' && out)) return true;
     return !pit && !!this.broadcast?.sees(angle, distance);
   }
 
@@ -1607,7 +1613,8 @@ export class RaceView {
         warned: !isSlick(pose.tyres.compound) || pit !== null || this.warned(pose.distance),
         waiting: this.facts.phase === 'countdown',
       };
-      const shine = car.signal.update(facts, raceDt, this.clock, index * 0.37, this.still, snap);
+      const signal = car.signal.update(facts, raceDt, this.clock, index * 0.37, this.still, snap);
+      const shine = pose.rescue && isSwitchedOff(pose.rescue) ? 0 : signal;
       car.model.set({ rear: shine, open: pose.drs ? 1 : 0 });
       if (g.visible && shine > 0.01) this.shineBack(pose, g, shine);
       const water = this.waterAt(pose);
