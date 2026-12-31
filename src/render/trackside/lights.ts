@@ -328,8 +328,9 @@ function row(kit: Kit, face: Frame, gap: number, size: number): Lamp[] {
 export function startLights(kit: Kit): Lamp[] {
   const { ground, solids, faces, atlas } = kit;
   const base = ground.frame(3, 0);
-  const left = Math.min(ground.barrier(3, -1) + 0.6, ground.half + 4.5);
-  const right = Math.min(ground.barrier(3, 1) + 0.3, ground.half + 4.7);
+  // stopa wieży ma 1,4 m szerokości i nie może wejść w aleję
+  const left = Math.min(ground.barrier(3, -1) + 0.6, ground.half + 4.5, ground.beforeLane(3, -1) - 0.7);
+  const right = Math.min(ground.barrier(3, 1) + 0.3, ground.half + 4.7, ground.beforeLane(3, 1) - 0.7);
   const [H, side] = [7.6, 0.7];
   const dark = '#24272c';
   // aleja tuż przy torze nie zostawia miejsca na wieżę, więc belka trzyma się wtedy tylko drugiej strony

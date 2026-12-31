@@ -12,6 +12,8 @@ export const WALL_MOUNT = 1.35;
 /** Znak nie dotyka ściany budynku i nie wystaje nad jezdnię (m). */
 const FROM_HOUSE = 0.12;
 const FROM_ROAD = 0.3;
+/** Tędy jadą auta w alei: pół auta z zapasem po obu stronach jej osi (m). Nad tym pasem nic nie wisi. */
+const LANE_HALF = 2.4;
 
 export interface Stand {
   /** Odległość środka obiektu od osi toru, zawsze dodatnia. */
@@ -40,6 +42,13 @@ export class Ground {
     if (rel < lane.s[0]! || rel > lane.s[lane.n - 1]!) return null;
     return along(lane, lane.lateral, uOf(lane, rel));
   }
+  /** Najdalej, dokąd może sięgać rzecz stojąca na murze między torem a aleją (m od osi toru). */
+  beforeLane(s: number, side: Side): number {
+    const lane = this.laneAt(s);
+    if (lane === null || lane * side < 0) return Infinity;
+    const free = Math.abs(lane) - LANE_HALF;
+    return this.barrier(s, side) < free ? free : Infinity;
+  }
   /** Odległość bandy albo muru alei od osi toru. */
   barrier(s: number, side: Side): number {
     const wall = this.path.BD?.[side > 0 ? 1 : 0][this.path.idx(s)[0]] ?? Infinity;
@@ -52,7 +61,7 @@ export class Ground {
     return Math.abs(lane) + (city ? 4.7 : 7.4);
   }
   /**
-   * Odsuwa znak wiszący na bandzie od ściany budynku. Gdy między ścianą a jezdnią jest za ciasno, znak się zmniejsza:
+   * Odsuwa znak wiszący na bandzie od ściany budynku i od alei serwisowej. Gdy między nimi a jezdnią jest za ciasno, znak się zmniejsza:
    * scale mówi, jaka część szerokości się mieści. face: narożniki znaku w zwykłym miejscu, bo tablica stoi skosem
    * i jest odchylona, więc sama szerokość nie wystarcza. over: ile metrów wolno jej wisieć nad skrajem jezdni.
    */
@@ -61,7 +70,7 @@ export class Ground {
     const p = this.path.at(s);
     const across = face.map(([x, , z]) => ((z - p.z) * p.tx - (x - p.x) * p.tz) * side - stand.away);
     const [from, to] = [Math.min(...across), Math.max(...across)];
-    const most = houseAt(this.track, s, side) - FROM_HOUSE;
+    const most = Math.min(houseAt(this.track, s, side) - FROM_HOUSE, this.beforeLane(s, side));
     if (stand.away + to <= most) return { away: stand.away, scale: 1 };
     const least = this.half + FROM_ROAD - over;
     const scale = Math.min(1, Math.max(0, most - least) / (to - from));
