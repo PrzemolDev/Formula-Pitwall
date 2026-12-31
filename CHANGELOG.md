@@ -15,6 +15,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Poprawione
 
 - Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
+- W Monako bolid nie zapada się już bokiem w nawierzchnię tuż za wjazdem do alei serwisowej. Napis z ograniczeniem prędkości na asfalcie leży równo także na pochyłości i nie chowa się w nim do połowy.
 
 ### Zmienione
 
