@@ -267,6 +267,14 @@
       opacity: 0.75;
     }
   }
+  .ses-programs {
+    display: flex;
+    gap: 4px;
+    button {
+      grid-template-columns: auto;
+      padding: 4px 10px;
+    }
+  }
   .ses-tyres {
     display: flex;
     gap: 4px;

@@ -301,7 +301,7 @@ export const TYRES = {
 /** Trening i kwalifikacje: sesje bez wspólnego startu. Czasy w sekundach, drogi w metrach. */
 export const SESSION = {
   /** Długość treningu i jednej części kwalifikacji w spokojnych okrążeniach: przygotowanie, próba i zapas na drugą. */
-  practice: 5,
+  practice: 7,
   clock: 3.5,
   /** Pierwszy wyjazd po rozpoczęciu części i odstęp między następnymi, gdy decyduje inżynier. */
   first: 2,
@@ -310,6 +310,7 @@ export const SESSION = {
   launch: 2.5,
   /** Tyle przed ostatnią możliwą chwilą inżynier wysyła auto, które jeszcze nie jechało. */
   lastCall: 6,
+  lastGap: 4,
   /** Najkrótszy pobyt w garażu między wyjazdami. */
   stand: 20,
   /** Przewaga nad pierwszym odpadającym, przy której inżynier nie ryzykuje następnej próby. */
@@ -321,6 +322,17 @@ export const SESSION = {
   returnLaps: 2.4,
   /** Trening: przy tej kondycji inżynier wzywa po następny komplet. */
   worn: 0.45,
+  /** Trening: szybkie okrążenia na jednym komplecie i długość długiego przejazdu, gdy programy układa inżynier. */
+  tries: 2,
+  stint: 3,
+  /** Tyle sekund przed linią kierowca szykuje się do próby, a od tylu pilnuje miejsca za autem z przodu. */
+  prep: 14,
+  settle: 30,
+  /** Odstęp (s) od auta z przodu na początku próby i najmniejsza część spokojnej prędkości przy robieniu miejsca. */
+  space: 3,
+  slowest: 0.72,
+  /** O ruchu inżynier mówi od tylu sekund jazdy za kimś i od takiej straty w sektorze. */
+  slowed: [0.8, 0.1],
   /** Szybkie auto tyle przed i tyle za miejscem wyjazdu każe poczekać w garażu. */
   clear: [3, 7],
   /** Woda na linii, od której przy schnącym torze opłaca się poczekać. */

@@ -118,7 +118,6 @@ import { newId, save } from './storage.ts';
 import { sessionView, type SessionView } from './session-view.ts';
 import { readWeekend, saveWeekend } from './weekend-store.ts';
 import {
-  adviceFor,
   atBreak,
   configOf,
   fitFormat,
@@ -135,6 +134,7 @@ import {
   type Weekend,
   type WeekendInfo,
 } from '../weekend/weekend.ts';
+import { adviceFor } from '../weekend/briefing.ts';
 import type { RunOrder } from '../sim/quali.ts';
 import { buildText } from '../version.ts';
 
@@ -885,7 +885,7 @@ export class Game {
   private usualTyre(plan: RaceSetup, forecast: SkyStart | null): Compound {
     const { weekendInfo: weekend } = this;
     const next = weekend && nextSession(weekend);
-    return next?.kind === 'race' ? adviceFor(weekend!, next, forecast) : startTyre(plan, forecast);
+    return next?.kind === 'race' ? adviceFor(weekend!, next, forecast, this.me) : startTyre(plan, forecast);
   }
   chooseTyre(compound: Compound): void {
     this.startTyre = compound;
@@ -2117,7 +2117,7 @@ export class Game {
       this.raceId = `${weekend.id}-${stage.id}`;
       const going = half?.id === stage.id ? half : null;
       const own = configOf(weekend, stage, new Set([PLAYER_ID]));
-      const tyre = this.startTyre ?? adviceFor(weekend, stage, forecastOf(weekend, stage));
+      const tyre = this.startTyre ?? adviceFor(weekend, stage, forecastOf(weekend, stage), PLAYER_ID);
       this.session = new RaceSession(
         going || stage.kind !== 'race' ? own : withTyres(own, { [PLAYER_ID]: tyre }),
         seats,

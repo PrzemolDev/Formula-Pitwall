@@ -13,6 +13,25 @@ export interface Attempt {
   readonly at: number;
   /** Dlaczego czas się nie liczy; pusty tekst oznacza ważne okrążenie. */
   readonly why: string;
+  /** Warunki tego okrążenia: do uczciwego porównania w treningu. */
+  readonly run?: AttemptRun;
+}
+export interface AttemptRun {
+  readonly tempo: string;
+  /** Tempo zmieniło się w trakcie. */
+  readonly mixed: boolean;
+  /** Numer kompletu, które to okrążenie na nim, i kondycja oraz temperatura opon na początku i na końcu. */
+  readonly set: number;
+  readonly order: number;
+  readonly wear: number;
+  readonly worn: number;
+  readonly heat: number;
+  readonly heated: number;
+  readonly water: number;
+  /** Sekundy jazdy tuż za kimś w każdym sektorze, błąd kierowcy i żółta flaga. */
+  readonly held: readonly number[];
+  readonly error: boolean;
+  readonly flag: boolean;
 }
 
 /** To, co kierowca zrobił w jednej części sesji. */

@@ -23,7 +23,7 @@ import {
   type RaceSetup,
 } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
-import { RUNS } from '../sim/quali.ts';
+import { PROGRAMMES, RUNS } from '../sim/quali.ts';
 import { fitFormat, type SessionPlan, type WeekendInfo } from '../weekend/weekend.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
@@ -194,6 +194,7 @@ export function readClient(text: string): FromClient | null {
         return (
           one(o.run, RUNS) &&
           (o.run !== 'go' || one(o.compound, COMPOUNDS)) &&
+          (o.run !== 'program' || one(o.program, PROGRAMMES)) &&
           ((o.run !== 'again' && o.run !== 'auto') || typeof o.on === 'boolean')
         );
       case 'pit':

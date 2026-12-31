@@ -780,6 +780,7 @@ export function pitNotes(s: Snapshot): readonly PitNote[] {
   const { order, owed, window } = pit;
   const out: PitNote[] = [];
   const bad = (text: string): void => void out.push({ text, tone: 'bad' });
+  if (order && mine(s).burst) bad('Pękła opona, więc zespół sam wzywa auto po nowe koła');
   if (owed)
     bad(
       f.pass
@@ -809,7 +810,7 @@ export function pitNotes(s: Snapshot): readonly PitNote[] {
       // zjazd jeszcze daleko: ważniejszy jest cały plan niż jego najbliższe okno
       text:
         pit.plan && window[0] > lap + 1
-          ? `Plan: ${planLine(s.tyres.compound, pit.plan).title}, zjazd ok. okr. ${pit.plan.stops[0]?.lap ?? window[0]}`
+          ? `Propozycja: ${planLine(s.tyres.compound, pit.plan).title}, zjazd ok. okr. ${pit.plan.stops[0]?.lap ?? window[0]}`
           : `Opony każą zjechać: koniec okr. ${windowText(window)}`,
       tone: 'plain',
       ...(pit.plan && { told: true }),

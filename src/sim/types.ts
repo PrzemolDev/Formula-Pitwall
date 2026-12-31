@@ -313,6 +313,9 @@ export type EventKind =
   | 'run-late'
   | 'run-refused'
   | 'lap-start'
+  /** Co dalej po próbie (reason: powód) i sektor, w którym ruch zabrał czas (lead). */
+  | 'run-plan'
+  | 'run-traffic'
   | 'lap-done'
   | 'lap-spoiled'
   | 'lap-void'

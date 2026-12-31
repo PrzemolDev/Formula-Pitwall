@@ -660,6 +660,7 @@ export class Race {
     switch (c.type) {
       case 'tempo':
         car.tempo = c.tempo;
+        this.session?.prefer(i, c.tempo);
         return;
       case 'defend':
         return this.defend(i);
