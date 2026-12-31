@@ -303,7 +303,7 @@ function StartTyres({ game, s, weekend, next }: { game: Game; s: Snapshot; weeke
           <li key={parts[0]![0]}>
             {parts.map(([c, n]) => `${compoundName(c)} ${n} okr.`).join(', potem ')}
             {parts.length === 1 && ', bez postoju'}
-            {saving > 0 && `, z tego ok. ${saving} okr. na Oszczędzaj`}
+            {saving > 0 && `, z tego co najmniej ${saving} okr. na Oszczędzaj`}
             {behind >= 0.5 && Number.isFinite(behind) && `, +${Math.round(behind)} s`}
           </li>
         ))}

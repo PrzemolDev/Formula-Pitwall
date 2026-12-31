@@ -110,7 +110,7 @@ function RaceGrid({ game, s, plan }: { game: Game; s: Snapshot; plan: RaceSetup 
                     <small>{compoundNote(parts[0]![0])}</small>
                     <em>
                       {parts.length === 1 ? 'bez postoju' : count(parts.length - 1, 'postój', 'postoje', 'postojów')}
-                      {saving > 0 && `, ok. ${saving} okr. na Oszczędzaj`}
+                      {saving > 0 && `, min. ${saving} okr. na Oszczędzaj`}
                       {behind >= 0.5 && Number.isFinite(behind) && `, +${Math.round(behind)} s`}
                     </em>
                   </p>
