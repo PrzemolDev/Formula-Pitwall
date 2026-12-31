@@ -9,17 +9,19 @@ const codes = (names?: Record<string, string>): string =>
 
 describe('nazwy na panelach i podpisach aut', () => {
   it('auta komputera zachowują swoje nazwy, a zajęte mają nazwę gracza', () => {
-    expect(codes()).toBe('fer Ferrand FER, lem Lemar LEM, prz Gracz GRA, sor Sorel SOR, var Varga VAR');
+    expect(codes()).toBe(
+      'ber Bergen BER, fer Ferrand FER, kal Kalnis KAL, lem Lemar LEM, mir Miral MIR, nov Novari NOV, prz Gracz GRA, sor Sorel SOR, tor Torvik TOR, var Varga VAR',
+    );
     expect(codes({ prz: 'Marta', lem: 'Olek' })).toBe(
-      'fer Ferrand FER, lem Olek OLE, prz Marta MAR, sor Sorel SOR, var Varga VAR',
+      'ber Bergen BER, fer Ferrand FER, kal Kalnis KAL, lem Olek OLE, mir Miral MIR, nov Novari NOV, prz Marta MAR, sor Sorel SOR, tor Torvik TOR, var Varga VAR',
     );
   });
   it('żadne dwa auta nie mają tego samego skrótu', () => {
     expect(codes({ prz: 'Ania', lem: 'Aniela', var: 'Ż' })).toBe(
-      'fer Ferrand FER, lem Aniela ANI, prz Ania #17, sor Sorel SOR, var Ż #36',
+      'ber Bergen BER, fer Ferrand FER, kal Kalnis KAL, lem Aniela ANI, mir Miral MIR, nov Novari NOV, prz Ania #17, sor Sorel SOR, tor Torvik TOR, var Ż #36',
     );
     expect(codes({ fer: 'Lemar' })).toBe(
-      'fer Lemar LEM, lem Komputer 24 #24, prz Gracz GRA, sor Sorel SOR, var Varga VAR',
+      'ber Bergen BER, fer Lemar LEM, kal Kalnis KAL, lem Komputer 24 #24, mir Miral MIR, nov Novari NOV, prz Gracz GRA, sor Sorel SOR, tor Torvik TOR, var Varga VAR',
     );
   });
 });

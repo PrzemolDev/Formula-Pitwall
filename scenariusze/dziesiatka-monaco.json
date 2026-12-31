@@ -1,0 +1,17 @@
+{
+  "id": "dziesiatka-monaco",
+  "version": 1,
+  "about": "Dziesięć aut na najciaśniejszym torze",
+  "track": "monaco",
+  "laps": 5,
+  "seed": 3,
+  "setup": {
+    "cars": "10"
+  },
+  "expect": {
+    "finished": {
+      "eq": 10
+    }
+  },
+  "sets": ["standard"]
+}

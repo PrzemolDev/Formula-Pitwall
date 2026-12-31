@@ -121,7 +121,9 @@ export const missingIn = (setup: Readonly<Record<string, string>>): string[] =>
 
 export const setupOf = (s: Scenario): RaceSetup => {
   const known = Object.fromEntries(Object.entries(s.setup).filter(([key]) => key in DEFAULT_SETUP));
-  return { ...DEFAULT_SETUP, ...known, track: s.track, laps: s.laps } as RaceSetup;
+  // scenariusze sprzed wersji 0.6.0 i wzorce obrazu powstały dla pięciu aut, więc większą stawkę trzeba podać wprost
+  const cars = Number(s.setup.cars ?? 5);
+  return { ...DEFAULT_SETUP, ...known, cars, track: s.track, laps: s.laps } as RaceSetup;
 };
 
 /** Konfiguracja wyścigu dla podanego ziarna: ta sama w Node.js i w oknie gry. */

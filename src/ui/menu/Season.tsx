@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Game, Snapshot } from '../../app/game.ts';
 import { PLAYER_ID } from '../../sim/setup.ts';
-import { LAP_CHOICES, lapsOn } from '../../sim/setup.ts';
+import { CAR_CHOICES, LAP_CHOICES, lapsOn } from '../../sim/setup.ts';
 import {
+  carsIn,
   nextRound,
   POINTS,
   ROUND_CHOICES,
@@ -112,7 +113,9 @@ function Table({ season }: { season: SeasonData }) {
     return (
       <section className="card">
         <h2>Klasyfikacja</h2>
-        <p>Pojawi się po pierwszej rundzie. {lapsLine(season)}, a rywale są ci sami przez cały sezon.</p>
+        <p>
+          Pojawi się po pierwszej rundzie. {lapsLine(season)}, a {carsIn(season) - 1} rywali zostaje przez cały sezon.
+        </p>
       </section>
     );
   const ridden = season.rounds.flatMap((r, i) => (r.result ? [{ name: trackInfo(r.track).name, i }] : []));
@@ -169,7 +172,14 @@ const MIXES: ReadonlyArray<readonly [Mix, string]> = [
   ['always', 'Wszystkie'],
 ];
 function NewSeason({ game }: { game: Game }) {
-  const [plan, setPlan] = useState<SeasonPlan>({ name: '', rounds: 4, laps: 5, night: 'every', rain: 'never' });
+  const [plan, setPlan] = useState<SeasonPlan>({
+    name: '',
+    rounds: 4,
+    laps: 5,
+    cars: 10,
+    night: 'every',
+    rain: 'never',
+  });
   const row = <T extends string | number>(
     legend: string,
     key: keyof SeasonPlan,
@@ -219,6 +229,11 @@ function NewSeason({ game }: { game: Game }) {
       {row('Dystans rundy', 'laps', [...LAP_CHOICES.map((n) => [n, String(n)] as const), [FULL, 'Pełne GP'] as const])}
       <LapsField value={plan.laps} max={FULL} set={(laps) => setPlan({ ...plan, laps })} />
       <p className="hint">Na torze z krótszym Grand Prix runda ma tyle okrążeń, ile prawdziwy wyścig.</p>
+      {row(
+        'Bolidy w stawce',
+        'cars',
+        CAR_CHOICES.map((n) => [n, String(n)] as const),
+      )}
       {row('Rundy nocne', 'night', MIXES)}
       {row('Rundy w ulewie', 'rain', MIXES)}
       <button className="pri">Rozpocznij sezon</button>

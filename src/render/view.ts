@@ -1012,6 +1012,7 @@ export class RaceView {
   private inHall(id: string): CarModel {
     const { model } = this.cars.get(id)!;
     for (const [other, { model: m }] of this.cars) if (other !== id && m.g.parent !== this.scene) this.scene.add(m.g);
+    model.g.visible = true;
     model.show('race');
     model.setWreck(WHOLE_CAR);
     model.setFlat(null);
@@ -1447,6 +1448,13 @@ export class RaceView {
         wanted < this.carScale ? wanted : this.carScale + (wanted - this.carScale) * (1 - Math.exp(-1.5 * dt));
     this.rearLights.begin();
     this.reds = [];
+    // w mniejszej stawce reszta bolidów stoi ukryta, żeby zmiana liczby aut nie wymagała budowania ich od nowa
+    const racing = new Set(poses.map((p) => p.id));
+    for (const [id, car] of this.cars) {
+      if (racing.has(id)) continue;
+      car.model.g.visible = false;
+      car.pose = null;
+    }
     const { rain } = this.mood;
     const spots = rain ? poses.map((p) => this.where(p)) : [];
     let index = -1;

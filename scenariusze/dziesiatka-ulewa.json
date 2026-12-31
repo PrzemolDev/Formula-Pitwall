@@ -1,0 +1,18 @@
+{
+  "id": "dziesiatka-ulewa",
+  "version": 1,
+  "about": "Dziesięć aut w ulewie na krótkim torze",
+  "track": "spielberg",
+  "laps": 5,
+  "seed": 3,
+  "setup": {
+    "cars": "10",
+    "weather": "rain"
+  },
+  "expect": {
+    "finished": {
+      "eq": 10
+    }
+  },
+  "sets": ["standard"]
+}

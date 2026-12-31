@@ -183,6 +183,8 @@ Opona, która pęknie już w alei, nie zaczyna poślizgu, a nowy komplet kasuje 
 
 Brudne powietrze mocniej grzeje też opony (`TYRES.dirtyHeat`), ale tylko tam, gdzie auto naprawdę traci docisk: efekt rośnie z kwadratem prędkości i jest pełny od `TYRES.dirtyFull`. Wcześniej grzało tak samo w wolnej szykanie, więc cała grupa za liderem przegrzewała opony i nie mogła go gonić.
 
+**Liczba bolidów.** `cars` w ustawieniach wyścigu: 5 albo 10 (`CAR_CHOICES` w `setup.ts`). Skład wynika z jednej listy `DRIVERS`: `roster(cars)` bierze jej początek i z niego powstają pola startowe, stanowiska w alei, plany postojów, tabela, miejsca w pokoju i malowania. Liczba aut nie zależy od liczby ludzi: wolne auta prowadzi komputer, a pokój ma `MAX_PLAYERS` miejsc. Wyścig pięciu aut liczy się tak samo jak w wersji 0.5.2, co do bitu. Sezon, zapis i powtórka bez pola `cars` oznaczają pięć aut. Serwer odrzuca zmniejszenie stawki, które zabrałoby komuś zajęte auto, chyba że gospodarz wyraźnie poprosi o przesadzenie (`move`). Większe stawki do prób buduje się wprost przez siatkę startową, na przykład scenariusz `stawka-22`.
+
 **Osiągi i wyrównywanie.** Dwa niezależne wybory przed startem, solo i w pokoju. `carPace` skaluje różnice osiągów z `PACE` w `setup.ts` (równe, połowa, całe) i trafia do wyścigu jako zwykłe `pace` każdego auta. `help` włącza `battle/help.ts`: na prostej słaby koniec cienia za najbliższym rywalem sięga dalej (`HELP` w `params.ts`). Z bliska pomoc daje dokładnie zwykły cień, nie grzeje opon, nie sumuje się i nie zależy od tego, kto prowadzi. Nie ma jej pod flagami, z karą na koncie, po innej liczbie postojów niż rywal ani za autem z innego okrążenia. Domyślnie bolidy są równe, a pomoc wyłączona. Menu i pokój proponują `off` i `friendly`; `light` nic mierzalnie nie zmieniało i służy tylko pomiarom. Balans całej stawki mierzy `npm run luki`.
 
 ## Kary w alei
@@ -220,7 +222,7 @@ Auto, które stanęło tuż za wrakiem albo innym stojącym autem, wydostaje si�
 
 Tor niesie wszystko, czego potrzebuje reszta gry: zakręty, sektory, strefę DRS, szerokość i pola startowe. Wysokość służy tylko obrazowi. Symulacja jej nie używa, więc zjazd nie wydłuża hamowania.
 
-Id toru jest częścią ustawień wyścigu, więc trafia do zapisu i do pokoju. Serwer przyjmuje tylko tory z listy `TRACKS`. `PROTOCOL` ma teraz numer 14, dlatego przeglądarka ze starszą stroną dostanie prośbę o odświeżenie.
+Id toru jest częścią ustawień wyścigu, więc trafia do zapisu i do pokoju. Serwer przyjmuje tylko tory z listy `TRACKS`. Przy zmianie wiadomości rośnie `PROTOCOL` w `src/net/protocol.ts`, dlatego przeglądarka ze starszą stroną dostanie prośbę o odświeżenie.
 
 `src/render/scene/venue.ts` buduje otoczenie, a `view.ts` zwalnia pamięć karty graficznej po poprzednim torze. Wszystkie tory rysuje `src/render/scene/city/world.js` z danych o prawdziwym miejscu. Plik z danymi toru (`city/<tor>.data.js`) wczytuje się dopiero po jego wybraniu. Od startu gry jest w pamięci tylko mały `houses.data.js` ze ścianami domów przy torach ulicznych, bo potrzebują go znaki. W Monako budynki, które zasłoniłyby jezdnię przy śledzonym aucie, stają się przezroczyste tylko nad pasem drogi.
 

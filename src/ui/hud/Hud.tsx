@@ -125,7 +125,7 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
     <div id="hud" className={shell}>
       <div className="in" style={style}>
         <div id="left">
-          <Tower game={game} m={towerOf(s)} calm={calm} />
+          <Tower game={game} m={towerOf(s, compact)} calm={calm} />
           <Car s={s} />
         </div>
         <div id="right">

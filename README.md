@@ -18,7 +18,7 @@ Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzis
 - Uszkodzenia konkretnych części auta, żółta flaga, VSC i Safety Car.
 - Dzień i noc, sucha nawierzchnia i ulewa.
 - Własne malowanie bolidu, sezon, dźwięk silników i radio z inżynierem.
-- Wyścig pięciu bolidów, w 1 do 5 osób przez przeglądarkę.
+- Wyścig 5 albo 10 bolidów, w 1 do 5 osób przez przeglądarkę.
 
 ## Uruchomienie
 

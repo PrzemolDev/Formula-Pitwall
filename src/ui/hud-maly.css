@@ -85,7 +85,7 @@
   background: #2b2d32;
 }
 #tower button > b {
-  width: 16px;
+  width: 20px;
   font-size: 18px;
 }
 #tower i {
@@ -103,6 +103,24 @@
 }
 #tower .code {
   display: none;
+}
+/* cała duża stawka na małym ekranie: na chwilę zasłania panel własnego bolidu i daje się przewijać */
+#tower.all {
+  z-index: 6;
+  max-height: calc(100% - 2 * var(--gap));
+  overflow-y: auto;
+}
+#tower.all .whole {
+  position: sticky;
+  bottom: 0;
+  background: var(--ink);
+}
+#tower .whole {
+  justify-content: center;
+  height: 26px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mut);
 }
 #tower sup {
   font-size: 11px;
@@ -970,8 +988,15 @@
     padding: 0 8px;
     gap: 6px;
   }
+  /* z Safety Carem i przyciskiem całej listy tabela musi się zmieścić nad panelem własnego auta */
+  #tower:has(.safety):has(.whole):not(.all) button {
+    height: 28px;
+  }
+  #tower:has(.safety):has(.whole):not(.all) .whole {
+    height: 24px;
+  }
   #tower button > b {
-    width: 11px;
+    width: 16px;
   }
   #tower button > b,
   #tower button > span,
@@ -1998,6 +2023,13 @@
     grid-template-columns: 1fr 164px;
     margin-top: 104px;
   }
+  /* pod tabelą jest jeszcze przycisk całej listy albo wiersz Safety Cara */
+  body:has(#tower .whole) #mini.large {
+    margin-top: 134px;
+  }
+  body:has(#tower .safety):has(#tower .whole) #mini.large {
+    margin-top: 164px;
+  }
 }
 /* telefon w pionie: jedna linia z najkrótszą wersją zakazu, żeby pod paskiem zmieściły się komunikaty */
 @media (max-width: 700px) and (orientation: portrait) {
@@ -2013,6 +2045,13 @@
   /* z Safety Carem tabela ma o jeden wiersz więcej */
   body:has(#tower .safety) #news {
     margin-top: 28px;
+  }
+  /* przy większej stawce pod tabelą jest jeszcze przycisk całej listy */
+  body:has(#tower .whole) #news {
+    margin-top: 16px;
+  }
+  body:has(#tower .safety):has(#tower .whole) #news {
+    margin-top: 46px;
   }
   /* komunikat o walce i napis radia bywają naraz, a tuż pod nimi jedzie moje auto ze swoim numerem */
   #news {

@@ -15,6 +15,7 @@ import { DrsPicker, FilmPicker } from './RaceOptions.tsx';
 import { QualityPicker } from './Settings.tsx';
 import { FlagBanner, StewardPanel } from './Stewards.tsx';
 import { Mute, Radio, Volume } from './Sound.tsx';
+import { shortTable, SHORT_TABLE } from './hud/model.ts';
 import { TrackMap } from './TrackMap.tsx';
 import css from './hud-maly.css?inline';
 
@@ -97,8 +98,10 @@ function Strip({ s, me }: { s: Snapshot; me: CarRow }) {
 }
 
 function Tower({ game, s }: { game: Game; s: Snapshot }) {
+  const long = s.rows.length > SHORT_TABLE;
+  const rows = long && !s.prefs.fullTower ? shortTable(s.rows, s.me, s.follow) : s.rows;
   return (
-    <section id="tower" data-edge="left" aria-label="Kolejność">
+    <section id="tower" className={long && s.prefs.fullTower ? 'all' : ''} data-edge="left" aria-label="Kolejność">
       <header>
         <span>Kolejność</span>
         <span>do lidera</span>
@@ -122,7 +125,7 @@ function Tower({ game, s }: { game: Game; s: Snapshot }) {
             </button>
           </li>
         )}
-        {s.rows.map((r) => {
+        {rows.map((r) => {
           return (
             <li key={r.id}>
               <button
@@ -163,6 +166,15 @@ function Tower({ game, s }: { game: Game; s: Snapshot }) {
           );
         })}
       </ol>
+      {long && (
+        <button
+          className="whole"
+          aria-expanded={s.prefs.fullTower}
+          onClick={() => game.setPrefs({ fullTower: !s.prefs.fullTower })}
+        >
+          {s.prefs.fullTower ? 'Skróć' : `Wszyscy (${s.rows.length})`}
+        </button>
+      )}
     </section>
   );
 }
