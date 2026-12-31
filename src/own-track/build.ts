@@ -439,5 +439,5 @@ function place(c: BuildTools, { at, scene }: ReadyModel): void {
       copy.name = at.nazwa;
     } else plain.add(mesh.geometry, mesh.geometry.getAttribute('color') ? null : material.color, mesh.matrixWorld);
   });
-  if (plain.p.length) c.add(plain.build(), c.vm(), { cast: true, cull: false });
+  if (plain.p.length) c.add(plain.build(), c.vm(), { cast: true });
 }

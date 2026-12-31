@@ -7,6 +7,7 @@ import { DYNAMIC } from '../../../sim/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { DEMO, FX } from '../../effects.ts';
+import { tiles } from '../tiles.ts';
 import { crownGeometry, LEAF, LEAF_GLSL, leafShadow, prepareLeaves } from '../foliage.ts';
 import { mastGap, MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
@@ -654,6 +655,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   U.cGrass.value.set(M.desert ? (lit0 ? '#a08562' : '#c0a479') : M.grass || '#6c7a40');
   U.cFog.value.set(th.fog);
   const add = (g, m, o = {}) => {
+    // miasto toru z generatora jest większe niż otoczenie torów z gry, więc rysuje się kaflami
+    if (D.own && o.cull === false) {
+      const parts = tiles(g, 420);
+      if (parts.length > 1) {
+        g.dispose();
+        return parts.map((part) => add(part, m, { ...o, cull: true }))[0];
+      }
+    }
     const e = new T.Mesh(track(g), m);
     e.receiveShadow = o.recv !== false;
     e.castShadow = !!o.cast;

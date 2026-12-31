@@ -1,0 +1,119 @@
+#mapa {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  background: #efece6;
+  color: #17181b;
+  font:
+    500 14px/1.45 'Archivo Variable',
+    system-ui,
+    sans-serif;
+}
+#mapa .plan {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+#mapa .plan svg {
+  width: 100%;
+  height: 100%;
+}
+#mapa aside {
+  padding: 22px;
+  overflow: auto;
+  border-left: 1px solid #cfcac0;
+  background: #fbfaf7;
+}
+#mapa h1 {
+  margin: 0;
+  font-size: 28px;
+  font-stretch: 112%;
+  line-height: 1.1;
+}
+#mapa .miejsce {
+  margin: 4px 0 16px;
+  color: #5a5d63;
+}
+#mapa .wariant {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid #d8d3c9;
+  border-left: 6px solid var(--kolor);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#mapa .wariant[aria-pressed='true'] {
+  background: #17181b;
+  color: #f7f5ef;
+}
+#mapa .wariant span {
+  display: block;
+  margin: 3px 0 8px;
+  opacity: 0.8;
+}
+#mapa dl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0 10px;
+  margin: 0;
+  font-size: 13px;
+}
+#mapa dt {
+  opacity: 0.7;
+}
+#mapa dd {
+  margin: 0;
+  font-weight: 700;
+}
+#mapa .ustawienia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+#mapa label {
+  font-size: 13px;
+}
+#mapa select {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid #cfcac0;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+#mapa .jedz {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  background: #e0332b;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mapa button:focus-visible,
+#mapa select:focus-visible {
+  outline: 3px solid #2f6fdb;
+  outline-offset: 2px;
+}
+#mapa .warstwy {
+  margin: 14px 0;
+}
+#mapa .pomoc,
+#mapa .zrodla {
+  margin: 8px 0 0;
+  color: #5a5d63;
+  font-size: 12.5px;
+}

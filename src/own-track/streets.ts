@@ -256,10 +256,8 @@ function barrier(c: BuildTools, kind: string, p: ReadonlyArray<readonly [number,
   }
 }
 
-/** Zaparkowane auta: jeden kształt osobówki, lakier i wielkość zależą od miejsca na liście. */
-function parked(c: BuildTools, list: readonly number[], y: (x: number, z: number) => number): void {
-  const n = list.length / 3;
-  if (!n) return;
+/** Kształt osobówki. Z daleka wystarcza samo nadwozie, bez kół i świateł. */
+function saloon(c: BuildTools, full: boolean): THREE.BufferGeometry {
   const g = new c.Geo();
   const white = '#ffffff';
   const glass = '#161c22';
@@ -294,31 +292,51 @@ function parked(c: BuildTools, list: readonly number[], y: (x: number, z: number
     g.quad(w(2.12, 0.28), w(-2.12, 0.28), w(-2.12, 0.9), w(2.12, 0.62), white);
     g.quad(w(2.12, 0.62), w(-2.12, 0.9), w(-1.8, 0.96), w(0.95, 0.88), white);
     g.quad(w(0.95, 0.88), w(-1.8, 0.96), w(-1.15, 1.42), w(0.25, 1.4), glass);
-    for (const x of [-1.3, 1.32]) g.tube([x, 0.31, e * 0.7], [x, 0.31, e * 0.9], 0.31, '#141518', 8);
+    if (!full) continue;
+    for (const x of [-1.3, 1.32]) g.tube([x, 0.31, e * 0.7], [x, 0.31, e * 0.9], 0.31, '#141518', 7);
     g.box(2.1, 0.55, e * 0.62, 0.08, 0.14, 0.34, 0, '#dfe6ea');
     g.box(-2.1, 0.68, e * 0.66, 0.08, 0.16, 0.26, 0, '#7c1518');
   }
+  return g.build();
+}
+
+/** Zaparkowane auta: jeden kształt osobówki, lakier i wielkość zależą od miejsca na liście. */
+function parked(c: BuildTools, list: readonly number[], y: (x: number, z: number) => number): void {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
     roughness: 0.42,
     metalness: 0.15,
   });
-  const mesh = new THREE.InstancedMesh(g.build(), material, n);
+  const shapes = [saloon(c, false), saloon(c, true)] as const;
+  // kafle miasta, osobno auta blisko toru i dalekie
+  const groups = new Map<string, { close: boolean; cars: number[] }>();
+  for (let i = 0; i < list.length / 3; i++) {
+    const [x, z] = [list[i * 3]! / 10, list[i * 3 + 1]! / 10];
+    const close = c.near(x, z, 60, true)[1] >= 0;
+    const key = `${close},${Math.floor(x / 300)},${Math.floor(z / 300)}`;
+    let group = groups.get(key);
+    if (!group) groups.set(key, (group = { close, cars: [] }));
+    group.cars.push(i);
+  }
   const o = new THREE.Object3D();
   const color = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const [x, z, a] = [list[i * 3]! / 10, list[i * 3 + 1]! / 10, list[i * 3 + 2]! / 100];
-    const dice = ((i * 7919) % 997) / 997;
-    o.position.set(x, y(x, z), z);
-    o.rotation.set(0, -a, 0);
-    o.scale.set(0.9 + dice * 0.18, 0.96 + ((dice * 13) % 1) * 0.16, 0.98);
-    o.updateMatrix();
-    mesh.setMatrixAt(i, o.matrix);
-    mesh.setColorAt(i, color.set(CARS[Math.floor(((dice * 101) % 1) * CARS.length)]!));
+  for (const { close, cars } of groups.values()) {
+    const mesh = new THREE.InstancedMesh(shapes[close ? 1 : 0], material, cars.length);
+    cars.forEach((i, k) => {
+      const [x, z, a] = [list[i * 3]! / 10, list[i * 3 + 1]! / 10, list[i * 3 + 2]! / 100];
+      const dice = ((i * 7919) % 997) / 997;
+      o.position.set(x, y(x, z), z);
+      o.rotation.set(0, -a, 0);
+      o.scale.set(0.9 + dice * 0.18, 0.96 + ((dice * 13) % 1) * 0.16, 0.98);
+      o.updateMatrix();
+      mesh.setMatrixAt(k, o.matrix);
+      mesh.setColorAt(k, color.set(CARS[Math.floor(((dice * 101) % 1) * CARS.length)]!));
+    });
+    mesh.computeBoundingSphere();
+    mesh.castShadow = c.detail > 0 && close;
+    mesh.receiveShadow = true;
+    mesh.name = 'zaparkowane auta';
+    c.scene.add(mesh);
   }
-  mesh.castShadow = c.detail > 0;
-  mesh.receiveShadow = true;
-  mesh.name = 'zaparkowane auta';
-  c.scene.add(mesh);
 }
