@@ -2100,7 +2100,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   }
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
-  if (M.open) paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: M.pitWall });
+  if (M.open)
+    paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: path?.cfg.pitWall });
   else {
     const TE = TEAMS,
       s0 = gar.s0,

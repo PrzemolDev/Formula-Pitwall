@@ -45,8 +45,8 @@ export class Ground {
     const wall = this.path.BD?.[side > 0 ? 1 : 0][this.path.idx(s)[0]] ?? Infinity;
     const lane = this.laneAt(s);
     if (lane === null || lane * side < 0) return wall;
-    const { city } = this.path.cfg;
-    const between = city ? Math.abs(lane) - 4.7 : Math.min(11.6, Math.abs(lane) - 4.4);
+    const { city, pitWall = 4.4 } = this.path.cfg;
+    const between = city ? Math.abs(lane) - 4.7 : Math.min(11.6, Math.abs(lane) - pitWall);
     if (between >= this.half + 1.1) return city ? Math.min(wall, between) : between;
     // przy wjeździe i wyjeździe nie ma muru: znak stoi dopiero za aleją
     return Math.abs(lane) + (city ? 4.7 : 7.4);

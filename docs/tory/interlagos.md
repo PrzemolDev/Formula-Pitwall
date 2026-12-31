@@ -48,7 +48,7 @@ node --experimental-strip-types tools/obraz/ujecia.ts dist-plik/index.html tools
 - **Nachylenie nie wpływa na jazdę.** Podjazd od Junção do mety widać, ale symulacja liczy tor jako płaski, tak jak na innych torach. O walce na podjeździe decydują więc wyjście z Junção, cień i Boost, a nie stromizna. Zmiana wymagałaby przebudowy fizyki wszystkich torów.
 - **Garby na jezdni** są drobniejsze niż siatka danych wysokości, więc ich nie ma.
 - **Stanowiska w boksach stoją 14 m wcześniej niż na planie.** Na końcu budynku aleja zaczyna skręcać i ostatni garaż wchodziłby w nią rogiem.
-- **Mur boksów nie ma daszków dla inżynierów**, bo między torem a aleją nie ma na nie miejsca. Brama startowa z tego samego powodu trzyma się jednej strony.
+- **Mur boksów nie ma daszków dla inżynierów**, bo między torem a aleją nie ma na nie miejsca.
 - **Trybuny na podjeździe i na Reta Oposta** ustawił autor. Nie ma ich na mapie, a podczas Grand Prix stoją w tych miejscach. Ich wymiary są przybliżone.
 - **Domy** stoją według mapy do 420 m od toru. Mapa zwykle nie podaje ich wysokości, a wygląd jest własny.
 - **Kolory tarek** (zielone i żółte) są własnym wyborem.

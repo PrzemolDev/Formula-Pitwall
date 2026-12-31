@@ -7,7 +7,6 @@ export const INTERLAGOS_META = {
   kerb: ['#2f8f4a', '#f2d43c'],
   kerb2: '#8b8d86',
   width: 11.8,
-  pitWall: 3.1,
   /* aleja biegnie bokiem zbocza, więc bez tego przechylałaby się razem z nim */
   flatLane: true,
   /* nitki w środku toru leżą na różnych wysokościach, więc teren i bandy między nimi są gęstsze */

@@ -422,9 +422,10 @@ const INTERLAGOS: TrackPlan = {
   ],
   tunnel: null,
   far: [],
-  // napis META po lewej wisiałby nad aleją, bo mur boksów stoi tuż przy jezdni
-  off: ['meta-lewa'],
+  off: [],
   fix: {
+    // mur boksów stoi tuż przy jezdni
+    'meta-lewa': { inset: 0.35 },
     // po lewej biegnie aleja, a między nią i torem nie ma miejsca
     'panel-1': { s: 28, side: 1 },
     'panel-2': { s: 213, side: 1 },
