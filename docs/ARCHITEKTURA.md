@@ -303,6 +303,27 @@ Wyścig ze stałą pogodą liczy się tak jak dawniej, co do bitu: wszystko poni
 
 **Powtarzalne próby.** W ustawieniach i w `npm run seria -- --niebo …` są przebiegi `cycle`, `drying`, `shower`, `finale` i `clear`.
 
+## Weekend Grand Prix (od 0.7.0)
+
+Weekend składa się z sesji, a każda sesja to zwykły `Race` z własną konfiguracją. Solo i serwer używają tych samych plików.
+
+- `src/rules/qualifying.ts`: czyste przepisy. Tabela części, awans (10, 8, 5 albo 5, 4, 3), klasyfikacja i pola startowe po karach. `src/rules/points.ts`: punkty za wyścig i sprint.
+- `src/sim/quali.ts`: `QualiSession`, czyli to, co odróżnia trening i kwalifikacje od wyścigu. Pilnuje zegara części, wyjazdów, okrążeń pomiarowych, skasowanych czasów, blokowania i przerw. Wyścig pyta ją o tempo i o to, kogo widzi kierowca, a po każdym kroku podaje jej, co się stało. Liczby są w `SESSION` (`params.ts`).
+- `src/weekend/weekend.ts`: program (`sessionsOf`), konfiguracja następnej sesji (`configOf`), odczyt wyniku (`readResult`), pola (`gridOf`), punkty (`pointsOf`) i zapis (`SavedWeekend`).
+- `src/app/session-view.ts`: widok sesji dla ekranu, `src/ui/Session.tsx`: tabela czasów i panel przejazdu, wspólne dla obu HUD-ów. `src/ui/menu/Weekend.tsx`: ekrany między sesjami.
+
+**Przebiegi.** `race`: sam wyścig. `short`: jedno okrążenie czasowe i wyścig. `full`: Q1, Q2, Q3 i wyścig. `sprint`: okrążenie czasowe do sprintu, sprint, pełne kwalifikacje i wyścig. Trening jest dodatkiem do każdego poza pierwszym. Sprint ma jedną trzecią głównego wyścigu, najmniej 3 okrążenia, dlatego główny wyścig ma wtedy co najmniej 6.
+
+**Jedno okrążenie czasowe.** Każdy rusza lotnym startem z tego samego miejsca, na rozgrzanych oponach i widzi tylko siebie. Auta są na torze jedno po drugim, ale nie mogą się dotknąć ani przyhamować, a woda na torze jest wspólna.
+
+**Pełne kwalifikacje.** Wszyscy są na wspólnym torze: wyjazd, okrążenie pomiarowe, ewentualne wolne okrążenie i powrót. Część trwa 3,5 spokojnego okrążenia. Po końcu czasu można dokończyć próbę zaczętą wcześniej, a część zamyka się, gdy na torze nie ma już ważnej próby. Remis co do tysięcznej wygrywa wcześniejszy czas. Kto nie ma czasu, jest niżej: najpierw skasowany czas, potem przerwana próba, sam wyjazd i garaż, a na końcu poprzednia kolejność. Blokowanie szybkiego auta przez 2,5 s to 3 pola w tył, kolizja z własnej winy to 3 albo 5 pól.
+
+**Co przechodzi dalej.** Tylko kolejność i kary z kwalifikacji, punkty i wnioski z treningu. Każdą sesję zaczyna sprawne auto na świeżych oponach. Wynik sprintu nie ustawia głównego wyścigu, a wypadek w sprincie nie zabiera w nim miejsca. Park zamknięty jest umowny: ustawień auta i tak się nie zmienia, a opony na inną pogodę wolno zakładać zawsze.
+
+**Zapis.** Ziarna wyścigu i pogody losuje się raz, na początku weekendu, a każda sesja bierze z nich własne. Wczytanie zapisu niczego więc nie losuje od nowa. Zapis powstaje po każdej sesji i w przerwach między Q1, Q2 i Q3. Solo leży w przeglądarce, a pokój zapisuje `zapisy/weekend-<id>.json` u gospodarza. Zapis z innej wersji weekendu daje komunikat, a pliku nikt nie kasuje. Przerwana sesja z innego modelu jazdy zaczyna się od nowa, a skończone wyniki zostają.
+
+**Pokój.** Stan weekendu ma serwer (`server/room.ts`). Goście dostają opis bez ziaren (`infoOf`), więc nie znają przyszłej pogody. Kto wraca, poznaje swoje auto po nazwie. Gdy ktoś straci połączenie w kwalifikacjach, po 10 s jego przejazdy prowadzi inżynier. Wynik sesji dopisuje się tylko wtedy, gdy weekend na nią czeka, dlatego powrót, odświeżenie i powtórzona wiadomość nie dodają punktów drugi raz.
+
 ## HUD wyścigu
 
 Panele leżą w `src/ui/hud`, a telefon i małe okno mają osobny `src/ui/HudMaly.tsx`. `model.ts` zamienia migawkę na proste modele, a komponenty rysują się od nowa tylko po zmianie swojego modelu. Skąd są dane, jak liczy się układ i co przeszło ze starego HUD-u: `docs/HUD.md`.

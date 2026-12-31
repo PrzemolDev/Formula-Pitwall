@@ -1,6 +1,7 @@
 /** Którą ekipę widać przy każdym stanowisku i co ona wie. Czyste obliczenia: tylko z położeń aut, bez pamięci. */
 import { wingBroken, type Damage } from '../../sim/damage.ts';
 import { STEPS_PER_SECOND } from '../../sim/params.ts';
+import { resting } from '../../sim/pit/crew.ts';
 import type { PitLane } from '../../sim/pit/lane.ts';
 import type { Compound, PitState } from '../../sim/pit/state.ts';
 import type { CrewInput } from './moves.ts';
@@ -33,7 +34,7 @@ function rank({ pit, step }: PitCar): number {
 export function served<T extends PitCar>(cars: readonly T[]): Map<number, T> {
   const chosen = new Map<number, T>();
   for (const p of cars) {
-    if (!p.pit || rank(p) === 9 || (!p.pit.fresh && !p.pit.stop)) continue;
+    if (!p.pit || resting(p.pit.stop) || rank(p) === 9 || (!p.pit.fresh && !p.pit.stop)) continue;
     const now = chosen.get(p.pit.box);
     if (!now || rank(p) < rank(now)) chosen.set(p.pit.box, p);
   }

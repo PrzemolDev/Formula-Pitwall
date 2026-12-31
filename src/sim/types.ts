@@ -7,6 +7,7 @@ import type { CrewStyle } from './pit/crew.ts';
 import type { BoxOrder, PitRecord, PitState } from './pit/state.ts';
 import type { Burst, Retired } from './burst.ts';
 import type { Damage, Hit } from './damage.ts';
+import type { RunOrder, SessionRules } from './quali.ts';
 import type { PassKind } from '../rules/stewards.ts';
 import type { Trouble } from './trouble.ts';
 import type { Tyres } from './tyres.ts';
@@ -50,6 +51,12 @@ export interface RaceConfig {
   readonly trackId: string;
   readonly laps: number;
   readonly grid: readonly GridEntry[];
+  /** Sesja bez wspólnego startu: trening albo kwalifikacje. Bez tego pola: wyścig. laps to wtedy dystans opon. */
+  readonly session?: SessionRules;
+  /** Dystans, do którego dopasowane są opony, gdy jest inny niż laps: sprint jedzie na oponach głównego wyścigu. */
+  readonly tyreLaps?: number;
+  /** Długość sesji w okrążeniach, do której dopasowany jest przebieg zmiennej pogody, gdy jest inna niż laps. */
+  readonly skyLaps?: number;
   /** Pora dnia: tylko wygląd, bez wpływu na osiągi. Bez tego pola (stare zapisy): dzień. */
   readonly timeOfDay?: 'day' | 'night';
   /**
@@ -169,7 +176,14 @@ export interface SkyCommand extends SkyChange {
   readonly step: number;
   readonly driverId: string;
 }
+/** Decyzja w treningu albo w kwalifikacjach. */
+export type RunCommand = RunOrder & {
+  readonly type: 'run';
+  readonly step: number;
+  readonly driverId: string;
+};
 export type Command =
+  | RunCommand
   | SkyCommand
   | BoostCommand
   | ServeCommand
@@ -183,7 +197,7 @@ export type Command =
 /** Polecenie gracza bez kroku i kierowcy: te dopisuje sesja. Decyzje dyrekcji nie należą do poleceń gracza. */
 type Bare<C> = C extends Command ? Omit<C, 'step' | 'driverId'> : never;
 export type Order = Bare<
-  BoostCommand | ServeCommand | TempoCommand | DefendCommand | DrsCommand | KeepCommand | PitCommand
+  BoostCommand | ServeCommand | TempoCommand | DefendCommand | DrsCommand | KeepCommand | PitCommand | RunCommand
 >;
 
 export type Phase = 'countdown' | 'racing' | 'finished';
@@ -289,6 +303,25 @@ export interface CarState {
  */
 export type EventKind =
   | 'attack'
+  /**
+   * Trening i kwalifikacje: wyjazd z garażu (reason: opony), wezwanie w ostatniej chwili, początek pomiaru, spóźniony
+   * początek, czas okrążenia (lead: tysięczne sekundy, reason: best albo slower i miejsce), okrążenie, które już się nie
+   * liczy, i czas skasowany na linii.
+   */
+  | 'run-go'
+  | 'run-call'
+  | 'run-late'
+  | 'run-refused'
+  | 'lap-start'
+  | 'lap-done'
+  | 'lap-spoiled'
+  | 'lap-void'
+  /** Początek, koniec czasu i wyniki części (lead: jej numer od 0), odpadnięcie i kara za blokowanie (lead: pola). */
+  | 'part-start'
+  | 'part-flag'
+  | 'part-end'
+  | 'knocked-out'
+  | 'impeding'
   | 'beside'
   | 'yield'
   | 'pass'

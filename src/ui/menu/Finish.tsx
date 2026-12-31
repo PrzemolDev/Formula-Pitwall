@@ -9,12 +9,14 @@ import {
   type RaceRecord,
   type ResultRow,
 } from '../../app/history.ts';
-import { POINTS } from '../../app/season.ts';
+import { POINTS, pointsFor, SPRINT_POINTS } from '../../rules/points.ts';
 import { clock, DASH } from '../format.ts';
 import { PASS_NAME } from '../Pit.tsx';
 import { ruleText } from '../Stewards.tsx';
 import { CarTop, Drv, Foot, Screen, Ty } from './parts.tsx';
 import { duelText } from './Menu.tsx';
+import { SessionResults } from './Weekend.tsx';
+import { nextSession } from '../../weekend/weekend.ts';
 import { HELPS, CAR_PACES } from './Rules.tsx';
 import { count, lapsWord, moodName, seconds, when, whereText } from './words.ts';
 import picture from './img/finish.jpg';
@@ -108,7 +110,7 @@ function Table({ record, points }: { record: RaceRecord; points: boolean }) {
                   </td>
                   {points && (
                     <td>
-                      <b>{r.out === null ? (POINTS[i] ?? 0) : 0}</b>
+                      <b>{pointsFor(record.session === 'sprint' ? SPRINT_POINTS : POINTS, i + 1, r.out !== null)}</b>
                     </td>
                   )}
                 </tr>
@@ -190,7 +192,13 @@ function ReplayButton({ game, s }: { game: Game; s: Snapshot }) {
 
 /** Tabela nad wyścigiem. Pokazuje się po mecie gracza, a pozostali mogą jeszcze jechać. */
 export function Results({ game, s }: { game: Game; s: Snapshot }) {
+  if (s.session) return <SessionResults game={game} s={s} />;
+  return <RaceResults game={game} s={s} />;
+}
+function RaceResults({ game, s }: { game: Game; s: Snapshot }) {
   const record = s.record!;
+  const { stage, weekend } = s;
+  const following = stage && weekend && nextSession(weekend);
   const racing = s.rows.filter((r) => r.finishTime === null && !r.out);
   const season = s.round === null ? null : s.career.season;
   const last = season && s.round === season.rounds.length - 1;
@@ -199,7 +207,10 @@ export function Results({ game, s }: { game: Game; s: Snapshot }) {
       <div className="scr">
         <header className="lh">
           <div>
-            <h1>{title(record)}</h1>
+            <h1>
+              {stage?.id === 'sprint' && 'Sprint. '}
+              {title(record)}
+            </h1>
             <p className="lead">
               {season && `Runda ${s.round! + 1} z ${season.rounds.length}. `}
               {about(record)}. {story(record)}
@@ -209,7 +220,7 @@ export function Results({ game, s }: { game: Game; s: Snapshot }) {
         </header>
         <div className="cols res">
           <section className="card">
-            <Table record={record} points={season !== null} />
+            <Table record={record} points={season !== null || stage !== null} />
             {racing.length > 0 && (
               <p role="status">
                 Na torze: {racing.map((r) => `${s.people[r.id]!.name} (okr. ${r.lap}/${s.laps})`).join(', ')}.
@@ -225,7 +236,9 @@ export function Results({ game, s }: { game: Game; s: Snapshot }) {
           {s.net
             ? s.net.host
               ? s.net.room?.waiting && `${s.net.room.waiting}. Wróć do pokoju, żeby zwolnić miejsce.`
-              : 'Rewanż uruchamia gospodarz. Zostań na tej stronie.'
+              : stage
+                ? 'Dalszy ciąg weekendu uruchamia gospodarz. Zostań na tej stronie.'
+                : 'Rewanż uruchamia gospodarz. Zostań na tej stronie.'
             : s.trial
               ? 'Próba nie trafia do historii wyścigów'
               : s.forgetful
@@ -235,10 +248,16 @@ export function Results({ game, s }: { game: Game; s: Snapshot }) {
         {racing.length > 0 && <button onClick={() => game.showResults(false)}>Obserwuj końcówkę</button>}
         {s.canPodium && <button onClick={() => game.openPodium()}>Podium</button>}
         <ReplayButton game={game} s={s} />
-        {!s.net && !season && <button onClick={() => game.toStartScreen()}>Menu</button>}
+        {!s.net && !season && !stage && <button onClick={() => game.toStartScreen()}>Menu</button>}
         {s.net && <button onClick={() => game.leave()}>Opuść pokój</button>}
-        {s.net?.host && <button onClick={() => game.toStartScreen()}>Wszyscy do pokoju</button>}
-        {season ? (
+        {s.net?.host && !stage && <button onClick={() => game.toStartScreen()}>Wszyscy do pokoju</button>}
+        {stage ? (
+          (!s.net || s.net.host) && (
+            <button className="pri go" onClick={() => game.toStartScreen()}>
+              {following && following.id !== stage.id ? `Dalej: ${following.name}` : 'Podsumowanie weekendu'}
+            </button>
+          )
+        ) : season ? (
           <button className="pri go" onClick={() => game.toStartScreen()}>
             {last ? 'Koniec sezonu' : 'Klasyfikacja i następna runda'}
           </button>
@@ -277,7 +296,7 @@ export function SavedResult({ game, s }: { game: Game; s: Snapshot }) {
         {record && (
           <div className="cols res">
             <section className="card">
-              <Table record={record} points={record.where === 'sezon'} />
+              <Table record={record} points={record.where === 'sezon' || record.session !== undefined} />
               <p className="hint">Zapisane wyścigi: {count(s.history.length, 'wyścig', 'wyścigi', 'wyścigów')}.</p>
             </section>
             <Side record={record} s={s} />

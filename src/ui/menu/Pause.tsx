@@ -18,38 +18,48 @@ export function Pause({ game, s }: { game: Game; s: Snapshot }) {
         </Foot>
       </Screen>
     );
-  const over = s.rows.some((r) => r.id === s.me && (r.finishTime !== null || r.out));
+  const over = s.session
+    ? !s.session.mine.active && s.session.kind === 'quali'
+    : s.rows.some((r) => r.id === s.me && (r.finishTime !== null || r.out));
+  const what = s.session ? 'Sesja' : 'Wyścig';
+  const back = s.stage ? 'Wróć do programu weekendu' : s.round === null ? 'Wróć do menu' : 'Wróć do sezonu';
   return (
     <Screen id="pauza" name="pauza" scale={s.prefs.scale} label="Pauza">
       <div className="glowne">
-        <h1>{s.net ? 'Wyścig trwa' : 'Pauza'}</h1>
+        <h1>{s.net ? `${what} trwa` : 'Pauza'}</h1>
         <p className="lead">
           {s.net
             ? 'Twój bolid jedzie dalej i trzyma ostatnie polecenie.'
-            : `${s.track.name}, okrążenie ${Math.max(1, s.rows.find((r) => r.id === s.me)!.lap)} z ${s.laps}`}
+            : s.session
+              ? `${s.track.name}, ${s.stage?.name ?? s.session.name}`
+              : `${s.track.name}, okrążenie ${Math.max(1, s.rows.find((r) => r.id === s.me)!.lap)} z ${s.laps}`}
         </p>
         <nav aria-label="Pauza">
           <button className="m1" autoFocus onClick={() => game.open(null)}>
             {s.net ? 'Wróć do wyścigu' : 'Wznów'}
           </button>
           <button onClick={() => game.open('ustawienia')}>Ustawienia</button>
-          {!s.net && !(s.round !== null && over) && (
-            <Ask text="Wyścig od nowa" sure="Na pewno od nowa" act={() => game.restart()} />
+          {!s.net && !((s.round !== null || s.stage) && over) && (
+            <Ask text={`${what} od nowa`} sure="Na pewno od nowa" act={() => game.restart()} />
           )}
           {s.net?.host && (
             <>
-              <Ask text="Rewanż dla wszystkich" sure="Na pewno przerwij i zacznij od nowa" act={() => game.restart()} />
+              <Ask
+                text={s.stage ? 'Sesja od nowa dla wszystkich' : 'Rewanż dla wszystkich'}
+                sure="Na pewno przerwij i zacznij od nowa"
+                act={() => game.restart()}
+              />
               <Ask text="Wszyscy do pokoju" sure="Na pewno przerwij wyścig" act={() => game.toStartScreen()} />
             </>
           )}
           {s.net ? (
             <Ask text="Opuść pokój" sure="Na pewno opuść pokój" act={() => game.leave()} />
           ) : over || s.trial ? (
-            <button onClick={() => game.toStartScreen()}>{s.round === null ? 'Wróć do menu' : 'Wróć do sezonu'}</button>
+            <button onClick={() => game.toStartScreen()}>{back}</button>
           ) : (
             <Ask
-              text={s.round === null ? 'Wróć do menu' : 'Wróć do sezonu'}
-              sure="Na pewno wyjdź, wynik się nie zapisze"
+              text={back}
+              sure={s.stage ? 'Na pewno wyjdź, tę sesję zaczniesz od nowa' : 'Na pewno wyjdź, wynik się nie zapisze'}
               act={() => game.toStartScreen()}
             />
           )}

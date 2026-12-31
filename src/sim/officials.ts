@@ -154,6 +154,8 @@ const round = (v: number, digits: number): number => Math.round(v * digits) / di
 export class Officials {
   readonly sectors: number;
   state: State;
+  /** Trening i kwalifikacje: wyjazd poza tor kasuje okrążenie, a nie prowadzi do kary czasowej. */
+  session = false;
   /**
    * Ostatnie okrążenie, na którego końcu auto może zjechać po karę nałożoną teraz; null, gdy zjazdu już nie będzie.
    * Bez alei (undefined) wszystkie kary są czasowe. Ustawia to wyścig, bo sędziowie nie znają alei.
@@ -425,6 +427,7 @@ export class Officials {
       );
       if (!late || pushed) return;
       const count = ++limits[i]!;
+      if (this.session) return;
       const incident = this.open('limits', [i], cars, facts, step, time);
       incident.noted = true;
       this.announce('limits', car, { lead: count, rule: 'LIMIT-02', reason: `wyjazd nr ${count}` });
@@ -436,7 +439,7 @@ export class Officials {
     else known.back ??= time;
     if (known.back === null || time - known.back < 0.5 || car.trouble || car.out) return;
     excursions[i] = null;
-    if (!known.late || car.finishTime !== null) return;
+    if (this.session || !known.late || car.finishTime !== null) return;
     const gained = cars.filter(
       (c) =>
         known.ahead.includes(c.driverId) && c.distance < car.distance && c.trouble === null && c.finishTime === null,

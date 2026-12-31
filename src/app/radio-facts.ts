@@ -56,6 +56,7 @@ export function radioFacts(
     hurt: damage && { pays: damage.advice !== 'stay', planned: damage.wing?.planned === true },
     rain: race.track.wet || (race.water?.at(car.distance, car.lateral) ?? 0) > SOAKED,
     ...(weather && { weather }),
+    ...sessionFacts(race, me),
     neutral: race.control?.neutral ?? false,
     escort: race.control?.escort(race.cars, car) ?? null,
     heat: car.tyres.temperature - TYRES.compounds[car.tyres.compound].cold,
@@ -77,6 +78,23 @@ export function radioFacts(
     penalty: car.penalty,
     finished: car.finishTime !== null,
     over: race.phase === 'finished',
+  };
+}
+
+/** W kwalifikacjach nic z wyścigowych rozmów nie ma sensu, więc radio dostaje osobny opis. */
+function sessionFacts(race: Race, me: string): Pick<RadioFacts, 'session' | 'yields'> {
+  const { session, cars } = race;
+  if (!session) return {};
+  const { state, part, rules } = session;
+  const i = cars.findIndex((c) => c.driverId === me);
+  const { stage } = state.runners[i]!;
+  const place = session.table().findIndex((r) => r.driverId === me) + 1;
+  return {
+    session: {
+      ...{ kind: rules.kind, phase: state.phase, part: state.part, go: part.go, place, stage },
+      timed: session.timed(i),
+    },
+    yields: !cars[i]!.pit && !session.timed(i) && session.yields(i),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Game, Snapshot } from '../../app/game.ts';
 import { duelOf, type RaceRecord, type ResultRow } from '../../app/history.ts';
+import { nextSession } from '../../weekend/weekend.ts';
 import { GAME, versionText } from '../../version.ts';
 import { JoinForm } from './Join.tsx';
 import { Screen } from './parts.tsx';
@@ -27,8 +28,16 @@ export function Menu({ game, s }: { game: Game; s: Snapshot }) {
           <a href={s.net ? '#lobby' : '#pokoj'} className="m1">
             {s.net ? 'Wróć do pokoju' : 'Graj ze znajomymi'}
           </a>
-          <a href="#gp" onClick={alone}>
+          {s.weekend && !s.net && nextSession(s.weekend) ? (
+            <a href="#weekend" id="go-weekend">
+              Kontynuuj weekend
+            </a>
+          ) : null}
+          <a href="#gp" onClick={() => (alone(), game.prepare({ format: 'race' }))}>
             Szybki wyścig
+          </a>
+          <a href="#gp" onClick={() => (alone(), game.prepare({ format: 'short' }))}>
+            Weekend Grand Prix
           </a>
           <a href="#sezon" onClick={alone}>
             Mistrzostwa

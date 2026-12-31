@@ -2,12 +2,13 @@
  * Sezon na tym komputerze: kalendarz z dostępnych torów, wyniki rund i klasyfikacja. Wynik rundy zapisuje się raz,
  * w jej własnym miejscu, więc odświeżenie strony ani powtórzony wyścig nie przyznają punktów drugi raz.
  */
-import { CAR_CHOICES, type CarCount, type RaceSetup } from '../sim/setup.ts';
+import { POINTS, pointsFor, SPRINT_POINTS } from '../rules/points.ts';
+import { CAR_CHOICES, FORMAT_CHOICES, type CarCount, type RaceSetup, type WeekendFormat } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
 import type { RaceRecord } from './history.ts';
 import { isRecord, load, newId, save } from './storage.ts';
 
-export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const;
+export { POINTS } from '../rules/points.ts';
 
 export interface RoundRow {
   readonly id: string;
@@ -25,6 +26,9 @@ export interface Round {
   /** W kolejności na mecie, po karach. null: runda jeszcze przed nami. */
   readonly result: readonly RoundRow[] | null;
   readonly raceId: string | null;
+  /** Punkty ze sprintu tej rundy i wyścig, z którego pochodzą. */
+  readonly sprint?: readonly RoundRow[];
+  readonly sprintId?: string;
 }
 export interface Season {
   readonly id: string;
@@ -33,6 +37,9 @@ export interface Season {
   readonly laps: number;
   /** Liczba bolidów. Sezony sprzed wersji 0.6.0 jej nie mają i jadą w piątkę, tak jak się zaczęły. */
   readonly cars?: CarCount;
+  /** Przebieg każdej rundy. Sezony sprzed wersji 0.7.0 mają sam wyścig. */
+  readonly format?: WeekendFormat;
+  readonly practice?: boolean;
   readonly rounds: readonly Round[];
 }
 /** Zakończony sezon. */
@@ -58,6 +65,8 @@ export interface SeasonPlan {
   readonly rounds: number;
   readonly laps: number;
   readonly cars: CarCount;
+  readonly format: WeekendFormat;
+  readonly practice: boolean;
   /** Rundy nocne, w ulewie i ze zmienną pogodą: wszystkie, co któraś albo żadna. Ulewa ma pierwszeństwo. */
   readonly night: Mix;
   readonly rain: Mix;
@@ -65,7 +74,8 @@ export interface SeasonPlan {
 }
 export const ROUND_CHOICES = [2, 4, 6] as const;
 
-export function newSeason({ name, rounds, laps, cars, night, rain, changing }: SeasonPlan, at: number): Season {
+export function newSeason(plan: SeasonPlan, at: number): Season {
+  const { name, rounds, laps, cars, format, practice, night, rain, changing } = plan;
   const has = (mix: Mix, on: boolean): boolean => mix === 'always' || (mix === 'every' && on);
   return {
     id: newId(),
@@ -73,6 +83,7 @@ export function newSeason({ name, rounds, laps, cars, night, rain, changing }: S
     at,
     laps,
     cars,
+    ...{ format, practice },
     rounds: Array.from({ length: rounds }, (_, i) => ({
       track: TRACKS[i % TRACKS.length]!.id,
       // przy dwóch torach zwykłe „co druga” dawałoby noc zawsze na tym samym, więc noc zmienia się co cały obieg torów
@@ -97,16 +108,24 @@ export function nextRound({ rounds }: Season): number | null {
 export function withResult(season: Season, round: number, record: RaceRecord): Season {
   const target = season.rounds[round];
   if (!target || target.result || season.rounds.some((r) => r.raceId === record.id)) return season;
-  const result = record.rows.map(({ id, name, number, c1, c2, out }, i): RoundRow => ({
+  return replaced(season, round, { result: rowsOf(record, POINTS), raceId: record.id });
+}
+/** Dopisuje punkty ze sprintu tej rundy, też najwyżej raz. */
+export function withSprint(season: Season, round: number, record: RaceRecord): Season {
+  const target = season.rounds[round];
+  if (!target || target.sprint || season.rounds.some((r) => r.sprintId === record.id)) return season;
+  return replaced(season, round, { sprint: rowsOf(record, SPRINT_POINTS), sprintId: record.id });
+}
+const replaced = (season: Season, round: number, change: Partial<Round>): Season => ({
+  ...season,
+  rounds: season.rounds.map((r, i) => (i === round ? { ...r, ...change } : r)),
+});
+const rowsOf = ({ rows }: RaceRecord, points: readonly number[]): RoundRow[] =>
+  rows.map(({ id, name, number, c1, c2, out }, i) => ({
     ...{ id, name, number, c1, c2 },
     out: out !== null,
-    points: out === null ? (POINTS[i] ?? 0) : 0,
+    points: pointsFor(points, i + 1, out !== null),
   }));
-  return {
-    ...season,
-    rounds: season.rounds.map((r, i) => (i === round ? { ...r, result, raceId: record.id } : r)),
-  };
-}
 
 export interface Standing extends RoundRow {
   /** Miejsca w kolejnych rozegranych rundach. */
@@ -115,12 +134,18 @@ export interface Standing extends RoundRow {
 /** Klasyfikacja: punkty, a przy remisie więcej zwycięstw, drugich miejsc i tak dalej, na końcu lepsza ostatnia runda. */
 export function standings({ rounds }: Season): readonly Standing[] {
   const table = new Map<string, Standing>();
-  for (const { result } of rounds)
+  for (const { result, sprint } of rounds) {
+    // sprint daje tylko punkty: przy remisie liczą się miejsca w głównych wyścigach
+    for (const row of sprint ?? []) {
+      const old = table.get(row.id);
+      table.set(row.id, { ...row, points: (old?.points ?? 0) + row.points, places: old?.places ?? [] });
+    }
     result?.forEach((row, i) => {
       const old = table.get(row.id);
       const places = [...(old?.places ?? []), { place: i + 1, out: row.out }];
       table.set(row.id, { ...row, points: (old?.points ?? 0) + row.points, places });
     });
+  }
   const count = (s: Standing, place: number): number => s.places.filter((p) => !p.out && p.place === place).length;
   return [...table.values()].sort((a, b) => {
     if (a.points !== b.points) return b.points - a.points;
@@ -128,7 +153,7 @@ export function standings({ rounds }: Season): readonly Standing[] {
       const more = count(b, place) - count(a, place);
       if (more) return more;
     }
-    return a.places.at(-1)!.place - b.places.at(-1)!.place;
+    return (a.places.at(-1)?.place ?? 0) - (b.places.at(-1)?.place ?? 0);
   });
 }
 
@@ -161,7 +186,8 @@ const roundOk = (v: unknown): boolean =>
   ['day', 'night'].includes(String(v['timeOfDay'])) &&
   ['dry', 'rain', 'dynamic'].includes(String(v['weather'])) &&
   (v['raceId'] === null || text(v['raceId'])) &&
-  (v['result'] === null || (Array.isArray(v['result']) && v['result'].every(rowOk)));
+  (v['result'] === null || (Array.isArray(v['result']) && v['result'].every(rowOk))) &&
+  (v['sprint'] === undefined || (Array.isArray(v['sprint']) && v['sprint'].every(rowOk) && text(v['sprintId'])));
 export function readCareer(v: unknown = load(KEY)): Career {
   if (!isRecord(v)) return { season: null, past: [] };
   const s = v['season'];
@@ -170,6 +196,7 @@ export function readCareer(v: unknown = load(KEY)): Career {
     [s['id'], s['name']].every(text) &&
     [s['at'], s['laps']].every(Number.isFinite) &&
     [undefined, ...CAR_CHOICES].includes(s['cars'] as undefined) &&
+    [undefined, ...FORMAT_CHOICES].includes(s['format'] as undefined) &&
     Array.isArray(s['rounds']) &&
     s['rounds'].length > 0 &&
     s['rounds'].every(roundOk);

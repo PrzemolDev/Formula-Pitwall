@@ -4,6 +4,21 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Weekend Grand Prix. Przed startem wybierasz przebieg: Szybki wyścig jak dotąd, Krótkie GP z jednym okrążeniem czasowym, Pełne GP z Q1, Q2 i Q3 albo weekend ze sprintem. Działa solo, w sezonie i w pokoju. Od razu widać kolejność sesji, przybliżony czas, dystanse i punkty.
+- Kwalifikacje na wspólnym torze. Wybierasz opony, chwilę wyjazdu i następną próbę albo zdajesz się na inżyniera. Tabela pokazuje czasy, sektory, granicę awansu i to, ile Ci brakuje. Skasowane okrążenie, spóźniony start pomiaru i kara za blokowanie mają podany powód.
+- Trening dla chętnych, z wnioskami o tempie i zużyciu opon. Można go pominąć albo skończyć w każdej chwili.
+- Sprint: krótki wyścig bez obowiązkowego postoju, z własnymi kwalifikacjami i punktami. Nie zmienia pól głównego wyścigu.
+- Ekran między sesjami: wyniki, pola startowe z wyjaśnieniem każdej zmiany, prognoza, opony i punkty.
+- Weekend można przerwać i dokończyć później, także po zamknięciu serwera, a nawet między Q1 i Q2. Pogoda i rywale zostają ci sami. Kto straci połączenie w kwalifikacjach, wraca do swojego auta, a w tym czasie jedzie za niego inżynier.
+- Inżynier mówi w kwalifikacjach o Twoim okrążeniu, awansie i skasowanym czasie (18 nowych nagrań).
+
+### Zmienione
+
+- Model jazdy ma numer 25. Zwykły wyścig jest taki sam jak w 0.6.0, więc jego powtórki nadal się otwierają.
+- Gra przez sieć ma nową wersję wiadomości (19). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
+
 ## 0.6.0, 31 grudnia 2026
 
 ### Dodane

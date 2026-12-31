@@ -1,6 +1,6 @@
 /** Napisy na tablicy nad stanowiskiem: tylko to, co i tak widać albo podaje dyrekcja. Czyste obliczenia. */
 import { STEPS_PER_SECOND } from '../../sim/params.ts';
-import type { Stop } from '../../sim/pit/crew.ts';
+import { resting, type Stop } from '../../sim/pit/crew.ts';
 import type { Compound } from '../../sim/pit/state.ts';
 import type { PitCar } from './plan.ts';
 
@@ -23,6 +23,7 @@ const PER_SECOND = 5;
 function status(stop: Stop | null, step: number, waiting: boolean): string {
   if (!stop) return 'EKIPA GOTOWA';
   if (stop.release !== null && step >= stop.release) return 'JEDŹ';
+  if (resting(stop)) return 'W GARAŻU';
   if (step < stop.service) return 'KARA';
   if (step >= stop.ready) return waiting ? 'RUCH W ALEI, CZEKAJ' : 'GOTOWE';
   // powód pojawia się dopiero wtedy, gdy widać go przy aucie
@@ -52,6 +53,6 @@ export function boardText(
     old,
     fresh,
     status: status(stop, step, holdFor !== null),
-    clock: stop ? stood.toFixed(1).replace('.', ',') : '',
+    clock: stop && !resting(stop) ? stood.toFixed(1).replace('.', ',') : '',
   };
 }

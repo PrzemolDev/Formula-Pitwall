@@ -9,9 +9,9 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 24;
+export const MODEL_VERSION = 25;
 /** Starsze wersje, w których każdy ich wyścig jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
-export const SAME_MODELS: readonly number[] = [];
+export const SAME_MODELS: readonly number[] = [24];
 export const knownModel = (model: number): boolean => model === MODEL_VERSION || SAME_MODELS.includes(model);
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
@@ -296,6 +296,54 @@ export const TYRES = {
   hotMost: 0.09,
   /** Obciążenie ponad granicę liczy się najwyżej do tej wartości. */
   mostLoad: 1.1,
+} as const;
+
+/** Trening i kwalifikacje: sesje bez wspólnego startu. Czasy w sekundach, drogi w metrach. */
+export const SESSION = {
+  /** Długość treningu i jednej części kwalifikacji w spokojnych okrążeniach: przygotowanie, próba i zapas na drugą. */
+  practice: 5,
+  clock: 3.5,
+  /** Pierwszy wyjazd po rozpoczęciu części i odstęp między następnymi, gdy decyduje inżynier. */
+  first: 2,
+  gap: 7,
+  /** Rozpędzanie się ze stanowiska dokłada tyle do przejazdu aleją z ogranicznikiem. */
+  launch: 2.5,
+  /** Tyle przed ostatnią możliwą chwilą inżynier wysyła auto, które jeszcze nie jechało. */
+  lastCall: 6,
+  /** Najkrótszy pobyt w garażu między wyjazdami. */
+  stand: 20,
+  /** Przewaga nad pierwszym odpadającym, przy której inżynier nie ryzykuje następnej próby. */
+  safe: 0.6,
+  /** Zapas czasu na okrążenie przygotowawcze i kondycja opon, przy której warto jechać drugi raz bez zjazdu. */
+  spare: 4,
+  keep: 0.45,
+  /** Gdy zostało więcej niż tyle spokojnych okrążeń, inżynier woli zjazd po nowe opony. */
+  returnLaps: 2.4,
+  /** Trening: przy tej kondycji inżynier wzywa po następny komplet. */
+  worn: 0.45,
+  /** Szybkie auto tyle przed i tyle za miejscem wyjazdu każe poczekać w garażu. */
+  clear: [3, 7],
+  /** Woda na linii, od której przy schnącym torze opłaca się poczekać. */
+  wet: 0.06,
+  /** Wolne auto ustępuje, gdy szybkie jest bliżej niż tyle za nim. */
+  yieldTime: 1.6,
+  /** Blokowanie: odległość między zderzakami, czas na jednym okrążeniu i kara w polach startowych. */
+  blockGap: 14,
+  blocked: 2.5,
+  blockDrop: 3,
+  /** Kolizja z własnej winy: tyle pól, a powyżej tylu sekund zwykłej kary więcej. */
+  minor: 5,
+  contactDrop: [3, 5],
+  /** O jaką część przyczepności kierowca może nie wykorzystać w sektorze: Normalnie i Atakuj. */
+  form: [0.014, 0.024],
+  /** Pojedyncze okrążenie: droga rozbiegu, jego prędkość, odstęp między autami i zjazd po próbie. */
+  flying: 900,
+  flyingPace: 0.96,
+  flyingGap: 6,
+  coolDown: 12,
+  /** Przerwa między częściami i wyniki po ostatniej. */
+  pause: 18,
+  end: 6,
 } as const;
 
 /** Auto zatrzymane tuż za wrakiem: cofa, przesuwa się w bok i omija go, zamiast stać za nim do końca. */

@@ -16,16 +16,19 @@ import {
   STOP_CHOICES,
   TIME_CHOICES,
   HELP_CHOICES,
+  FORMAT_CHOICES,
   CAR_PACE_CHOICES,
   SCENARIO_CHOICES,
   WEATHER_CHOICES,
   type RaceSetup,
 } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
+import { RUNS } from '../sim/quali.ts';
+import { fitFormat, type SessionPlan, type WeekendInfo } from '../weekend/weekend.ts';
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
@@ -69,6 +72,8 @@ export type FromClient =
   /** after: numer wyścigu, po którym ma ruszyć następny. Druga kopia tego samego polecenia już nic nie zaczyna. */
   | { readonly t: 'start'; readonly after: number }
   | { readonly t: 'lobby' }
+  /** Gospodarz kończy weekend przed czasem. */
+  | { readonly t: 'endWeekend' }
   | ({
       readonly t: 'cmd';
       readonly race: number;
@@ -97,6 +102,10 @@ export interface RoomState extends RaceSetup {
   readonly forecast: SkyStart | null;
   /** Dlaczego nie można jeszcze zacząć albo null, gdy można. */
   readonly waiting: string | null;
+  /** Trwający albo właśnie skończony weekend. Null: szybki wyścig albo weekend jeszcze się nie zaczął. */
+  readonly weekend: WeekendInfo | null;
+  /** Wiadomość serwera dla gospodarza, na przykład o zapisie, którego nie da się wznowić. */
+  readonly notice: string | null;
 }
 
 export interface RaceInfo {
@@ -104,6 +113,8 @@ export interface RaceInfo {
   readonly config: RaceConfig;
   /** Kto prowadzi które auto: identyfikator kierowcy → nazwa gracza. */
   readonly names: Readonly<Record<string, string>>;
+  /** Sesja weekendu albo null w szybkim wyścigu. */
+  readonly stage: SessionPlan | null;
 }
 
 export type FromServer =
@@ -176,6 +187,12 @@ export function readClient(text: string): FromClient | null {
         return typeof o.on === 'boolean';
       case 'serve':
         return int(o.lap);
+      case 'run':
+        return (
+          one(o.run, RUNS) &&
+          (o.run !== 'go' || one(o.compound, COMPOUNDS)) &&
+          ((o.run !== 'again' && o.run !== 'auto') || typeof o.on === 'boolean')
+        );
       case 'pit':
         return (
           (o.compound === null || one(o.compound, COMPOUNDS)) &&
@@ -213,8 +230,11 @@ export function readClient(text: string): FromClient | null {
             m.track,
             TRACKS.map((t) => t.id),
           ) &&
+          one(m.format, FORMAT_CHOICES) &&
+          typeof m.practice === 'boolean' &&
           int(m.laps) &&
           m.laps === lapsOn(String(m.track), Number(m.laps)) &&
+          m.laps === fitFormat(m as unknown as RaceSetup).laps &&
           one(m.cars, CAR_CHOICES) &&
           one(m.layout, LAYOUT_CHOICES) &&
           one(m.drs, DRS_CHOICES) &&
@@ -233,6 +253,7 @@ export function readClient(text: string): FromClient | null {
       case 'start':
         return int(m.after);
       case 'lobby':
+      case 'endWeekend':
         return true;
       case 'cmd':
         return int(m.race) && int(m.n) && car(m.driverId) && order(m);

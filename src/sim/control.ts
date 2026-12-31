@@ -87,6 +87,8 @@ export class RaceControl {
   private readonly seed: number;
   private readonly announce: Announce;
   private lead = Infinity;
+  /** Trening i kwalifikacje: po wypadku świeci tylko żółta flaga, bo nie ma stawki do zebrania. */
+  local = false;
 
   constructor(track: Track, pits: PitSystem | null, cars: number, laps: number, seed: number, announce: Announce) {
     this.track = track;
@@ -436,7 +438,7 @@ export class RaceControl {
         const back = state.phase === 'sc-in' && !this.onTrack && state.safetyCar?.pit?.phase !== 'stop';
         if (!verdict.allowed || back) ruling = { ...ruling, response: 'vsc' };
       }
-      if (!leader || cars.some((c) => c.finishTime !== null)) ruling = { ...ruling, response: 'yellow' };
+      if (this.local || !leader || cars.some((c) => c.finishTime !== null)) ruling = { ...ruling, response: 'yellow' };
       const { response } = ruling;
       const work = response === 'yellow' ? NEUTRAL.yellowWork : NEUTRAL.vscWork;
       const escorted = state.phase === 'sc' || (state.phase === 'sc-in' && this.onTrack);

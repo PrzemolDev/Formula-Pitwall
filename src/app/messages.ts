@@ -108,6 +108,45 @@ export const FOR_ALL: ReadonlySet<EventKind> = new Set([
   ...(['sc', 'sc-led', 'sc-stays', 'sc-in', 'sc-end'] as const),
 ]);
 
+/** 83,456 s to „1:23,456”. Bez końcówki, bo stoi w zdaniu. */
+const clock = (ms: number): string => {
+  const s = ms / 1000;
+  const m = Math.floor(s / 60);
+  const rest = (s - m * 60).toFixed(3).replace('.', ',');
+  return m ? `${m}:${rest.padStart(6, '0')}` : rest;
+};
+/** Trening i kwalifikacje: wyjazdy, próby i awans gracza. */
+function sessionMessage({ kind, lead, reason, time }: RaceEvent, other: string): Message | null {
+  const say = (text: string, tone: Message['tone'], holds = 2): Message => ({ text, tone, time, holds: time + holds });
+  const [what = '', detail = '', extra = ''] = reason.split('|');
+  switch (kind) {
+    case 'run-call':
+      return say('Inżynier wysyła Cię na tor: to ostatnia chwila na próbę', 'plain', 4);
+    case 'run-late':
+      return say('Czas minął przed linią: tej próby już nie zaczynasz', 'bad', 4);
+    case 'run-refused':
+      return say(`Nie da się: ${reason}`, 'plain');
+    case 'lap-start':
+      return say('Okrążenie pomiarowe!', 'good');
+    case 'lap-done':
+      return say(
+        `${clock(lead)}, P${detail}${what === 'best' ? '' : '. Wcześniejszy czas był lepszy'}`,
+        what === 'best' ? 'good' : 'plain',
+        4,
+      );
+    case 'lap-spoiled':
+      return say(`Okrążenie skasowane: ${reason}`, 'bad', 4);
+    case 'lap-void':
+      return say(`${clock(lead)} się nie liczy: ${detail}${extra ? `. Zostajesz na P${extra}` : ''}`, 'bad', 4);
+    case 'knocked-out':
+      return say(`Odpadasz z P${lead}. To Twoje miejsce w kwalifikacjach`, 'bad', 6);
+    case 'impeding':
+      return say(`Blokowanie ${other} na szybkim okrążeniu: ${lead} pola w tył na starcie`, 'bad', 5);
+    default:
+      return null;
+  }
+}
+
 /** code: trzyliterowy skrót kierowcy, position: miejsce gracza po tym zdarzeniu. */
 export function messageFor(
   e: RaceEvent,
@@ -246,6 +285,25 @@ export function messageFor(
     case 'served':
     case 'unserved':
       return mine ? pitMessage(e, other, position) : null;
+    case 'impeding':
+      return mine
+        ? sessionMessage(e, other)
+        : say(`${other} blokuje Twoje szybkie okrążenie i dostaje karę ${e.lead} pól na starcie`, 'plain');
+    case 'run-call':
+    case 'run-late':
+    case 'run-refused':
+    case 'lap-start':
+    case 'lap-done':
+    case 'lap-spoiled':
+    case 'lap-void':
+    case 'knocked-out':
+      return mine ? sessionMessage(e, other) : null;
+    // wyjazd widać, a początek i koniec części pokazuje tablica sesji
+    case 'run-go':
+    case 'part-start':
+    case 'part-flag':
+    case 'part-end':
+      return null;
     // zwykłe blokady widać na torze, a o powtarzanych mówi inżynier; tu zostaje tylko pomyłka, która ma swój powód
     case 'lockup':
       return mine && e.reason ? say(`Zablokowane koło: ${e.reason}`, 'bad') : null;

@@ -140,6 +140,20 @@ export class DrsSystem {
     last[zone] = { car, time };
   }
 
+  /** Kwalifikacje: na okrążeniu pomiarowym zgoda nie zależy od odległości do rywala, a na wolnym nie ma jej wcale. */
+  grant(zone: number, car: number, lap: number, timed: boolean, yellow: boolean): void {
+    const granted = timed && this.allowed && !yellow;
+    const reason = granted
+      ? ''
+      : !timed
+        ? 'tylko na okrążeniu pomiarowym'
+        : yellow
+          ? 'żółta flaga w strefie'
+          : this.why;
+    this.state.cars[car]!.grants[zone] = { granted, gap: null, reason, used: false, lap };
+    this.state.cars[car]!.armed = false;
+  }
+
   private verdict(car: number, zone: number, distance: number, lap: number, yellow: boolean) {
     const grant = this.state.cars[car]!.grants[zone];
     const z = this.zones[zone]!;

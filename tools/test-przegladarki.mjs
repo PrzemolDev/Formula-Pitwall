@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|zmienna|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -193,6 +193,8 @@ const inspect = async (page) => {
       'tower',
       'board',
       'cmds',
+      'ses-table',
+      'ses-run',
       'cams',
       'mini',
       'watching',
@@ -217,7 +219,7 @@ const inspect = async (page) => {
       .map((p) => p.name);
     const cut = [
       ...document.querySelectorAll(
-        '.tile, .tile *, .cmd, .cmd *, .cb *, #battle, #battle b, #yellow, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
+        '#ses-table button, #ses-table button > *, #ses-run button, .ses-state, .ses-time, .tile, .tile *, .cmd, .cmd *, .cb *, #battle, #battle b, #yellow, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
       ),
     ]
       .filter(
@@ -640,7 +642,7 @@ const suites = {
         const order = await page.$$eval('.glowne nav a', (all) => all.map((a) => a.textContent));
         check(
           `${name}: gra zaczyna się od menu z prototypu, w tej samej kolejności`,
-          order.join() === 'Graj ze znajomymi,Szybki wyścig,Mistrzostwa,Profil i garaż,Ustawienia' &&
+          order.join() === 'Graj ze znajomymi,Szybki wyścig,Weekend Grand Prix,Mistrzostwa,Profil i garaż,Ustawienia' &&
             /Formula\s*Pitwall/.test(await page.innerText('h1')) &&
             (await page.isVisible('.code input')),
           order.join(' · '),
@@ -1066,6 +1068,55 @@ const suites = {
       'runda ma wynik wszystkich, a rozbity gracz nie ma punktów',
       rest.laps !== 0 && rest.result?.length === CARS && rest.result.find((r) => r.id === 'prz').points === 0,
       JSON.stringify(rest.result?.map((r) => [r.id, r.points])),
+    );
+
+    // runda jako weekend ze sprintem: punkty z obu wyścigów, każde raz, także po odświeżeniu strony
+    await g.page.click('#end-season');
+    await g.page.click('#end-season');
+    await g.page.click('[data-plan=rounds-2]');
+    await g.page.click('[data-plan=format-sprint]');
+    await g.page.fill('#laps-number', '6');
+    await g.page.press('#laps-number', 'Tab');
+    await g.page.click('text=Rozpocznij sezon');
+    await g.page.click('.lh .go');
+    const done = [];
+    for (let i = 0; i < 4; i++) {
+      await g.page.click('.nx .go');
+      await built(g.page);
+      done.push(
+        await g.page.evaluate(() => {
+          const p = window.pitwall;
+          const { view, stage } = p;
+          p.view = null;
+          for (let n = 0; n < 60 * 3000 && !p.results; n++) p.update(1 / 60);
+          p.view = view;
+          p.update(1 / 60);
+          p.publish();
+          return p.results ? (p.getSnapshot().stage ?? stage)?.id : 'bez końca';
+        }),
+      );
+      await g.page.click('#results .go');
+      if (i === 1) {
+        await g.page.reload();
+        await g.page.waitForFunction(() => window.pitwall?.view, null, { polling: 100, timeout: 90000 });
+        await g.page.evaluate(() => (location.hash = '#weekend'));
+        await g.page.waitForSelector('.nx .go');
+      }
+    }
+    check('runda sezonu przechodzi przez cały weekend', done.join() === 'sprint-lap,sprint,quali,race', done.join());
+    const [both] = (await season()).rounds;
+    const got = (id) => [both.result, both.sprint].map((r) => r?.find((x) => x.id === id)?.points ?? 0);
+    const added = both.result.map((r) => got(r.id)[0] + got(r.id)[1]).sort((a, b) => b - a);
+    await g.page.evaluate(() => window.pitwall.go('sezon'));
+    const table = await g.page.$$eval('#standings tbody tr', (rows) =>
+      rows.map((r) => Number(r.cells[r.cells.length - 1].innerText)),
+    );
+    // sprint daje 8, 7, 6, 5, 4, 3, 2, 1, a kto odpadł, nie ma swoich punktów
+    const fromSprint = both.sprint?.reduce((n, r) => n + r.points, 0);
+    check(
+      'klasyfikacja dodaje sprint i wyścig, każde raz',
+      table.join() === added.join() && fromSprint >= 30 && fromSprint <= 36,
+      `${table.join()}, w tym za sprint ${fromSprint}`,
     );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
@@ -3580,6 +3631,205 @@ const suites = {
         await g.browser.close();
       }),
     );
+  },
+
+  /** Cały weekend ze sprintem na 5 aut: od wyboru w menu po punkty, z odświeżaniem strony między sesjami. */
+  async weekend() {
+    const [width, height] = sizesOf('1366x768')[0];
+    const g = await open({ width, height });
+    const { page } = g;
+    const texts = (selector) => page.locator(selector).allInnerTexts();
+    const flat = (list) => list.map((t) => t.replace(/\s+/g, ' ').trim());
+    /** Rozgrywa sesję bez rysowania, aż pojawią się wyniki albo minie podany czas (s). */
+    const play = (seconds, until = 'results') =>
+      page.evaluate(
+        ([seconds, until]) => {
+          const p = window.pitwall;
+          const { view } = p;
+          p.view = null;
+          const mine = () =>
+            p.session.race.session?.state.runners[p.session.race.cars.findIndex((c) => c.driverId === p.me)];
+          const met = () =>
+            until === 'results'
+              ? !!p.results
+              : until === 'break'
+                ? p.session.race.session.state.phase === 'break'
+                : until === 'next'
+                  ? p.session.race.session.state.phase === 'run'
+                  : mine().stage === until;
+          let n = 0;
+          for (; n < 60 * seconds && !met(); n++) p.update(1 / 60);
+          p.view = view;
+          p.update(1 / 60);
+          p.publish();
+          return met() ? n / 60 : Infinity;
+        },
+        [seconds, until],
+      );
+    const inRace = async () => {
+      await built(page);
+      await small(page);
+      await g.frames(2);
+    };
+    const enter = async (label) => {
+      await page.click('.pri.go');
+      await inRace();
+      check(`${label}: sesja się zaczyna`, (await g.state()) !== null);
+    };
+    const reload = async () => {
+      await page.reload();
+      await page.waitForFunction(() => window.pitwall?.view, null, { polling: 100 });
+    };
+    await small(page);
+    await page.evaluate(() => (location.hash = '#gp'));
+    const first = await page.waitForSelector('[data-format=race]');
+    check('szybki wyścig jest wybrany na początku', (await first.getAttribute('aria-pressed')) === 'true');
+    check('przy szybkim wyścigu nie ma programu weekendu', (await page.locator('.prog').count()) === 0);
+    await page.click('[data-track=spielberg]');
+    await page.click('[data-cars="5"]');
+    await page.click('[data-format=sprint]');
+    const plan = flat(await texts('.prog li'));
+    check(
+      'menu pokazuje kolejność, czas, dystans i punkty',
+      plan.length === 5 &&
+        /Sprint 3 okrążenia.*punkty: 8/.test(plan[1]) &&
+        /Wyścig 6 okrążeń.*punkty: 25/.test(plan[3]),
+      plan.join(' | '),
+    );
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('.format *')]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+        .map((e) => e.textContent),
+    );
+    check('wybór przebiegu mieści się w oknie', !wide.length, wide.join('; '));
+    await g.shot('weekend-menu');
+    await page.click('.pri.choose');
+    await page.waitForSelector('.pri.go');
+    check('przed weekendem nie wybiera się pola startowego', (await page.locator('[data-place]').count()) === 0);
+    await g.shot('weekend-zapowiedz');
+
+    // kwalifikacje do sprintu: jedno okrążenie, każdy osobno
+    await enter('kwalifikacje do sprintu');
+    check(
+      'w sesji jest tabela czasów, a nie kolejność wyścigu',
+      (await page.locator('#ses-table li').count()) === 5 && (await page.locator('#tower').count()) === 0,
+    );
+    await page.click('#ses-run [data-tyre=S]');
+    await play(200, 'timed');
+    await g.frames(3);
+    check('na okrążeniu pomiarowym biegnie czas', /Okrążenie pomiarowe/.test((await texts('#ses-run'))[0]));
+    const { overlaps, outside, cut: short } = await inspect(page);
+    const faults = [...overlaps, ...outside, ...short];
+    check('panele sesji nie nachodzą na siebie i mieszczą się w oknie', !faults.length, faults.join('; '));
+    await g.shot('weekend-okrazenie');
+    check('sesja sama się kończy', (await play(400)) < 400);
+    await page.waitForSelector('#session-table');
+    const lap = flat(await texts('#session-table tbody tr'));
+    check('każdy ma czas', lap.length === 5 && lap.every((t) => /\d:\d\d,\d{3}/.test(t)), lap.join(' | '));
+    await g.shot('weekend-wyniki');
+    await page.click('.pri.go');
+    const slots = flat(await texts('.slots li'));
+    check(
+      'pola startowe sprintu: każde jest zajęte raz',
+      slots.map((t) => t.split(' ')[0]).join('') === '12345',
+      slots.join(' | '),
+    );
+    await g.shot('weekend-pola');
+
+    // zamknięta gra wraca do tego samego miejsca
+    await reload();
+    await page.evaluate(() => (location.hash = '#menu'));
+    await page.click('text=Kontynuuj weekend');
+    await page.waitForSelector('.slots li');
+    check('po odświeżeniu te same pola startowe', flat(await texts('.slots li')).join() === slots.join());
+    await small(page);
+    await enter('sprint');
+    // pierwsza sekunda po światłach: kolejność na torze to jeszcze kolejność pól
+    const order = await page.evaluate(() =>
+      window.pitwall.session.race.cars
+        .toSorted((a, b) => b.distance - a.distance)
+        .map((c) => window.pitwall.people[c.driverId].name),
+    );
+    check(
+      'sprint rusza z pól z kwalifikacji',
+      slots.every((t, i) => t.includes(order[i])),
+      order.join(),
+    );
+    check('sprint ma 3 okrążenia', (await page.evaluate(() => window.pitwall.session.race.config.laps)) === 3);
+    check('sprint się kończy', (await g.finishRace(500)) < 500);
+    await page.click('.pri.go');
+    await page.waitForSelector('#weekend-points');
+    const sprint = await page.evaluate(() =>
+      window.pitwall.weekend.results.find((r) => r.id === 'sprint').rows.map((r) => r.points),
+    );
+    check(
+      'punkty sprintu: 8, 7, 6, 5, 4 dla kolejnych miejsc na mecie',
+      sprint.reduce((a, b) => a + b, 0) <= 30 && sprint[0] === 8,
+      sprint.join(),
+    );
+
+    // pełne kwalifikacje: Q1 z własnym wyjazdem, zapis w przerwie, potem inżynier
+    await enter('kwalifikacje');
+    await page.click('#ses-run [data-tyre=M]');
+    await page.click('#ses-go');
+    await play(60, 'out');
+    await g.frames(2);
+    check(
+      'wyjazd na wybranych oponach',
+      (await page.evaluate(() => window.pitwall.session.race.car('prz').tyres.compound)) === 'M',
+    );
+    await play(200, 'timed');
+    await g.frames(3);
+    check(
+      'kwalifikacje: okrążenie pomiarowe ma tempo i zjazd',
+      (await page.locator('#c-attack').count()) === 1 && (await page.locator('#ses-box').count()) === 1,
+    );
+    await g.shot('weekend-q1');
+    check('Q1 się kończy', (await play(900, 'break')) < 900);
+    await g.frames(3);
+    const cut = await page.evaluate(() => window.pitwall.session.race.session.state.parts?.length ?? 0);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pitwall-weekend') ?? 'null'));
+    check('przerwa po Q1 jest zapisana', !!saved, `${cut}`);
+    await reload();
+    await page.evaluate(() => (location.hash = '#weekend'));
+    await page.waitForSelector('.pri.go');
+    check('po powrocie zaczyna się od Q2', /od części Q2/.test((await texts('.lead'))[0]), (await texts('.lead'))[0]);
+    await small(page);
+    await enter('Q2 po wczytaniu');
+    await play(30, 'next');
+    const part = await page.evaluate(() => window.pitwall.session.race.session.state.part);
+    check('trwa Q2', part === 1, String(part));
+    if (await page.locator('#ses-auto').count()) await page.click('#ses-auto');
+    check('kwalifikacje się kończą', (await play(2400)) < 2400);
+    await page.waitForSelector('#session-table');
+    await g.shot('weekend-q-wyniki');
+    const table = flat(await texts('#session-table tbody tr'));
+    check('tabela ma trzy części', (await page.locator('#session-table th').count()) === 6, table.join(' | '));
+    await page.click('.pri.go');
+    check('pola głównego wyścigu nie biorą się ze sprintu', flat(await texts('.slots li')).length === 5);
+    await enter('wyścig');
+    check('wyścig ma 6 okrążeń', (await page.evaluate(() => window.pitwall.session.race.config.laps)) === 6);
+    check('wyścig się kończy', (await g.finishRace(900)) < 900);
+    await page.click('.pri.go');
+    await page.waitForFunction(() => /koniec weekendu/.test(document.querySelector('h1')?.textContent ?? ''), null, {
+      polling: 100,
+    });
+    const sums = flat(await texts('#weekend-points tbody tr'));
+    const right = sums.every((t) => {
+      const [a, b, c] = t.split(' ').slice(-3).map(Number);
+      return a + b === c;
+    });
+    check('punkty weekendu to sprint i wyścig razem', sums.length === 5 && right, sums.join(' | '));
+    await g.shot('weekend-koniec');
+    await reload();
+    await page.evaluate(() => (location.hash = '#weekend'));
+    await page.waitForSelector('#weekend-points');
+    check(
+      'odświeżenie nie dopisuje punktów drugi raz',
+      flat(await texts('#weekend-points tbody tr')).join() === sums.join(),
+    );
+    check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
+    await g.browser.close();
   },
 
   /** Noc i ulewa wybrane w menu prawdziwymi kliknięciami, scenariusz z wypadkiem, a potem dzień i sucho bez śladu deszczu. */

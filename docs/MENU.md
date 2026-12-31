@@ -12,6 +12,7 @@ Wygląd i układ pochodzą z zaakceptowanego prototypu z etapu 0. Działanie i d
 | `#lobby`      | pokój             | miejsca, gotowość, zasady gospodarza, start i następny wyścig                                           |
 | `#gp`         | tor i zasady      | tor, liczba okrążeń, pora dnia, pogoda, scenariusz, start, DRS, zderzenia, próby                        |
 | `#start`      | pola startowe     | kolejność, pierwsze opony i plany postojów z prognozy gry                                               |
+| `#weekend`    | weekend GP        | program, wyniki sesji, pola startowe z karami, punkty, start następnej sesji                            |
 | `#garaz`      | Profil i garaż    | pseudonim, numer, zespół, malowanie, zapisane malowania, statystyki, plik z profilem                    |
 | `#sezon`      | Mistrzostwa       | sezon lokalny: rundy, klasyfikacja, zakończenie i poprzednie sezony                                     |
 | `#ustawienia` | Ustawienia        | grafika, dźwięk, klawisze, kamera, pomoc, czytelność                                                    |

@@ -169,11 +169,13 @@ describe('pokój', () => {
 
 describe('wspólny wyścig', () => {
   // czas w jedną stronę: 25, 50 i 100 ms daje 50, 100 i 200 ms w obie
-  it.each([
+  const links = [
     [2, 25, 10],
     [2, 50, 30],
     [4, 100, 60],
-  ])(
+  ] as const;
+  const recorded = new Map<number, Recording>();
+  it.each(links)(
     '%i graczy, %i ms w jedną stronę i nierówne łącze: ten sam stan, wyniki i wyprzedzenia',
     (count, delay, jitter) => {
       const saved: Recording[] = [];
@@ -208,11 +210,14 @@ describe('wspólny wyścig', () => {
       }
       expect(w.room.agreement.differences).toBe(0);
       expect(w.room.agreement.checks).toBeGreaterThan(40 * count);
-      // zapis gospodarza odtwarza ten sam wyścig
       expect(saved).toHaveLength(1);
-      expect(verify(JSON.parse(JSON.stringify(saved[0]))).matches).toBe(true);
+      recorded.set(delay, saved[0]!);
     },
   );
+  // osobno, bo odtworzenie to jeszcze jeden cały wyścig, a limit czasu liczy się na jeden test
+  it.each(links)('%i graczy, %i ms: zapis gospodarza z poprzedniej próby odtwarza ten sam wyścig', (_, delay) => {
+    expect(verify(JSON.parse(JSON.stringify(recorded.get(delay)))).matches).toBe(true);
+  });
 
   it('polecenie działa u wszystkich w kroku, w którym dotarło do serwera, a powtórzone nie działa drugi raz', () => {
     w = world();
@@ -409,13 +414,15 @@ describe('wspólny wyścig', () => {
     expect(mine.officials.state.incidents.filter((x) => x.ruling).length).toBeGreaterThan(0);
   });
 
-  it('odświeżenie strony w sprzeczce bez ustawionego zderzenia (dawne numery 14–16): ten sam stan po powrocie', () => {
-    for (const number of [14, 15, 16]) {
+  // każdy numer jest osobnym testem, bo limit czasu liczy się na jeden test
+  it.each([14, 15, 16])(
+    'odświeżenie strony w sprzeczce bez ustawionego zderzenia (dawny numer %i): ten sam stan po powrocie',
+    (number) => {
       const off = (): boolean =>
         w.room.race!.cars.some((c) => c.trouble) && w.room.race!.officials.state.incidents.length > 0;
       refreshed(quarrel(number, off, 90));
-    }
-  });
+    },
+  );
 
   it('gospodarz wybiera pięć okrążeń, wyścig bez DRS i samo lekkie odbicie, a wyścig rusza z tymi zasadami', () => {
     w = world();

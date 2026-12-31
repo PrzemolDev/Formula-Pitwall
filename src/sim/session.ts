@@ -5,7 +5,7 @@
  * klient wysyła tylko swoje polecenie, a serwer nadaje mu numer kroku i sprawdza, czy gracz prowadzi to auto.
  */
 import type { Tempo } from './params.ts';
-import { Race } from './race.ts';
+import { Race, type SavedRace } from './race.ts';
 import { withPlayers } from './setup.ts';
 import type { Command, Order, RaceConfig } from './types.ts';
 
@@ -16,9 +16,10 @@ export class RaceSession {
   readonly race: Race;
   private readonly seats: ReadonlyMap<string, string>;
 
-  /** seats: identyfikator gracza → identyfikator jego jedynego kierowcy. */
-  constructor(config: RaceConfig, seats: ReadonlyMap<string, string>) {
-    this.race = new Race(withPlayers(config, new Set(seats.values())));
+  /** seats: identyfikator gracza → identyfikator jego jedynego kierowcy. saved: stan, od którego sesja się wznawia. */
+  constructor(config: RaceConfig, seats: ReadonlyMap<string, string>, saved?: SavedRace) {
+    const own = withPlayers(config, new Set(seats.values()));
+    this.race = saved ? Race.load(own, saved) : new Race(own);
     if (new Set(seats.values()).size !== seats.size) throw new Error('Jedno auto może mieć tylko jednego gracza.');
     for (const driverId of seats.values()) this.race.car(driverId);
     this.seats = seats;

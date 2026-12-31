@@ -460,6 +460,7 @@ const NET: Readonly<Record<string, { port: number; limit: number }>> = {
   laczona: { port: 6400, limit: 1500 },
   ulewa: { port: 6500, limit: 900 },
   scenariusz: { port: 6600, limit: 900 },
+  weekend: { port: 7000, limit: 1200 },
 };
 export const NET_NAMES = Object.keys(NET);
 const busy = (port: number): Promise<boolean> =>

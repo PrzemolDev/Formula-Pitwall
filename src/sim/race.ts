@@ -51,6 +51,7 @@ import { levelOf, resolveContacts, stopAtWall, type Body, type Touch } from './c
 import { crossingTime } from './crossing.ts';
 import { pitLane } from './pit/lane.ts';
 import { PitSystem, type PitMove } from './pit/system.ts';
+import { QualiSession, RUNS, type SessionRules, type SessionState } from './quali.ts';
 import { DrsSystem, type DrsState, type DrsView } from './drs.ts';
 import { braking, clamp, scaled } from './motion.ts';
 import { RaceControl, type ControlState } from './control.ts';
@@ -163,6 +164,7 @@ export interface SavedRace {
   readonly sky?: SkyState;
   readonly officials: Officials['state'];
   readonly control: ControlState | null;
+  readonly session?: SessionState;
 }
 
 /** Auto, które stoi i zostaje dokładnie tam, gdzie jest. */
@@ -200,6 +202,8 @@ export class Race {
   readonly control: RaceControl | null;
   /** Aleja serwisowa albo null, gdy tor nie ma jej danych. */
   readonly pits: PitSystem | null;
+  /** Trening albo kwalifikacje; null w wyścigu. */
+  readonly session: QualiSession | null;
   step = 0;
   phase: Phase = 'countdown';
   private readonly runtime: CarRuntime[];
@@ -223,7 +227,7 @@ export class Race {
     if (ids.size !== config.grid.length || slots.size !== config.grid.length)
       throw new Error('Każdy kierowca może mieć tylko jedno auto i własne pole startowe.');
     this.config = config;
-    const road = getTrack(config.trackId, config.weather === 'rain', config.laps);
+    const road = getTrack(config.trackId, config.weather === 'rain', config.tyreLaps ?? config.laps);
     const { sky } = config;
     const dynamic = config.weather === 'dynamic';
     if (dynamic && !sky) throw new Error('Zmienna pogoda wymaga warunków na starcie.');
@@ -231,7 +235,7 @@ export class Race {
     this.sky = dynamic ? skyAt(sky!) : null;
     this.source =
       dynamic && config.skySeed !== undefined
-        ? new SkySource(config.trackId, config.laps, config.skyPlan ?? 'natural', config.skySeed)
+        ? new SkySource(config.trackId, config.skyLaps ?? config.laps, config.skyPlan ?? 'natural', config.skySeed)
         : null;
     this.track = this.water ? { ...road, water: this.water } : road;
     if (this.water) prepareWeather(this.track);
@@ -334,15 +338,19 @@ export class Race {
         this.track,
         lane,
         config.grid,
-        { seed: config.seed ?? 0, laps: config.laps, crew: config.crew ?? 'sure', retry: config.trial?.retry ?? {} },
+        {
+          ...{ seed: config.seed ?? 0, laps: config.laps, crew: config.crew ?? 'sure' },
+          ...{ retry: config.trial?.retry ?? {}, wait: config.session !== undefined },
+        },
         announce,
       );
     this.control = queue
       ? null
       : new RaceControl(this.track, this.pits, this.cars.length, config.laps, config.seed ?? 0, announce);
     const { pits } = this;
+    if (config.session && !pits) throw new Error('Ta sesja wymaga toru z aleją serwisową.');
     // zjazd możliwy jeszcze na tym albo na następnym okrążeniu, ale nigdy na ostatnim
-    if (pits)
+    if (pits && !config.session)
       this.officials.passUntil = (car) => {
         const next = pits.nextLap(car);
         return next < config.laps ? Math.min(next + 1, config.laps - 1) : null;
@@ -356,6 +364,29 @@ export class Race {
       if (pass) this.officials.give(c, 0, 0, pass);
     }
     this.leads = this.cars.map((a) => this.cars.map((b) => (a.distance > b.distance ? 1 : 0)));
+    this.session = config.session ? this.openSession(config.session) : null;
+  }
+
+  private openSession(rules: SessionRules): QualiSession {
+    this.officials.session = true;
+    this.control!.local = true;
+    // zgoda na DRS wynika z okrążenia pomiarowego, więc nie ma blokady po starcie
+    for (const c of this.drs.state.cars) c.locked = -1;
+    const race = this;
+    return new QualiSession(rules, {
+      ...{ track: this.track, cars: this.cars, entries: this.config.grid, pits: this.pits! },
+      seed: this.config.seed ?? 0,
+      get conditions() {
+        return race.conditions;
+      },
+      announce: (kind, car, extra) =>
+        race.say(kind, car, extra.reason ?? '', extra.rule ?? null, extra.lead ?? 0, extra.rivalId ?? null),
+      reset: (i, side) => {
+        const { trail, driver } = race.runtime[i]!;
+        trail.length = 0;
+        driver?.fromPits(side);
+      },
+    });
   }
 
   /** Czas od zgaśnięcia świateł; ujemny podczas odliczania. */
@@ -365,7 +396,8 @@ export class Race {
 
   /** Ile świateł startowych pali się teraz. */
   get lights(): number {
-    if (this.step >= LIGHTS_OUT_STEP) return 0;
+    // trening i kwalifikacje nie mają wspólnego startu
+    if (this.session || this.step >= LIGHTS_OUT_STEP) return 0;
     return Math.min(START.lights, Math.floor((this.step * DT) / START.lightInterval) + 1);
   }
 
@@ -430,6 +462,7 @@ export class Race {
     yield this.events.length;
     yield this.eventsMark;
     yield this.lastFinish;
+    if (this.session) yield this.session.mark();
     if (!withPending) return;
     for (const c of this.pending) {
       yield c.step;
@@ -456,6 +489,7 @@ export class Race {
       drs: JSON.parse(JSON.stringify(this.drs.state)) as DrsState,
       officials: this.officials.save(),
       control: this.control?.save() ?? null,
+      ...(this.session && { session: this.session.save() }),
       ...(this.water && this.sky && { water: this.water.save(), sky: this.sky }),
     };
   }
@@ -490,6 +524,10 @@ export class Race {
     race.drs.state = JSON.parse(JSON.stringify(saved.drs)) as DrsState;
     race.officials.load(saved.officials);
     if (saved.control) race.control?.load(saved.control);
+    if (race.session) {
+      if (!saved.session) throw new Error('Zapis nie zawiera stanu sesji.');
+      race.session.load(saved.session);
+    }
     if (race.water) {
       if (!saved.water || !saved.sky) throw new Error('Zapis nie zawiera pogody.');
       race.water.load(saved.water);
@@ -528,7 +566,9 @@ export class Race {
               ? Number.isInteger(command.lap)
               : command.type === 'sky'
                 ? this.sky !== null
-                : ['defend', 'keep', 'direction', 'boost'].includes(command.type);
+                : command.type === 'run'
+                  ? this.session !== null && RUNS.includes(command.run)
+                  : ['defend', 'keep', 'direction', 'boost'].includes(command.type);
     if (!known) throw new Error('Nieznane polecenie.');
     if (!Number.isInteger(command.step) || command.step < this.step)
       throw new Error('Polecenie dotyczy kroku, który już minął.');
@@ -552,6 +592,7 @@ export class Race {
    * całkowitej przejechanej drogi. Przy równym czasie decyduje kolejność na mecie. Auta wycofane są na końcu.
    */
   order(): CarState[] {
+    if (this.session) return this.session.ranking().map((id) => this.car(id));
     return [...this.cars].sort((a, b) => {
       if (a.out || b.out)
         return a.out && b.out ? b.distance - a.distance || (a.driverId < b.driverId ? -1 : 1) : a.out ? 1 : -1;
@@ -578,7 +619,8 @@ export class Race {
   /** Woda na torze: deszcz, odpływ i koła aut. Potem dyrekcja sprawdza, czy DRS jest jeszcze bezpieczny. */
   private pour(): void {
     const { water } = this;
-    if (!water || this.step % WATER_EVERY !== 0) return;
+    // na pojedynczym okrążeniu wszyscy mają tę samą nawierzchnię
+    if (!water || this.session?.apart || this.step % WATER_EVERY !== 0) return;
     const running = this.cars.filter((c) => !c.pit && !c.out);
     water.advance(rainNow(this.sky!, this.step), running);
     if (drsIn(this.config) === 'off') return;
@@ -618,10 +660,17 @@ export class Race {
       case 'boost':
         this.boost(i);
         return this.flush();
+      case 'run': {
+        const refused = this.session!.order(i, c, this.time);
+        if (refused) this.say('run-refused', car, refused, null);
+        return this.flush();
+      }
       case 'pit':
+        if (this.session) return;
         this.pits?.order(car, c.compound, c.lap, this.config.laps, c.wing);
         return this.flush();
       case 'serve':
+        if (this.session) return;
         this.pits?.serve(car, c.lap, this.config.laps);
         return this.flush();
       case 'direction':
@@ -659,13 +708,20 @@ export class Race {
     }
   }
 
-  private say(kind: RaceEvent['kind'], car: CarState, reason: string, rule: RuleId | null, lead = 0): void {
+  private say(
+    kind: RaceEvent['kind'],
+    car: CarState,
+    reason: string,
+    rule: RuleId | null,
+    lead = 0,
+    rivalId: string | null = null,
+  ): void {
     this.found.push({
       step: this.step,
       time: this.time + DT,
       kind,
       driverId: car.driverId,
-      rivalId: null,
+      rivalId,
       corner: zoneAhead(this.track, car.distance).zone.name,
       lap: car.lap,
       inside: false,
@@ -681,7 +737,7 @@ export class Race {
     const z = zoneAhead(this.track, car.distance);
     return {
       waiting: this.phase === 'countdown' || this.time < CAR.reaction,
-      opening: car.distance < brakingZones(this.track)[0]!.exit,
+      opening: !this.session && car.distance < brakingZones(this.track)[0]!.exit,
       done: car.finishTime !== null || car.out !== null || this.phase === 'finished',
       inPits: car.pit !== null,
       burst: car.burst !== null,
@@ -757,7 +813,14 @@ export class Race {
    * pomiary, a na końcu rozstrzygnięcie zdarzeń. Nikt nie widzi decyzji podjętej w tym samym kroku.
    */
   private move(): void {
+    const { session } = this;
+    session?.prepare(this.step, this.time);
+    if (session)
+      this.cars.forEach((car, i) => {
+        car.tempo = session.tempo(i) ?? car.tempo;
+      });
     this.runtime.forEach(({ entry }, i) => {
+      if (session) return;
       // tempo rywala wchodzi przed obrazem toru, tak samo jak polecenia graczy; opony sprawdza on raz na sekundę
       const car = this.cars[i]!;
       if (!entry.rival || car.out) return;
@@ -771,8 +834,10 @@ export class Race {
     this.pour();
     this.front = this.control?.leader(this.cars) ?? null;
     const seen = this.look();
-    this.rivals(seen);
-    this.plannedStops();
+    if (!session) {
+      this.rivals(seen);
+      this.plannedStops();
+    }
     const clock: Clock = {
       step: this.step,
       time: this.time,
@@ -790,7 +855,7 @@ export class Race {
     const visible = away ? seen.filter((_, i) => !this.hidden(i)) : seen;
     const road = marshal ? [...visible, marshal] : visible;
     const moves: Array<Move & Body> = this.cars.map((_, i) => ({
-      ...(inLane?.get(i)?.move ?? this.plan(road, road.indexOf(seen[i]!), i, clock)),
+      ...(inLane?.get(i)?.move ?? this.planned(road, seen, i, clock)),
     }));
     if (control && safetyCar) control.state.safetyCar = safetyCar;
     this.collectReports();
@@ -817,7 +882,7 @@ export class Race {
         return aside ? 0 : hit;
       });
       const drivers = away ? this.byId.filter((i) => !inLane?.has(i) && !this.cars[i]!.out?.cleared) : this.byId;
-      const touches = resolveContacts(this.cars, moves, drivers, this.track.length, wall);
+      const touches = resolveContacts(this.cars, moves, session?.apart ? [] : drivers, this.track.length, wall);
       this.cars.forEach((_, i) => this.apply(i, moves[i]!, clock));
       this.mistakes(clock.endTime);
       for (const t of touches) this.collide(t, facts, clock.endTime);
@@ -833,13 +898,38 @@ export class Race {
     this.faults(before, clock.endTime);
     this.staged(clock.endTime);
     this.broken();
-    this.recordPasses();
-    const finished = this.phase === 'racing' && this.cars.every((c) => c.finishTime !== null || c.out);
+    if (!session) this.recordPasses();
+    const known = session ? [...this.officials.state.limits] : [];
+    const finished =
+      this.phase === 'racing' && (session ? session.over : this.cars.every((c) => c.finishTime !== null || c.out));
     if (this.config.style !== 'queue') this.supervise(clock.endTime, finished);
+    if (session) {
+      const { limits, penalties } = this.officials.state;
+      session.after(
+        this.step,
+        clock.endTime,
+        limits,
+        known,
+        this.cars.map((c) => c.held),
+      );
+      session.punish(penalties);
+      this.flush();
+    }
     if (finished) {
       this.phase = 'finished';
       this.lastFinish = clock.endTime;
     }
+  }
+
+  private planned(road: readonly Seen[], seen: readonly Seen[], i: number, clock: Clock): Move {
+    if (!this.session) return this.plan(road, road.indexOf(seen[i]!), i, clock);
+    const sight = this.session.sight(road, i);
+    return this.plan(
+      sight,
+      sight.findIndex((s) => s.driverId === seen[i]!.driverId),
+      i,
+      clock,
+    );
   }
 
   /** Auto za krawędzią toru, w alei albo zabrane przez służby: jadący po torze go nie uwzględniają. */
@@ -1038,7 +1128,11 @@ export class Race {
       const c = this.cars[car]!;
       if (zone === null) this.crossLine(c, time);
       // na polu startowym linię pomiaru ma się za plecami, więc pierwszy przejazd jest już prawdziwym okrążeniem
-      else if (c.lap > 0 && !c.pit) this.drs.detect(zone, car, time, c.lap, this.yellowInZone(zone));
+      else if (c.lap > 0 && !c.pit) {
+        const yellow = this.yellowInZone(zone);
+        if (this.session) this.drs.grant(zone, car, c.lap, this.session.timed(car), yellow);
+        else this.drs.detect(zone, car, time, c.lap, yellow);
+      }
     }
   }
 
@@ -1322,7 +1416,10 @@ export class Race {
       grip:
         this.config.style === 'queue'
           ? 1
-          : tyreGrip(car.tyres) * handling(car.damage).hold * (water ? onWater(car.tyres.compound, wet) : 1),
+          : tyreGrip(car.tyres) *
+            handling(car.damage).hold *
+            (water ? onWater(car.tyres.compound, wet) : 1) *
+            (this.session?.form(this.cars.indexOf(car)) ?? 1),
       ...(water && { water: wet }),
       lane,
       mode,
@@ -1394,6 +1491,7 @@ export class Race {
 
   /** Podczas neutralizacji nikt nie atakuje, więc nie ma się przed czym bronić. */
   private barred(i: number): Verdict | null {
+    if (this.session) return forbid('WALKA-01', 'w tej sesji liczy się czas, a nie pozycja na torze');
     if (!this.control?.order(i, this.cars[i]!, this.front)) return null;
     return forbid('SC-03', 'podczas neutralizacji nikt nie wyprzedza');
   }
@@ -1455,11 +1553,18 @@ export class Race {
       const yellow = car.finishTime === null && this.officials.yellowAt(car.distance, clock.time);
       const giveTo = this.officials.giveTo(i, this.cars);
       const pit = this.pits?.heading(car) ? this.pits.lane.side : 0;
-      const neutral = this.control?.order(i, car, this.front) ?? null;
+      const { session } = this;
+      // na wolnym okrążeniu nikt się nie ściga, ale nadal przepuszcza szybsze auto
+      const calm = session && !session.timed(i) && !session.yields(i) ? { pace: null } : null;
+      const neutral = this.control?.order(i, car, this.front) ?? calm;
       const energy =
         car.finishTime !== null
           ? null
-          : { store: car.energy, boosting: car.boost > 0, last: car.lap >= this.config.laps };
+          : {
+              store: car.energy,
+              boosting: car.boost > 0,
+              last: session ? session.timed(i) : car.lap >= this.config.laps,
+            };
       return driver.think(seen, at, clock, car.heldAt, {
         yellow,
         giveTo,
@@ -1469,7 +1574,7 @@ export class Race {
         neutral,
         energy,
         hurt: car.damage === INTACT ? null : handling(car.damage),
-        situation: car.finishTime === null ? this.situation(car) : null,
+        situation: car.finishTime === null && !session ? this.situation(car) : null,
         help: this.helped(i, neutral !== null || yellow),
       });
     }
@@ -1492,7 +1597,7 @@ export class Race {
   /** Dłuższy cień z wyrównywania rywalizacji. Pod flagami i w czasie neutralizacji nie działa. */
   private helped(i: number, flags: boolean): Orders['help'] {
     const { help = 'off' } = this.config;
-    if (help === 'off' || flags || this.control?.neutral) return null;
+    if (this.session || help === 'off' || flags || this.control?.neutral) return null;
     const rivalId = helpedBy(this.cars, i, this.track, help);
     return rivalId === null ? null : { rivalId, kind: help };
   }
@@ -1528,7 +1633,7 @@ export class Race {
       car.defendUntil = driver.defendUntil;
       car.guarding = driver.guarding;
     }
-    if (car.finishTime === null) this.timing.record(i, before, car.distance, endTime - DT, DT);
+    if (car.finishTime === null && !this.session) this.timing.record(i, before, car.distance, endTime - DT, DT);
     this.updateSectors(car, before, endTime);
   }
 
@@ -1797,6 +1902,7 @@ export class Race {
   }
 
   private crossLine(car: CarState, time: number): void {
+    if (this.session) return this.session.crossed(this.cars.indexOf(car), time);
     if (car.finishTime !== null || car.out) return;
     if (car.lap === 0) {
       // przejazd z pola startowego przez linię tylko zaczyna pierwsze okrążenie, liczone od zgaśnięcia świateł

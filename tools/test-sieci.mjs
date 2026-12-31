@@ -2,7 +2,7 @@
  * Gra przez sieć w prawdziwych przeglądarkach: zbudowany serwer jako osobny proces, każdy gracz we własnej przeglądarce,
  * a między nimi pośrednik TCP, który opóźnia albo przerywa połączenie. To nadal jeden komputer, a nie prawdziwy WireGuard.
  *
- *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|krotki|caly|monako]
+ *   npm run build:plik && npm run build:serwer && node tools/test-sieci.mjs [hud|krotki|caly|monako|weekend]
  *
  * hud: gospodarz i gość z dużym HUD-em, opóźnieniem 400 ms, odświeżeniem i przerwą (około minuty).
  * krotki: pokój, sterowanie, obca strona, odświeżenie, przerwa 10 s i rewanż (około 1,5 minuty).
@@ -13,6 +13,8 @@
  * osoby w trakcie wyścigu, następny wyścig na innym torze, wyjście i powrót (około minuty).
  * ulewa: cztery osoby w nocy i w deszczu, odświeżenie w boksie i kolejny wyścig na sucho (około 6 minut).
  * scenariusz: trzy osoby i bolid komputera, który rozbija się w połowie (około 5 minut).
+ * weekend: gospodarz i gość jadą weekend ze sprintem w Spielbergu, z odświeżeniem w Q1, przerwą łącza w Q2 i serwerem
+ * zamkniętym w połowie, a potem uruchomionym od nowa. Serwer liczy szybciej niż zegar (około 7 minut).
  * wypadek: cztery osoby, 5 okrążeń Monako, wypadek na pierwszym, odświeżenie i zerwane łącze za Safety Carem (około 8 minut).
  */
 import { spawn } from 'node:child_process';
@@ -124,11 +126,12 @@ const locked = async (p, ...buttons) => {
   return found.every(Boolean);
 };
 
-async function setup(port, delays, extra = '') {
+/** again: folder poprzedniego serwera, żeby uruchomić go od nowa z tymi samymi zapisami. */
+async function setup(port, delays, extra = '', again = null) {
   // układ plików taki jak w paczce dla gospodarza; PACZKA: folder „program” rozpakowanej paczki zamiast nowej budowy
   const from = process.env.PACZKA;
-  const dir = mkdtempSync(join(tmpdir(), 'pitwall-'));
-  mkdirSync(join(dir, 'program'));
+  const dir = again ?? mkdtempSync(join(tmpdir(), 'pitwall-'));
+  mkdirSync(join(dir, 'program'), { recursive: true });
   writeFileSync(
     join(dir, 'program/serwer.mjs'),
     `${readFileSync(from ? join(from, 'serwer.mjs') : join(root, 'dist-serwer/serwer.mjs'), 'utf8')}\n${extra}`,
@@ -1413,6 +1416,195 @@ suites.pokoj = async () => {
     'bez błędów w konsoli',
     all.every((p) => !p.errors.length),
     all.flatMap((p) => p.errors).join('; '),
+  );
+  await w.stop();
+};
+
+/** Serwer liczy wyścig times razy szybciej, a połączenia i ich limity czasu zostają zwykłe. Tylko w kopii z tej próby. */
+const hurry = (times) => `const roomUpdate = Room.prototype.update;
+Room.prototype.update = function (now) {
+  if (this.running && !this.running.session.race.over) this.rest += (Math.min(1000, now - this.last) / 1000) * ${times - 1};
+  return roomUpdate.call(this, now);
+};`;
+
+/** Weekend ze sprintem we dwoje: od pokoju po punkty głównego wyścigu. */
+suites.weekend = async () => {
+  const port = 7000;
+  const laps = 6;
+  let w = await setup(port, [40], hurry(5));
+  let [host, guest] = [await w.open(0), await w.open(1)];
+  const pair = () => [host, guest];
+  const words = async (p, css = '.ekran') => (await p.page.innerText(css).catch(() => '')).replace(/\s+/g, ' ').trim();
+  const both = async (what, fn, ms) => until(what, async () => (await Promise.all(pair().map(fn))).every(Boolean), ms);
+  const named = async () => {
+    for (const [i, p] of pair().entries()) {
+      await p.page.fill('#myname', ['Marta', 'Olek'][i]);
+      await p.page.press('#myname', 'Enter');
+    }
+    await both('nazwy w pokoju', async (p) => {
+      const seats = await words(p, '.osoby');
+      return seats.includes('Marta') && seats.includes('Olek');
+    });
+  };
+  /** Stan sesji i weekendu u jednej osoby. */
+  const look = (p) =>
+    p.page.evaluate(() => {
+      const s = window.pitwall?.getSnapshot();
+      const race = window.pitwall?.session?.race;
+      const state = race?.session?.state;
+      return {
+        screen: s?.screen,
+        stage: s?.stage?.id ?? null,
+        over: !!s?.results,
+        part: state?.part ?? null,
+        phase: state?.phase ?? null,
+        runner: state ? state.runners[race.cars.findIndex((c) => c.driverId === s.me)] : null,
+        me: s?.me,
+        done: s?.weekend?.results.map((r) => r.id).join() ?? '',
+        results: JSON.stringify(s?.weekend?.results ?? null),
+      };
+    });
+  /** Gospodarz rusza z następną sesją, a gość wcześniej zgłasza gotowość, jeśli pokój tego chce. */
+  const go = async (id) => {
+    const ready = guest.page.locator('.pri.go:not(.done)');
+    if (await ready.count()) await ready.click();
+    await until(`zgoda na start: ${id}`, async () => !(await host.page.isDisabled('.pri.go')));
+    await host.page.click('.pri.go');
+    await both(
+      `${id} u obu`,
+      async (p) => {
+        const { screen, stage } = await look(p);
+        return screen === 'race' && stage === id;
+      },
+      30000,
+    );
+  };
+  /** Czeka na koniec sesji u obu osób i porównuje to, co widzą. */
+  const finish = async (id, ms) => {
+    await both(`koniec: ${id}`, async (p) => (await look(p)).done.split(',').at(-1) === id, ms);
+    const [a, b] = await Promise.all(pair().map(look));
+    check(`${id}: gospodarz i gość mają te same czasy, miejsca, kary i punkty`, a.results === b.results, a.done);
+    return JSON.parse(a.results).at(-1);
+  };
+  /** Z wyników do ekranu przed następną sesją: gospodarz prowadzi cały pokój. */
+  const onward = async () => {
+    await host.page.locator('#results .pri.go').click({ timeout: 60000 });
+    await both('pokój wraca do weekendu', async (p) => (await look(p)).screen !== 'race', 20000);
+    for (const p of pair()) await p.page.evaluate(() => (location.hash = '#weekend'));
+    await both('ekran weekendu', async (p) => (await p.page.locator('.prog').count()) > 0);
+  };
+  const slots = async (label) => {
+    const [a, b] = await Promise.all(pair().map((p) => p.page.locator('.slots li').allInnerTexts()));
+    const clean = (list) =>
+      list.map((t) =>
+        t
+          .replace(/\s+/g, ' ')
+          .replace(/ ?(Ty|TY)\b/, '')
+          .trim(),
+      );
+    check(
+      `${label}: te same pola u obu, każde raz`,
+      clean(a).join() === clean(b).join() &&
+        clean(a)
+          .map((t) => t.split(' ')[0])
+          .join('') === '12345',
+      clean(a).join(' | '),
+    );
+  };
+
+  await named();
+  await choose(host, '[data-track=spielberg]', '[data-cars="5"]', '[data-format=sprint]', `#laps-number=${laps}`);
+  await both('program w pokoju', async (p) => /Sprint/.test(await words(p, '.prog')));
+  check('gość widzi program weekendu z punktami', /punkty: 8.*punkty: 25/.test(await words(guest, '.prog')));
+  await host.shot('siec-weekend-pokoj');
+
+  await go('sprint-lap');
+  await finish('sprint-lap', 120000);
+  await onward();
+  await slots('sprint');
+  await guest.shot('siec-weekend-pola');
+  await go('sprint');
+  const sprint = await finish('sprint', 150000);
+  check('sprint daje punkty 8, 7, 6, 5, 4', sprint.rows.map((r) => r.points).join() === '8,7,6,5,4');
+  await onward();
+
+  await go('quali');
+  await guest.page.click('#ses-run [data-tyre=S]');
+  await guest.page.click('#ses-go');
+  await until('gość wyjeżdża u gospodarza', () =>
+    host.page.evaluate(() => {
+      const { race } = window.pitwall.session;
+      return race.session.state.runners[race.cars.findIndex((c) => c.driverId === 'lem')].stage !== 'garage';
+    }),
+  );
+  await guest.page.reload();
+  await until('gość wraca do Q1', async () => (await look(guest).catch(() => ({}))).stage === 'quali', 40000);
+  const back = await look(guest);
+  check('po odświeżeniu ten sam bolid jest na torze', back.me === 'lem' && back.runner.stage !== 'garage');
+  for (const p of pair()) if (await p.page.locator('#ses-auto').count()) await p.page.click('#ses-auto');
+  await both('Q2', async (p) => (await look(p)).part === 1, 240000);
+  await until('Q2 trwa', async () => (await look(host)).phase === 'run');
+  // w połowie Q2 gospodarz zamyka serwer i włącza go od nowa
+  await w.stop();
+  check('serwer nie znalazł różnic w stanie przed zamknięciem', !/inny stan/.test(w.output()));
+  const files = readdirSync(join(w.dir, 'zapisy')).filter((f) => f.startsWith('weekend-'));
+  check('weekend leży w jednym pliku', files.length === 1, files.join());
+  w = await setup(port, [40], hurry(5), w.dir);
+  [host, guest] = [await w.open(0), await w.open(1)];
+  await named();
+  await both('wznowiony weekend w pokoju', async (p) => /Kwalifikacje/.test(await words(p, '.prog')));
+  check('nowy serwer mówi o niedokończonym weekendzie', /niedokończony weekend/.test(w.output()));
+  await go('quali');
+  // wznowienie zaczyna się od przerwy po Q1, a następna jest już Q2
+  await until('Q2 po wznowieniu', async () => (await look(host)).phase === 'run', 40000);
+  const resumed = await look(host);
+  check('kwalifikacje wracają od Q2, a nie od początku', resumed.part === 1, String(resumed.part));
+  check('gość ma swój bolid', (await look(guest)).me === 'lem');
+  w.proxies[0].freeze(true);
+  await wait(13000);
+  w.proxies[0].freeze(false);
+  await until('gość wraca po przerwie', async () => (await guest.snapshot()).net?.status === 'online', 30000);
+  for (const p of pair()) if (await p.page.locator('#ses-auto').count()) await p.page.click('#ses-auto');
+  const quali = await finish('quali', 300000);
+  check('każdy kierowca jest w klasyfikacji raz', new Set(quali.rows.map((r) => r.driverId)).size === 5);
+  await host.shot('siec-weekend-q-wyniki');
+  await onward();
+  await slots('wyścig');
+  await go('race');
+  check(
+    'wyścig ma zamówiony dystans',
+    (await host.page.evaluate(() => window.pitwall.session.race.config.laps)) === laps,
+  );
+  const race = await finish('race', 300000);
+  check('wyścig daje punkty według mety', race.rows[0].points === 25, race.rows.map((r) => r.points).join());
+  await onward();
+  const tables = await Promise.all(pair().map((p) => p.page.locator('#weekend-points tbody tr').allInnerTexts()));
+  const sums = tables.map((t) => t.map((x) => x.replace(/\s+/g, ' ').trim()));
+  const total = (id) =>
+    [sprint, race].flatMap((r) => r.rows).reduce((n, r) => n + (r.driverId === id ? r.points : 0), 0);
+  check(
+    'suma punktów to sprint i wyścig, policzone raz',
+    [...new Set(race.rows.map((r) => r.driverId))]
+      .map(total)
+      .sort((a, b) => b - a)
+      .join() ===
+      sums[0]
+        .map((t) => Number(/(\d+)$/.exec(t)?.[1]))
+        .sort((a, b) => b - a)
+        .join(),
+    sums[0].join(' | '),
+  );
+  await guest.shot('siec-weekend-koniec');
+  // następny weekend w tym samym pokoju zaczyna z czystą tabelą
+  await go('sprint-lap');
+  check('rewanż: nowy weekend bez starych wyników i punktów', (await look(guest)).done === '');
+  check('serwer nie znalazł różnic w stanie', !/inny stan/.test(w.output()));
+  check(
+    'bez błędów w konsoli',
+    pair().every((p) => !p.errors.length),
+    pair()
+      .flatMap((p) => p.errors)
+      .join('; '),
   );
   await w.stop();
 };
