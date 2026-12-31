@@ -11,6 +11,7 @@ import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
 import { MONZA_HEIGHTS } from './heights/monza.ts';
 import { INTERLAGOS_HEIGHTS } from './heights/interlagos.ts';
+import { POZNAN_HEIGHTS } from './heights/poznan.ts';
 import { SPA_HEIGHTS } from './heights/spa.ts';
 import { clearings } from '../trackside/objects.ts';
 import type { CrowdStand } from './seats.ts';
@@ -153,6 +154,9 @@ const INTERLAGOS_STANDS: SceneConfig['stands'] = [
   [0, 180, 1, 12],
 ];
 
+/** Odcinek, na którym słychać publiczność: jedyne miejsca dla widzów są przy prostej startowej. */
+const POZNAN_STANDS: SceneConfig['stands'] = [[15, 150, 1, 24]];
+
 const SETTINGS: Readonly<
   Record<
     string,
@@ -167,6 +171,7 @@ const SETTINGS: Readonly<
     stands: INTERLAGOS_STANDS,
   },
   spa: { city: false, open: true, film: true, pitIn: 6561, pitOut: 400, stands: SPA_STANDS },
+  poznan: { city: false, open: true, film: true, pitIn: 3935, pitOut: 288, pitWall: 3.1, stands: POZNAN_STANDS },
 };
 
 /** Tor bez własnych ustawień, na przykład w trakcie budowy: zwykłe pobocza, bez trybun, a aleja tylko z danych toru. */
@@ -186,6 +191,7 @@ const MEASURED: Readonly<Record<string, readonly number[]>> = {
   monza: MONZA_HEIGHTS,
   spa: SPA_HEIGHTS,
   interlagos: INTERLAGOS_HEIGHTS,
+  poznan: POZNAN_HEIGHTS,
 };
 
 /** Wysokość jezdni w punktach toru. Tor bez danych o wysokości jest płaski. */

@@ -1,9 +1,11 @@
 /**
- * Bandy toru stałego: odległość od jezdni wynika tylko z kształtu toru i siły hamowania, a nie z domów czy wody.
+ * Bandy toru stałego: odległość od jezdni wynika z kształtu toru i siły hamowania, a nie z domów czy wody. Tor, którego
+ * bariery są na mapie, ma je dokładnie tam, gdzie stoją naprawdę, a bez bariery zostaje otwarte pobocze.
  * Tę samą linię czytają rysowanie, narzędzia z tools/tory i przez nie bandy w symulacji (src/sim/walls.ts), dlatego
  * zmiana otoczenia nie może jej przesunąć.
  */
 import { HALF, type ScenePath } from './path.ts';
+import { POZNAN_RAILS } from './rails/poznan.ts';
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smooth = (a: number, b: number, v: number): number => {
@@ -11,6 +13,13 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 const mod = (i: number, n: number): number => ((i % n) + n) % n;
+
+/** Bariery odczytane z mapy przez tools/tory/bandy.ts: decymetry w równych odstępach, zero tam, gdzie ich nie ma. */
+const RAILS: Readonly<Record<string, readonly [readonly number[], readonly number[]]>> = { poznan: POZNAN_RAILS };
+/** Koniec bariery przechodzi w otwarte pobocze na tylu metrach. */
+const FADE = 60;
+/** Gdzie jedna bariera kończy się, a następna stoi dużo dalej, linia przechodzi do niej najwyżej z takim nachyleniem. */
+const SLANT = 0.6;
 
 export interface OpenVerge {
   /** Odległość bandy od osi toru z lewej i z prawej, w próbkach toru. */
@@ -38,11 +47,47 @@ export function openVerge(path: ScenePath): OpenVerge {
       return v / 17;
     });
   };
-  const BD = [line(-1), line(1)] as const;
+  const rails = RAILS[path.id];
+  /** Odległość bariery z mapy w próbce toru albo zero. Mur alei liczy się osobno, więc tam mapy nie czytamy. */
+  const onMap = (i: number, side: number): number => {
+    const row = rails![side > 0 ? 1 : 0];
+    if (side === (cfg.pitSide ?? 1) && isPit(i)) return 0;
+    const u = (i / N) * row.length;
+    const [a, b] = [row[Math.floor(u)]!, row[mod(Math.floor(u) + 1, row.length)]!];
+    if (!a || !b) return 0;
+    const d = Math.abs(a - b) > 15 ? Math.min(a, b) : lerp(a, b, u - Math.floor(u));
+    return Math.min(reach(side)[i]! - 2, d / 10);
+  };
+  const real = rails && ([-1, 1] as const).map((side) => Float32Array.from({ length: N }, (_, i) => onMap(i, side)));
+  const measured = (side: number): Float32Array => {
+    const map = real![side > 0 ? 1 : 0]!;
+    const plain = line(side);
+    const D = map.map((d, i) => {
+      if (d) return d;
+      // w przerwie od końca bariery do zwykłego pobocza
+      for (let k = 1; k * ds < FADE; k++)
+        for (const o of [-k, k]) {
+          const end = map[mod(i + o, N)]!;
+          if (end) return lerp(end, plain[i]!, smooth(0, FADE, k * ds));
+        }
+      return plain[i]!;
+    });
+    for (const o of [1, -1])
+      for (let k = 0; k < 2 * N; k++) {
+        const i = mod(k * o, N);
+        D[i] = Math.min(D[i]!, D[mod(i - o, N)]! + SLANT * ds);
+      }
+    return D;
+  };
+  const BD = rails ? ([measured(-1), measured(1)] as const) : ([line(-1), line(1)] as const);
   /* banda stoi wszędzie poza aleją, miejscami bez pobocza i wnętrzem ciasnych łuków, gdzie zwinęłaby się w ostry klin
      tuż przy tarce */
+  /** Bariera z mapy stoi tam, gdzie linia bandy nie musiała od niej odejść, żeby ominąć przeskok. */
+  const stands = (map: number, d: number): boolean => map > 0 && map - d < 0.6;
   const room = (i: number, side: number): boolean =>
-    !(side === (cfg.pitSide ?? 1) && isPit(i)) && reach(side)[i]! >= 13;
+    (!real || stands(real[side > 0 ? 1 : 0]![i]!, BD[side > 0 ? 1 : 0][i]!)) &&
+    !(side === (cfg.pitSide ?? 1) && isPit(i)) &&
+    reach(side)[i]! >= 13;
   const tight = (i: number, side: number): boolean => {
     let most = 0;
     for (let k = -9; k <= 9; k++) most = Math.max(most, K[mod(i + k, N)]! * side * BD[side > 0 ? 1 : 0][i]!);

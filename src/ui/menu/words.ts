@@ -9,6 +9,7 @@ import interlagos from './img/interlagos.jpg';
 import spa from './img/spa-francorchamps.jpg';
 import spielberg from './img/spielberg.jpg';
 import monza from './img/monza.jpg';
+import poznan from './img/poznan.jpg';
 
 /** 1 osoba, 2 osoby, 5 osób. */
 export function count(n: number, one: string, few: string, many: string): string {
@@ -62,6 +63,12 @@ export interface Place {
   readonly color: string;
   /** Nazwa na małej karcie, gdy pełna się na niej nie mieści. */
   readonly short?: string;
+  /** Dopisek przy torze spoza kalendarza Grand Prix. */
+  readonly label?: string;
+  /** Nazwa weekendu, gdy takiego wyścigu naprawdę nie ma. */
+  readonly event?: string;
+  /** Skąd pochodzi nitka, gdy nie z f1-circuits. */
+  readonly credit?: string;
 }
 const PLACES: Readonly<Record<string, Place>> = {
   monza: {
@@ -104,6 +111,17 @@ const PLACES: Readonly<Record<string, Place>> = {
     picture: spa,
     color: '#23402c',
     short: 'Spa',
+  },
+  poznan: {
+    country: 'Polska',
+    flag: 'pl',
+    label: 'Tor dodatkowy',
+    event: 'Grand Prix Polski, weekend zmyślony na potrzeby gry',
+    about: 'Płaski tor w sosnowym lesie, tuż przy lotnisku Ławica',
+    tip: 'Dobre wyjście z T14 daje cień i DRS przez całą prostą startową. Hamowanie przed Dużą patelnią to najlepsza okazja do ataku.',
+    credit: 'Nitka i wysokości: pomiar na danych GUGiK. Mapa: OpenStreetMap, ODbL.',
+    picture: poznan,
+    color: '#7a2430',
   },
 };
 export const placeInfo = (track: string): Place =>

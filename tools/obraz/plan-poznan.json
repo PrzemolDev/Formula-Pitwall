@@ -1,0 +1,131 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "poznan",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "poznan-start",
+          "step": 60,
+          "camera": {
+            "follow": 1,
+            "dist": 78,
+            "tilt": 72,
+            "turn": 176,
+            "ahead": -42
+          },
+          "sharp": true
+        },
+        {
+          "id": "poznan-duza-patelnia",
+          "at": {
+            "lap": 1,
+            "s": 480
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 78,
+            "tilt": 74,
+            "turn": 170,
+            "ahead": -10
+          }
+        },
+        {
+          "id": "poznan-gracz-hud",
+          "at": {
+            "lap": 1,
+            "s": 900
+          },
+          "drawn": 2,
+          "panels": true
+        },
+        {
+          "id": "poznan-slawinski",
+          "at": {
+            "lap": 1,
+            "s": 1235
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 100,
+            "tilt": 66,
+            "turn": 150,
+            "ahead": 20
+          }
+        },
+        {
+          "id": "poznan-mala-patelnia",
+          "at": {
+            "lap": 1,
+            "s": 2030
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 90,
+            "tilt": 70,
+            "turn": 160,
+            "ahead": 0
+          }
+        },
+        {
+          "id": "poznan-bukowska",
+          "at": {
+            "lap": 1,
+            "s": 2430
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 95,
+            "tilt": 68,
+            "turn": 60,
+            "ahead": 0
+          }
+        },
+        {
+          "id": "poznan-ostatni-zakret",
+          "at": {
+            "lap": 1,
+            "s": 3745
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 90,
+            "tilt": 70,
+            "turn": 165,
+            "ahead": 10
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "poznan",
+        "laps": 5,
+        "timeOfDay": "night",
+        "weather": "rain",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "poznan-noc-ulewa-hud",
+          "at": {
+            "lap": 1,
+            "s": 300
+          },
+          "drawn": 2,
+          "panels": true
+        }
+      ]
+    }
+  ]
+}

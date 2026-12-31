@@ -654,7 +654,7 @@ const suites = {
       await Promise.all(all.map((p, k) => p.page.keyboard.press(keys[(i + k) % keys.length])));
       const lap =
         (await all[1].car('lem').catch(() => null))?.distance /
-        { monza: 5793, monaco: 3299, spielberg: 4299, spa: 6990, interlagos: 4290 }[track];
+        { monza: 5793, monaco: 3299, spielberg: 4299, spa: 6990, interlagos: 4290, poznan: 4078 }[track];
       if (!refreshed && lap > 1.3) {
         refreshed = true;
         await all[1].page.reload();
@@ -741,6 +741,7 @@ suites.monako = () => suites.caly('monaco');
 suites.spielberg = () => suites.caly('spielberg');
 suites.spa = () => suites.caly('spa');
 suites.interlagos = () => suites.caly('interlagos');
+suites.poznan = () => suites.caly('poznan');
 
 suites.wypadek = async () => {
   const w = await setup(6300, [25, 50, 100], crash(WRECK.step, WRECK.id));

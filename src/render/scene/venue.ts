@@ -1,4 +1,5 @@
 /** Otoczenie toru: na każdym torze powstaje tak samo, z danych o prawdziwym miejscu (docs/NOWY-TOR.md). */
+import type { Around } from '../life/surroundings.ts';
 import * as THREE from 'three';
 import { pitLane } from '../../sim/pit/lane.ts';
 import { PIT } from '../../sim/pit/params.ts';
@@ -19,6 +20,8 @@ const balance = ({ night, rain }: Mood): readonly [sun: number, sky: number] =>
 
 export interface World {
   G: THREE.Group;
+  /** Droga i lotnisko obok toru, jeśli tor je ma. */
+  around: Around | null;
   sun: THREE.DirectionalLight;
   env: THREE.Texture;
   envI: number;
@@ -128,6 +131,7 @@ export function buildVenue(
   let wet = 0;
   return {
     G: city.G,
+    around: city.D.around ?? null,
     sun: city.sun,
     env: city.env,
     envI: city.th.envI,

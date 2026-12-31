@@ -28,7 +28,7 @@ function untilSafetyCar(race: Race): { out: boolean; at: number; yaw: number | n
 }
 
 describe('Scenariusz: wypadek w połowie', () => {
-  for (const track of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])
+  for (const track of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos', 'poznan'])
     for (const [laps, from, to] of [
       [3, 1, 2],
       [5, 2, 3],
