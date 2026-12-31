@@ -1,5 +1,5 @@
 /**
- * Co i gdzie stoi przy torze. Same dane, bez grafiki. Położenia paneli i posterunków Monzy, Monako i Spielbergu odczytaliśmy
+ * Co i gdzie stoi przy torze. Same dane, bez grafiki. Położenia paneli i posterunków Monzy, Monako, Spielbergu i Spa odczytaliśmy
  * z map toru FIA na sezon 2025 i przenieśliśmy na nitkę z gry (dokładność około 5-10 m). Nowy tor działa od razu
  * z rozmieszczeniem automatycznym, a po odczytaniu jego mapy wystarczy dopisać plan.
  */
@@ -280,7 +280,7 @@ const SPIELBERG: TrackPlan = {
   ),
   screens: [
     { s: 4286, side: -1, width: 8 },
-    { s: 172, side: -1, width: 8 },
+    { s: 405, side: -1, width: 8 },
     { s: 650, side: -1, width: 8 },
     { s: 1100, side: -1, width: 9 },
     { s: 1420, side: -1, width: 8 },
@@ -325,11 +325,75 @@ const SPIELBERG: TrackPlan = {
   },
 };
 
+/**
+ * Panele i posterunki z mapy FIA na sezon 2025. Telebimy, kamery i wozy rozstawiamy po naszemu: tam, gdzie auto hamuje,
+ * a las odsuwa się od bandy. Drogi awaryjne w Les Combes i na Bus Stop są w grze zamknięte bandami, więc ich nie malujemy.
+ */
+const SPA: TrackPlan = {
+  lights: list(
+    `6829P 118P 517L 810L 1090L 1497L 2147L 2508L 2743L 3031L 3499P 3844P 4217L 4589P 4709L 4964L 5346L 5616L 6075P
+    6382L 6676P`,
+  ),
+  posts: posts(
+    `M19C 134L, M1 262L, M1B 371L, M1C 716L, M2 887P, M3 1153L, M4 1273P, M4B 1528L, M4C 1816P, M5 2250L, M7 2482L,
+    M7B 2608P, M8 2815L, M8B 2961L, M9 3126P, M9B 3398P, M10 3627P, M10B 3770P, M11 3935P, M12 4291P, M12B 4427L,
+    M13 4573P, M14 4771L, M15 4991L, M15B 5135L, M15C 5394L, M16 5736P, M17 6113P, M18 6525L, M19 6658P, M19B 6769L`,
+  ),
+  screens: [
+    { s: 6976, side: -1, width: 9 },
+    { s: 405, side: -1, width: 8 },
+    { s: 700, side: -1, width: 9 },
+    { s: 1330, side: -1, width: 8 },
+    { s: 2060, side: -1, width: 9 },
+    { s: 2660, side: -1, width: 8 },
+    { s: 3480, side: -1, width: 8 },
+    { s: 4130, side: -1, width: 8 },
+    { s: 4660, side: -1, width: 8 },
+    { s: 5480, side: -1, width: 8 },
+    { s: 6340, side: -1, width: 9 },
+  ],
+  cameras: list('60L 285L 850L 1230L 1950L 2330L 2560L 2930L 3200P 3700P 4350L 4830L 5060L 5900P 6600L'),
+  photographers: list('255L 940L 2290L 2880L 3650P 4310P 4800L 5030L 6560L'),
+  vehicles: list('310L 1020L 2420L 3000L 3990P 4610P 5180L 6630L'),
+  gates: list('590L 1400L 1960P 2700P 3350P 4050P 5300P 6250P'),
+  clocks: list('6900L 6395L'),
+  towers: [{ s: 40, side: -1 }],
+  escapes: [],
+  fences: [
+    [6780, 6980, -1],
+    [30, 160, -1],
+    [430, 690, -1],
+    [1040, 1200, -1],
+    [2130, 2240, -1],
+    [2770, 2860, -1],
+    [3600, 3760, 1],
+    [4690, 4770, -1],
+    [6440, 6560, -1],
+  ],
+  tunnel: null,
+  far: [0, 2],
+  // z lewej w tym samym miejscu stoi tablica 100, a znak po prawej zostaje
+  off: ['sektor-2-lewa'],
+  fix: {
+    // po prawej biegnie aleja, a między nią i torem nie ma miejsca
+    'panel-1': { s: 6829, side: -1 },
+    'panel-2': { s: 98, side: -1 },
+    'panel-21': { s: 6674, side: -1 },
+    'posterunek-M19': { side: -1 },
+    // o kilka metrów dalej, żeby nie stały tuż przy tablicach odległości
+    'panel-9': { s: 2755 },
+    'posterunek-M18': { s: 6508 },
+  },
+  // tor rallycrossowy: widać z niej własną arenę, a nie wyścig
+  crowd: { 'trybuna-rx': 0 },
+};
+
 /** Plany z map torów. Zamiast gotowego planu może stać funkcja, która bierze automatyczny i zmienia tylko to, co znamy. */
 const PLANS: Readonly<Record<string, TrackPlan | ((track: Track) => TrackPlan)>> = {
   monza: MONZA,
   monaco: MONACO,
   spielberg: SPIELBERG,
+  spa: SPA,
 };
 
 /** Najkrótsze hamowanie (m), przed którym staje jeszcze tablica 200. */

@@ -3,7 +3,7 @@ import type { Game, Snapshot } from '../../app/game.ts';
 import { TRIALS, type Trial } from '../../sim/pit/trials.ts';
 import { DRIVERS, type RaceSetup } from '../../sim/setup.ts';
 import { TRACKS, trackInfo } from '../../sim/track.ts';
-import { Foot, Ic, Outline, Screen } from './parts.tsx';
+import { FlagMark, Foot, Ic, Outline, Screen } from './parts.tsx';
 import { LapsPick, LayoutPick, MoodPick, MoreRules, ScenarioPick } from './Rules.tsx';
 import { count, kilometres, lapsWord, minutes, placeInfo } from './words.ts';
 
@@ -27,7 +27,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
           <section className="gpd">
             <h1>{name}</h1>
             <p className="lead">
-              {place.country}, {kilometres(length)}, {lapsWord(setup.laps)}
+              <FlagMark flag={place.flag} /> {place.country}, {kilometres(length)}, {lapsWord(setup.laps)}
             </p>
             <Outline track={setup.track} big />
             <ul>
@@ -66,7 +66,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
         </div>
         <div className="gpc" role="group" aria-label="Tor">
           {TRACKS.map((t) => {
-            const { picture, color } = placeInfo(t.id);
+            const { picture, color, flag } = placeInfo(t.id);
             const on = t.id === setup.track;
             return (
               <button
@@ -85,7 +85,9 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
               >
                 {!picture && <Outline track={t.id} />}
                 <b>{t.name}</b>
-                <span>{kilometres(t.length)}</span>
+                <span>
+                  <FlagMark flag={flag} /> {kilometres(t.length)}, {lapsWord(t.laps)}
+                </span>
               </button>
             );
           })}

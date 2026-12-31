@@ -1,0 +1,41 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": { "a": null },
+  "races": [
+    {
+      "setup": { "track": "spa", "laps": 3, "timeOfDay": "day", "weather": "dry" },
+      "shots": [
+        {
+          "id": "spa-start",
+          "step": 60,
+          "camera": { "follow": 1, "dist": 62, "tilt": 72, "turn": 180, "ahead": -14 },
+          "sharp": true
+        },
+        {
+          "id": "spa-eau-rouge",
+          "at": { "lap": 1, "s": 905 },
+          "drawn": 2,
+          "camera": { "dist": 95, "tilt": 74, "turn": 0, "ahead": 50 }
+        },
+        {
+          "id": "spa-raidillon",
+          "at": { "lap": 1, "s": 1030 },
+          "drawn": 2,
+          "camera": { "dist": 60, "tilt": 80, "turn": 160, "ahead": -20 }
+        },
+        { "id": "spa-les-combes", "at": { "lap": 1, "s": 2230 }, "drawn": 2 },
+        {
+          "id": "spa-pouhon",
+          "at": { "lap": 1, "s": 3700 },
+          "drawn": 2,
+          "camera": { "dist": 120, "tilt": 66, "turn": 20, "ahead": 20 }
+        }
+      ]
+    },
+    {
+      "setup": { "track": "spa", "laps": 3, "timeOfDay": "night", "weather": "rain" },
+      "shots": [{ "id": "spa-noc-ulewa", "at": { "lap": 2, "s": 6560 }, "drawn": 3 }]
+    }
+  ]
+}

@@ -14,6 +14,7 @@
     "kamery": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/kamery.mjs",
     "tor": "node tools/tor.mjs",
     "miejsca": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/otoczenie/miejsca.mjs",
+    "aleje": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/aleje.ts",
     "bariery": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/bariery.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

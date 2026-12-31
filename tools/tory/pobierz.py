@@ -1,7 +1,7 @@
 """
 Pobiera dane źródłowe toru do tory/<id>/zrodla i zapisuje, skąd i kiedy pochodzą.
 
-    python tools/tory/pobierz.py <tor> [mapa] [wysokosci] [satelita]
+    python tools/tory/pobierz.py <tor> [nitka] [mapa] [wysokosci] [satelita]
 
 Wycinki są małe i leżą w repozytorium, więc do zbudowania toru sieć nie jest potrzebna. Ten program uruchamia się tylko
 wtedy, gdy trzeba dodać tor albo odświeżyć jego dane.
@@ -176,7 +176,20 @@ def kafle(ramka, z=14):
         v = ((1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n - y0) * 256 - 0.5
         return map_coordinates(h, [v, u], order=1, mode="nearest")
 
-    return w_punktach, sorted(zrodla)
+    return w_punktach, sorted({c.strip() for z in zrodla for c in z.split(",")})
+
+
+def dostawcy(skad):
+    """Kafle AWS łączą różne pomiary, a każdy ma własne warunki. Nieznanego nie wolno po cichu dodać."""
+    znane = {
+        "eudem": "EU-DEM, Unia Europejska, Copernicus",
+        "srtm": "SRTM, NASA i USGS, własność publiczna",
+        "gmted": "GMTED2010, USGS, własność publiczna",
+    }
+    nieznane = {s.split("/")[0] for s in skad} - set(znane)
+    if nieznane:
+        raise SystemExit(f"Sprawdź licencję źródła wysokości: {', '.join(sorted(nieznane))}")
+    return ", ".join(znane[k] for k in sorted({s.split("/")[0] for s in skad}))
 
 
 def glo30(ramka):
@@ -185,7 +198,8 @@ def glo30(ramka):
     from rasterio.windows import from_bounds
 
     w, s, e, n = ramka
-    nazwa = f"Copernicus_DSM_COG_10_N{int(math.floor(s)):02d}_00_E{int(math.floor(w)):03d}_00_DEM"
+    szer, dl = int(math.floor(s)), int(math.floor(w))
+    nazwa = f"Copernicus_DSM_COG_10_{'N' if szer >= 0 else 'S'}{abs(szer):02d}_00_{'E' if dl >= 0 else 'W'}{abs(dl):03d}_00_DEM"
     adres = f"/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/{nazwa}/{nazwa}.tif"
     with rasterio.open(adres) as d:
         okno = from_bounds(w - 0.002, s - 0.002, e + 0.002, n + 0.002, d.transform).round_offsets().round_lengths()
@@ -209,10 +223,12 @@ def wysokosci(tor, ramka, spis):
     xs, zs = np.arange(x0, x1 + krok, krok), np.arange(z0, z1 + krok, krok)
     lon, lat = uklad.na_stopnie(*np.meshgrid(xs, zs))
     for nazwa, zrodlo, licencja, rola in (
-        ("teren", kafle, "AWS Terrain Tiles; dane: EU-DEM, Unia Europejska, Copernicus", "budowanie"),
+        ("teren", kafle, "AWS Terrain Tiles; dane: ", "budowanie"),
         ("powierzchnia", glo30, "Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus DS 2014-2018, licencja Copernicus", "tylko kontrola"),
     ):
         w_punktach, skad = zrodlo(ramka)
+        if zrodlo is kafle:
+            licencja += dostawcy(skad)
         h = np.round(w_punktach(lon, lat) * 100).astype("<i4")
         plik = tor.zrodla / f"wysokosci-{nazwa}.png"
         zapis = zapisz_siatke(plik, h)
@@ -259,9 +275,23 @@ def satelita(tor, ramka, spis):
         Image.fromarray(obraz).save(plik, optimize=True)
         spis[plik.name] = {
             "zrodlo": f"Copernicus Sentinel-2 L2A, {scena}",
-            "licencja": "Zawiera zmodyfikowane dane Copernicus Sentinel 2026",
+            "licencja": f"Zawiera zmodyfikowane dane Copernicus Sentinel {scena.split('/')[3]}",
         }
         print(f"{plik.name}: {szer}x{wys}, {plik.stat().st_size / 1e3:.0f} KB", flush=True)
+
+
+# ---------- nitka: f1-circuits ----------
+def nitka(tor, ramka, spis):
+    z = tor.opis["zrodla"]["nitka"]
+    r = SESJA.get(f"https://raw.githubusercontent.com/bacinger/f1-circuits/{z['wydanie']}/circuits/{z['plik']}", timeout=60)
+    r.raise_for_status()
+    plik = tor.zrodla / tor.opis["linia"]["plik"]
+    plik.write_bytes(r.content)
+    spis[plik.name] = {
+        "zrodlo": f"github.com/bacinger/f1-circuits, {z['plik']}, commit {z['wydanie']}",
+        "licencja": "MIT, © 2019-2025 Tomislav Bacinger",
+    }
+    print(f"{plik.name}: {len(r.content) / 1e3:.0f} KB", flush=True)
 
 
 def main():
@@ -271,9 +301,9 @@ def main():
     x0, z0, x1, z1 = tor.opis["uklad"]["obszar"]
     ramka = Uklad(tor.opis).ramka(x0, z0, x1, z1)
     spis = tor.spis()
-    for krok in co or ["mapa", "wysokosci", "satelita"]:
+    for krok in co or [*(["nitka"] if "nitka" in tor.opis["zrodla"] else []), "mapa", "wysokosci", "satelita"]:
         nowe = {}
-        {"mapa": mapa, "wysokosci": wysokosci, "satelita": satelita}[krok](tor, ramka, nowe)
+        {"nitka": nitka, "mapa": mapa, "wysokosci": wysokosci, "satelita": satelita}[krok](tor, ramka, nowe)
         for plik, wpis in nowe.items():
             wpis["pobrano"] = datetime.date.today().isoformat()
             wpis["sha256"] = suma((tor.zrodla / plik).read_bytes())
