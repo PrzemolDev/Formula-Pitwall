@@ -162,7 +162,7 @@ export function sessionView(race: Race, me: string): SessionView | null {
       place: rows.findIndex((r) => r.id === me) + 1,
       best: best?.time ?? null,
       running: timed ? time - car.lapStart : null,
-      ...{ sectors, tries: runner.attempts.length, push: runner.push, program: runner.program },
+      ...{ sectors, tries: runner.attempts.length, push: session.nextTempo(i), program: runner.program },
       road: active ? roadNote(race, i) : null,
     },
   };
@@ -220,7 +220,7 @@ export const STAGE_TEXT: Readonly<Record<Stage, string>> = {
   garage: 'garaż',
   out: 'wyjazd',
   timed: 'próba',
-  prep: 'przygotowanie',
+  prep: 'rozgrzewa',
   cool: 'chłodzenie',
   abort: 'przerwana',
   in: 'zjazd',

@@ -174,7 +174,7 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
         </ul>
       </div>
       <div className="ses-acts">
-        {v.kind === 'practice' && mine.active && mine.stage !== 'done' && !timed && (
+        {v.kind === 'practice' && garage && (
           <div role="group" aria-label="Program treningu" className="ses-programs">
             {PROGRAMMES.map((p) => (
               <button

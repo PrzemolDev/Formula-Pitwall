@@ -2217,6 +2217,15 @@
     li {
       padding: 0.25em 0;
     }
+    /* wniosek inżyniera: pod zdaniem drobniej powód albo źródło */
+    li > small {
+      display: block;
+      margin-top: 0.15em;
+      opacity: 0.75;
+    }
+    .brief > b {
+      display: block;
+    }
     .ty {
       display: inline-grid;
       vertical-align: middle;

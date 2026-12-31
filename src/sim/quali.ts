@@ -249,6 +249,13 @@ export class QualiSession {
   prefer(i: number, tempo: Tempo): void {
     Object.assign(this.state.runners[i]!, { push: tempo, own: true });
   }
+  /** Tempo, w którym zacznie się następna próba: wybrane przez gracza albo zwykłe dla tej sesji i programu. */
+  nextTempo(i: number): Tempo {
+    const { own, push, auto } = this.state.runners[i]!;
+    if (own) return push;
+    if (auto) return this.chosenTempo(i);
+    return this.rules.kind === 'practice' && this.programme(i) === 'race' ? 'normal' : 'attack';
+  }
   timed(i: number): boolean {
     return this.state.runners[i]!.stage === 'timed';
   }
@@ -611,9 +618,7 @@ export class QualiSession {
       this.host.announce('run-late', car, { reason: 'czas minął przed linią' });
       return this.home(i);
     }
-    if (runner.auto && !runner.own) runner.push = this.chosenTempo(i);
-    else if (!runner.own)
-      runner.push = this.rules.kind === 'practice' && this.programme(i) === 'race' ? 'normal' : 'attack';
+    runner.push = this.nextTempo(i);
     car.tempo = runner.push;
     const { wear, temperature: heat } = car.tyres;
     const marks: Marks = {

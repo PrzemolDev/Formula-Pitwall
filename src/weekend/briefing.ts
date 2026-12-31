@@ -42,7 +42,7 @@ const EVEN = 2;
 /** Druga możliwość wolniejsza o więcej niż tyle sekund i taką część wyścigu nie jest już rozsądna. */
 const SENSIBLE = [8, 0.006] as const;
 /** Poprawka zużycia mniejsza niż tyle niczego nie mówi. */
-const NOTABLE = 0.03;
+const NOTABLE = 0.05;
 
 /** Tor, na którym liczy się zużycie: opony dobrane do dystansu Grand Prix. */
 const roadOf = ({ track, weather, laps }: Weekend['setup'], sky: SkyStart | null): Track =>

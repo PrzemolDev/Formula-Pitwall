@@ -249,6 +249,10 @@
       &[aria-pressed='true'] {
         border-color: var(--yel);
       }
+      /* w wyścigu ten przycisk jest cały żółty, a tu ma tylko obwódkę */
+      &#c-attack {
+        color: inherit;
+      }
       &.main {
         background: var(--yel);
         color: #111417;
@@ -348,6 +352,12 @@
     kbd {
       display: none;
     }
+  }
+}
+/* telefon poziomo: komunikat na środku nie może wejść na tabelę */
+@media (max-height: 520px) and (orientation: landscape) {
+  #ses-table.small {
+    width: 214px;
   }
 }
 @media (orientation: portrait) {
