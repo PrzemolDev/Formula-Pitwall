@@ -3629,11 +3629,39 @@ const suites = {
         const before = await seen(id);
         check(`${name}: wrak widać razem z podpisem`, before.bryla && before.podpis, JSON.stringify(before));
         await g.shot(`wraki-stoi-${width}x${height}`);
+        // praca służb: ludzie i wóz albo parawan przy aucie, a potem wszystko wraca za bandę i znika
+        const work = (left) =>
+          until(`(() => { const { hazards } = window.pitwall.session.race.control.state;
+            const h = hazards.find((x) => x.clearAt !== null); return h && h.clearAt - window.pitwall.session.race.time < ${left}; })()`);
+        const crew = () => page.evaluate(() => window.pitwall.view.services);
+        await work(5.7);
+        await seen(id);
+        const busy = await crew();
+        check(
+          `${name}: przy wraku pracują porządkowi`,
+          busy.ludzie >= 2 && busy.wozy + busy.parawany === 1 && (busy.parawany || busy.wPowietrzu === 1),
+          JSON.stringify(busy),
+        );
+        await g.shot(`wraki-sluzby-${width}x${height}`);
         check(`${name}: służby zabierają auto`, await until('cars.some((c) => c.out?.cleared)'));
         const after = await seen(id);
         check(`${name}: znika bolid i podpis`, !after.bryla && !after.podpis, JSON.stringify(after));
         check(`${name}: kamera wraca do mojego auta`, after.kamera === 'prz' && after.pierscien, after.kamera);
         await g.shot(`wraki-zabrany-${width}x${height}`);
+        await page.evaluate(() => {
+          const p = window.pitwall;
+          const { view } = p;
+          p.view = null;
+          for (let i = 0; i < 60 * 10; i++) p.update(1 / 60);
+          p.view = view;
+        });
+        await seen(id);
+        const quiet = await crew();
+        check(
+          `${name}: po pracy przy torze nie zostaje nikt i nic`,
+          Object.values(quiet).every((n) => n === 0),
+          JSON.stringify(quiet),
+        );
         await page.evaluate(() => window.pitwall.setShot('full'));
         check(`${name}: na widoku całego toru też go nie ma`, !(await seen(id)).podpis);
         await page.evaluate(() => window.pitwall.reportBug());

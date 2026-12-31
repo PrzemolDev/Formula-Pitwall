@@ -327,6 +327,7 @@ const RULES: ReadonlyArray<readonly [RegExp, readonly string[] | 'wszystkie']> =
   [/^src\/(render\/(broadcast|podium|recorded)|app\/(replay|broadcast)|ui\/broadcast)/, ['transmisja', 'ui']],
   [/^src\/audio\//, ['dzwiek', 'radio']],
   [/^src\/(ui\/BugReport|app\/(bug-report|zip))/, ['zgloszenie', 'wraki']],
+  [/^src\/render\/rescue\//, ['wraki', 'wypadek']],
   [
     /^src\/(ui\/(Notice|Stewards)|app\/(notices|messages|control-view))/,
     ['baner', 'baner-wypadek', 'walka', 'wypadek', 'ui'],
