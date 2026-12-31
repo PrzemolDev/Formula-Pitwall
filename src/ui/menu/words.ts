@@ -5,6 +5,7 @@ import { CHARACTERS, type RaceSetup } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
 import type { Country } from './parts.tsx';
 import monaco from './img/monaco.jpg';
+import interlagos from './img/interlagos.jpg';
 import spa from './img/spa-francorchamps.jpg';
 import spielberg from './img/spielberg.jpg';
 import monza from './img/monza.jpg';
@@ -86,6 +87,14 @@ const PLACES: Readonly<Record<string, Place>> = {
     tip: 'W pierwszej połowie okrążenia są trzy proste zakończone mocnym hamowaniem, czyli trzy okazje do ataku.',
     picture: spielberg,
     color: '#5b2a3a',
+  },
+  interlagos: {
+    country: 'Brazylia',
+    flag: 'br',
+    about: 'Niecka w środku São Paulo, jazda w lewo',
+    tip: 'Kto dobrze wyjdzie z Junção, ma cień przez cały podjazd do mety i atakuje w S do Senna.',
+    picture: interlagos,
+    color: '#1f5a3a',
   },
   spa: {
     country: 'Belgia',

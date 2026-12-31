@@ -1,0 +1,162 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "interlagos",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "interlagos-start",
+          "step": 60,
+          "camera": {
+            "follow": 1,
+            "dist": 78,
+            "tilt": 72,
+            "turn": 176,
+            "ahead": -42
+          },
+          "sharp": true
+        },
+        {
+          "id": "interlagos-senna",
+          "at": {
+            "lap": 1,
+            "s": 330
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 78,
+            "tilt": 74,
+            "turn": 170,
+            "ahead": -10
+          }
+        },
+        {
+          "id": "interlagos-lago-hud",
+          "at": {
+            "lap": 1,
+            "s": 1330
+          },
+          "drawn": 2,
+          "panels": true
+        },
+        {
+          "id": "interlagos-srodek",
+          "at": {
+            "lap": 1,
+            "s": 2560
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 110,
+            "tilt": 66,
+            "turn": 150,
+            "ahead": 20
+          }
+        },
+        {
+          "id": "interlagos-juncao",
+          "at": {
+            "lap": 1,
+            "s": 3230
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 80,
+            "tilt": 76,
+            "turn": 175,
+            "ahead": 0
+          }
+        },
+        {
+          "id": "interlagos-podjazd",
+          "at": {
+            "lap": 1,
+            "s": 4000
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 62,
+            "tilt": 77,
+            "turn": 172,
+            "ahead": -10
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "interlagos",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 600,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "shots": [
+        {
+          "id": "interlagos-postoj",
+          "stopped": 0.8,
+          "drawn": 2,
+          "camera": {
+            "dist": 15,
+            "tilt": 68,
+            "turn": 155,
+            "ahead": 0,
+            "follow": 0
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "interlagos",
+        "laps": 5,
+        "timeOfDay": "night",
+        "weather": "rain",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "interlagos-noc-senna",
+          "at": {
+            "lap": 1,
+            "s": 330
+          },
+          "drawn": 3,
+          "camera": {
+            "dist": 66,
+            "tilt": 77,
+            "turn": 170,
+            "ahead": -10
+          }
+        },
+        {
+          "id": "interlagos-noc-ulewa",
+          "at": {
+            "lap": 1,
+            "s": 2600
+          },
+          "drawn": 3
+        }
+      ]
+    }
+  ]
+}

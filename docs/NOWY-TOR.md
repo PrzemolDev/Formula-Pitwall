@@ -71,12 +71,13 @@ Pobieranie, budowanie i podgląd potrzebują Pythona 3 z pakietami z `tools/tory
 
 Nie wyrównuj liczb na siłę. Każdy tor ma kilka długości i każda z nich jest poprawna:
 
-| Tor       | dane, m | w symulacji, m | oficjalnie (menu), m | dlaczego się różnią                                                                                                |
-| --------- | ------- | -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Monza     | 5782,6  | 5793,0         | 5793                 | wygładzony ślad GPS jest rozciągnięty o 0,18% do długości oficjalnej, a otoczenie razem z nim                      |
-| Monako    | 3329,8  | 3298,7         | 3337                 | nitka zostaje na miejscu, bo tuż obok stoją domy; wygładzenie ścina ciasne zakręty, więc droga jest trochę krótsza |
-| Spielberg | 4306,1  | 4298,9         | 4326                 | jak w Monako                                                                                                       |
-| Spa       | 6993,9  | 6989,8         | 7004                 | prawdziwe metry bez dociągania: punkty GPS leżą rzadziej niż pomiar, a wygładzenie ścina szykany                   |
+| Tor        | dane, m | w symulacji, m | oficjalnie (menu), m | dlaczego się różnią                                                                                                |
+| ---------- | ------- | -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Monza      | 5782,6  | 5793,0         | 5793                 | wygładzony ślad GPS jest rozciągnięty o 0,18% do długości oficjalnej, a otoczenie razem z nim                      |
+| Monako     | 3329,8  | 3298,7         | 3337                 | nitka zostaje na miejscu, bo tuż obok stoją domy; wygładzenie ścina ciasne zakręty, więc droga jest trochę krótsza |
+| Spielberg  | 4306,1  | 4298,9         | 4326                 | jak w Monako                                                                                                       |
+| Spa        | 6993,9  | 6989,8         | 7004                 | prawdziwe metry bez dociągania: punkty GPS leżą rzadziej niż pomiar, a wygładzenie ścina szykany                   |
+| Interlagos | 4293,0  | 4289,7         | 4309                 | prawdziwe metry bez dociągania, tak jak w Spa                                                                      |
 
 Metry z mapy (zakręty, sektory, DRS) przelicza `buildTrack`. W otoczeniu nie przeliczaj ich drugi raz.
 
@@ -117,6 +118,7 @@ Dwa dalsze narzędzia, też z powodem przy każdym wpisie:
 
 - `"rowno": true` w poprawce łączy oba końce odcinka jednym łagodnym łukiem. Służy tam, gdzie oba modele widzą korony drzew przy samej jezdni, jak na prostej Kemmel w Spa.
 - `"ostre"` obok `poprawki` wygładza wybrany odcinek mniej niż resztę toru, gdy załamanie drogi jest prawdziwe, jak dolina przed Raidillon.
+- `"budynki_m"` w `zrodla.mapa` zostawia w pobranym wycinku tylko budynki nie dalej niż tyle metrów od nitki. Przydaje się w wielkim mieście, bo plik ponad 5 MB nie przejdzie kontroli.
 - `"schodek_m"` w części `budynki` dzieli długie domy na zboczu na części, żeby na każdą przypadało najwyżej tyle metrów spadku. Bez tego dom ma jeden poziom dachu, a z niższego końca wysoką ścianę.
 
 ## 4. Poprawki autora: `poprawki.json`

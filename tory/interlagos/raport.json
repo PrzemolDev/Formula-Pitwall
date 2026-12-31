@@ -1,0 +1,447 @@
+{
+  "tor": "Autódromo José Carlos Pace",
+  "nitka": {
+    "dlugosc_m": 4289.67,
+    "probki": 1717,
+    "krok_m": 2.4984
+  },
+  "wysokosci": {
+    "roznica_wysokosci_m": 42.29,
+    "najwieksze_nachylenie_proc": 10.15,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.001132,
+    "na_mecie": {
+      "skok_wysokosci_m": 0.0036,
+      "skok_nachylenia": 0.001436
+    },
+    "niepewne_odcinki": [
+      {
+        "od": 0,
+        "do": 827,
+        "o_m": 9.8
+      },
+      {
+        "od": 954,
+        "do": 1054,
+        "o_m": 5.1
+      },
+      {
+        "od": 1139,
+        "do": 1284,
+        "o_m": 5.3
+      },
+      {
+        "od": 1487,
+        "do": 1694,
+        "o_m": 5.2
+      },
+      {
+        "od": 1771,
+        "do": 2408,
+        "o_m": 8.5
+      },
+      {
+        "od": 2476,
+        "do": 2808,
+        "o_m": 7.5
+      },
+      {
+        "od": 3200,
+        "do": 3323,
+        "o_m": 4.8
+      },
+      {
+        "od": 3713,
+        "do": 3887,
+        "o_m": 7.0
+      },
+      {
+        "od": 3970,
+        "do": 4290,
+        "o_m": 8.0
+      }
+    ]
+  },
+  "obiekty": {
+    "budynki": 1600,
+    "trybuny": 6,
+    "drzewa": 6551,
+    "zjazdy_pod_tor": 1,
+    "kladki": 1,
+    "woda": 6
+  },
+  "trybuny": [
+    {
+      "id": "trybuna-start",
+      "s": 50.0,
+      "wysokosc_m": 15.6,
+      "dach": false
+    },
+    {
+      "id": "trybuna-s-do-senna",
+      "s": 172.4,
+      "wysokosc_m": 15.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-reta-oposta-1",
+      "s": 919.4,
+      "wysokosc_m": 8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-reta-oposta-2",
+      "s": 1079.3,
+      "wysokosc_m": 8,
+      "dach": false
+    },
+    {
+      "id": "trybuna-podjazd",
+      "s": 4047.3,
+      "wysokosc_m": 9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-meta",
+      "s": 4239.7,
+      "wysokosc_m": 11.4,
+      "dach": false
+    }
+  ],
+  "zmiany_wobec_mapy": [
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-podjazd",
+      "s": 0,
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    },
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-reta-1",
+      "s": 0,
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    },
+    {
+      "co": "dodany przez autora",
+      "obiekt": "trybuna-reta-2",
+      "s": 0,
+      "powod": "nie ma jej na mapie, a na każdym Grand Prix stoi tu trybuna; miejsce i wielkość są przybliżone"
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Trybuna S do Senna",
+      "s": 172.4,
+      "m": 22.0
+    },
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Trybuna Podjazd",
+      "s": 4047.3,
+      "m": 4.3
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4214.7,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4224.7,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "13682dae-ab9e-4bbc-b005-a78804d77641",
+      "s": 114.9,
+      "m2": 1904
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "13682dae-ab9e-4bbc-b005-a78804d77641",
+      "s": 114.9,
+      "m2": 1274
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "13682dae-ab9e-4bbc-b005-a78804d77641",
+      "s": 114.9,
+      "m2": 1243
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "13682dae-ab9e-4bbc-b005-a78804d77641",
+      "s": 114.9,
+      "m2": 945
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "a6917f9a-d9dd-49e6-9fd6-582a2a6a38ce",
+      "s": 264.8,
+      "m2": 50
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "39e47c9e-19aa-49dc-be4e-db92c6257ffb",
+      "s": 322.3,
+      "m2": 21
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "39e47c9e-19aa-49dc-be4e-db92c6257ffb",
+      "s": 322.3,
+      "m2": 578
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "39e47c9e-19aa-49dc-be4e-db92c6257ffb",
+      "s": 322.3,
+      "m2": 791
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5ac59507-e0f3-4287-9713-808aa8ded327",
+      "s": 409.7,
+      "m2": 15
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "d7f85764-cbc9-48df-b720-e549843d4a1f",
+      "s": 417.2,
+      "m2": 2
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "4efc879c-bd61-48bf-83e7-dc3c03bb8a3e",
+      "s": 762.0,
+      "m2": 1733
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "7a5eef72-8552-4952-a45e-4ec58aa13142",
+      "s": 1296.6,
+      "m2": 5
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "6b9a3a71-20f6-4e46-b839-d7b7db46533b",
+      "s": 1304.1,
+      "m2": 9
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "e6d5805a-e119-432e-af4f-d8d5fe8ec3a5",
+      "s": 1356.6,
+      "m2": 4
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "08ad6c1d-ff89-414d-92e7-b7523a91e315",
+      "s": 2066.1,
+      "m2": 14
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "8cecd121-4b96-4a02-a832-a2edcf43aacb",
+      "s": 2900.6,
+      "m2": 37
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "d99e4929-3b17-44da-a5d1-75aa233c08e5",
+      "s": 3040.5,
+      "m2": 741
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "d99e4929-3b17-44da-a5d1-75aa233c08e5",
+      "s": 3040.5,
+      "m2": 810
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "1c5ce164-8999-4a79-9915-8369b449b90c",
+      "s": 3152.9,
+      "m2": 162
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "6bc6ec3e-48df-41c4-a5a0-2724ce0302b8",
+      "s": 3192.9,
+      "m2": 15
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5215dded-5c09-4462-8a89-ecb21a70a030",
+      "s": 3197.9,
+      "m2": 48
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5b54672e-5f5e-409f-8202-d31caf65af2d",
+      "s": 3215.4,
+      "m2": 2
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "723bee81-6fcd-4ee8-9939-fd3524b72b79",
+      "s": 3520.2,
+      "m2": 5
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "e71818f6-0110-46c5-830c-794b269e9a76",
+      "s": 3542.7,
+      "m2": 9
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "9e737783-58b3-414b-ae69-e59b9c9a5f48",
+      "s": 3575.1,
+      "m2": 1
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "2ef89bd6-7231-45af-95df-7c87838eeb59",
+      "s": 3610.1,
+      "m2": 499
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "2ef89bd6-7231-45af-95df-7c87838eeb59",
+      "s": 3610.1,
+      "m2": 521
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "2ef89bd6-7231-45af-95df-7c87838eeb59",
+      "s": 3610.1,
+      "m2": 503
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "378f8a7c-4bfc-4e08-bbb6-44f9073ec17b",
+      "s": 3660.1,
+      "m2": 85
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "9cc1c395-c0d0-40d6-b4ac-a3f32bfe5d13",
+      "s": 3675.1,
+      "m2": 93
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "528d298c-9408-4d04-96be-53dad58b691c",
+      "s": 3690.1,
+      "m2": 96
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "08eb022f-c9a4-4564-b5b3-38dce7f7b486",
+      "s": 3702.6,
+      "m2": 100
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "3a077e69-2f6d-4f85-a0b4-20b22850323b",
+      "s": 3717.6,
+      "m2": 93
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "19765fb4-ec0a-4af9-8466-11f6fb655fa5",
+      "s": 3732.5,
+      "m2": 53
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "4807149f-f0dd-4c75-8333-d6585fccd32b",
+      "s": 3747.5,
+      "m2": 1
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "e9c2142c-be51-4e7d-9442-0516161c35f2",
+      "s": 3775.0,
+      "m2": 20
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "76e0106e-b596-4191-99d7-469548f5dfd1",
+      "s": 3929.9,
+      "m2": 14
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "c15e2f03-aa5d-4ac1-8357-99d21bfc2c37",
+      "s": 3939.9,
+      "m2": 17
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "9f815916-9dc7-4d89-83b8-161d3ccf3eee",
+      "s": 3967.4,
+      "m2": 0
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5ad4fce0-d9a2-4a63-aeb5-a5b61ca879cd",
+      "s": 4179.7,
+      "m2": 227
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5ad4fce0-d9a2-4a63-aeb5-a5b61ca879cd",
+      "s": 4179.7,
+      "m2": 229
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "c7efc5ac-9016-4611-a6d4-0f5276c82cfe",
+      "s": 4202.2,
+      "m2": 77
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "53209c2e-0984-40d0-b963-ce3e37e43f4e",
+      "s": 4219.7,
+      "m2": 59
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "789a4dab-e1b3-4659-ba56-7ebeb9e4c421",
+      "s": 4244.7,
+      "m2": 255
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "789a4dab-e1b3-4659-ba56-7ebeb9e4c421",
+      "s": 4244.7,
+      "m2": 293
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "6232057f-549a-4dfb-8a40-95f8110826eb",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "9c4f9855-226a-4377-9d11-3e7dee5f899a",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "e3ed404f-89ca-418d-a88d-b325205738c3",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez zrozumiałej nazwy, więc dostała naszą"
+    }
+  ],
+  "plik": {
+    "nazwa": "src/render/scene/city/interlagos.data.js",
+    "bajty": 867942,
+    "sha256": "6378c4775471128d007cccacdf7bd93b2516ee0eac72722e355fa7c11b8ca336"
+  }
+}

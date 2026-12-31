@@ -24,7 +24,7 @@ const until = (race: Race, seconds: number, each?: () => void): Race => {
   }
   return race;
 };
-const TRACKS = ['monza', 'monaco', 'spielberg', 'spa'];
+const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'];
 
 describe('przebieg pogody i prognoza', () => {
   it('to samo ziarno daje tę samą pogodę, a różne ziarna dają i suche, i mokre wyścigi', () => {
