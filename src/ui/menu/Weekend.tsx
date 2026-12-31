@@ -1,7 +1,7 @@
 /** Weekend Grand Prix: wybór przebiegu, program przed startem, wyniki sesji, pola startowe i punkty. */
 import { useState } from 'react';
 import type { Game, Snapshot } from '../../app/game.ts';
-import type { GridSlot } from '../../rules/qualifying.ts';
+import { cutsFor, type GridSlot } from '../../rules/qualifying.ts';
 import { compoundsOn } from '../../sim/params.ts';
 import { compoundName } from '../../sim/pit/names.ts';
 import { FORMAT_CHOICES, roster, skyRoad, skyStarts, type RaceSetup, type WeekendFormat } from '../../sim/setup.ts';
@@ -353,6 +353,36 @@ const WHAT: Readonly<Record<SessionPlan['kind'], string>> = {
   race: 'Pięć świateł i ruszacie.',
 };
 
+/** Zasady kwalifikacji pełnym zdaniem, rozwijane, bo na co dzień wystarcza jedno zdanie obok. */
+function QualiRules({ kind, cars }: { kind: SessionPlan['kind']; cars: number }) {
+  if (kind !== 'lap' && kind !== 'quali') return null;
+  const [first, second] = cutsFor(cars);
+  return (
+    <details className="rules">
+      <summary>Zasady kwalifikacji</summary>
+      <ul className="why">
+        {kind === 'lap' ? (
+          <>
+            <li>Każdy rusza z tego samego miejsca, na rozgrzanych oponach i z tą samą wodą na torze.</li>
+            <li>Auta jadą osobno, więc nikt nikogo nie przyhamuje ani nie dotknie.</li>
+          </>
+        ) : (
+          <>
+            <li>
+              Q1 jedzie {cars} aut, do Q2 wchodzi {first}, a do Q3 {second}. Liczy się najlepszy czas danej części.
+            </li>
+            <li>Po końcu czasu możesz dokończyć okrążenie pomiarowe, które już trwa. Nowego nie zaczniesz.</li>
+            <li>Na wolnym okrążeniu kierowca sam przepuszcza szybsze auta. Przytrzymanie rywala to 3 pola w tył.</li>
+            <li>Po wypadku jest żółta flaga i auta zwalniają w tym miejscu. Kolizja z Twojej winy to 3 albo 5 pól.</li>
+          </>
+        )}
+        <li>Wyjazd poza tor kasuje czas okrążenia.</li>
+        <li>Przy takim samym czasie wyżej jest ten, kto miał go wcześniej. Kto nie ma czasu, jest na końcu.</li>
+      </ul>
+    </details>
+  );
+}
+
 /** Zapowiedź weekendu przed pierwszą sesją: co po kolei, jak długo, za ile punktów i kto jedzie. */
 export function WeekendIntro({ game, s, plan }: { game: Game; s: Snapshot; plan: RaceSetup }) {
   const season = s.round === null ? null : s.career.season;
@@ -387,6 +417,7 @@ export function WeekendIntro({ game, s, plan }: { game: Game; s: Snapshot; plan:
             <Forecast s={s} />
             <h2>Zaczynasz od: {first!.name.toLowerCase()}</h2>
             <p>{WHAT[first!.kind]}</p>
+            <QualiRules kind={first!.kind} cars={plan.cars} />
             <p className="hint">{describe(plan)}</p>
             <p className="hint">
               Każdą sesję zaczynasz sprawnym autem i na świeżych oponach. Kary z kwalifikacji cofają na starcie, a
@@ -464,6 +495,7 @@ export function WeekendScreen({ game, s }: { game: Game; s: Snapshot }) {
                   {about(next.seconds)}.
                 </p>
                 <Forecast s={s} />
+                <QualiRules kind={next.kind} cars={setup.cars} />
                 {next.kind === 'race' && <StartTyres {...{ game, s, weekend, next }} />}
                 {practice && <Notes result={practice} me={s.me} />}
               </div>

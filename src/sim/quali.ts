@@ -712,7 +712,9 @@ export class QualiSession {
    */
   sight(road: readonly Seen[], i: number): readonly Seen[] {
     const { cars, track } = this.host;
-    const me = road.find((s) => s.driverId === cars[i]!.driverId)!;
+    const me = road.find((s) => s.driverId === cars[i]!.driverId);
+    // rozbite auto po sprzątnięciu z toru już niczego nie planuje, tak samo jak w wyścigu
+    if (!me) return road;
     if (this.apart) return [me];
     const level = (id: string): number => (this.timed(cars.findIndex((c) => c.driverId === id)) ? 1 : 0);
     const mine = level(me.driverId);

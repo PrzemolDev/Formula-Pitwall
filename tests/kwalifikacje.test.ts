@@ -284,6 +284,29 @@ describe('sesja na torze', () => {
     expect(race.car('prz').damage).toEqual(INTACT);
   });
 
+  it('rozbite auto jest sprzątane z toru, jest żółta flaga, a reszta kończy swoje próby', () => {
+    const race = new Race(config('quali', { track: 'monaco', cars: 10 }, 3, false));
+    const { runners } = race.session!.state;
+    const fast = (): number => runners.findIndex((r) => r.stage === 'timed');
+    run(race, () => fast() >= 0, 300);
+    const car = race.cars[fast()]!;
+    const trouble = { kind: 'spin', cause: 'crash', since: race.time, side: 1, from: car.lateral, entry: 0, push: 0 };
+    Object.assign(car, {
+      trouble: { ...trouble, zone: 0, ahead: [], yaw: 1, turning: null },
+      speed: 0,
+      acceleration: 0,
+    });
+    car.out = { at: race.time, corner: 'próba', hit: 9, cleared: false } as never;
+    run(race, () => race.session!.state.results.length === 1, 500);
+    const kinds = race.events.map((e) => e.kind);
+    for (const kind of ['yellow', 'cleared', 'green']) expect(kinds).toContain(kind);
+    // w kwalifikacjach nie ma kolejki za Safety Carem: wystarcza żółta flaga
+    expect(kinds).not.toContain('sc');
+    const table = race.session!.state.results[0]!;
+    expect(table.at(-1)!.driverId).toBe(car.driverId);
+    expect(table.filter((r) => r.time !== null).length).toBeGreaterThanOrEqual(8);
+  });
+
   it('trening kończy się od razu, gdy gracz ma dość', () => {
     const race = new Race(config('practice'));
     order(race, { run: 'go', compound: 'M' });
