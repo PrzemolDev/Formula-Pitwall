@@ -90,6 +90,8 @@ Tor kartingowy, łączniki i drogi techniczne widać, ale nie należą do okrą�
 
 Żadne auto nie utknęło ani nie nałożyło się na inne. Na 903 postoje gra cztery razy odłożyła zjazd o okrążenie, za każdym razem z podanym powodem: auto nie zmieściło się we wjeździe albo zajmował go rywal. Jedyne auto, które nie dojechało, obróciło się i uderzyło w bandę, a służby zabrały je podczas wirtualnego samochodu bezpieczeństwa.
 
+W ulewie wygrywa prawie zawsze auto z pierwszego pola: 11 z 12 wyścigów na 10 okrążeń. Tak samo jest na Interlagos (11 z 12). Na Monzy i Spielbergu, w tej samej próbie, jest to 7 do 10 z 12.
+
 ## Jak odtworzyć tor z plików
 
 ```

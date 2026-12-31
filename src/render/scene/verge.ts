@@ -89,10 +89,10 @@ export function openVerge(path: ScenePath): OpenVerge {
       const own = Array.from(map, (d, i) => d > 0 && d - BD[q as 0 | 1][i]! < 0.6);
       // odstęp do 15 m między dwiema barierami to brama albo przeskok, a nie otwarte pobocze: tam banda biegnie dalej
       const near = (i: number, o: number): number => {
-        for (let k = 1; k * ds <= 15; k++) if (own[mod(i + k * o, N)]) return k;
+        for (let k = 1; k * ds <= 20; k++) if (own[mod(i + k * o, N)]) return k;
         return Infinity;
       };
-      return own.map((yes, i) => yes || (near(i, -1) + near(i, 1)) * ds <= 15);
+      return own.map((yes, i) => yes || (near(i, -1) + near(i, 1) - 1) * ds < 15);
     });
   const room = (i: number, side: number): boolean =>
     (!stands || stands[side > 0 ? 1 : 0]![i]!) && !(side === (cfg.pitSide ?? 1) && isPit(i)) && reach(side)[i]! >= 13;

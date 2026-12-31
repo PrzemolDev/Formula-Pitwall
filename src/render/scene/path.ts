@@ -91,6 +91,8 @@ interface SceneConfig {
   readonly film: boolean;
   /** Pobocza opadają i wznoszą się tak bardzo, że znaki i ekrany trzeba stawiać na ziemi, a nie na poziomie jezdni. */
   readonly slopes?: boolean;
+  /** Bariery są z mapy (rails), więc linia bandy przeskakuje między nimi na ukos i miejscami ścina ich rogi. */
+  readonly mapped?: boolean;
   /** Wjazd i wyjazd z alei serwisowej. */
   readonly pitIn: number;
   readonly pitOut: number;
@@ -160,7 +162,10 @@ const POZNAN_STANDS: SceneConfig['stands'] = [[15, 150, 1, 24]];
 const SETTINGS: Readonly<
   Record<
     string,
-    Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'pitWall' | 'stands'>
+    Pick<
+      SceneConfig,
+      'city' | 'open' | 'film' | 'slopes' | 'mapped' | 'pitIn' | 'pitOut' | 'pitSide' | 'pitWall' | 'stands'
+    >
   >
 > = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
@@ -171,7 +176,16 @@ const SETTINGS: Readonly<
     stands: INTERLAGOS_STANDS,
   },
   spa: { city: false, open: true, film: true, pitIn: 6561, pitOut: 400, stands: SPA_STANDS },
-  poznan: { city: false, open: true, film: true, pitIn: 3935, pitOut: 288, pitWall: 3.1, stands: POZNAN_STANDS },
+  poznan: {
+    city: false,
+    open: true,
+    film: true,
+    mapped: true,
+    pitIn: 3935,
+    pitOut: 288,
+    pitWall: 3.1,
+    stands: POZNAN_STANDS,
+  },
 };
 
 /** Tor bez własnych ustawień, na przykład w trakcie budowy: zwykłe pobocza, bez trybun, a aleja tylko z danych toru. */
