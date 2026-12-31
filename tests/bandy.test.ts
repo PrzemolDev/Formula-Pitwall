@@ -59,11 +59,14 @@ describe.each(TRACKS.map((t) => t.id))('Bandy: %s', (id) => {
       }
   });
 
-  it('nadwozie nigdy nie wchodzi w bandę: pęknięte opony, obroty i wypadek', () => {
+  describe('nadwozie nigdy nie wchodzi w bandę: pęknięte opony, obroty i wypadek', () => {
     let struck = 0;
     let wrecks = 0;
-    for (let seed = 1; seed <= 6; seed++) {
+    // każdy wyścig jest osobnym testem: sześć wyścigów dziesięciu aut razem nie mieści się w limicie na wolnym komputerze
+    it.each([1, 2, 3, 4, 5, 6])('wyścig %i', (seed) => {
       const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: id, laps: 3, scenario: 'crash' }, seed * 37));
+      // pomiar w każdym kroku i dla każdego auta, a porównanie raz, na końcu
+      let deepest = { into: -Infinity, step: 0, car: '' };
       let still = 0;
       while (race.phase !== 'finished' && still < 60 * 25) {
         // opona pęka po kolei każdemu autu w innym miejscu toru
@@ -78,10 +81,12 @@ describe.each(TRACKS.map((t) => t.id))('Bandy: %s', (id) => {
           const side = c.lateral < 0 ? -1 : 1;
           if (openAt(race.track, c.distance, side)) return;
           const reach = Math.abs(c.lateral) + halfAcross(yaws[i]!);
-          expect(reach).toBeLessThanOrEqual(wallFace(race.track, c.distance, side) + 0.02);
+          const into = reach - wallFace(race.track, c.distance, side);
+          if (!(into <= deepest.into)) deepest = { into, step: race.step, car: c.driverId };
         });
         if (race.cars.every((c) => c.out || c.finishTime !== null)) still++;
       }
+      expect(deepest.into, JSON.stringify(deepest)).toBeLessThanOrEqual(0.02);
       struck += race.events.filter((e) => e.kind === 'wall').length;
       for (const c of race.cars)
         if (c.out && c.trouble?.rest && c.speed < 0.1) {
@@ -89,9 +94,11 @@ describe.each(TRACKS.map((t) => t.id))('Bandy: %s', (id) => {
           // rozbite auto stoi przy bandzie prawie równolegle do niej i jej nie dotyka
           expect(Math.abs(Math.sin(c.trouble.yaw))).toBeLessThan(0.3);
         }
-    }
-    expect(struck).toBeGreaterThan(5);
-    expect(wrecks).toBeGreaterThan(5);
+    });
+    it('w tych wyścigach było co sprawdzać', () => {
+      expect(struck).toBeGreaterThan(5);
+      expect(wrecks).toBeGreaterThan(5);
+    });
   });
 
   it('powiększone auto na widoku z góry też stoi przed bandą', () => {
