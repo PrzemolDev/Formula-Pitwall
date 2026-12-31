@@ -11,6 +11,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Plansze jak w transmisji wyścigu. U góry ekranu pojawia się krótka wiadomość o wypadku i jego miejscu, pracy służb, zabranym wraku, DRS, deszczu albo ostatnim okrążeniu i po chwili sama znika. Są w dużym i małym HUD-zie, także przy oglądaniu rywala.
 - DRS mówi trzy różne rzeczy: że jest dozwolony, że Twoje auto dostało go na następną prostą i że skrzydło jest otwarte. Gdy pomiar się nie uda, widać prawdziwy odstęp. W trybie ręcznym kafelek DRS ma grubą ramkę dokładnie wtedy, gdy skrzydło wolno otworzyć.
 - Służby widać przy pracy. Za bandą podjeżdża wóz z dźwigiem, porządkowi w pomarańczowych strojach podchodzą do rozbitego bolidu, zaczepiają go, zbierają odłamki i niosą urwane koło, a dźwig przenosi auto na platformę pod plandekę. Tam, gdzie za bandą nie ma miejsca, na przykład w wąskich ulicach Monako, zasłaniają je parawanem. Rozbite auto lekko dymi, a wokół leżą odłamki. Działa to na wszystkich torach i nie zmienia czasu neutralizacji.
+- Ujęcie na pracę służb. Podczas neutralizacji pokazuje je reżyser, jeśli go włączysz, a przy oglądaniu rozbitego auta także kamera z pobocza. Jednym kliknięciem wracasz do swojego bolidu. Powtórka ma na liście chwilę „Służby zabierają bolid”.
 - Żółta flaga podaje nazwę zakrętu, a po niej widać, że znów wolno wyprzedzać.
 
 ### Poprawione

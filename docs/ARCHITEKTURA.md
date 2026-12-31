@@ -44,7 +44,9 @@ Wszystko w tej części tylko czyta stan wyścigu. Nie wysyła poleceń, nie uż
 
 **Kamery** (`src/render/broadcast`). Zwykły śmigłowiec jest zawsze ujęciem zapasowym. Miejsca kamer z pobocza i dozwolona wysokość ujęcia z góry są w `cameras.data.ts`. Ten plik tworzy `npm run kamery`: program ustawia kamery w narysowanej scenie i promieniami sprawdza, z których metrów toru widać auto ponad bandą, obok ścian i pod dachem. Na metrach bez dobrego widoku wraca śmigłowiec. Kamera pokładowa nie potrzebuje danych, bo jedzie z autem, więc działa też w tunelu. Tor bez danych ma śmigłowiec i kamerę pokładową.
 
-**Reżyser** (`src/app/broadcast/director.ts`) ocenia odstępy, wyprzedzenia potwierdzone przez symulację, postoje, wypadki i finisz. Nie zna poleceń, baterii ani planów rywali. Zamiana pozycji przez zjazd do boksu nie jest zdarzeniem `pass`, więc nie przyciąga kamery. Ujęcie trwa co najmniej 5 s, a tylko ważne zdarzenie może je skrócić, najwyżej do 2 s.
+**Reżyser** (`src/app/broadcast/director.ts`) ocenia odstępy, wyprzedzenia potwierdzone przez symulację, postoje, wypadki i finisz. Nie zna poleceń, baterii ani planów rywali. Zamiana pozycji przez zjazd do boksu nie jest zdarzeniem `pass`, więc nie przyciąga kamery. Ujęcie trwa co najmniej 5 s, a tylko ważne zdarzenie może je skrócić, najwyżej do 2 s. Pracę służb przy wraku pokazuje podczas neutralizacji, a w zwykłej jeździe tylko wtedy, gdy nikt z nikim nie walczy.
+
+**Ujęcie służb** (`src/render/rescue/shot.ts`). Gdy oglądane auto jest rozbite, kamera z pobocza staje naprzeciw niego nad jezdnią, a nie w stałym punkcie przy torze. Na żywo nic nie włącza jej samo: robi to reżyser, jeśli gracz go włączył, albo gracz, gdy ogląda to auto. Powrót to zwykłe „Wróć do mnie”. W powtórce chwila „Służby zabierają bolid” (`services` w `moments.ts`) otwiera się od razu z tym ujęciem.
 
 **Powtórka** (`src/app/replay`) ma własny wyścig i własny zegar.
 
