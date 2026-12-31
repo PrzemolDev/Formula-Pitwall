@@ -8,7 +8,7 @@ import { BURST, CAR, DT, TEMPO } from './params.ts';
 import { gripProfile, profileSpeed } from './profile.ts';
 import type { Move } from './queue.ts';
 import { around, type Seen } from './seen.ts';
-import { sample, type Track } from './track.ts';
+import { halfAt, sample, type Track } from './track.ts';
 
 export interface Burst {
   /** Czas wyścigu, w którym opona pękła. */
@@ -98,7 +98,7 @@ export function limp(
   });
   if (wantedSide !== side && clear) side = wantedSide;
   // rozbite auto przy tej samej krawędzi omija od strony toru, zamiast stać za nim, aż zabiorą je służby
-  const reach = track.halfWidth - BURST.edge;
+  const reach = halfAt(track, s) - BURST.edge;
   let target = side * reach;
   for (const o of others) {
     const gap = around(s, o.distance, track.length);

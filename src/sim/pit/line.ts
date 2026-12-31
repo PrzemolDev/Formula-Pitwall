@@ -1,5 +1,5 @@
 /** Tor zjazdu do alei: na torze jak linia wyścigowa, a od ostatniego zakrętu przy krawędzi, przy której leży wjazd. */
-import { bendLine, measure, mod, smoothLoop, type Lane, type Track } from '../track.ts';
+import { bendLine, halfAt, measure, mod, smoothLoop, type Lane, type Track } from '../track.ts';
 import { along, pitLane, uOf } from './lane.ts';
 
 /** Na tylu metrach tor zjazdu odchodzi od linii wyścigowej, a za wjazdem do niej wraca. */
@@ -13,18 +13,18 @@ export function pitEntryLanes(track: Track): Readonly<Record<-6 | 6, Lane>> {
   const lane = pitLane(track);
   const other = (id: -6 | 6): Lane => ({ ...track.lanes[id > 0 ? 1 : -1], id });
   if (!lane) return { [-6]: other(-6), 6: other(6) };
-  const { n, ds, halfWidth } = track;
+  const { n, ds } = track;
   const { side, entry, hug } = lane;
-  const edge = halfWidth - 1.5;
   const low = Float64Array.from(base.lat);
   const high = Float64Array.from(base.lat);
   const share = new Float64Array(n);
   const [first, last] = [Math.ceil((entry - hug) / ds), Math.floor((entry + AFTER) / ds)];
   const steps = Math.round(BLEND / ds);
-  const most = halfWidth - 1.45;
   for (let i = first; i <= last; i++) {
     const k = mod(i, n);
     const from = i * ds - entry;
+    const half = halfAt(track, k * ds);
+    const [edge, most] = [half - 1.5, half - 1.45];
     share[k] = Math.min(1, (i - first) / steps, (last - i) / steps);
     if (from < -PINNED) [low[k], high[k]] = [-edge, edge];
     else {

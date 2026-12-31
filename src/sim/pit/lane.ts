@@ -9,7 +9,7 @@
 import { brakingZones } from '../corners.ts';
 import { CAR } from '../params.ts';
 import { brakeLimit, resistance, V_MAX } from '../profile.ts';
-import { mod, type Track } from '../track.ts';
+import { halfAt, mod, type Track } from '../track.ts';
 import { PIT_DATA, type PitData } from './data.ts';
 import { PIT } from './params.ts';
 
@@ -86,7 +86,7 @@ export const relative = (track: Track, distance: number): number => {
   return s > track.length / 2 ? s - track.length : s;
 };
 
-type Shape = Pick<Track, 'x' | 'z' | 'tx' | 'tz' | 'n' | 'ds' | 'length' | 'curvature' | 'halfWidth' | 'hold'>;
+type Shape = Pick<Track, 'x' | 'z' | 'tx' | 'tz' | 'n' | 'ds' | 'length' | 'curvature' | 'halfWidth' | 'halves' | 'hold'>;
 
 /** Najbliższe miejsce na torze: szuka w zakresie próbek i zwraca drogę oraz przesunięcie w bok. */
 function project(track: Shape, px: number, pz: number, from: number, to: number): { s: number; side: number } {
@@ -154,7 +154,6 @@ export function buildLane(track: Shape, data: PitData): PitLane {
 
   // Droga na torze. Przy wjeździe i wyjeździe, gdzie aleja biegnie tuż przy jezdni, to dokładny rzut na tor. Pośrodku
   // aleja może iść zupełnie inną drogą, więc tam droga rośnie równo, od wjazdu przez linię startu do wyjazdu.
-  const near = track.halfWidth + 4;
   const reach = Math.round(30 / track.ds);
   const raw = new Float64Array(n);
   const follow = (start: number, step: 1 | -1): number => {
@@ -163,7 +162,7 @@ export function buildLane(track: Shape, data: PitData): PitLane {
     for (; i >= 0 && i < n; i += step) {
       const k = Math.round(hint / track.ds);
       const p = project(track, x[i]!, z[i]!, k - reach, k + reach);
-      if (Math.abs(p.side) > near && Math.abs(i - start) > 5) break;
+      if (Math.abs(p.side) > halfAt(track, p.s) + 4 && Math.abs(i - start) > 5) break;
       raw[i] = hint = p.s;
     }
     return i - step;
@@ -216,8 +215,7 @@ export function buildLane(track: Shape, data: PitData): PitLane {
   }
 
   const spacing = Math.min(...data.stalls.slice(1).map((v, i) => v - data.stalls[i]!));
-  const inner = track.halfWidth - PIT.edge;
-  const outer = track.halfWidth + PIT.visible;
+  const [inner, outer] = [-PIT.edge, PIT.visible];
   const first = (test: (i: number) => boolean): number => {
     for (let i = 0; i < n; i++) if (test(i)) return i;
     return 0;
@@ -226,7 +224,7 @@ export function buildLane(track: Shape, data: PitData): PitLane {
     for (let i = n - 1; i >= 0; i--) if (test(i)) return i;
     return n - 1;
   };
-  const off = (i: number, most: number): boolean => lateral[i]! * side > most;
+  const off = (i: number, most: number): boolean => lateral[i]! * side > halfAt(track, s[i]!) + most;
   const enter = Math.max(
     1,
     first((i) => off(i, inner)),
@@ -272,6 +270,13 @@ export function buildLane(track: Shape, data: PitData): PitLane {
     hug: PIT.decideLeast - 60,
     settle: PIT.decideLeast - 60,
   };
+}
+
+/** Dokłada aleję toru spoza gry (src/own-track.ts), zanim ktokolwiek zbuduje ten tor. Bez danych tor zostaje bez alei. */
+export function addPit(id: string, data: PitData | null): void {
+  const all = PIT_DATA as Record<string, PitData>;
+  if (data) all[id] = data;
+  else delete all[id];
 }
 
 const cache = new WeakMap<Track, PitLane | null>();

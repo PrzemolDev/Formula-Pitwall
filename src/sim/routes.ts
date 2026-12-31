@@ -80,6 +80,13 @@ function route(
       const [, a, b] = bounds.find(([until]) => i * ds <= until)!;
       low[k] = inside > 0 ? a : -b;
       high[k] = inside > 0 ? b : -a;
+      if (track.halves) {
+        // na torze o zmiennej szerokości krawędź jest tam, gdzie asfalt, a pozostałe granice muszą się na nim zmieścić
+        const e = track.halves[k]! - 1.5;
+        low[k] = low[k] === -edge ? -e : Math.min(Math.max(low[k]!, -e), e);
+        high[k] = high[k] === edge ? e : Math.min(Math.max(high[k]!, -e), e);
+        if (high[k]! - low[k]! < 0.1) [low[k], high[k]] = [high[k]! - 0.05, high[k]! + 0.05];
+      }
       // przy samej krawędzi jest jeszcze niska tarka
       if (room && low[k] === -edge) low[k] = -edge - room[0][k]!;
       if (room && high[k] === edge) high[k] = edge + room[1][k]!;

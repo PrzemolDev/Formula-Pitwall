@@ -3,7 +3,7 @@
  * a kierowca wie, na ile wolno wjechać kołami, gdy to skraca drogę albo poprawia wyjście z zakrętu.
  */
 import { pitLane } from './pit/lane.ts';
-import { mod, smoothLoop, wallFace, type Track } from './track.ts';
+import { halfAt, mod, smoothLoop, wallFace, type Track } from './track.ts';
 
 /** Szerokość tarki po wewnętrznej i na wyjściu (m). */
 export const KERB_WIDTH = { inner: 1.5, outer: 1.25 } as const;
@@ -35,7 +35,7 @@ const PIT_SIDE = 80;
  * w ulewie nigdzie, bo mokra farba nie trzyma.
  */
 export function kerbRoom(track: Track, side: -1 | 1): Float64Array {
-  const { n, ds, curvature, halfWidth, length } = track;
+  const { n, ds, curvature, length } = track;
   const room = new Float64Array(n);
   if (track.wet) return room;
   const wide = smoothLoop(curvature, 60, ds);
@@ -47,7 +47,7 @@ export function kerbRoom(track: Track, side: -1 | 1): Float64Array {
     mod(i * ds - lane.entry + PIT_SIDE, length) < mod(lane.exit - lane.entry, length) + 2 * PIT_SIDE;
   const lies = (i: number): boolean => {
     const at = mod(i, n);
-    if (beside(at) || wallFace(track, mod(at * ds, length), side) < halfWidth + ROOM) return false;
+    if (beside(at) || wallFace(track, mod(at * ds, length), side) < halfAt(track, at * ds) + ROOM) return false;
     const [before, after] = [wide[mod(at - KERB_BEFORE, n)]!, wide[mod(at + KERB_AFTER, n)]!];
     return kerbKind(curvature[at]!, before, after, side) !== null;
   };

@@ -9,7 +9,7 @@
  */
 import { CAR, WAY } from './params.ts';
 import { secondsBetween, type LapClock } from './pit/clock.ts';
-import { sample, type Track } from './track.ts';
+import { halfAt, sample, type Track } from './track.ts';
 
 /** Odcinek z miejscem dla drugiego auta po jednej stronie linii wyścigowej: metry od linii startu, to może być za metą. */
 export interface Gate {
@@ -41,17 +41,17 @@ export interface Way {
 const gates = new WeakMap<object, readonly Gate[]>();
 /** Szerokość, której potrzebują oba auta obok siebie (między środkami), z zapasem na ruch linii. */
 const NEED = CAR.width + WAY.gap;
-const edgeOf = (track: Track): number => track.halfWidth - CAR.width / 2 - WAY.edge;
+const edgeOf = (track: Track, s: number): number => halfAt(track, s) - CAR.width / 2 - WAY.edge;
 
 /** Wszystkie odcinki na tym torze, po kolei. clock: przejazd szybkiego auta na suchym torze. */
 export function gatesOf(track: Track, clock: LapClock): readonly Gate[] {
   const known = gates.get(track.lineLat);
   if (known) return known;
   const { n, ds } = track;
-  const edge = edgeOf(track);
   const { speed } = clock;
   const free = (i: number, side: number, tight: boolean): boolean => {
     const k = i % n;
+    const edge = edgeOf(track, k * ds);
     return (
       (tight ? 2 * edge : edge - side * track.lineLat[k]!) >= NEED &&
       track.lineCurvature[k]! < (tight ? WAY.tightBend : WAY.bend) &&
@@ -76,7 +76,7 @@ export function gatesOf(track: Track, clock: LapClock): readonly Gate[] {
       const start = (from % n) * ds;
       const end = start + (i - from) * ds;
       const shiftAt = (s: number): number =>
-        tight ? Math.max(NEED - edge + side * sample(track, track.lineLat, s), 0.1) : 0;
+        tight ? Math.max(NEED - edgeOf(track, s) + side * sample(track, track.lineLat, s), 0.1) : 0;
       const shift = shiftAt(end);
       // szybki musi jeszcze zdążyć wrócić na linię przed hamowaniem
       const to = end - shift * WAY.back;
@@ -130,9 +130,13 @@ function* ahead({ track, gates, hold }: Scene, distance: number): Generator<Ahea
 /** Ile metrów w bok brakuje autu do zwolnienia linii na całym odcinku od from do to i jakie położenie jej nie zajmuje. */
 export function clearing(track: Track, side: -1 | 1, from: number, to: number): number {
   let most = -Infinity;
-  for (let s = from; s <= to; s += 15) most = Math.max(most, side * sample(track, track.lineLat, s));
+  let edge = edgeOf(track, to);
+  for (let s = from; s <= to; s += 15) {
+    most = Math.max(most, side * sample(track, track.lineLat, s));
+    edge = Math.min(edge, edgeOf(track, s));
+  }
   most = Math.max(most, side * sample(track, track.lineLat, to));
-  return side * Math.min(most + NEED + WAY.spare, edgeOf(track));
+  return side * Math.min(most + NEED + WAY.spare, edge);
 }
 /** Czy auto dotarło już na miejsce, na którym chce zostać miniętym. */
 export const settled = (side: -1 | 1, lateral: number, lat: number): boolean => side * (lat - lateral) < WAY.settled;

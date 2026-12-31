@@ -10,7 +10,7 @@
  */
 import { INTERLAGOS_LENGTH, INTERLAGOS_X, INTERLAGOS_Z } from './interlagosLine.ts';
 import { MONACO_X, MONACO_Z } from './monacoLine.ts';
-import { WALLS } from './walls.ts';
+import { WALLS, type Walls } from './walls.ts';
 import { MONZA_GPS } from './monzaGps.ts';
 import { WET } from './params.ts';
 import { POZNAN_LENGTH, POZNAN_X, POZNAN_Z } from './poznanLine.ts';
@@ -100,8 +100,10 @@ export interface Track {
   readonly sectorEnds: readonly [number, number];
   readonly corners: readonly CornerInfo[];
   readonly drs: readonly DrsZone[];
-  /** Połowa szerokości jezdni w grze. */
+  /** Połowa szerokości jezdni w grze, a na torze o zmiennej szerokości jej zwykła wartość. */
   readonly halfWidth: number;
+  /** Tor o zmiennej szerokości: połowa szerokości w każdej próbce. Bez niej wszędzie obowiązuje halfWidth. Czyta ją halfAt. */
+  readonly halves?: Float64Array;
   /** Jak daleko od środka jezdni może znaleźć się środek auta, zanim dotknie bariery: z lewej i z prawej. */
   readonly walls: readonly [Float64Array, Float64Array];
   /** Gdzie bandy nie ma, na przykład przy wjeździe do alei: auto zatrzymuje się tam samo i od niczego się nie odbija. */
@@ -154,6 +156,10 @@ export interface TrackSource {
   officialLength: number;
   sectorEnds: readonly [number, number];
   halfWidth: number;
+  /** Połowa szerokości w kolejnych, równych odcinkach okrążenia: tylko tor, na którym ulice mają różną szerokość. */
+  halves?: readonly number[];
+  /** Bandy toru spoza walls.ts, w tym samym zapisie. */
+  walls?: Walls;
   asphalt: Asphalt;
   recovery: number;
   /** Tyle metrów dzieli wszędzie tory jazdy po lewej i po prawej. Bez tej wartości zostają tam, gdzie wypadły. */
@@ -428,30 +434,57 @@ export function buildTrack(src: TrackSource, wet = false): Track {
   }
 
   // auto ma około 2 m szerokości: linia nie wychodzi bliżej niż 1,5 m od krawędzi
+  const half = src.halves ? resampled(src.halves, n) : null;
   const edge = src.halfWidth - 1.5;
   const overlap = Math.min(LANE_OVERLAP, edge - LANE_GAP);
+  /** Granice toru jazdy, liczone z połowy szerokości: jedna liczba albo, przy zmiennej szerokości, cała pętla. */
+  const across = (f: (edge: number, overlap: number) => number): number | Float64Array =>
+    half ? half.map((h) => f(h - 1.5, Math.min(LANE_OVERLAP, h - 1.5 - LANE_GAP))) : f(edge, overlap);
   const centre: Shape = { x: X, z: Z, tx: TX, tz: TZ };
   const lane = (id: LaneId, low: number | Float64Array, high: number | Float64Array): Lane => {
     const limit = (v: number | Float64Array): Float64Array => (typeof v === 'number' ? new Float64Array(n).fill(v) : v);
     const D = bendLine(centre, null, limit(low), limit(high), ds);
     return { id, lat: D, ...measure(centre, D, ds) };
   };
-  const line = lane(0, -edge, edge);
+  const line = lane(
+    0,
+    across((e) => -e),
+    across((e) => e),
+  );
   // tor obrony: do początku skrętu przy krawędzi, a w zakręcie i za nim tak szeroko jak zwykły tor po tej stronie
   const guard = (side: -1 | 1): Float64Array => {
-    const inner = new Float64Array(n).fill(-side * overlap);
+    const inner = new Float64Array(n).map((_, i) => -side * (half ? Math.min(LANE_OVERLAP, half[i]! - 1.5 - LANE_GAP) : overlap));
     for (const [from, to] of guardedStretches(line, ds, ranges, side, !!ready)) {
-      for (let i = from; i <= to; i++) inner[mod(i, n)] = side * DEFENCE_INNER;
+      for (let i = from; i <= to; i++) {
+        const k = mod(i, n);
+        inner[k] = side * (half ? Math.min(DEFENCE_INNER, half[k]! - 1.6) : DEFENCE_INNER);
+      }
     }
     return smoothLoop(inner, 25, ds);
   };
   const sides = {
-    [-2]: lane(-2, -edge, guard(-1)),
-    [-1]: lane(-1, -edge, overlap),
-    1: lane(1, -overlap, edge),
-    2: lane(2, guard(1), edge),
+    [-2]: lane(
+      -2,
+      across((e) => -e),
+      guard(-1),
+    ),
+    [-1]: lane(
+      -1,
+      across((e) => -e),
+      across((_, o) => o),
+    ),
+    1: lane(
+      1,
+      across((_, o) => -o),
+      across((e) => e),
+    ),
+    2: lane(
+      2,
+      guard(1),
+      across((e) => e),
+    ),
   };
-  const plain = { ...sides, 0: line, ...(src.apart ? spread(centre, Object.values(sides), src.apart, ds) : {}) };
+  const plain = { ...sides, 0: line, ...(src.apart ? spread(centre, Object.values(sides), src.apart, ds, half) : {}) };
   const lineCurvature = line.curvature;
 
   const corners = ranges.map(({ name, turns, from, to }) => {
@@ -472,7 +505,7 @@ export function buildTrack(src: TrackSource, wet = false): Track {
   const opening = (cells: readonly number[] | undefined): Uint8Array =>
     new Uint8Array(n).map((_, i) => (cells && cells[Math.round((i * cells.length) / n) % cells.length]! < 0 ? 1 : 0));
   // każdy tor ma mieć swoje bandy w walls.ts; pilnuje tego test, a tor w trakcie budowy ma je wszędzie daleko
-  const walls = WALLS[src.id];
+  const walls = src.walls ?? WALLS[src.id];
 
   const from = (corner: number | null): number => (corner === null ? 0 : corners[corner]!.s);
   const track: Track = {
@@ -499,6 +532,7 @@ export function buildTrack(src: TrackSource, wet = false): Track {
       activation: mod(from(activation[0]) + activation[1] * metres, length),
     })),
     halfWidth: src.halfWidth,
+    ...(half ? { halves: half } : {}),
     stretch: 1,
     asphalt: wet
       ? { wear: src.asphalt.wear * (src.asphalt.rain ?? 1), heat: src.asphalt.heat * WET.heat }
@@ -513,8 +547,22 @@ export function buildTrack(src: TrackSource, wet = false): Track {
   return { ...full, lanes: { ...full.lanes, ...pitEntryLanes(full) } };
 }
 
+/** Równo podzielona lista wartości, przeliczona na próbki toru. */
+const resampled = (A: readonly number[], n: number): Float64Array =>
+  new Float64Array(n).map((_, i) => {
+    const f = (i * A.length) / n;
+    const k = Math.floor(f);
+    return A[k]! + (A[(k + 1) % A.length]! - A[k]!) * (f - k);
+  });
+
 /** Rozsuwa tory jazdy po dwóch stronach tam, gdzie schodzą się bliżej niż gap: każdy o połowę brakującej odległości. */
-function spread(centre: Shape, sides: readonly Lane[], gap: number, ds: number): Record<number, Lane> {
+function spread(
+  centre: Shape,
+  sides: readonly Lane[],
+  gap: number,
+  ds: number,
+  half: Float64Array | null,
+): Record<number, Lane> {
   const n = centre.x.length;
   const [left, right] = [sides.filter((l) => l.id < 0), sides.filter((l) => l.id > 0)];
   const missing = Float64Array.from({ length: n }, (_, i) =>
@@ -529,7 +577,12 @@ function spread(centre: Shape, sides: readonly Lane[], gap: number, ds: number):
   const push = smoothLoop(wide, 30, ds);
   return Object.fromEntries(
     sides.map(({ id, lat }) => {
-      const moved = lat.map((d, i) => d + (Math.sign(id) * push[i]!) / 2);
+      const moved = lat.map((d, i) => {
+        const v = d + (Math.sign(id) * push[i]!) / 2;
+        // na wąskiej ulicy tory nie mogą się rozsunąć poza jezdnię
+        const most = half ? half[i]! - 1.25 : Infinity;
+        return Math.max(-most, Math.min(most, v));
+      });
       return [id, { id, lat: moved, ...measure(centre, moved, ds) }];
     }),
   );
@@ -540,6 +593,14 @@ export const wallAt = (track: Track, s: number, side: -1 | 1): number =>
   sample(track, track.walls[side < 0 ? 0 : 1], s);
 /** Lico bandy: metry od środka jezdni. */
 export const wallFace = (track: Track, s: number, side: -1 | 1): number => wallAt(track, s, side) + WALL_GAP;
+/** Połowa szerokości jezdni w tym miejscu. */
+export const halfAt = (track: Pick<Track, 'halfWidth' | 'halves' | 'n' | 'ds' | 'length'>, s: number): number => {
+  const { halves } = track;
+  if (!halves) return track.halfWidth;
+  const f = mod(s, track.length) / track.ds;
+  const i = Math.floor(f);
+  return halves[i % track.n]! + (halves[(i + 1) % track.n]! - halves[i % track.n]!) * (f - i);
+};
 /** Czy w tym miejscu nie ma bandy. */
 export const openAt = (track: Track, s: number, side: -1 | 1): boolean =>
   track.open[side < 0 ? 0 : 1][Math.round(mod(s, track.length) / track.ds) % track.n] === 1;
@@ -745,7 +806,7 @@ const POZNAN: TrackSource = {
   // jedyna prosta dość długa na DRS; pomiar odstępu przed ostatnim zakrętem
   drs: [{ name: 'prosta startowa', detection: [null, 3640], activation: [null, 3895] }],
 };
-const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA, INTERLAGOS, POZNAN];
+const SOURCES: TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA, INTERLAGOS, POZNAN];
 
 /** Opis toru do menu. Nie wymaga budowania toru. */
 export interface TrackInfo {
@@ -770,7 +831,7 @@ export interface TrackInfo {
    */
   readonly traffic: number;
 }
-export const TRACKS: readonly TrackInfo[] = [
+const LIST: TrackInfo[] = [
   { id: MONZA.id, name: MONZA.name, length: 5793, lap: 82, laps: 53, medium: 0.72, stop: 19.8, traffic: 1.5 },
   { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78, medium: 0.82, stop: 16.2, traffic: 6 },
   { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
@@ -778,6 +839,21 @@ export const TRACKS: readonly TrackInfo[] = [
   { id: INTERLAGOS.id, name: INTERLAGOS.name, length: 4309, lap: 73, laps: 71, stop: 22.5, traffic: 1.5 },
   { id: POZNAN.id, name: POZNAN.name, length: 4083, lap: 66, laps: 75, stop: 20.8, traffic: 1.5 },
 ];
+export const TRACKS: readonly TrackInfo[] = LIST;
+/**
+ * Dokłada tor spoza gry, na przykład z generatora torów (src/own-track.ts). Gra sama tego nie wywołuje, więc jej lista
+ * torów jest zawsze ta sama. Tor o tym samym id zostaje zastąpiony.
+ */
+export function addTrack(source: TrackSource, info: TrackInfo): void {
+  const put = <T extends { readonly id: string }>(list: T[], item: T): void => {
+    const at = list.findIndex((t) => t.id === item.id);
+    if (at < 0) list.push(item);
+    else list[at] = item;
+  };
+  put(SOURCES, source);
+  put(LIST, info);
+  for (const key of [...cache.keys()]) if (key.split(' ')[0] === source.id) cache.delete(key);
+}
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 
 const cache = new Map<string, Track>();
