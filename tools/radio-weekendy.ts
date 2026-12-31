@@ -48,12 +48,19 @@ const empty = (): Tally => ({
   ...{ minutes: 0, said: 0, talked: 0, again: 0, twice: 0, flags: 0, late: 0, missed: 0, lines: {} },
 });
 const total: Record<string, Tally> = {};
+const fresh = (mode: RadioMode): Radio => {
+  const radio = new Radio({ say: () => undefined, hush: () => undefined });
+  radio.mode = mode;
+  return radio;
+};
+let radios = Object.fromEntries(MODES.map((mode) => [mode, fresh(mode)])) as Record<RadioMode, Radio>;
 
 function drive(race: Race, kind: string, people: ReturnType<typeof peopleFrom>, title: string): void {
   const me = PLAYER_ID;
   const talks = MODES.map((mode) => {
-    const radio = new Radio({ say: () => undefined, hush: () => undefined });
-    radio.mode = mode;
+    // jak w grze: jedno radio na cały weekend, a każda sesja zaczyna rozmowę od nowa
+    const radio = radios[mode];
+    radio.reset();
     const tally = (total[`${kind} ${mode}`] ??= empty());
     return { radio, tally, note: 0, last: '', heard: new Map<string, number>(), flag: -1, urgent: 0 };
   });
@@ -140,6 +147,7 @@ for (let n = Number(from); n <= Number(to); n++) {
     skySeed: n * 104729,
     results: [],
   };
+  radios = Object.fromEntries(MODES.map((mode) => [mode, fresh(mode)])) as Record<RadioMode, Radio>;
   for (const plan of sessionsOf(setup)) {
     const race = new Race(configOf(weekend, plan, new Set()));
     const people = peopleFrom({ [PLAYER_ID]: 'Gracz' });

@@ -1481,8 +1481,8 @@ export class Radio {
   private add(id: LineId, x: Extra = {}): void {
     const { rank = RIVAL, wait = 2.5, now = false, cut = false, topic, rest = 0 } = x;
     const fits = x.valid ?? racing;
-    // w alei serwisowej zdania o walce z rywalem są nie na miejscu
-    const valid: Item['valid'] = rank < ORDER ? (f) => !f.inPit && fits(f) : fits;
+    // w alei serwisowej zdania o walce z rywalem są nie na miejscu, a w sesji na czas z alei się wyjeżdża i w garażu rozmawia
+    const valid: Item['valid'] = rank < ORDER ? (f) => (!f.inPit || !!f.session) && fits(f) : fits;
     const { mode, time } = this;
     if ((mode === 'important' && rank < ORDER) || (x.full && mode !== 'full')) return;
     // na okrążeniu pomiarowym kierowca słyszy tylko to, bez czego nie może się obejść
