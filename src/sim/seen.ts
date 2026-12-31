@@ -43,6 +43,15 @@ export interface Seen {
   readonly givingBack: boolean;
   /** Safety Car: nie jest rywalem, tylko prowadzi stawkę. */
   readonly official?: true;
+  /**
+   * Trening i kwalifikacje: auto nie walczy teraz o czas (calm), ustępuje na tę stronę (lets) i zostawiło już wolną linię
+   * wyścigową (open). W wyścigu tych pól nie ma.
+   */
+  readonly calm?: true;
+  readonly lets?: -1 | 1;
+  readonly open?: boolean;
+  /** Położenie w poprzek toru, na którym chce zostać minięte (m). */
+  readonly place?: number;
   /** Położenie sprzed chwili reakcji kierowcy, najstarsze na końcu. */
   readonly trail: readonly Trace[];
   /**

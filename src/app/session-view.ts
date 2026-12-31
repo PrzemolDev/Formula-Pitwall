@@ -189,7 +189,9 @@ export const STAGE_TEXT: Readonly<Record<Stage, string>> = {
   garage: 'garaż',
   out: 'wyjazd',
   timed: 'próba',
-  slow: 'wolne okr.',
+  prep: 'przygotowanie',
+  cool: 'chłodzenie',
+  abort: 'przerwana',
   in: 'zjazd',
   done: 'koniec',
 };

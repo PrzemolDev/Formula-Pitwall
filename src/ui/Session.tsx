@@ -120,7 +120,7 @@ function story(v: SessionView): string {
     return 'W garażu';
   }
   if (mine.stage === 'out') return 'Okrążenie wyjazdowe: czas ruszy na linii mety';
-  if (mine.stage === 'slow') return 'Wolne okrążenie przed następną próbą';
+  if (mine.stage === 'cool') return 'Wolne okrążenie przed następną próbą';
   if (mine.stage === 'timed') return 'Okrążenie pomiarowe';
   if (mine.stage === 'in') return 'Wracasz do garażu';
   return mine.tries ? 'Twoje próby są skończone' : 'Bez próby w tej części';
@@ -207,7 +207,7 @@ export function SessionRun({ game, s, v, small }: { game: Game; s: Snapshot; v: 
             <small>bez zjazdu, na tych oponach</small>
           </button>
         )}
-        {mine.active && v.kind !== 'lap' && ['out', 'timed', 'slow'].includes(mine.stage) && (
+        {mine.active && v.kind !== 'lap' && !['garage', 'in', 'done'].includes(mine.stage) && (
           <button id="ses-box" {...press(() => game.run({ run: 'box' }))}>
             <b>{timed ? 'Przerwij i zjedź' : 'Do garażu'}</b>
             <kbd>{keyName(s.keys.box)}</kbd>

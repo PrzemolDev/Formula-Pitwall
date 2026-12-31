@@ -13,7 +13,7 @@ import { INTACT } from './damage.ts';
 import { lockSeed, nextLuck } from './locks.ts';
 import { textMark } from './mark.ts';
 import type { Announce } from './officials.ts';
-import { CAR, compoundsOn, DT, SESSION, TYRES, type Compound, type Tempo } from './params.ts';
+import { CAR, compoundsOn, DT, SESSION, TYRES, WAY, type Compound, type Tempo } from './params.ts';
 import { lapClock, secondsBetween, speedAt, type LapClock } from './pit/clock.ts';
 import type { PitSystem } from './pit/system.ts';
 import { roadTempo } from './profile.ts';
@@ -22,6 +22,7 @@ import { mod, sample, type Track } from './track.ts';
 import { freshTyres, onWater } from './tyres.ts';
 import type { CarState, GridEntry } from './types.ts';
 import type { Conditions } from './pit/weather-plan.ts';
+import { gatesOf, makeWay, offLine, settled, type Scene, type Way } from './way.ts';
 import { expectedRain } from './weather.ts';
 
 /** practice: trening, quali: części z odpadaniem na wspólnym torze, lap: każdy jedno mierzone okrążenie osobno. */
@@ -39,10 +40,14 @@ export interface SessionRules {
 }
 
 /**
- * garage: stoi na stanowisku, out: okrążenie wyjazdowe, timed: mierzone, slow: przygotowanie do następnej próby bez
- * zjazdu, in: wraca do boksu, done: w tej części już nie pojedzie.
+ * garage: stoi na stanowisku, out: wyjazd z boksu, prep: ostatnie metry przed linią, na których szykuje się do próby,
+ * timed: próba mierzona, cool: chłodzenie przed następną próbą bez zjazdu, abort: próba przerwana, auto zostaje na torze do
+ * następnej, in: wraca do boksu, done: w tej części już nie pojedzie.
  */
-export type Stage = 'garage' | 'out' | 'timed' | 'slow' | 'in' | 'done';
+export const STAGES = ['garage', 'out', 'prep', 'timed', 'cool', 'abort', 'in', 'done'] as const;
+export type Stage = (typeof STAGES)[number];
+/** Auto dojeżdża do linii, na której zacznie próbę. */
+const STARTS: ReadonlySet<Stage> = new Set(['out', 'prep', 'cool', 'abort']);
 
 export interface Runner {
   stage: Stage;
@@ -68,6 +73,8 @@ export interface Runner {
   /** Ile sekund na tym okrążeniu zabrał mu wolny rywal i który. */
   lost: number;
   blocker: string | null;
+  /** Komu to auto robi teraz miejsce i jak; null, gdy nikt szybki się nie zbliża. */
+  way: Way | null;
   /** Od kiedy stoi albo jedzie w tym stanie i ile sektorów tego okrążenia ma już za sobą. */
   since: number;
   passed: number;
@@ -108,6 +115,8 @@ export interface SessionHost {
   readonly seed: number;
   readonly announce: Announce;
   readonly conditions: Conditions | null;
+  /** Czy w tym miejscu toru obowiązuje żółta flaga: pod nią nikt nikogo nie mija. */
+  yellow(distance: number): boolean;
   /** Kierowca zaczyna od nowa: auto właśnie zostało przestawione. */
   reset(i: number, side: -1 | 1): void;
 }
@@ -155,7 +164,7 @@ export class QualiSession {
       runners: cars.map(({ driverId }, i) => ({
         ...{ stage: 'garage', auto: entries[i]!.rival !== undefined, go: null, tyres: null, again: false, quit: false },
         ...{ bad: '', attempts: [], began: false, left: false, runs: 0, form: 1, lost: 0, blocker: null, since: 0 },
-        passed: 0,
+        ...{ passed: 0, way: null },
         luck: lockSeed(seed, `${driverId}/forma`),
       })),
     };
@@ -193,7 +202,9 @@ export class QualiSession {
   }
   /** Tempo narzucone przez sesję albo null, gdy decyduje gracz. */
   tempo(i: number): Tempo | null {
-    return this.state.runners[i]!.stage === 'timed' ? null : 'save';
+    const { stage, way } = this.state.runners[i]!;
+    // gdy szybki jest tuż za nim, a miejsca jeszcze nie ma, kierowca nie marudzi: im szybciej do prostej, tym mniej traci tamten
+    return stage === 'timed' ? null : way?.hurry ? 'normal' : 'save';
   }
   timed(i: number): boolean {
     return this.state.runners[i]!.stage === 'timed';
@@ -462,6 +473,7 @@ export class QualiSession {
       if (second && runner.stage === 'in' && !car.pit && !car.box && !car.out && car.finishTime === null)
         car.box = { compound: car.tyres.compound, lap: host.pits.nextLap(car) };
     });
+    if (!this.apart && step % WAY.every === 0) this.giveWay(time);
   }
 
   private leave(i: number, step: number): void {
@@ -469,7 +481,16 @@ export class QualiSession {
     const runner = this.state.runners[i]!;
     const car = host.cars[i]!;
     const compound = runner.tyres ?? this.advisedTyres(i);
-    Object.assign(runner, { stage: 'out', go: null, tyres: null, left: true, bad: '', again: false, lost: 0 });
+    Object.assign(runner, {
+      stage: 'out',
+      way: null,
+      go: null,
+      tyres: null,
+      left: true,
+      bad: '',
+      again: false,
+      lost: 0,
+    });
     runner.runs++;
     this.fit(car, compound);
     if (this.apart) this.fly(i);
@@ -501,7 +522,7 @@ export class QualiSession {
     Object.assign(car, { lap: car.lap + 1, lapStart: time, sectors: [] });
     if (car.pit || car.out || this.over) return;
     if (runner.stage === 'timed') this.finish(i, lasted, sectors, time);
-    else if (runner.stage === 'out' || runner.stage === 'slow') this.start(i, time);
+    else if (STARTS.has(runner.stage)) this.start(i, time);
   }
 
   private start(i: number, time: number): void {
@@ -511,7 +532,7 @@ export class QualiSession {
       this.host.announce('run-late', car, { reason: 'czas minął przed linią' });
       return this.home(i);
     }
-    Object.assign(runner, { stage: 'timed', began: true, bad: '', lost: 0, blocker: null, passed: 0 });
+    Object.assign(runner, { stage: 'timed', way: null, began: true, bad: '', lost: 0, blocker: null, passed: 0 });
     car.tempo = 'attack';
     this.draw(i);
     this.host.announce('lap-start', car, {});
@@ -551,7 +572,7 @@ export class QualiSession {
       ? !this.safe(i) && wear > SESSION.keep && left < this.slowLap * SESSION.returnLaps
       : runner.again;
     runner.again = false;
-    if (more && left > this.slowLap + SESSION.spare) runner.stage = 'slow';
+    if (more && left > this.slowLap + SESSION.spare) runner.stage = 'cool';
     else this.home(i);
   }
 
@@ -629,7 +650,7 @@ export class QualiSession {
     const slow = host.cars.findIndex((o, j) => {
       const { stage } = state.runners[j]!;
       if (j === i || o.pit || o.out || o.trouble || o.burst) return false;
-      if (stage !== 'out' && stage !== 'slow' && stage !== 'in') return false;
+      if ((stage !== 'in' && !STARTS.has(stage)) || this.lets(j)?.open) return false;
       const gap = around(me.distance, o.distance, host.track.length);
       return gap > 0 && gap < CAR.length + SESSION.blockGap;
     });
@@ -718,8 +739,10 @@ export class QualiSession {
     if (this.apart) return [me];
     const level = (id: string): number => (this.timed(cars.findIndex((c) => c.driverId === id)) ? 1 : 0);
     const mine = level(me.driverId);
-    return road.map((o) => {
-      if (o === me) return o;
+    return road.map((seen) => {
+      if (seen === me) return seen;
+      const slow = this.lets(cars.findIndex((c) => c.driverId === seen.driverId));
+      const o = slow ? { ...seen, ...slow, ...(seen.outside && { outside: { ...seen.outside, ...slow } }) } : seen;
       const shift = Math.round(
         (me.distance + around(me.distance, o.distance, track.length) - o.distance) / track.length +
           level(o.driverId) -
@@ -735,14 +758,126 @@ export class QualiSession {
     });
   }
 
-  /** Czy szybkie auto zbliża się z tyłu na tyle, że trzeba je przepuścić. */
-  yields(i: number): boolean {
-    const { cars, track } = this.host;
-    const me = cars[i]!;
-    return cars.some((o, j) => {
-      if (j === i || o.pit || o.out || !this.timed(j)) return false;
-      const gap = around(o.distance, me.distance, track.length);
-      return gap > -CAR.length && gap < SESSION.yieldTime * Math.max(o.speed, 30);
+  // ---- wolne miejsce na szybkim okrążeniu ----
+
+  private scene(): Scene {
+    const { track } = this.host;
+    return {
+      ...{ track, fast: this.clock('attack'), calm: this.clock('save') },
+      gates: gatesOf(track, lapClock(track, roadTempo({ wet: false }, 'attack'))),
+      hold: track.water ? track.water.hold : track.hold,
+    };
+  }
+
+  /** Czy to auto zaraz minie linię i zacznie próbę, na którą jeszcze zdąży. */
+  private starting(i: number, time: number): boolean {
+    const { track, cars } = this.host;
+    if (!STARTS.has(this.state.runners[i]!.stage)) return false;
+    const at = mod(cars[i]!.distance, track.length);
+    const left = secondsBetween(track, this.clock('save'), at, track.length);
+    return left < WAY.soon && time + left < this.deadline;
+  }
+
+  /** Czy auto j ma prawo do swojej linii, gdy dojeżdża do auta i, które jest gap metrów przed nim. */
+  private first(j: number, i: number, gap: number, time: number): boolean {
+    const { track, cars } = this.host;
+    const car = cars[j]!;
+    if (car.pit || car.out || car.trouble || car.burst) return false;
+    const line = track.length - mod(car.distance, track.length);
+    // próba, która skończy się na linii przed wolnym autem, za linią nie daje już pierwszeństwa
+    if (this.timed(j)) return gap < line || this.goesOn(j, time + line / Math.max(car.speed, 30));
+    // dwa auta przygotowujące się do próby mają równe prawa
+    return this.starting(j, time) && !STARTS.has(this.state.runners[i]!.stage);
+  }
+
+  /** Czy ten kierowca po mecie od razu zaczyna następną próbę, bez chłodzenia. */
+  private goesOn(i: number, at: number): boolean {
+    const runner = this.state.runners[i]!;
+    const { wear } = this.host.cars[i]!.tyres;
+    if (this.rules.kind !== 'practice' || at >= this.deadline) return false;
+    return runner.auto ? wear > SESSION.worn : !runner.again || wear > 0.1;
+  }
+
+  /** Wszystkie auta spoza próby: czy, gdzie i po której stronie zrobić teraz miejsce. */
+  private giveWay(time: number): void {
+    const { cars, track, pits } = this.host;
+    const { runners } = this.state;
+    const { lane } = pits;
+    const scene = this.scene();
+    const leaving = cars.flatMap(({ pit }) => (pit?.phase === 'out' ? [(lane.leave - pit.u) / lane.limit] : []));
+    cars.forEach((me, i) => {
+      const runner = runners[i]!;
+      const free = !me.pit && !me.out && !me.trouble && !me.burst && !pits.heading(me);
+      if (!free || (runner.stage !== 'in' && !STARTS.has(runner.stage)) || this.host.yellow(me.distance)) {
+        runner.way = null;
+        return;
+      }
+      const fast = cars
+        .flatMap(({ distance, driverId }, j) => {
+          const gap = around(distance, me.distance, track.length);
+          return j !== i && gap > -CAR.length - WAY.past && gap < 1200 && this.first(j, i, gap, time)
+            ? [{ driverId, gap }]
+            : [];
+        })
+        .sort((a, b) => a.gap - b.gap || (a.driverId < b.driverId ? -1 : 1));
+      const barred = (side: -1 | 1, from: number, to: number): boolean =>
+        // dwa wolne auta nie zajmują obu stron naraz
+        cars.some((o, j) => {
+          const { way } = runners[j]!;
+          return j !== i && way?.side === -side && Math.abs(around(me.distance, o.distance, track.length)) < WAY.pair;
+        }) ||
+        // rozbite auto po tej stronie
+        cars.some((o) => {
+          const at = me.distance + around(me.distance, o.distance, track.length);
+          return (o.out && !o.out.cleared && at > from && at < to && o.lateral * side > 0) || false;
+        }) ||
+        (side === lane.side && this.meetsLeaving(me.distance, to, leaving));
+      runner.way = fast.length ? makeWay(scene, me, fast, runner.way, barred) : null;
     });
   }
+
+  /** Czy przy wyjeździe z alei auto spotkałoby kogoś, kto właśnie z niej wraca na tor. */
+  private meetsLeaving(distance: number, to: number, leaving: readonly number[]): boolean {
+    const { track, pits } = this.host;
+    const way = mod(pits.lane.exit - distance, track.length);
+    if (leaving.length === 0 || distance + way > to + 60) return false;
+    const at = mod(distance, track.length);
+    const mine = secondsBetween(track, this.clock('save'), at, at + way);
+    return leaving.some((s) => Math.abs(s - mine) < SESSION.clear[0]);
+  }
+
+  /** Jak kierowca auta spoza próby ma jechać w tym kroku; null na próbie. */
+  driving(i: number): Letting | null {
+    const { track, cars } = this.host;
+    const { stage, way } = this.state.runners[i]!;
+    if (stage === 'timed' || this.apart) return null;
+    const { distance } = cars[i]!;
+    const side = way?.side ?? 0;
+    const ease = way?.ease ?? 1;
+    return {
+      side,
+      lat: way && side !== 0 && distance < way.until ? way.lat : null,
+      top: ease < 1 ? speedAt(track, this.clock('save'), distance) * ease : null,
+    };
+  }
+
+  /** Strona, na której wolne auto zostawiło już wolną linię, albo ta, na którą właśnie zjeżdża. */
+  private lets(i: number): Pick<Seen, 'calm' | 'lets' | 'open' | 'place'> | null {
+    const { track, cars, pits } = this.host;
+    const car = cars[i]!;
+    const { stage, way } = this.state.runners[i]!;
+    if (stage === 'timed') return null;
+    const side = way?.side || (pits.heading(car) ? pits.lane.side : 0);
+    if (side === 0) return { calm: true };
+    const place = way?.side ? { place: way.lat } : {};
+    const there = way?.side ? settled(way.side, car.lateral, way.lat) && car.distance < way.until : false;
+    return { calm: true, lets: side, open: there || offLine(track, side, car.distance, car.lateral, 30), ...place };
+  }
+}
+
+/** Polecenie dla kierowcy auta spoza próby: strona, położenie w poprzek toru i największa prędkość (m/s). */
+export interface Letting {
+  readonly side: -1 | 0 | 1;
+  readonly lat: number | null;
+  readonly top: number | null;
 }
