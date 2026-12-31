@@ -10,6 +10,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Zmniejszenie stawki w pokoju nikogo nie wyrzuca po cichu. Gdy ktoś siedzi w aucie, które by zniknęło, gospodarz widzi ostrzeżenie i sam decyduje o przesadzeniu.
 - Tabela wyścigu mieści całą dziesiątkę. Na małym ekranie pokazuje lidera, Ciebie i najbliższych rywali, a jeden przycisk otwiera pełną kolejność.
 - Czwarty tor: Spa-Francorchamps w skali 1:1, z najdłuższym okrążeniem w grze (7 km) i wzniesieniami z prawdziwych danych. Aleja zaczyna się w Bus Stop i kończy za La Source, a DRS działa na Kemmel i na prostej startowej, tak jak w sezonie 2025. Tor jest w szybkim wyścigu, w pokoju, w sezonie i w powtórkach.
+- Piąty tor: Interlagos w skali 1:1, jazda przeciwnie do ruchu wskazówek zegara. Aleja leży po lewej i ma osobny wyjazd za Curva do Sol, a po Junção jedzie się pod górę aż do mety. DRS działa na Reta Oposta i na prostej startowej, tak jak w sezonie 2025.
 - Na kartach torów w menu są flaga kraju i liczba okrążeń pełnego Grand Prix.
 
 ### Zmienione

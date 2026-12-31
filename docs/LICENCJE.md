@@ -78,7 +78,16 @@ Wycinki leżą w `tory/spa/zrodla`, a `spis.json` podaje dla każdego źródło,
 - wysokości do budowania: EU-DEM z AWS Terrain Tiles, a do kontroli i jako dolna granica Copernicus DEM GLO-30, z tym samym zastrzeżeniem co przy Monzy,
 - kolory: Sentinel-2, scena z 11 sierpnia 2025. Contains modified Copernicus Sentinel data 2025.
 
-Do sprawdzenia kształtu posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
+## Dane Interlagos
+
+Wycinki leżą w `tory/interlagos/zrodla`, razem ze `spis.json`:
+
+- kształt toru: f1-circuits, © 2019 Tomislav Bacinger, licencja MIT, ta sama wersja co przy Spa. Z niego powstaje `src/sim/interlagosLine.ts`,
+- budynki do 420 m od toru, trybuny, drogi, woda, zieleń i zagospodarowanie: Overture Maps 2026-12-16.0, © OpenStreetMap contributors, ODbL 1.0. Wycinki i przerobione dane (`src/render/scene/city/interlagos.data.js`) udostępniam na tej samej licencji,
+- wysokości do budowania: AWS Terrain Tiles (SRTM), a do kontroli i jako dolna granica Copernicus DEM GLO-30, z tym samym zastrzeżeniem co przy Monzy,
+- kolory: Sentinel-2, scena z 13 sierpnia 2025. Contains modified Copernicus Sentinel data 2025.
+
+Do sprawdzenia kształtu Spa i Interlagos posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
 
 Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry.
 
