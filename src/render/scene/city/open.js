@@ -237,7 +237,7 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain, gap = 
   }
   /* mur między torem a aleją: tam, gdzie aleja jest dość daleko od jezdni */
   const wallLat = (s) => Math.min(11.6, laneLat(s) - gap),
-    edge = P.HW[0] + 1.6;
+    edge = P.HW[0] + (gap < 4.4 ? 1.2 : 1.6);
   for (let s = Math.ceil(pit.in); s < pit.out; s += 6) {
     if (Math.min(wallLat(s), wallLat(s + 6)) < edge) continue;
     /* obie ściany muru: od strony toru i od strony alei */

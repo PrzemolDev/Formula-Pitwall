@@ -95,6 +95,8 @@ interface SceneConfig {
   readonly pitOut: number;
   /** Strona alei na torze stałym: 1 po prawej, -1 po lewej. */
   readonly pitSide?: 1 | -1;
+  /** Odległość muru od osi alei (m), gdy aleja biegnie tuż przy torze i zwykłe 4,4 m by się nie zmieściło. */
+  readonly pitWall?: number;
   readonly corners: ReadonlyArray<readonly [string, number]>;
   /** Obiekty, których nie mogą zasłonić drzewa ani budynki: metry od linii startu, strona i promień wolnego miejsca. */
   readonly clear: ReadonlyArray<readonly [number, 1 | -1, number]>;
@@ -152,13 +154,16 @@ const INTERLAGOS_STANDS: SceneConfig['stands'] = [
 ];
 
 const SETTINGS: Readonly<
-  Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'stands'>>
+  Record<
+    string,
+    Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'pitWall' | 'stands'>
+  >
 > = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: true, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: true, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
   interlagos: {
-    ...{ city: false, open: true, film: true, pitIn: 3890, pitOut: 930, pitSide: -1 },
+    ...{ city: false, open: true, film: true, pitIn: 3890, pitOut: 930, pitSide: -1, pitWall: 3.1 },
     stands: INTERLAGOS_STANDS,
   },
   spa: { city: false, open: true, film: true, pitIn: 6561, pitOut: 400, stands: SPA_STANDS },
