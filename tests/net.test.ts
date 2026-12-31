@@ -199,8 +199,10 @@ describe('wspólny wyścig', () => {
         w.run(10);
         if (i % 5 === 0 && !w.room.race!.over) expect(w.same(all)).toBe(true);
       }
-      w.run(30);
+      // ostatnie z dziesięciu aut dojeżdża w różnym czasie, więc czeka się na metę, a nie na zegar
       const server = w.room.race!;
+      for (let i = 0; i < 9 && !server.over; i++) w.run(10);
+      w.run(5);
       expect(server.over).toBe(true);
       expect(server.events.some((e) => e.kind === 'drs')).toBe(true);
       for (const p of all) {

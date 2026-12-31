@@ -44,6 +44,8 @@ export interface Player {
 }
 
 export function world(options: Partial<RoomOptions> = {}) {
+  // serwer losuje ziarno wyścigu, a test musi za każdym razem przejechać ten sam wyścig
+  vi.spyOn(Math, 'random').mockImplementation(random(7));
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] });
   const log: string[] = [];
   const room = new Room({ code: CODE, hostKey: HOST_KEY, log: (t) => log.push(t), ...options }, now());
@@ -176,5 +178,9 @@ export function world(options: Partial<RoomOptions> = {}) {
       return mine.step === target && stateHash(mine) === hash;
     });
   };
-  return { room, log, join, run, race, same, players, stop: () => vi.useRealTimers() };
+  const stop = (): void => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  };
+  return { room, log, join, run, race, same, players, stop };
 }
