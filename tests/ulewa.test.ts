@@ -16,7 +16,7 @@ const RAIN = { weather: 'rain' } as const;
 describe('ulewa w wyścigu', () => {
   it('wszyscy ruszają na W i po każdym zjeździe dostają świeży komplet W', () => {
     const r = race({ ...RAIN, laps: 5, stops: 'one' });
-    expect(r.cars.map((c) => c.tyres.compound)).toEqual(['W', 'W', 'W', 'W', 'W']);
+    expect(r.cars.map((c) => c.tyres.compound)).toEqual(r.cars.map(() => 'W'));
     r.submit({ type: 'pit', step: 0, driverId: 'prz', compound: 'W', lap: 2 });
     finish(r);
     const stops = r.cars.flatMap((c) => c.pits);

@@ -131,7 +131,7 @@ describe('historia i sezon', () => {
     const two = withResult(one, 1, record('b'));
     expect(nextRound(two)).toBeNull();
     const table = standings(two);
-    expect(table.map((r) => r.points)).toEqual([50, 36, 30, 24, 20]);
+    expect(table.map((r) => r.points)).toEqual([50, 36, 30, 24, 20, 16, 12, 8, 4, 2]);
     const past = closeSeason({ season: two, past: [] }, 'prz', 9);
     expect(past.season).toBeNull();
     expect(past.past[0]).toMatchObject({ rounds: 2, champion: table[0]!.name });

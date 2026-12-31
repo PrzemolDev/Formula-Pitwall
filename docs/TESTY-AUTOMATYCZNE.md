@@ -46,6 +46,13 @@ npm run kolejka-sc -- --tor monza                      # kolejka za Safety Carem
 
 `karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 5 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie.
 
+Porównanie dużych serii, na przykład pięciu i dziesięciu aut albo dwóch wersji gry, robi `npm run seria`. Każdy wyścig zapisuje osobno, więc przerwaną serię dokończy to samo polecenie:
+
+```bash
+npm run seria -- --tor monza,monaco --okr 5,10 --auta 5,10 --pogoda dry,rain --ziarna 0-19 --zapis wyniki.jsonl
+npm run seria -- --raport wyniki.jsonl,inne.jsonl      # wspólna tabela z gotowych zapisów
+```
+
 ## Wynik i kod wyjścia
 
 `raporty/<znacznik>/raport.md` jest dla człowieka, `raport.json` dla programu, `przebieg.txt` powstaje na bieżąco i zostaje także po awarii.
