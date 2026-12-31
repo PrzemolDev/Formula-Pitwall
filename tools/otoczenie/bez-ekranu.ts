@@ -29,6 +29,15 @@ function blankCanvas(): object {
   return { width: 1, height: 1, style: {}, getContext: () => pen };
 }
 
+/** Udaje stronę: puste płótna i obrazy, które od razu są wczytane. */
+export function blankPage(): void {
+  const page = globalThis as { document?: unknown; Image?: unknown };
+  page.document ??= { createElement: blankCanvas };
+  page.Image ??= class {
+    decode = (): Promise<void> => Promise.resolve();
+  };
+}
+
 export interface Built {
   readonly path: ScenePath;
   readonly trackside: Trackside;
@@ -37,8 +46,7 @@ export interface Built {
 
 /** shape: zmiany nitki przed zbudowaniem, na przykład wysokości toru, którego nie ma w danych gry. */
 export function buildTrackside(track: Track, shape?: (path: ScenePath) => void): Built {
-  const page = globalThis as { document?: unknown };
-  page.document ??= { createElement: blankCanvas };
+  blankPage();
   const path = scenePath(track);
   // bandy z danych symulacji: powstały z narysowanego świata, więc stoją tam, gdzie widać je w grze
   const walls = ([-1, 1] as const).map((side) =>

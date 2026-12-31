@@ -1,9 +1,8 @@
 /** Otoczenie toru: na każdym torze powstaje tak samo, z danych o prawdziwym miejscu (docs/NOWY-TOR.md). */
 import * as THREE from 'three';
 import { pitLane } from '../../sim/pit/lane.ts';
-import { PIT } from '../../sim/pit/params.ts';
 import { mod, sample, type Track } from '../../sim/track.ts';
-import { inLane } from '../pit/where.ts';
+import { laneHeights } from '../pit/where.ts';
 import { aid, buildCity, clock, hasSurroundings, loadGround, reveal, type Ground } from './city/world.js';
 import type { Kerbs } from './kerbs.ts';
 import type { ScenePath } from './path.ts';
@@ -114,16 +113,7 @@ export function buildVenue(
   path.BG = onPath(city.P.BG);
   if (path.cfg.slopes || path.cfg.open) path.GY = city.P.ground;
   const lane = pitLane(track);
-  if (lane) {
-    // poza garażami obok alei jest już tylko zbocze, więc tam liczy się sama oś
-    const garages = (u: number): boolean => u > lane.stalls[0]! - 20 && u < lane.stalls.at(-1)! + 20;
-    const heights = (w: number): Float32Array =>
-      Float32Array.from({ length: lane.n }, (_, u) => {
-        const p = inLane(path, lane, u, garages(u) ? w : 0);
-        return city.P.laneY(p.x, p.z);
-      });
-    path.LY = [heights(0), heights(PIT.stall), heights(PIT.garages)];
-  }
+  if (lane) path.LY = laneHeights(path, lane, city.P.laneY);
   city.sun.castShadow = quality.shadow > 0;
   if (quality.shadow) city.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   let full: { sun: number; sky: number } = { sun: city.sun.intensity, sky: city.hemi.intensity };

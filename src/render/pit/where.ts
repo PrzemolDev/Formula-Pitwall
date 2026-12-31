@@ -22,6 +22,49 @@ export function inLane(path: ScenePath, lane: PitLane, u: number, w: number): Sp
   return { x, y: heightInLane(path, lane, u, w), z, tx, tz };
 }
 
+/** Wysokość alei uśrednia się dwa razy na tylu metrach w przód i w tył... */
+const EVEN = 2;
+/** ...a do wysokości toru dochodzi na tylu metrach od miejsca, w którym auto przechodzi między torem a aleją. */
+const JOIN = 15;
+
+/**
+ * Wysokość alei co metr: na osi, na stanowiskach i przy garażach. surface to wysokość narysowanej nawierzchni.
+ * Nawierzchnia ma drobne progi, na przykład tam, gdzie pas alei odchodzi od jezdni. Prawdziwy bolid przejechałby po nich
+ * gładko, a tu podskakiwałby razem z kamerą, więc droga auta jest wygładzona i na obu końcach schodzi się z torem.
+ */
+export function laneHeights(
+  path: ScenePath,
+  lane: PitLane,
+  surface: (x: number, z: number) => number,
+): readonly [Float32Array, Float32Array, Float32Array] {
+  // poza garażami obok alei jest już tylko zbocze, więc tam liczy się sama oś
+  const garages = (u: number): boolean => u > lane.stalls[0]! - 20 && u < lane.stalls.at(-1)! + 20;
+  const end = lane.n - 1;
+  const road = (u: number): number => path.at(along(lane, lane.s, u)).y;
+  const row = (w: number): Float32Array => {
+    const raw = Float64Array.from({ length: lane.n }, (_, u) => {
+      const p = inLane(path, lane, u, garages(u) ? w : 0);
+      return surface(p.x, p.z);
+    });
+    // za końcami alei auto jedzie już po torze, więc tam dalej biegnie jego pochylenie
+    const beyond = (A: Float64Array, u: number): number => {
+      const edge = u < 0 ? 0 : end;
+      return A[edge]! + path.at(lane.s[edge]! + u - edge).y - road(edge);
+    };
+    const smooth = (A: Float64Array): Float64Array =>
+      A.map((_, u) => {
+        let sum = 0;
+        for (let k = u - EVEN; k <= u + EVEN; k++) sum += k < 0 || k > end ? beyond(A, k) : A[k]!;
+        return sum / (2 * EVEN + 1);
+      });
+    const even = smooth(smooth(raw));
+    const [first, last] = [lane.enter, lane.leave].map((u) => even[u]! - road(u)) as [number, number];
+    const near = (u: number, at: number): number => Math.max(0, 1 - Math.max(0, u - at) / JOIN);
+    return Float32Array.from(even, (y, u) => y - first * near(u, lane.enter) - last * near(-u, -lane.leave));
+  };
+  return [row(0), row(PIT.stall), row(PIT.garages)];
+}
+
 /** Na wzniesieniach aleja leży niżej albo wyżej niż tor obok niej, więc liczy się narysowana nawierzchnia. */
 function heightInLane(path: ScenePath, lane: PitLane, u: number, w: number): number {
   if (!path.LY) return path.at(along(lane, lane.s, u)).y;
