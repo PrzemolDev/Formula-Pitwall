@@ -229,6 +229,11 @@ const REST = 4;
 const SHORT_REST = 1;
 /** Cisza przed uwagą o tempie albo oponach: w zwykłym trybie i w pełnych rozmowach. */
 const CHAT_REST = [24, 9] as const;
+/**
+ * Przydział rozmów poza trybem pełnym: tyle zwykłych zdań na sekundę wyścigu i sesji na czas, ile było w grze, zanim przybyło
+ * tematów. Każde wypowiedziane zdanie zużywa jedno miejsce, uwaga potrzebuje dwóch wolnych, a polecenia i zagrożenia nie pytają.
+ */
+const SHARE = { race: 2 / 60, session: 0.5 / 60, most: 3, chat: 2 };
 /** Po tylu sekundach ciszy kierowca może powiedzieć, co właśnie robi: później byłoby to nieprawdą. */
 const SPOKEN_REST = 1.5;
 /** Co kierowca mówi o chwilowej słabości rywala. */
@@ -317,6 +322,9 @@ export class Radio {
   /** Cisza przed następnym zdaniem i czas od końca ostatniego (s). */
   private pause = 0;
   private quiet = REST;
+  /** Ile zwykłych zdań wolno jeszcze powiedzieć (SHARE). */
+  private readonly share = SHARE;
+  private room = SHARE.most;
   private linger = 0;
   private topics = new Map<string, number>();
   /** Kiedy który rywal ostatnio atakował gracza. */
@@ -375,6 +383,7 @@ export class Radio {
     this.log = [];
     this.pause = this.linger = this.battles = this.owed = 0;
     this.quiet = REST;
+    this.room = this.share.most;
     this.topics.clear();
     this.defences.clear();
     this.attackers.clear();
@@ -1508,6 +1517,8 @@ export class Radio {
       if (i.rank >= ORDER && !i.cut) this.note(i.id, i.rank, 'missed');
       return false;
     });
+    const { race, session, most } = this.share;
+    this.room = Math.min(most, this.room + dt * (f.session ? session : race));
     const urgent = this.queue.find((i) => i.rank === DANGER && i.valid(f));
     const cut = this.queue.find((i) => i.cut && i.valid(f));
     if (cut) {
@@ -1558,7 +1569,7 @@ export class Radio {
     this.linger -= dt;
     if (this.pause <= 0) {
       const ready = this.queue
-        .filter((i) => i.valid(f) && (i.rank >= ORDER || i.now || this.quiet >= this.restBefore(i.rank)))
+        .filter((i) => i.valid(f) && this.allowed(i))
         .sort((a, b) => b.rank - a.rank || a.until - b.until)[0];
       if (ready) {
         this.queue = this.queue.filter((i) => i !== ready);
@@ -1569,6 +1580,12 @@ export class Radio {
     const old = this.spoken?.item;
     const stale = (f.yellow || f.neutral) && !!old && old.rank < ORDER && !old.valid(f);
     if (this.linger <= 0 || stale) this.caption = null;
+  }
+
+  private allowed({ rank, now }: Item): boolean {
+    if (rank >= ORDER) return true;
+    if (this.mode !== 'full' && this.room < (rank < RIVAL ? this.share.chat : 1)) return false;
+    return now || this.quiet >= this.restBefore(rank);
   }
 
   /** Cisza, której wymaga zdanie o tej ważności. Uwagi czekają najdłużej, żeby było słychać silnik. */
@@ -1612,6 +1629,7 @@ export class Radio {
     if (item.topic !== null) this.topics.set(item.topic, this.time);
     if (item.tip !== null) this.tip.said.add(item.tip);
     if (ANNOUNCED.has(id)) this.story = { rival: this.last?.intent?.rivalId ?? '', time: this.time };
+    if (!replying) this.room = Math.max(0, this.room - 1);
     this.current = { item, left: seconds + OPENING, replying };
     this.spoken = { id, item, time: this.time };
     this.note(id, item.rank, 'now');

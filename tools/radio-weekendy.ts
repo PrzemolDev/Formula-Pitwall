@@ -60,16 +60,17 @@ function drive(race: Race, kind: string, people: ReturnType<typeof peopleFrom>, 
   let tip: ReturnType<typeof strategyTip> = null;
   let hurt: ReturnType<typeof damageView> = null;
   if (show) console.log(`\n=== ${title}`);
-  while (after < 12) {
+  // po końcu sesji wyścig już nie liczy kroków, a radio kończy rozmowę, więc czas próby liczymy osobno
+  for (let tick = 0; after < 12; tick++) {
     race.advance();
-    if (race.step % 30 === 0) {
+    if (tick % 30 === 0) {
       tyres = tyreView(race, me, tyres);
       const pit = pitView(race, me, null, tyres);
       tip = strategyTip(race, me, tyres, pit);
       hurt = damageView(race, me, pit, null);
       if (race.water) sky = weatherView(race, race.car(me), sky);
     }
-    if (race.step % 2) continue;
+    if (tick % 2) continue;
     const f = radioFacts(race, me, people, tip, hurt, sky);
     if (f.over) after += 1 / 30;
     const news = race.events.slice(read);
