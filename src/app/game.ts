@@ -63,7 +63,16 @@ import { ReplayPlayer, RATES, type Rate, type ReplaySource } from './replay/play
 import { findReplay, keepReplay } from './replay/store.ts';
 import { replayView, type ReplayView } from './replay/view.ts';
 import type { Highlight } from './replay/moments.ts';
-import { BlackBox, caughtErrors, hardware, picture, reportName, reportZip, type Caught } from './bug-report.ts';
+import {
+  BlackBox,
+  WreckLog,
+  caughtErrors,
+  hardware,
+  picture,
+  reportName,
+  reportZip,
+  type Caught,
+} from './bug-report.ts';
 import { CHECK_SEED, checkup, type CheckScene, type CheckState } from './checkup.ts';
 import { controlView, type ControlView } from './control-view.ts';
 import { Motion } from './poses.ts';
@@ -645,6 +654,7 @@ export class Game {
   private watching = false;
   private diagnostics = false;
   private readonly blackBox = new BlackBox();
+  private readonly wreckLog = new WreckLog();
   private caught: Caught | null = null;
   private canvas: HTMLCanvasElement | null = null;
   /** Dziennik decyzji mojego kierowcy, prowadzony tylko przy otwartej diagnostyce. O planach rywali nic tu nie trafia. */
@@ -1830,6 +1840,8 @@ export class Game {
         siec,
         bledy: caughtErrors(names),
         ...(racing ? { pogoda: this.mood, krok: race.step, auta, walka, sedziowie } : {}),
+        // oś czasu wraków i to, czy zabrane auto naprawdę zniknęło z ekranu
+        wraki: racing ? this.wreckLog.of(race).map((w) => ({ ...w, ...this.view?.onScreen(w.auto) })) : [],
       },
       recording: racing ? recordRace(race) : null,
       history: racing ? this.blackBox.of(race) : [],
@@ -2192,6 +2204,7 @@ export class Game {
     if (!waiting) this.loop.advance(seconds);
     this.calmDown();
     this.blackBox.look(this.session.race);
+    this.wreckLog.look(this.session.race);
     this.sectorLog.read(this.session.race.car(this.me), `${this.net?.session?.info.race ?? 'solo'}`);
     this.readEvents();
     if (!waiting) {
@@ -2231,6 +2244,7 @@ export class Game {
     const safetyCar = replay ? replay.safety() : this.safetyPose();
     // Safety Car zjechał: kamera wraca do auta gracza
     if (this.follow === SAFETY_CAR_ID && (!safetyCar || safetyCar.parked)) this.backToMe();
+    this.leaveCleared(race, replay?.source.me ?? this.me);
     view.setFacts(
       tracksideFacts(race, replay?.source.people ?? this.people, this.follow, !replay && this.screen !== 'race'),
     );
@@ -2307,6 +2321,12 @@ export class Game {
     this.watching = true;
     const racing = this.session.race.order().find((c) => c.finishTime === null && !c.out);
     if (racing && !this.directing) this.watch(racing.driverId);
+  }
+  /** Służby zabrały oglądane auto: kamera wraca do gracza, a gdy to jego auto, pokazuje najlepszego z pozostałych. */
+  private leaveCleared(race: Race, own: string): void {
+    if (this.directing || !race.cars.some((c) => c.driverId === this.follow && c.out?.cleared)) return;
+    const next = race.car(own).out ? race.order().find((c) => !c.out)?.driverId : own;
+    if (next) this.watch(next);
   }
 
   private poses(): CarPose[] {

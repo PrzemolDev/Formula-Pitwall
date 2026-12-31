@@ -2,6 +2,20 @@
 
 Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficjalne wydanie powstanie dopiero po ukończeniu gry. Układ według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/).
 
+## Następna wersja
+
+### Poprawione
+
+- Po zabraniu rozbitego auta nic po nim nie zostaje na torze. Wcześniej bolid znikał, ale jego podpis z numerem stał w tym miejscu do końca wyścigu, także na widoku całego toru, więc wyglądało to jak porzucony wrak. Gdy oglądasz auto, które właśnie zabrano, kamera wraca do Twojego bolidu.
+- Służby zabierają także auto rozbite w ostatnich sekundach wyścigu i już po mecie zwycięzcy. Wyniki na to nie czekają.
+- Auto uderzone drugi raz, gdy wracało na tor po obrocie, zostaje na miejscu i czeka na służby. Wcześniej potrafiło jechać dalej jako rozbite.
+- Prognoza postoju nie liczy już rozbitych aut: nie ostrzega przed wyjazdem obok wraku i nie zaniża pozycji po zjeździe.
+
+### Zmienione
+
+- Zgłoszenie F8 ma oś czasu każdego rozbitego auta: uderzenie, zatrzymanie, decyzję dyrekcji, początek pracy służb i zabranie.
+- Model jazdy ma numer 26. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+
 ## 0.7.0, 31 grudnia 2026
 
 ### Dodane

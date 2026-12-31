@@ -16,6 +16,10 @@ export function nearestAlong(distances: readonly number[], length: number): numb
   return nearest;
 }
 
+/** Auta, które naprawdę stoją albo jadą: bez zabranych przez służby. Tylko one mają bryłę, podpis i pierścień. */
+export const stillThere = <T extends { readonly cleared: boolean }>(poses: readonly T[]): T[] =>
+  poses.filter((p) => !p.cleared);
+
 export interface LabelBox {
   readonly id: string;
   /** Pożądany środek podpisu. */
