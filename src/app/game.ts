@@ -457,6 +457,8 @@ const CARD_TIME = 8;
 const AFTER_FINISH = 0.6;
 /** Po wypadku kamera zostaje dłużej: najpierw gracz ma zobaczyć, co się stało z jego autem (s). */
 const AFTER_CRASH = 6;
+/** W powtórce kamera zostaje tyle sekund przy miejscu, z którego służby zabrały auto. */
+const AFTER_SERVICES = 5.5;
 
 const DRS_KEY = 'pitwall-drs';
 const readDrsMode = (): DrsMode => {
@@ -1725,6 +1727,8 @@ export class Game {
     if (!this.replay?.race) return;
     this.replay.open(moment);
     if (moment.who && !this.directing) this.aim(moment.who);
+    // pracę służb najlepiej widać z kamery przy torze
+    if (moment.kind === 'services' && !this.directing) this.angle = 'side';
     this.publish();
   }
   /** Same ważne chwile po kolei, z reżyserem. */
@@ -2259,7 +2263,7 @@ export class Game {
     const safetyCar = replay ? replay.safety() : this.safetyPose();
     // Safety Car zjechał: kamera wraca do auta gracza
     if (this.follow === SAFETY_CAR_ID && (!safetyCar || safetyCar.parked)) this.backToMe();
-    this.leaveCleared(race, replay?.source.me ?? this.me);
+    this.leaveCleared(race, replay?.source.me ?? this.me, replay ? AFTER_SERVICES : 0);
     view.setFacts(
       tracksideFacts(race, replay?.source.people ?? this.people, this.follow, !replay && this.screen !== 'race'),
     );
@@ -2338,8 +2342,11 @@ export class Game {
     if (racing && !this.directing) this.watch(racing.driverId);
   }
   /** Służby zabrały oglądane auto: kamera wraca do gracza, a gdy to jego auto, pokazuje najlepszego z pozostałych. */
-  private leaveCleared(race: Race, own: string): void {
+  private leaveCleared(race: Race, own: string, linger: number): void {
     if (this.directing || !race.cars.some((c) => c.driverId === this.follow && c.out?.cleared)) return;
+    // w powtórce widać jeszcze odjazd wozu, a na żywo gracz od razu wraca do swojego auta
+    const gone = race.events.findLast((e) => e.kind === 'cleared' && e.driverId === this.follow);
+    if (linger && gone && race.time - gone.time < linger) return;
     const next = race.car(own).out ? race.order().find((c) => !c.out)?.driverId : own;
     if (next) this.watch(next);
   }

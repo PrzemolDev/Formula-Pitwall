@@ -19,6 +19,7 @@ const KIND: Readonly<Record<HighlightKind, string>> = {
   contact: 'Kontakt',
   spin: 'Obrót',
   crash: 'Wypadek',
+  services: 'Służby zabierają bolid',
   sc: 'Safety Car',
   vsc: 'Wirtualny Safety Car',
   pit: 'Postój',

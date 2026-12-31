@@ -3,6 +3,7 @@
  * postoje, wypadki i finisz. Nie zna poleceń, tempa, baterii ani planów rywali. Niczego nie zmienia w wyścigu.
  */
 import type { Angle } from '../../render/broadcast/angles.ts';
+import { WORK } from '../../render/rescue/timeline.ts';
 import type { Race } from '../../sim/race.ts';
 import type { CarState, EventKind } from '../../sim/types.ts';
 
@@ -29,8 +30,14 @@ interface Note {
   readonly points: number;
 }
 /** Zdarzenia, które przyciągają kamerę. Zamiana pozycji przez zjazd do boksu nie jest wyprzedzeniem i tu nie trafia. */
-const POINTS: Readonly<Partial<Record<EventKind, number>>> = { pass: 9, retired: 14, spin: 10, burst: 8 };
+const POINTS: Readonly<Partial<Record<EventKind, number>>> = { pass: 9, retired: 14, spin: 10, burst: 8, cleared: 4 };
+
 const URGENT = 9.5;
+/**
+ * Praca służb przy wraku. Pod neutralizacją nikt nie walczy, więc reżyser tnie na nią od razu, a w zwykłej jeździe
+ * wygrywa z nią każda walka.
+ */
+const SERVICES = { neutral: URGENT, racing: 3.5 } as const;
 /** Kolejność ujęć walki i samotnej jazdy. */
 const DUEL: readonly Angle[] = ['side', 'heli', 'air', 'side', 'board'];
 const ALONE: readonly Angle[] = ['side', 'air', 'board'];
@@ -102,6 +109,10 @@ export class Director {
     this.since = 0;
     this.angle = 'heli';
     if (calm) return;
+    if (car.out) {
+      if (usable('side', car)) this.angle = 'side';
+      return;
+    }
     const plan = (this.gaps.get(this.follow)?.gap ?? 99) < CLOSE ? DUEL : ALONE;
     for (let i = 0; i < plan.length; i++) {
       const next = plan[(this.turn + i) % plan.length]!;
@@ -130,7 +141,13 @@ export class Director {
     const { driverId: id, finishTime, out, pit } = car;
     const note = this.notes.get(id);
     const fresh = note && race.time - note.at < FRESH && race.time >= note.at ? note.points : 0;
-    if (out) return out.cleared ? -100 : fresh || -60;
+    if (out?.cleared) return fresh || -100;
+    if (out) {
+      const { control } = race;
+      const clearAt = control?.state.hazards.find((h) => h.driverId === id)?.clearAt ?? null;
+      const working = clearAt !== null && clearAt - race.time < WORK;
+      return fresh || (working ? SERVICES[control?.neutral ? 'neutral' : 'racing'] : -60);
+    }
     if (finishTime !== null) return race.time - finishTime < 3 ? 8 - i : -100;
     // czoło stawki jest zawsze trochę ważniejsze
     let score = 2 - i * 0.25;

@@ -3700,6 +3700,47 @@ const suites = {
           w?.auto === id && w.zabrany > w.praca && w.praca >= w.decyzjaO && w.bryla === false && w.podpis === false,
           JSON.stringify(w),
         );
+        // powtórka: chwila z pracą służb, a po cofnięciu przed zabranie auto znów stoi na torze
+        await page.evaluate(() => window.pitwall.closeReport());
+        await g.finishRace(600);
+        await page.evaluate(() => {
+          const p = window.pitwall;
+          if (p.podium) p.closePodium();
+          p.openReplay();
+          // przeliczenie całego zapisu bez rysowania pustych klatek
+          while (!p.replay.tape.prepare(500));
+          for (let i = 0; i < 3; i++) p.update(1 / 60);
+          p.publish();
+        });
+        // telefon w pionie nie ma miejsca na listę chwil
+        if (width > height) await page.click('.chwile >> text=Służby zabierają bolid');
+        else
+          await page.evaluate(() => {
+            const p = window.pitwall;
+            p.openMoment(p.replay.tape.moments.find((m) => m.kind === 'services'));
+          });
+        const replayed = (seconds) =>
+          page.evaluate((seconds) => {
+            const p = window.pitwall;
+            const m = p.replay.tape.moments.find((m) => m.kind === 'services');
+            p.seekReplay(m.step + seconds * 60);
+            p.snapCamera = true;
+            for (let i = 0; i < 3; i++) p.update(1 / 60);
+            p.publish();
+            const { bryla } = p.view.onScreen(m.who);
+            return { bryla, kamera: p.angle, auto: p.follow === m.who, ...p.view.services };
+          }, seconds);
+        const during = await replayed(-5.7);
+        await g.shot(`wraki-powtorka-${width}x${height}`);
+        const [later, again] = [await replayed(20), await replayed(-5.7)];
+        check(
+          `${name}: powtórka pokazuje pracę służb z kamery przy torze`,
+          during.bryla && during.ludzie >= 2 && during.kamera === 'side' && during.auto,
+          JSON.stringify(during),
+        );
+        check(`${name}: w powtórce po zabraniu nic nie zostaje`, !later.bryla && !later.ludzie, JSON.stringify(later));
+        check(`${name}: po cofnięciu wrak i służby wracają`, again.bryla && again.ludzie === during.ludzie);
+        check(`${name}: jest napis Powtórka`, /powtórka/i.test(await page.innerText('#powtorka .znak')));
         check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
         await g.browser.close();
       }),
