@@ -54,6 +54,8 @@ npm run seria -- --pogoda dynamic --niebo natural,cycle --okr 12 --zapis pogoda.
 npm run seria -- --raport wyniki.jsonl,inne.jsonl      # wspólna tabela z gotowych zapisów
 ```
 
+`node --experimental-strip-types tools/zjazd-w-deszczu.ts monza 12 1 3 cycle` jedzie ten sam wyścig dwa razy, ze zjazdem po przejściówki i bez niego, i rozbija różnicę na strefę boksów i tempo na torze.
+
 ## Wynik i kod wyjścia
 
 `raporty/<znacznik>/raport.md` jest dla człowieka, `raport.json` dla programu, `przebieg.txt` powstaje na bieżąco i zostaje także po awarii.
