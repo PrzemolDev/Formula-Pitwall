@@ -46,6 +46,11 @@ PIERWSZA PRÓBA
 Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
 
 
+PRÓBA WERSJI 0.7.6
+Tor Poznań razem. 10 bolidów, 5 okrążeń, każdy zjeżdża raz do boksu. Sprawdźcie, czy u każdego przed startem widać
+tor z góry, czy światła gasną u wszystkich naraz i czy auto jedzie aleją płynnie, bez podskoków.
+
+
 TRZY PRÓBY WERSJI 0.7.5
 1. Wypadek i służby. Scenariusz "Wypadek w połowie", 10 bolidów. Niech ktoś obejrzy rozbity bolid kamerą "Pobocze".
    Sprawdźcie, czy u każdego wrak i jego podpis znikają w tej samej chwili, a mapa jest potem czysta.
