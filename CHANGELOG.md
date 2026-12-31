@@ -4,6 +4,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Poprawione
+
+- Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
+
 ## 0.7.5, 31 grudnia 2026
 
 ### Dodane
@@ -17,7 +21,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Poprawione
 
 - Wyścig ze znajomymi zaczyna się tak samo jak solo: najpierw cały tor z góry, potem przejazd po polach startowych, a dopiero po nim światła. Serwer czeka, aż wszyscy obejrzą prezentację albo ją pominą i wczytają tor, najwyżej 20 sekund, więc światła zapalają się u wszystkich naraz. Tak samo zaczyna się wyścig w weekendzie Grand Prix.
-- Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
 - Kafelek DRS nie pisze już tego samego przed strefą i w strefie, a w kwalifikacjach poza próbą nie twierdzi, że nikogo nie ma z przodu.
 - Gdy drugi wypadek zdarzy się podczas zjazdu Safety Cara, pasek mówi, że wróci on na tor, a nie że „wyjeżdża”.
 - Na telefonie w pionie z ręcznym DRS napis Boosta nie wychodzi z przycisku, a na ekranie 1280 px mieści się „Oszczędzaj”.
