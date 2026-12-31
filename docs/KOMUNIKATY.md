@@ -55,8 +55,12 @@ W automacie skrzydło otwiera się w tej samej chwili, w której wolno, więc od
 
 Zmiana pozycji przez zjazd rywala do boksu nie jest nazywana wyprzedzeniem.
 
-## Brakujące nagrania
+## Głos do plansz
 
-Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dozwolony”, „Opony trzymają lepiej” oraz zdania o tym, po której stronie auto zostaje i co dalej po próbie. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
+Służby na torze, usunięty wrak, bolid na torze, koniec żółtej flagi, DRS dozwolony oraz opony lepsze albo gorsze od planu mają od wersji 0.8 także głos. Radio korzysta z tych samych warunków co plansza, więc oba mówią to samo, a przy żółtej fladze, w boksie i przy kłopotach czeka albo milknie.
+
+W treningu i kwalifikacjach słychać też, po której stronie auto zostaje, gdy przepuszcza szybszego. Bez głosu zostają celowo plansze o pojedynczych strefach DRS, bo powtarzałyby się co okrążenie.
+
+Czego nie ma w nagraniach: nazw rywali i zakrętów, odstępów co do dziesiątej sekundy oraz numerów okrążeń. Te widać na ekranie.
 
 Porównanie przed zmianą i po niej: `grafika/hud-0-7-5.jpg`.

@@ -2145,7 +2145,7 @@ const suites = {
         await line(),
       );
       // najdłuższe zdania muszą się zmieścić tak samo jak krótkie
-      const longest = 'Ostrzeżenie za limity toru. Następny wyjazd to kara.';
+      const longest = Object.values(LINES).reduce((a, b) => (b.text.length > a.length ? b.text : a), '');
       await page.evaluate((text) => {
         window.pitwall.radio.caption = { who: 'engineer', text };
         window.pitwall.publish();
@@ -2170,6 +2170,41 @@ const suites = {
       check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,6', chosen);
       check(`${name}: menu ma siedem suwaków`, (await page.locator('#menu input[type=range]').count()) === 7);
       await g.shot(`radio-menu-${name}`);
+
+      if (name === 'komputer') {
+        // bez internetu: każda kwestia jest w grze, dekoduje się i trwa tyle, ile mówi katalog
+        await page.context().setOffline(true);
+        const bad = await page.evaluate(async (lines) => {
+          const { sound } = window.pitwall;
+          const wrong = [];
+          let done = () => undefined;
+          sound.mixer.say = (clip) => done(clip.duration);
+          for (const [id, { seconds }] of Object.entries(lines)) {
+            const heard = await new Promise((ready) => {
+              done = ready;
+              setTimeout(() => ready(0), 3000);
+              sound.say(id);
+            });
+            if (Math.abs(heard - seconds) > 0.15) wrong.push(`${id} ${heard.toFixed(2)} zamiast ${seconds}`);
+          }
+          return wrong;
+        }, LINES);
+        check(`bez internetu gra wszystkie ${Object.keys(LINES).length} kwestii`, !bad.length, bad.slice(0, 5).join());
+        await page.context().setOffline(false);
+        await page.locator('#menu select').nth(1).selectOption('captions');
+        const silent = await page.evaluate(() => {
+          const { radio, sound } = window.pitwall;
+          let played = 0;
+          sound.mixer.say = () => played++;
+          radio.reset();
+          const f = { ...window.pitwall.radioNow(), yellow: true, finished: false };
+          radio.update({ ...f, yellow: false }, 0.02);
+          radio.update(f, 0.02);
+          radio.update(f, 0.02);
+          return new Promise((done) => setTimeout(() => done([radio.mode, played, !!radio.caption].join()), 200));
+        });
+        check('„Same napisy”: napis jest, a głosu nie ma', silent === 'captions,0,true', silent);
+      }
       await page.evaluate(() => window.pitwall.toStartScreen());
       await g.frames(1);
       check(`${name}: po wyjściu z wyścigu radio milknie`, (await line()) === '');

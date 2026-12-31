@@ -11,6 +11,24 @@ import type { RaceEvent } from '../sim/types.ts';
 import { PIT_MISS } from '../sim/pit/names.ts';
 import { LOCAL, type LocalLine } from '../local.ts';
 import LINES from './glosy/kwestie.json' with { type: 'json' };
+import type { RadioDetail } from '../app/radio-detail.ts';
+import { RaceTalk } from './radio-race.ts';
+import { SessionTalk } from './radio-session.ts';
+import {
+  attacking,
+  before,
+  clear,
+  DANGER,
+  moving,
+  ORDER,
+  PLACE,
+  racing,
+  RIVAL,
+  type Desk,
+  type Extra,
+  type Reply,
+  type Valid,
+} from './radio-when.ts';
 
 export type LineId = keyof typeof LINES;
 export type RadioMode = 'important' | 'standard' | 'full' | 'captions';
@@ -89,6 +107,8 @@ export interface RadioFacts {
   readonly finished: boolean;
   /** Wszyscy są na mecie, więc klasyfikacja jest ostateczna. */
   readonly over: boolean;
+  /** Szczegóły dla rozmów o tempie, oponach, DRS i rywalach. Bez nich radio mówi tylko o najważniejszym. */
+  readonly detail?: RadioDetail;
 }
 
 /**
@@ -186,52 +206,29 @@ export interface RadioNote {
   readonly state: 'now' | 'heard' | 'cut' | 'missed';
 }
 
-/** Ważność: wiadomości o rywalu, polecenia i decyzje, zagrożenie. Nastrój to odpowiedzi kierowcy i tryb pełnych rozmów. */
-const RIVAL = 1;
-/** Zmiana pozycji jest ważniejsza niż opis samej walki. */
-const PLACE = 1.5;
-const ORDER = 2;
-const DANGER = 3;
-
 interface Item {
   readonly id: LineId;
   readonly rank: number;
   /** Po tym czasie wyścigu zdanie jest nieaktualne. */
   readonly until: number;
   /** Sprawdzane tuż przed odtworzeniem: czy to nadal prawda. */
-  readonly valid: (f: RadioFacts) => boolean;
+  readonly valid: Valid;
   /** Ostrzeżenie o ataku nie czeka, aż radio odpocznie po poprzednim zdaniu. */
   readonly now: boolean;
   /** Światło na stanowisku nie czeka na koniec zdania: to przerywa każde inne. */
   readonly cut: boolean;
-  readonly reply: LineId | null;
+  readonly reply: Reply | null;
   readonly topic: string | null;
   /** Klucz rady strategicznej: dopiero wypowiedziana nie wraca. */
   readonly tip: string | null;
 }
-interface Extra {
-  readonly rank?: number;
-  /** Ile sekund wyścigu zdanie może czekać. */
-  readonly wait?: number;
-  readonly valid?: Item['valid'];
-  readonly now?: boolean;
-  readonly cut?: boolean;
-  readonly reply?: LineId;
-  /** Odpowiedź słychać także w trybie standardowym. */
-  readonly answered?: boolean;
-  /** Zdanie tylko do pełnych rozmów. */
-  readonly full?: boolean;
-  /** Temat i czas, przez który nie wraca (s). */
-  readonly topic?: string;
-  readonly rest?: number;
-  readonly tip?: string;
-}
-
 /** Przerwy (s): przed odpowiedzią, między zdaniami i cisza po mniej ważnej rozmowie. */
 const BEFORE_REPLY = 0.3;
 const BETWEEN = 0.5;
 const REST = 4;
 const SHORT_REST = 1;
+/** Cisza przed uwagą o tempie albo oponach: w zwykłym trybie i w pełnych rozmowach. */
+const CHAT_REST = [24, 9] as const;
 /** Po tylu sekundach ciszy kierowca może powiedzieć, co właśnie robi: później byłoby to nieprawdą. */
 const SPOKEN_REST = 1.5;
 /** Co kierowca mówi o chwilowej słabości rywala. */
@@ -257,15 +254,44 @@ const FRESH = 1;
 const KEPT = 12;
 /** Ostatnią wiadomość można powtórzyć przez tyle sekund wyścigu, o ile nadal jest prawdziwa. */
 const REPEATABLE = 60;
+/** Wezwanie na tym okrążeniu, osobno dla każdych opon. */
+const CALLS: Readonly<Record<Compound, readonly [LineId, ...LineId[]]>> = {
+  S: ['box-s', 'box-s-2'],
+  M: ['box-m', 'box-m-2'],
+  H: ['box-h', 'box-h-2'],
+  I: ['box-i'],
+  W: ['box-w'],
+};
 /** Rady o zjeździe do boksu, przy których panel radia prowadzi do strategii. */
 const PLANS: ReadonlySet<LineId> = new Set([
   ...(['zjedz-teraz', 'zjedz-albo-zwolnij', 'nie-dotrwaja', 'korek', 'pusty-tor', 'lider-zjechal'] as const),
-  ...(['sc-postoj-1', 'sc-postoj-2', 'plan-wczesniej'] as const),
+  ...(['sc-postoj-1', 'sc-postoj-2', 'sc-okazja', 'plan-wczesniej', 'okno', 'szkoda-kosztuje'] as const),
   ...(['rywal-zjechal', 'tani-postoj', 'opony-20', 'opony-10', 'skrzydlo-ciezkie'] as const),
 ]);
+/** Zdania o konkretnym torze: przed startem i po zwycięstwie. Tor bez nagrania dostaje zwykłe. */
+const STARTS: Readonly<Partial<Record<string, LineId>>> = {
+  monza: 'start-monza',
+  monaco: 'start-monako',
+  spielberg: 'start-spielberg',
+  spa: 'start-spa',
+  interlagos: 'start-interlagos',
+};
+const WINS: Readonly<Partial<Record<string, LineId>>> = {
+  monza: 'wygrana-monza',
+  monaco: 'wygrana-monako',
+  spielberg: 'wygrana-spielberg',
+  spa: 'wygrana-spa',
+  interlagos: 'wygrana-interlagos',
+};
 /** Większy skok czasu wyścigu to powrót do gry, a nie zwykła klatka. */
 const JUMP = 2;
 
+/** Co kierowca mówi po ogłoszeniu wyników kwalifikacji. */
+const REPLIES: Readonly<Partial<Record<LineId, LineId>>> = {
+  'sesja-awans': 'k-kw-awans',
+  'sesja-odpadamy': 'k-kw-odpadam',
+  'sesja-pole': 'k-kw-pole',
+};
 const SLOW = { since: -1, queued: -1, heat: 0, warmed: -99, cold: false, ends: false, green: -99 };
 
 /** Numer chwili, w której radio ocenia sytuację. */
@@ -285,7 +311,7 @@ export class Radio {
   private queue: Item[] = [];
   private current: { item: Item; left: number; replying: boolean } | null = null;
   /** Odpowiedź kierowcy, która zaraz padnie. */
-  private answer: { id: LineId; item: Item; left: number } | null = null;
+  private answer: { reply: Reply; item: Item; left: number } | null = null;
   /** Czas wyścigu z ostatniej klatki albo zdarzenia. */
   private time = 0;
   /** Cisza przed następnym zdaniem i czas od końca ostatniego (s). */
@@ -318,9 +344,22 @@ export class Radio {
   private slow = SLOW;
   /** Zapowiedziane wezwanie do boksu i to, czy kierowca usłyszał, że ma stać. */
   private pit = { call: '', early: false, held: false, clean: true };
+  private readonly race: RaceTalk;
+  private readonly laptime: SessionTalk;
 
   constructor(speaker: Speaker) {
     this.speaker = speaker;
+    const mode = (): RadioMode => this.mode;
+    const desk: Desk = {
+      get mode() {
+        return mode();
+      },
+      add: (id, x) => this.add(id, x),
+      next: (...ids) => this.next(...ids),
+      often: (what, n) => this.often(what, n),
+    };
+    this.race = new RaceTalk(desk);
+    this.laptime = new SessionTalk(desk);
   }
 
   /** Czy ktoś teraz mówi. Wtedy zwykłe sygnały komunikatów milczą. */
@@ -347,6 +386,8 @@ export class Radio {
     this.slow = SLOW;
     this.laps = 0;
     this.skies = { id: null, held: 0, said: null };
+    this.race.reset();
+    this.laptime.reset();
   }
 
   /** Jedno zdarzenie z rejestru wyścigu. */
@@ -354,6 +395,7 @@ export class Radio {
     if (f.time - e.time > FRESH) return;
     this.time = f.time;
     if (f.session) return this.sessionEvent(e, f);
+    this.race.event(e, f);
     if (this.control(e, f)) return;
     const mine = e.driverId === f.me;
     this.nearby(e, f);
@@ -389,7 +431,9 @@ export class Radio {
       case 'yield':
         // rywal może też ustąpić, gdy to gracz go atakuje: wtedy nie ma czego chwalić w obronie
         if (!mine && e.time - (this.attackers.get(rival) ?? -99) < 12)
-          this.add(this.next('obronione', 'obronione-2'), { valid: inFront, topic: 'obronione', rest: 60 });
+          this.add(this.next('obronione', 'obronione-2', 'obronione-3', 'obronione-4'), {
+            ...{ valid: inFront, topic: 'obronione', rest: 60, reply: this.next('k-nie-dal-rady', 'k-bylo-ciasno') },
+          });
         else if (mine && e.reason === 'rywal obronił wewnętrzną') {
           this.defended(rival, e, behind);
           const calm: Item['valid'] = (g) => behind(g) && !attacking(g, rival);
@@ -410,21 +454,29 @@ export class Radio {
         return;
       case 'beside':
         if (mine) this.add('prawo', { full: true, wait: 1.2, topic: 'prawo', rest: 25 });
-        else this.add(this.next('obok-1', 'obok-2'), { rank: DANGER, wait: 1, topic: 'obok', rest: 25, valid: racing });
+        else
+          this.add(this.next('obok-1', 'obok-2', 'obok-3'), {
+            rank: DANGER,
+            wait: 1,
+            topic: 'obok',
+            rest: 25,
+            valid: racing,
+          });
         return;
       case 'pass': {
         this.battles++;
         // rady sprzed manewru nie mają już sensu
         this.queue = this.queue.filter((i) => i.rank > PLACE);
         if (!mine) {
-          const id = this.next('za-nim-1', 'za-nim-2');
+          this.race.lost(rival, f);
+          const id = this.next('za-nim-1', 'za-nim-2', 'za-nim-3', 'za-nim-4');
           this.add(id, {
             rank: PLACE,
             wait: 4.5,
             valid: behind,
             topic: 'strata',
             rest: 12,
-            reply: this.next('k-odzyskam', 'k-jasne'),
+            reply: this.next('k-odzyskam', 'k-odwdziecze', 'k-walcze', 'k-nie-odpuszcze'),
           });
           return;
         }
@@ -432,8 +484,9 @@ export class Radio {
         // manewr, o którym kierowca sam uprzedził, sam też kończy
         const told = this.story.rival === rival && e.time - this.story.time < 25;
         this.story = { rival: '', time: 0 };
+        const how = this.race.gained(rival, f);
         if (told && !leads) {
-          this.add('k-przed-nim', {
+          this.add(how.id === 'k-przeszedlem' ? how.id : 'k-przed-nim', {
             rank: PLACE,
             wait: 4.5,
             topic: 'zysk',
@@ -442,10 +495,12 @@ export class Radio {
           });
           return;
         }
-        const id = leads ? 'prowadzisz' : this.next('przed-nim-1', 'przed-nim-2', 'przed-nim-3');
-        this.add(id, {
+        this.add(leads ? 'prowadzisz' : how.id, {
           valid: (g) => inFront(g) && (!leads || g.order[0] === g.me),
-          ...{ rank: PLACE, wait: 4.5, topic: 'zysk', rest: 8, reply: this.next('k-dzieki-krotko', 'k-mam-go') },
+          ...{ rank: PLACE, wait: 4.5, topic: 'zysk', rest: 8 },
+          ...(leads || !how.id.startsWith('k-')
+            ? { reply: how.reply ?? this.next('k-dzieki-krotko', 'k-mam-go') }
+            : {}),
         });
         return;
       }
@@ -522,10 +577,12 @@ export class Radio {
     const id: LineId | null =
       part === 'wing'
         ? hurt?.pays && !light
-          ? 'skrzydlo-ciezkie'
+          ? this.next('skrzydlo-ciezkie', 'szkoda-kosztuje')
           : grade === 'serious'
             ? null
-            : 'skrzydlo-lekkie'
+            : hurt && !hurt.pays
+              ? this.next('skrzydlo-lekkie', 'szkoda-mala')
+              : 'skrzydlo-lekkie'
         : light
           ? null
           : part === 'rear'
@@ -537,8 +594,8 @@ export class Radio {
     // zdanie o szkodzie mówi więcej niż samo „był kontakt”
     this.queue = this.queue.filter((i) => i.topic !== 'kontakt');
     this.add(id, {
-      ...{ rank: ORDER, wait: 8, topic: 'szkoda', rest: id === 'skrzydlo-ciezkie' ? 0 : 10 },
-      ...(part === 'arm' && { reply: 'k-ciagnie' as const }),
+      ...{ rank: ORDER, wait: 8, topic: 'szkoda', rest: hurt?.pays && !light ? 0 : 10 },
+      reply: part === 'arm' ? 'k-ciagnie' : part === 'rear' ? 'k-tyl-niespokojny' : light ? 'k-da-sie' : 'k-skret',
       valid: (g) => moving(g) && !g.trouble && !g.inPit && g.hurt !== null,
     });
   }
@@ -548,7 +605,7 @@ export class Radio {
     const during: Item['valid'] = (g) => g.neutral === true && !g.finished && !g.out;
     const green: Item['valid'] = (g) => !g.neutral && !g.finished && !g.out && !g.trouble;
     const say = (id: LineId, valid: Item['valid'], reply?: LineId): true => {
-      const answer = reply && { reply, answered: this.often(reply, 2) };
+      const answer = reply && { reply, answered: this.often(`odpowiedź ${e.kind}`, 2) };
       this.add(id, { rank: DANGER, wait: 6, topic: 'neutralizacja', valid, ...answer });
       return true;
     };
@@ -556,10 +613,10 @@ export class Radio {
       case 'vsc':
         // rady i zachęty sprzed flagi nie mają już sensu
         this.fresh(f);
-        return say(this.next('vsc', 'vsc-2'), during, 'k-vsc-zwalniam');
+        return say(this.next('vsc', 'vsc-2', 'vsc-3'), during, this.next('k-vsc-zwalniam', 'k-trzymam-tempo'));
       case 'sc':
         this.fresh(f);
-        return say('sc', during, 'k-sc-przyjal');
+        return say(this.next('sc', 'sc-2'), during, 'k-sc-przyjal');
       case 'sc-stays':
         this.slow = { ...this.slow, ends: false };
         return say('sc-zostaje', during);
@@ -573,8 +630,10 @@ export class Radio {
         this.slow = { ...this.slow, ends: true };
         // kto przed chwilą grzał opony, mówi, że kończy
         const reply = f.time - this.slow.warmed < 10 ? 'k-prostuje' : 'k-gotowy';
-        const lines = f.restarts ? (['sc-lider', 'sc-lider-2'] as const) : (['sc-zjezdza', 'sc-zjezdza-2'] as const);
-        return say(this.next(lines[0], lines[1]), during, reply);
+        const id = f.restarts
+          ? this.next('sc-lider', 'sc-lider-2')
+          : this.next('sc-zjezdza', 'sc-zjezdza-2', 'sc-zjezdza-3');
+        return say(id, during, reply);
       }
       case 'vsc-end':
         this.over(f);
@@ -583,7 +642,7 @@ export class Radio {
         // za liderem wolno wyprzedzać dopiero od linii: o tym mówi osobne zdanie, gdy auto ją minie
         if (f.escort?.free === false) return true;
         this.over(f);
-        return say(this.next('zielona', 'zielona-2'), green, 'k-jedziemy');
+        return say(this.next('zielona', 'zielona-2', 'zielona-3'), green, 'k-jedziemy');
       default:
         return false;
     }
@@ -730,7 +789,7 @@ export class Radio {
     if (near.mist < 2) return;
     const close: Item['valid'] = (g) => clear(g) && (g.ahead ?? 9) < 1.2;
     if (this.often('ulewa', 2)) this.intends('k-ledwo-widze', 'mgla', 75, close, 2);
-    else this.add('ulewa-widok', { valid: close, topic: 'mgla', rest: 75 });
+    else this.add(this.next('ulewa-widok', 'woda-obok'), { valid: close, topic: 'mgla', rest: 75, reply: 'k-uwazam' });
     near.mist = 0;
   }
 
@@ -797,7 +856,7 @@ export class Radio {
 
   /** Dyrekcja wyłącza DRS na mokrym torze i przywraca go, gdy linia wyschnie: dotyczy wszystkich. */
   private wetDrs(shut: boolean): void {
-    this.add(shut ? 'pogoda-drs-nie' : 'pogoda-drs-tak', {
+    this.add(shut ? this.next('pogoda-drs-nie', 'drs-mokro') : 'pogoda-drs-tak', {
       ...{ rank: ORDER, wait: 15, topic: 'pogoda drs', rest: 30 },
       valid: (g) => moving(g) && !g.inPit && g.weather?.drsShut === shut,
     });
@@ -827,7 +886,7 @@ export class Radio {
       case 'pit-cancel':
         // odwołane, zanim inżynier zdążył cokolwiek powiedzieć: nie ma czego odwoływać
         if (this.pit.call)
-          this.add('zostan', {
+          this.add(this.next('zostan', 'zostan-2'), {
             ...{ rank: ORDER, wait: 4, topic: 'zjazd', reply: 'k-zostaje', answered: true },
             valid: (g) => !g.box && !g.inPit && !g.finished,
           });
@@ -922,13 +981,16 @@ export class Radio {
     const id: LineId = box.penalty
       ? 'po-kare'
       : !now
-        ? 'box-nastepne'
+        ? this.next('box-nastepne', 'box-nastepne-2')
         : pit.early && pit.call === call && byName
           ? byName
-          : ({ S: 'box-s', M: 'box-m', H: 'box-h', I: 'box-i', W: 'box-w' } as const)[box.compound];
+          : this.next(...CALLS[box.compound]);
     this.add(id, {
       ...{ rank: ORDER, wait: 8, topic: 'zjazd', valid: same },
-      ...{ reply: !now ? 'k-przyjalem' : f.neutral ? 'k-dobry-moment' : 'k-zjezdzam', answered: true },
+      ...{
+        reply: !now ? 'k-przyjalem' : f.neutral ? 'k-dobry-moment' : this.next('k-zjezdzam', 'k-boks'),
+        answered: true,
+      },
     });
     this.pit = { ...pit, call, early: !now };
   }
@@ -963,6 +1025,8 @@ export class Radio {
     this.checked = true;
     this.near = { behind: '', ahead: false, held: 0, chased: 0, mist: 0 };
     this.told = { start: f.time > 0, finish: f.finished, waiting: false, rain: f.time > 0 };
+    this.race.resume(f);
+    this.laptime.reset();
   }
 
   private watch(f: RadioFacts, last: RadioFacts, step: number): void {
@@ -979,7 +1043,7 @@ export class Radio {
     if (!told.start && f.time > 9) {
       told.start = true;
       const now = f.order.indexOf(f.me) + 1;
-      if (f.time < 14 && now !== f.grid) this.add(now < f.grid ? 'start-zysk' : 'start-strata', { valid: racing });
+      if (f.time < 14) this.started(now, f.grid - now);
     }
     // raz na wyścig i dopiero po pierwszych zakrętach, gdy gracz może już słuchać
     if (f.weather && !told.rain && f.time > 16) {
@@ -992,7 +1056,7 @@ export class Radio {
       this.add('deszcz-drs', { rank: ORDER, wait: 40, valid: (g) => moving(g) && !g.inPit && !g.yellow });
     }
     if (f.cheapStop && !last.cheapStop)
-      this.add(f.escort ? this.next('sc-postoj-1', 'sc-postoj-2', 'tani-postoj') : 'tani-postoj', {
+      this.add(f.escort ? this.next('sc-postoj-1', 'sc-postoj-2', 'sc-okazja', 'tani-postoj') : 'tani-postoj', {
         ...{ rank: ORDER, wait: 8, topic: 'tani-postoj', rest: 30 },
         valid: (g) => g.cheapStop === true && !g.box && !g.inPit,
       });
@@ -1001,12 +1065,12 @@ export class Radio {
       this.habit('k-jeszcze-jada', 'tani-postoj', 0, (g) => !!g.neutral && !g.box && !g.inPit && moving(g));
     this.escorted(f, last);
     if (f.yellow && !last.yellow && !f.neutral)
-      this.add(this.next('zolta-1', 'zolta-2'), {
-        ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15 },
+      this.add(this.next('zolta-1', 'zolta-2', 'zolta-3'), {
+        ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15, reply: 'k-wolno' },
         valid: (g) => g.yellow && !g.neutral && !g.trouble && !g.inPit,
       });
     if (!f.yellow && last.yellow && !f.neutral && !last.neutral && this.topics.has('zolta'))
-      this.add('koniec-zoltej', {
+      this.add(this.next('koniec-zoltej', 'zielona-3'), {
         rank: ORDER,
         wait: 3,
         topic: 'zielona',
@@ -1014,9 +1078,14 @@ export class Radio {
         valid: (g) => !g.yellow && !g.neutral && !g.wreck,
       });
     if (f.lap > last.lap && last.lap > 0) {
+      const left = f.laps - f.lap + 1;
       if (f.lap === f.laps) this.lastLap(f);
+      else if (left === 2 && f.laps >= 4) this.twoLeft(f);
+      else if ((left === 5 && f.laps >= 12) || (left === 3 && f.laps >= 8))
+        this.add(left === 5 ? 'zostalo-5' : 'zostaly-3', { wait: 8, valid: clear, reply: 'k-daje-wszystko' });
       else if (f.laps >= 4 && f.lap === Math.ceil(f.laps / 2) + 1) this.add('polowa', { valid: racing });
     }
+    this.race.watch(f, last, step);
     this.strategy(f);
     this.wet(f, step);
     this.sky(f, step);
@@ -1032,20 +1101,23 @@ export class Radio {
     if (!now) return;
     if (!this.told.start) {
       this.told.start = true;
-      this.add(now.kind === 'lap' ? 'sesja-jedno' : 'sesja-start', {
-        ...{ rank: ORDER, wait: 8, reply: 'k-przyjalem' },
-        valid: (g) => g.session?.stage === 'garage',
-      });
+      if (now.kind === 'quali' && f.detail?.run) this.laptime.opening(now.part);
+      else
+        this.add(now.kind === 'lap' ? this.next('sesja-jedno', 'kw-jedno') : 'sesja-start', {
+          ...{ rank: ORDER, wait: 8, reply: 'k-przyjalem' },
+          valid: (g) => g.session?.stage === 'garage',
+        });
     }
+    if (now.phase !== 'break') this.laptime.watch(f, last, f === last ? 0 : Math.max(0, f.time - last.time));
     // wolne auto ustępuje samo, a inżynier mówi dlaczego
-    if (f.yields && !last.yields)
+    if (f.yields && !last.yields && !f.detail)
       this.add('sesja-przepusc', {
         ...{ rank: DANGER, wait: 2, topic: 'przepusc', rest: 30 },
         valid: (g) => g.yields === true,
       });
     if (f.yellow && !last.yellow && !f.inPit)
-      this.add(this.next('zolta-1', 'zolta-2'), {
-        ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15 },
+      this.add(this.next('zolta-1', 'zolta-2', 'zolta-3'), {
+        ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15, reply: 'k-wolno' },
         valid: (g) => g.yellow && !g.trouble && !g.inPit,
       });
     if (now.phase === 'break' && old?.phase !== 'break') {
@@ -1065,13 +1137,14 @@ export class Radio {
       // kto odpadł wcześniej, o końcu następnych części słyszy tylko raz, na samym końcu
       if (here || now.go === 0) {
         this.queue = [];
-        this.add(said, { rank: DANGER, wait: 8, valid: () => true });
+        const reply = REPLIES[said];
+        this.add(said, { rank: DANGER, wait: 8, valid: () => true, ...(reply && { reply }) });
       }
     }
   }
 
   private sessionEvent(e: RaceEvent, f: RadioFacts): void {
-    if (e.driverId !== f.me) return;
+    if (this.laptime.event(e, f) || e.driverId !== f.me) return;
     const { session } = f;
     if (!session) return;
     const still: Item['valid'] = (g) => g.session?.part === session.part && g.session.phase !== 'break';
@@ -1079,18 +1152,33 @@ export class Radio {
     switch (e.kind as string) {
       case 'run-call':
         return this.add('sesja-ostatnia', { rank: ORDER, wait: 4, valid: still, reply: 'k-ruszam' });
-      case 'lap-start':
+      case 'lap-start': {
+        // w długim przejeździe okrążenia idą jedno po drugim, więc nie ma czego za każdym razem zapowiadać
+        const run = f.detail?.run;
+        if (session.kind === 'practice' && run?.programme === 'race') return;
+        const only = session.kind === 'lap' || (session.kind === 'quali' && !!run && (run.latest ?? 0) < run.prep);
         return this.add(session.kind === 'lap' ? 'sesja-czysto' : 'sesja-na-czas', {
           ...{ rank: ORDER, wait: 4, valid: (g: RadioFacts) => g.session?.timed === true },
-          ...{ topic: 'na czas', rest: 60, reply: 'k-na-czas' as const },
+          ...{
+            topic: 'na czas',
+            rest: 60,
+            hot: true,
+            reply: only ? this.next('k-na-czas', 'k-kw-daje') : ('k-na-czas' as const),
+          },
         });
+      }
       case 'lap-void':
         // inne powody gracz zna sam: przerwał próbę albo miał wypadek
-        if (detail === 'limity toru') this.add('sesja-skasowane', { rank: ORDER, wait: 6, valid: still });
+        if (detail === 'limity toru')
+          this.add('sesja-skasowane', { rank: ORDER, wait: 6, valid: still, reply: 'k-kw-szeroko' });
         return;
       case 'lap-done': {
         const place = Number(detail);
         const { go, kind } = session;
+        if (this.laptime.lap(what, place, f, still)) {
+          this.laps++;
+          return;
+        }
         const short = go > 0 && place > go;
         const id =
           what === 'slower'
@@ -1107,7 +1195,10 @@ export class Radio {
         this.laps++;
         return this.add(id, {
           ...{ rank: ORDER, wait: 6, valid: kind === 'lap' ? () => true : still },
-          ...(short && what !== 'slower' && { reply: 'k-poprawie' as const }),
+          ...{ hot: true, topic: 'okrazenie' },
+          // obietnica poprawy ma sens tylko wtedy, gdy jest jeszcze następna próba
+          ...(kind !== 'lap' && short && what !== 'slower' && { reply: this.next('k-poprawie', 'k-kw-lepiej') }),
+          ...(what === 'slower' && f.detail?.run?.attempts.at(-1)?.run?.error && { reply: 'k-kw-blad' as const }),
         });
       }
       case 'spin':
@@ -1121,9 +1212,22 @@ export class Radio {
     if (this.checked) {
       // przed sesją nie ma świateł startowych, więc nie ma też o czym uprzedzać
       if (f.session) return;
-      const id = f.rain ? 'start-deszcz' : this.next('start-1', 'start-2', 'start-3');
+      const wet = f.rain || (f.weather && f.weather.surface !== 'dry' && f.weather.surface !== 'line');
+      const place: LineId | null =
+        f.grid === 1 ? 'start-pierwszy' : f.grid > 3 && f.grid >= f.order.length - 1 ? 'start-z-tylu' : null;
+      const here = STARTS[f.track];
+      const id = wet
+        ? this.next('start-deszcz', 'start-mokro')
+        : place && this.often('pole', 2)
+          ? place
+          : here && this.often(here, 3)
+            ? here
+            : this.next('start-1', 'start-2', 'start-3', 'start-4');
       // zdanie musi się skończyć przed zgaśnięciem świateł
-      this.add(id, { rank: ORDER, valid: (g) => g.toStart > LINES[id].seconds + 0.4, reply: 'k-przyjalem' });
+      this.add(id, {
+        ...{ rank: ORDER, valid: (g) => g.toStart > LINES[id].seconds + 0.4 },
+        reply: wet ? 'k-wiem-mokro' : this.next('k-przyjalem', 'k-skupiam'),
+      });
     } else
       this.add(personal('proba', f.names[f.me]) ?? 'proba', {
         ...{ rank: ORDER, reply: this.next('k-glosno', 'k-slysze'), answered: true },
@@ -1133,7 +1237,7 @@ export class Radio {
   }
 
   private warn(inside: boolean): void {
-    this.add(inside ? 'atak-wew' : 'atak-zew', {
+    this.add(inside ? this.next('atak-wew', 'atak-wew-2') : this.next('atak-zew', 'atak-zew-2'), {
       ...{ wait: 1, now: true, valid: racing, topic: inside ? 'atak-wew' : 'atak-zew', rest: 14 },
     });
   }
@@ -1150,11 +1254,11 @@ export class Radio {
     this.defences.set(rival, { count, time: e.time });
     const middle = e.reason === 'środkiem';
     if (count > 1)
-      this.add(middle ? 'znow-broni-1' : this.next('znow-broni-1', 'znow-broni-2'), {
+      this.add(middle ? this.next('znow-broni-1', 'znow-broni-3') : this.next('znow-broni-2', 'znow-broni-4'), {
         ...{ valid, topic: `znowu ${rival}`, rest: 40, reply: 'k-widze' },
       });
     else if (!middle)
-      this.add(this.next('broni-1', 'broni-2'), { valid, topic: `obrona ${rival}`, wait: 1.5, rest: 20 });
+      this.add(this.next('broni-1', 'broni-2', 'broni-3'), { valid, topic: `obrona ${rival}`, wait: 1.5, rest: 20 });
   }
 
   /** Kierowca zapowiada to, co już postanowił. Gdy plan się zmieni, zanim radio się zwolni, zdanie przepada. */
@@ -1225,6 +1329,33 @@ export class Radio {
     if (outcome === 'racing') this.add('bez-kary', { wait: 5, valid: racing });
   }
 
+  /** Pozycja po pierwszych zakrętach w porównaniu z polem startowym. */
+  private started(now: number, gained: number): void {
+    const id: LineId =
+      gained > 0
+        ? now === 1
+          ? 'start-lider'
+          : gained > 2
+            ? 'start-duzy-zysk'
+            : 'start-zysk'
+        : gained < 0
+          ? 'start-strata'
+          : 'start-rowno';
+    const valid: Item['valid'] = (g) => racing(g) && g.order.indexOf(g.me) + 1 === now;
+    this.add(id, { valid, reply: gained > 0 ? 'k-dobrze-ruszylo' : gained < 0 ? 'k-slaby-start' : 'k-swoje' });
+  }
+
+  private twoLeft(f: RadioFacts): void {
+    const attack = f.ahead !== null && f.ahead < 1.5;
+    if (!attack && !(f.behind !== null && f.behind < 1.5)) return;
+    const close: Item['valid'] = (g) => clear(g) && ((attack ? g.ahead : g.behind) ?? 9) < 2;
+    this.add(attack ? 'dwa-atak' : 'dwa-obrona', {
+      wait: 6,
+      valid: close,
+      reply: attack ? 'k-daje-wszystko' : 'k-pilnuje',
+    });
+  }
+
   private lastLap(f: RadioFacts): void {
     const id: LineId =
       f.behind !== null && f.behind < 1
@@ -1255,18 +1386,25 @@ export class Radio {
     if (near.behind && near.behind !== id) near.behind = '';
     if (!near.behind && near.held > 1.5) {
       near.behind = id;
-      const line = personal('tuz-za', f.names[id]) ?? this.next('tuz-za-1', 'tuz-za-2');
+      const line = personal('tuz-za', f.names[id]) ?? this.next('tuz-za-1', 'tuz-za-2', 'tuz-za-3', 'tuz-za-4');
       const valid: Item['valid'] = (g) => g.order[g.order.indexOf(g.me) + 1] === id && (g.behind ?? 9) < 1;
-      this.add(line, { valid, topic: 'tuz-za', rest: 40 });
+      this.add(line, { valid, topic: 'tuz-za', rest: 40, reply: this.next('k-pilnuje', 'k-uciekam') });
     } else if (near.behind && (behind === null || behind > 2.2)) {
       near.behind = '';
       if (behind !== null)
-        this.add('uciekasz', { valid: (g) => (g.behind ?? 0) > 1.8 && !g.finished, topic: 'uciekasz', rest: 60 });
+        this.add(this.next('uciekasz', 'odjezdzasz'), {
+          valid: (g) => (g.behind ?? 0) > 1.8 && !g.finished,
+          topic: 'uciekasz',
+          rest: 60,
+        });
     }
     near.chased = ahead !== null && ahead < 1 ? near.chased + step : 0;
     if (!near.ahead && near.chased > 1.5) {
       near.ahead = true;
-      this.add('doganiasz', { valid: (g) => clear(g) && (g.ahead ?? 9) < 1.2, topic: 'doganiasz', rest: 40 });
+      this.add(this.next('doganiasz', 'w-zasiegu', 'do-ponizej'), {
+        ...{ topic: 'doganiasz', rest: 40, reply: 'k-zblizam' },
+        valid: (g) => clear(g) && (g.ahead ?? 9) < 1,
+      });
     } else if (near.ahead && (ahead === null || ahead > 2.2)) near.ahead = false;
   }
 
@@ -1275,10 +1413,13 @@ export class Radio {
     const { told } = this;
     const place = f.order.indexOf(f.me) + 1;
     const last: Extra = { rank: ORDER, wait: 12, valid: () => true };
-    const won: LineId = f.track === 'monza' ? 'wygrana-monza' : f.track === 'monaco' ? 'wygrana-monako' : 'wygrana';
+    // za postój dziękuje tylko wtedy, gdy naprawdę dał miejsce
+    const crew: LineId | null = this.race.helped ? 'k-dzieki-postoj' : null;
+    const win: readonly [LineId, ...LineId[]] =
+      this.battles > 2 ? ['k-walka', 'k-co-za-wyscig'] : ['k-dzieki-wszystkim', 'k-wygralismy'];
     const thanks: Extra = {
       ...last,
-      reply: this.battles > 2 ? 'k-walka' : 'k-dzieki-wszystkim',
+      reply: crew ?? this.next(...win),
       answered: true,
       valid: (g) => g.order[0] === g.me,
     };
@@ -1289,15 +1430,37 @@ export class Radio {
         told.waiting = place === 1;
         if (place === 1 && f.pending) this.add('meta-czekamy', last);
         else this.add('meta-kary', last);
-      } else if (place === 1) this.add(won, thanks);
-      else if (place === 2 && f.ahead !== null && f.ahead < 1)
-        this.add('zabraklo', { ...last, reply: 'k-szkoda', answered: true });
-      else this.add(place <= 3 ? 'podium' : 'meta', last);
+      } else if (place === 1) this.add(this.winning(f), thanks);
+      else {
+        const [id, reply] = this.result(f, place);
+        this.add(id, { ...last, reply: crew && place <= f.grid ? crew : reply, answered: true });
+      }
     } else if (told.waiting && f.over) {
       told.waiting = false;
       if (place === 1) this.add('po-decyzji-wygrana', thanks);
       else this.add('po-decyzji-strata', { ...last, reply: 'k-szkoda', answered: true });
     }
+  }
+
+  private winning({ track, grid, order }: RadioFacts): LineId {
+    if (grid > 3 && grid >= order.length - 1) return 'wygrana-powrot';
+    const here = WINS[track];
+    return here ? this.next(here, 'wygrana-2') : this.next('wygrana', 'wygrana-2');
+  }
+
+  /** Wynik poza zwycięstwem: najpierw to, co go najlepiej opisuje. */
+  private result(f: RadioFacts, place: number): readonly [LineId, LineId] {
+    const gained = f.grid - place;
+    const podium = this.next('k-podium', 'k-dowiozlem');
+    if (place === 2 && f.ahead !== null && f.ahead < 1) return ['zabraklo', 'k-szkoda'];
+    if (gained >= 4) return ['powrot', 'k-powrot'];
+    if (place === 2) return [this.next('drugi', 'podium-2'), podium];
+    // przy małej stawce trzecie miejsce to też podium, więc zdanie zostaje prawdziwe
+    if (place === 3) return [this.next('podium', 'podium-2'), podium];
+    if (f.behind !== null && f.behind < 0.6 && this.race.defended(f.time)) return ['meta-walka', 'k-bylo-ciasno'];
+    if (gained <= -3) return ['meta-strata', 'k-zawod'];
+    if (gained === 0) return [this.next('meta-rowno', 'meta'), 'k-dowiozlem'];
+    return ['meta', gained > 0 ? 'k-dowiozlem' : 'k-zawod'];
   }
 
   // ---- kolejka ----
@@ -1309,6 +1472,8 @@ export class Radio {
     const valid: Item['valid'] = rank < ORDER ? (f) => !f.inPit && fits(f) : fits;
     const { mode, time } = this;
     if ((mode === 'important' && rank < ORDER) || (x.full && mode !== 'full')) return;
+    // na okrążeniu pomiarowym kierowca słyszy tylko to, bez czego nie może się obejść
+    const free: Item['valid'] = rank === DANGER || x.hot ? valid : (f) => !f.session?.timed && valid(f);
     if (topic !== undefined) {
       const spoken = this.topics.get(topic);
       if (spoken !== undefined && time - spoken < rest) return;
@@ -1316,7 +1481,17 @@ export class Radio {
       this.queue = this.queue.filter((i) => i.topic !== topic);
     }
     const reply = x.reply && (mode === 'full' || (x.answered && mode !== 'important')) ? x.reply : null;
-    this.queue.push({ id, rank, until: time + wait, valid, now, cut, reply, topic: topic ?? null, tip: x.tip ?? null });
+    this.queue.push({
+      id,
+      rank,
+      until: time + wait,
+      valid: free,
+      now,
+      cut,
+      reply,
+      topic: topic ?? null,
+      tip: x.tip ?? null,
+    });
   }
 
   /** Kolejny wariant zdania, żeby to samo nie padało dwa razy z rzędu. */
@@ -1344,17 +1519,23 @@ export class Radio {
     const { current, answer } = this;
     if (answer) {
       answer.left -= dt;
-      if (answer.left > 0) return;
+      // zagrożenie nie czeka na dokończenie rozmowy, a odpowiedź na nieaktualne zdanie przepada
+      const id = typeof answer.reply === 'function' ? answer.reply(f) : answer.reply;
+      const ends = (urgent && answer.item.rank < DANGER) || !answer.item.valid(f) || !id;
+      if (!ends && answer.left > 0) return;
       this.answer = null;
-      return this.speak(answer.id, answer.item, true);
+      if (!ends) return this.speak(id, answer.item, true);
+      this.pause = 0;
+      this.quiet = 0;
+      this.linger = LINGER;
     }
     if (current) {
       current.left -= dt;
       const { item, replying } = current;
       // porada inżyniera też ustępuje ostrzeżeniu, a zachęta do ataku milknie, gdy pojawia się flaga
       const advice = item.rank < ORDER || (item.rank < DANGER && item.tip !== null) || item.id === 'ostatnie-przed';
-      const stale = (f.yellow || f.neutral) && item.rank < ORDER && !replying && !item.valid(f);
-      if (current.left > 0.4 && ((urgent && advice) || stale)) {
+      const stale = (f.yellow || f.neutral) && item.rank < ORDER && !item.valid(f);
+      if (current.left > 0.4 && ((urgent && (advice || (replying && item.rank < DANGER))) || stale)) {
         this.interrupt();
         this.caption = null;
         this.pause = 0;
@@ -1364,7 +1545,7 @@ export class Radio {
         this.mark('heard');
         const { reply } = current.item;
         if (reply && !current.replying && !urgent && current.item.valid(f)) {
-          this.answer = { id: reply, item: current.item, left: BEFORE_REPLY };
+          this.answer = { reply, item: current.item, left: BEFORE_REPLY };
           return;
         }
         this.pause = BETWEEN;
@@ -1377,7 +1558,7 @@ export class Radio {
     this.linger -= dt;
     if (this.pause <= 0) {
       const ready = this.queue
-        .filter((i) => i.valid(f) && (i.rank >= ORDER || i.now || this.quiet >= (i.rank === PLACE ? SHORT_REST : REST)))
+        .filter((i) => i.valid(f) && (i.rank >= ORDER || i.now || this.quiet >= this.restBefore(i.rank)))
         .sort((a, b) => b.rank - a.rank || a.until - b.until)[0];
       if (ready) {
         this.queue = this.queue.filter((i) => i !== ready);
@@ -1388,6 +1569,12 @@ export class Radio {
     const old = this.spoken?.item;
     const stale = (f.yellow || f.neutral) && !!old && old.rank < ORDER && !old.valid(f);
     if (this.linger <= 0 || stale) this.caption = null;
+  }
+
+  /** Cisza, której wymaga zdanie o tej ważności. Uwagi czekają najdłużej, żeby było słychać silnik. */
+  private restBefore(rank: number): number {
+    if (rank === PLACE) return SHORT_REST;
+    return rank >= RIVAL ? REST : this.mode === 'full' ? CHAT_REST[1] : CHAT_REST[0];
   }
 
   /** Czy ostatnia wiadomość jest nadal prawdziwa, więc wolno ją odtworzyć jeszcze raz. */
@@ -1436,13 +1623,6 @@ export class Radio {
 
 /** Wezwanie do boksu w jednym napisie: inne opony albo okrążenie to nowa rozmowa. */
 const callOf = (box: NonNullable<RadioFacts['box']>): string => `${box.penalty ?? box.compound}${box.lap}`;
-const racing: Item['valid'] = (f) => !f.finished;
-const moving: Item['valid'] = (f) => !f.finished && !f.trouble;
-/** Nic pilniejszego się nie dzieje: przy fladze, neutralizacji i kłopotach nie mówi się o wyprzedzaniu. */
-const clear: Item['valid'] = (f) => !f.finished && !f.trouble && !f.yellow && !f.neutral;
-const attacking = ({ intent }: RadioFacts, rival: string): boolean =>
-  intent?.rivalId === rival && (intent.mode === 'attack' || intent.mode === 'beside');
-const before = (f: RadioFacts, a: string, b: string): boolean => f.order.indexOf(a) < f.order.indexOf(b);
 /** Kwestie z imieniem są tylko w prywatnych plikach (src/local.ts). Kto ich nie ma, słyszy zdanie bez imienia. */
 const personal = (line: string, name: string | undefined): LineId | null => {
   const id = `${line}-${name?.trim().toLocaleLowerCase('pl')}`;
