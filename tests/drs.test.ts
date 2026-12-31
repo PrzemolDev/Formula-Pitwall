@@ -135,6 +135,56 @@ describe('DRS: pomiar', () => {
   });
 });
 
+describe('DRS: strefy, które na siebie zachodzą', () => {
+  const ring = getTrack('spielberg');
+  const [up, down, start] = [0, 1, 2];
+  it('na Spielbergu pomiar do następnej strefy wypada przed końcem poprzedniej', () => {
+    const { zones } = new DrsSystem(ring, 1, 'on');
+    expect(zones[down]!.detection).toBeLessThan(zones[up]!.end);
+    expect(zones[up]!.detection).toBeLessThan(zones[start]!.end);
+  });
+  it('zgoda z takiego pomiaru czeka na swoją strefę, a skrzydło zamyka się między strefami', () => {
+    const s = new DrsSystem(ring, 2, 'on');
+    const [first, second] = s.zones as readonly [(typeof s.zones)[0], (typeof s.zones)[0]];
+    const measure = (zone: number, time: number): void => {
+      s.detect(zone, 0, time, 2, false);
+      s.detect(zone, 1, time + 0.4, 2, false);
+    };
+    measure(up, 100);
+    expect(s.update(1, first.activation + 1, 2, no, false)).toBe(true);
+    measure(down, 120);
+    s.update(1, second.detection + 5, 2, no, false);
+    expect(s.open(1)).toBe(true);
+    expect(s.view(1, second.detection + 5, 2, no).zone).toBe(first.name);
+    // zgoda na drugą strefę nie pozwala przejechać zakrętu między nimi z otwartym skrzydłem
+    s.update(1, first.end + 1, 2, no, false);
+    expect(s.open(1)).toBe(false);
+    expect(s.view(1, first.end + 1, 2, no)).toMatchObject({ status: 'ready', zone: second.name });
+    expect(s.update(1, second.activation + 1, 2, no, false)).toBe(true);
+  });
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
+    '%s: kto jedzie tuż za rywalem, otwiera skrzydło w każdej strefie, nigdy na hamulcu i nigdy między strefami',
+    (trackId) => {
+      const race = two({ trackId, drs: 'on' }, 4);
+      const { zones } = race.drs;
+      const used = new Set<number>();
+      run(race, no, () => {
+        for (const c of race.cars) {
+          if (!c.drs) continue;
+          const at = c.distance % race.track.length;
+          const zone = zones.findIndex(({ activation: a, end: b }) =>
+            a < b ? at >= a - 2 && at < b + 2 : at >= a - 2 || at < b + 2,
+          );
+          expect(zone, `${c.driverId} ${at.toFixed(0)} m`).toBeGreaterThanOrEqual(0);
+          expect(braking(c.speed - c.acceleration / 60, c.acceleration)).toBe(false);
+          used.add(zone);
+        }
+      });
+      expect([...used].sort()).toEqual(zones.map((_, k) => k));
+    },
+  );
+});
+
 describe('DRS: w wyścigu', () => {
   it('na pierwszym okrążeniu nigdy się nie otwiera, także po naciśnięciu D, a hamulec nigdy nie działa z otwartym', () => {
     const race = two();
