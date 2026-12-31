@@ -642,7 +642,7 @@ const suites = {
         const order = await page.$$eval('.glowne nav a', (all) => all.map((a) => a.textContent));
         check(
           `${name}: gra zaczyna się od menu z prototypu, w tej samej kolejności`,
-          order.join() === 'Graj ze znajomymi,Szybki wyścig,Mistrzostwa,Profil i garaż,Ustawienia' &&
+          order.join() === 'Graj ze znajomymi,Szybki wyścig,Weekend Grand Prix,Mistrzostwa,Profil i garaż,Ustawienia' &&
             /Formula\s*Pitwall/.test(await page.innerText('h1')) &&
             (await page.isVisible('.code input')),
           order.join(' · '),
@@ -1072,6 +1072,7 @@ const suites = {
 
     // runda jako weekend ze sprintem: punkty z obu wyścigów, każde raz, także po odświeżeniu strony
     await g.page.click('#end-season');
+    await g.page.click('#end-season');
     await g.page.click('[data-plan=rounds-2]');
     await g.page.click('[data-plan=format-sprint]');
     await g.page.fill('#laps-number', '6');
@@ -1104,9 +1105,19 @@ const suites = {
     }
     check('runda sezonu przechodzi przez cały weekend', done.join() === 'sprint-lap,sprint,quali,race', done.join());
     const [both] = (await season()).rounds;
-    const summed = both.result?.reduce((n, r) => n + r.points, 0);
-    // 10 aut: sprint 8+7+…+1, wyścig 25+18+15+12+10+8+6+4+2+1; kto odpadł, nie ma swoich punktów
-    check('runda sumuje punkty sprintu i wyścigu raz', summed <= 137 && summed >= 120, String(summed));
+    const got = (id) => [both.result, both.sprint].map((r) => r?.find((x) => x.id === id)?.points ?? 0);
+    const added = both.result.map((r) => got(r.id)[0] + got(r.id)[1]).sort((a, b) => b - a);
+    await g.page.evaluate(() => window.pitwall.go('sezon'));
+    const table = await g.page.$$eval('#standings tbody tr', (rows) =>
+      rows.map((r) => Number(r.cells[r.cells.length - 1].innerText)),
+    );
+    // sprint daje 8, 7, 6, 5, 4, 3, 2, 1, a kto odpadł, nie ma swoich punktów
+    const fromSprint = both.sprint?.reduce((n, r) => n + r.points, 0);
+    check(
+      'klasyfikacja dodaje sprint i wyścig, każde raz',
+      table.join() === added.join() && fromSprint >= 30 && fromSprint <= 36,
+      `${table.join()}, w tym za sprint ${fromSprint}`,
+    );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
     rmSync(folder, { recursive: true, force: true });
