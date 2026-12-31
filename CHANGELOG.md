@@ -17,6 +17,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
+- Plany opon przed startem mówią, ile okrążeń trzeba oszczędzać, gdy jeden komplet ma dojechać do mety. Bez tego opony pękały na ostatnim okrążeniu.
 - Model jazdy ma numer 25. Zwykły wyścig jest taki sam jak w 0.6.0, więc jego powtórki nadal się otwierają.
 - Gra przez sieć ma nową wersję wiadomości (19). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
 

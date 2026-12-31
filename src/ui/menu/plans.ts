@@ -16,6 +16,8 @@ export interface Plan {
   readonly parts: ReadonlyArray<readonly [Compound, number]>;
   /** O ile sekund plan jest wolniejszy od najszybszego na liście, w samotnej jeździe. */
   readonly behind: number;
+  /** Ile okrążeń trzeba przejechać na Oszczędzaj, żeby jeden komplet dotrwał do mety. 0: wystarczy Normalnie. */
+  readonly saving: number;
 }
 
 /** Na ile okrążeń wystarcza nowy komplet w normalnym tempie. */
@@ -42,9 +44,14 @@ export function plansFor(
           [hardest(track), laps - 1],
         ],
         behind: Infinity,
+        saving: 0,
       };
     const ends = [...plan.stops.map((s) => s.lap), laps];
     const sets = [first, ...plan.stops.map((s) => s.compound)];
-    return { parts: sets.map((c, i) => [c, ends[i]! - (ends[i - 1] ?? 0)] as const), behind: plan.time - best };
+    return {
+      parts: sets.map((c, i) => [c, ends[i]! - (ends[i - 1] ?? 0)] as const),
+      behind: plan.time - best,
+      saving: Math.ceil(plan.saving ?? 0),
+    };
   });
 }

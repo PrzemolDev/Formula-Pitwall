@@ -15,7 +15,7 @@ import { Race } from '../src/sim/race.ts';
 import { DEFAULT_SETUP, lapsOn, setupConfig, withPlayers, withTyres } from '../src/sim/setup.ts';
 import { getTrack, TRACKS, tyreStretch } from '../src/sim/track.ts';
 import { freshTyres } from '../src/sim/tyres.ts';
-import { plansFor } from '../src/ui/menu/plans.ts';
+import { life, plansFor } from '../src/ui/menu/plans.ts';
 import { lapsWord, minutes } from '../src/ui/menu/words.ts';
 import { Wire, world } from './net-helpers.ts';
 
@@ -244,6 +244,19 @@ describe('dowolna liczba okrążeń', () => {
         expect(parts.length).toBeGreaterThan(1);
         expect(parts.length).toBeLessThan(4);
       }
+  });
+  it('plan bez postoju mówi, ile okrążeń trzeba oszczędzać, gdy opony w normalnym tempie nie dojadą do mety', () => {
+    let saved = 0;
+    for (const { id } of TRACKS)
+      for (let laps = 3; laps <= 14; laps++) {
+        const track = getTrack(id, false, laps);
+        for (const { parts, saving } of plansFor(track, laps)) {
+          if (parts.length > 1) expect(saving).toBe(0);
+          else if (life(track, parts[0]![0]) < laps) expect(saving, `${id} ${laps}`).toBeGreaterThan(0);
+          if (saving) saved++;
+        }
+      }
+    expect(saved).toBeGreaterThan(5);
   });
   it('gospodarz ustawia dowolny dystans, serwer nie przyjmuje dłuższego niż prawdziwy, a krótszy tor go skraca', () => {
     const w = world();
