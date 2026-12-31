@@ -4,8 +4,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
-## 0.7.5, 31 grudnia 2026
-
 ### Dodane
 
 - Wolne miejsce na szybkim okrążeniu. W treningu i kwalifikacjach wolne auto z wyprzedzeniem zjeżdża na jedną stronę prostej, lekko odpuszcza dopiero z boku i wraca na linię, gdy minie je cała grupa. Gdy nie ma miejsca, jedzie przewidywalnie i ustępuje przy pierwszej okazji. Tak samo jeżdżą gracze i komputer. Panel mówi, co się dzieje, na przykład „Szybkie auto za nami. Zostajemy po prawej.”.
@@ -13,6 +11,18 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trzy programy treningu: tempo kwalifikacyjne, tempo wyścigowe i inżynier. Po sesji są trzy krótkie wnioski: które opony, kiedy zjechać i gdzie tracisz czas. Każdy mówi, czy pochodzi z Twoich okrążeń, z okrążeń stawki czy z obliczeń, i na ilu okrążeniach się opiera. Pominięcie treningu niczego nie zabiera.
 - Odprawa przed wyścigiem w weekendzie: plan, który radzi inżynier, i druga możliwość, każdy z oponami, oknem zjazdu i powodem. Uwzględnia dystans, pole startowe, pogodę i zużycie z treningu. Gdy trening był suchy, a wyścig ma być mokry, mówi, że te dane niewiele pomogą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
+
+### Zmienione
+
+- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
+- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
+- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
+- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+
+## 0.7.5, 31 grudnia 2026
+
+### Dodane
+
 - Plansze jak w transmisji wyścigu. U góry ekranu pojawia się krótka wiadomość o wypadku i jego miejscu, pracy służb, zabranym wraku, DRS, deszczu albo ostatnim okrążeniu i po chwili sama znika. Są w dużym i małym HUD-zie, także przy oglądaniu rywala.
 - DRS mówi trzy różne rzeczy: że jest dozwolony, że Twoje auto dostało go na następną prostą i że skrzydło jest otwarte. Gdy pomiar się nie uda, widać prawdziwy odstęp. W trybie ręcznym kafelek DRS ma grubą ramkę dokładnie wtedy, gdy skrzydło wolno otworzyć.
 - Służby widać przy pracy. Za bandą podjeżdża wóz z dźwigiem, porządkowi w pomarańczowych strojach podchodzą do rozbitego bolidu, zaczepiają go, zbierają odłamki i niosą urwane koło, a dźwig przenosi auto na platformę pod plandekę. Tam, gdzie za bandą nie ma miejsca, na przykład w wąskich ulicach Monako, zasłaniają je parawanem. Rozbite auto lekko dymi, a wokół leżą odłamki. Działa to na wszystkich torach i nie zmienia czasu neutralizacji.
@@ -33,11 +43,9 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Zmienione
 
-- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
-- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
 - Zgłoszenie F8 ma oś czasu każdego rozbitego auta: uderzenie, zatrzymanie, decyzję dyrekcji, początek pracy służb i zabranie.
-- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
-- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+- Gra przez sieć ma nową wersję wiadomości (20). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
+- Model jazdy ma numer 27. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 
 ## 0.7.0, 31 grudnia 2026
 
