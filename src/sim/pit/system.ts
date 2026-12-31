@@ -18,7 +18,7 @@ import type { CarState, EventKind, GridEntry } from '../types.ts';
 import { lapClock, secondsBetween, speedAt } from './clock.ts';
 import { INTACT, wingBroken } from '../damage.ts';
 import { lapsAt } from '../forecast.ts';
-import { planPenalty, planStop, type CrewStyle, type Stop } from './crew.ts';
+import { planPenalty, planStop, planWait, type CrewStyle, type Stop } from './crew.ts';
 import { along, relative, uOf, type PitLane } from './lane.ts';
 import { PIT_MISS } from './names.ts';
 import { PIT } from './params.ts';
@@ -30,6 +30,8 @@ export interface PitOptions {
   readonly seed: number;
   readonly crew: CrewStyle;
   readonly laps: number;
+  /** Trening i kwalifikacje: auto po zjeździe czeka na stanowisku, aż dostanie zgodę na następny wyjazd. */
+  readonly wait?: boolean;
   /** Próba: koło, przy którym pierwszy postój tego kierowcy wymaga poprawki. */
   readonly retry: Readonly<Record<string, number>>;
 }
@@ -525,7 +527,19 @@ export class PitSystem {
     return car.pit?.wing ?? wingGain(this.track, this.options.laps, car.damage, Math.max(car.lap, 1), car.tempo) > 0;
   }
 
+  /** Auto czekające na swoim stanowisku na wyjazd w sesji. */
+  waiting(i: number, step: number): PitState {
+    const u = this.lane.stalls[this.boxes[i]!]!;
+    const still: Shift = { u0: u - 1, w0: PIT.stall, u1: u, w1: PIT.stall };
+    return {
+      ...{ u, w: PIT.stall, slope: 0, phase: 'stop', shift: still, box: this.boxes[i]! },
+      ...{ compound: compoundsOn(this.track)[0]!, penalty: null, wing: null, entered: step, queued: null },
+      ...{ limiter: true, stop: planWait(step), holdFor: null, place: 0 },
+    };
+  }
+
   private plan(car: CarState, at: number): Stop {
+    if (this.options.wait) return planWait(at);
     if (car.pit?.penalty) return planPenalty(at, FIA.stopAndGo);
     const visit = car.pits.length;
     const forced = visit === 0 ? this.options.retry[car.driverId] : undefined;

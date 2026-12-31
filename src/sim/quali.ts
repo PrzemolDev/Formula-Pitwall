@@ -1,0 +1,710 @@
+/**
+ * Sesje bez wspólnego startu: trening, kwalifikacje i pojedyncze okrążenie czasowe.
+ *
+ * W kwalifikacjach i treningu wszyscy dzielą tor: auto rusza ze swojego stanowiska, jedzie okrążenie przygotowawcze,
+ * mierzone i wraca. O wyjeździe decyduje gracz albo inżynier. W sesji z jednym okrążeniem każdy jedzie osobno: auta
+ * nie widzą się nawzajem i nie mogą się zderzyć, a woda na torze jest dla wszystkich ta sama.
+ *
+ * Cały stan jest zwykłym obiektem, więc przechodzi przez sieć i zapis. Nic tu nie zna przyszłej pogody: inżynier
+ * korzysta z tej samej prognozy, którą widzi gracz.
+ */
+import { cutsFor, rankPart, type Attempt, type GridDrop, type PartRow } from '../rules/qualifying.ts';
+import { INTACT } from './damage.ts';
+import { lockSeed, nextLuck } from './locks.ts';
+import { textMark } from './mark.ts';
+import type { Announce } from './officials.ts';
+import { CAR, compoundsOn, DT, SESSION, TYRES, type Compound, type Tempo } from './params.ts';
+import { lapClock, secondsBetween, speedAt, type LapClock } from './pit/clock.ts';
+import type { PitSystem } from './pit/system.ts';
+import { roadTempo } from './profile.ts';
+import { around, type Seen } from './seen.ts';
+import { mod, sample, type Track } from './track.ts';
+import { freshTyres, onWater } from './tyres.ts';
+import type { CarState, GridEntry } from './types.ts';
+import type { Conditions } from './pit/weather-plan.ts';
+import { expectedRain } from './weather.ts';
+
+/** practice: trening, quali: części z odpadaniem na wspólnym torze, lap: każdy jedno mierzone okrążenie osobno. */
+export type SessionKind = 'practice' | 'quali' | 'lap';
+export interface SessionPart {
+  readonly name: string;
+  /** Ile sekund wolno zaczynać okrążenia pomiarowe. W sesji z jednym okrążeniem nic nie znaczy. */
+  readonly clock: number;
+  /** Ilu kierowców przechodzi dalej; 0 w ostatniej części. */
+  readonly go: number;
+}
+export interface SessionRules {
+  readonly kind: SessionKind;
+  readonly parts: readonly SessionPart[];
+}
+
+/**
+ * garage: stoi na stanowisku, out: okrążenie wyjazdowe, timed: mierzone, slow: przygotowanie do następnej próby bez
+ * zjazdu, in: wraca do boksu, done: w tej części już nie pojedzie.
+ */
+export type Stage = 'garage' | 'out' | 'timed' | 'slow' | 'in' | 'done';
+
+export interface Runner {
+  stage: Stage;
+  /** Decyzje podejmuje inżynier. */
+  auto: boolean;
+  /** Chwila sesji, w której auto ma wyjechać, i opony na ten wyjazd. */
+  go: number | null;
+  tyres: Compound | null;
+  /** Po tym okrążeniu pomiarowym jeszcze jedna próba bez zjazdu. */
+  again: boolean;
+  /** Dlaczego bieżące okrążenie się nie liczy; pusty tekst, gdy się liczy. */
+  bad: string;
+  attempts: Attempt[];
+  began: boolean;
+  left: boolean;
+  /** Wyjazdy w tej części. */
+  runs: number;
+  /** Forma w bieżącym sektorze: jaką część przyczepności kierowca naprawdę wykorzystał. */
+  form: number;
+  luck: number;
+  /** Ile sekund na tym okrążeniu zabrał mu wolny rywal i który. */
+  lost: number;
+  blocker: string | null;
+  /** Od kiedy stoi albo jedzie w tym stanie i ile sektorów tego okrążenia ma już za sobą. */
+  since: number;
+  passed: number;
+}
+
+export type SessionPhase = 'run' | 'flag' | 'break' | 'done';
+export interface SessionState {
+  part: number;
+  /** run: zegar idzie, flag: czas minął, ale trwają ostatnie próby, break: wyniki części, done: koniec sesji. */
+  phase: SessionPhase;
+  /** Początek bieżącej części i bieżącej fazy (s). */
+  start: number;
+  since: number;
+  runners: Runner[];
+  results: PartRow[][];
+  drops: GridDrop[];
+  /** Ile kar sędziów jest już przeliczonych na pola startowe. */
+  charged: number;
+  /** Najlepsze sektory tej części. */
+  sectors: Array<number | null>;
+}
+
+/** Polecenie gracza w sesji: wyjazd na tych oponach, powrót do boksu, jeszcze jedna próba albo decyzje inżyniera. */
+export type RunOrder =
+  | { readonly run: 'go'; readonly compound: Compound }
+  | { readonly run: 'box' }
+  | { readonly run: 'again'; readonly on: boolean }
+  | { readonly run: 'auto'; readonly on: boolean };
+
+/** To, czego sesja potrzebuje od wyścigu. */
+export interface SessionHost {
+  readonly track: Track;
+  readonly cars: readonly CarState[];
+  readonly entries: readonly GridEntry[];
+  readonly pits: PitSystem;
+  readonly seed: number;
+  readonly announce: Announce;
+  readonly conditions: Conditions | null;
+  /** Kierowca zaczyna od nowa: auto właśnie zostało przestawione. */
+  reset(i: number, side: -1 | 1): void;
+}
+
+const NEVER = 1e9;
+const milli = (s: number): number => Math.round(s * 1000);
+
+/** Długość części: tyle okrążeń w spokojnym tempie, zaokrąglone do 10 s. */
+export const sessionClock = (lap: number, laps: number): number => Math.round((lap * laps) / 10) * 10;
+
+/** Części danej sesji na tym torze przy tylu autach. lap: typowy czas okrążenia (s). */
+export function sessionRules(kind: SessionKind, lap: number, cars: number): SessionRules {
+  if (kind === 'lap') return { kind, parts: [{ name: 'Okrążenie czasowe', clock: 0, go: 0 }] };
+  if (kind === 'practice')
+    return { kind, parts: [{ name: 'Trening', clock: sessionClock(lap, SESSION.practice), go: 0 }] };
+  const clock = sessionClock(lap, SESSION.clock);
+  const [first, second] = cutsFor(cars);
+  return {
+    kind,
+    parts: [
+      { name: 'Q1', clock, go: first },
+      { name: 'Q2', clock, go: second },
+      { name: 'Q3', clock, go: 0 },
+    ],
+  };
+}
+
+export class QualiSession {
+  readonly rules: SessionRules;
+  state: SessionState;
+  private readonly host: SessionHost;
+  /** Czas od stanowiska do wyjazdu na tor i stamtąd do linii mety, osobno dla każdego auta. */
+  private readonly reach: readonly number[];
+  private readonly slowLap: number;
+
+  constructor(rules: SessionRules, host: SessionHost) {
+    this.rules = rules;
+    this.host = host;
+    const { cars, entries, seed } = host;
+    const { lane, boxes } = host.pits;
+    this.reach = boxes.map((b) => (lane.leave - lane.stalls[b]!) / lane.limit + SESSION.launch);
+    this.slowLap = this.clock('save').time[host.track.n]!;
+    this.state = {
+      ...{ part: 0, phase: 'run', start: 0, since: 0, results: [], drops: [], charged: 0, sectors: [null, null, null] },
+      runners: cars.map(({ driverId }, i) => ({
+        ...{ stage: 'garage', auto: entries[i]!.rival !== undefined, go: null, tyres: null, again: false },
+        ...{ bad: '', attempts: [], began: false, left: false, runs: 0, form: 1, lost: 0, blocker: null, since: 0 },
+        passed: 0,
+        luck: lockSeed(seed, `${driverId}/forma`),
+      })),
+    };
+    cars.forEach((_, i) => this.park(i, 0));
+    this.plan(0);
+  }
+
+  // ---- stan do zapisu i sieci ----
+
+  save(): SessionState {
+    return JSON.parse(JSON.stringify(this.state)) as SessionState;
+  }
+  load(state: SessionState): void {
+    this.state = JSON.parse(JSON.stringify(state)) as SessionState;
+  }
+  mark(): number {
+    return textMark(JSON.stringify(this.state));
+  }
+
+  // ---- pytania wyścigu i ekranu ----
+
+  get part(): SessionPart {
+    return this.rules.parts[this.state.part]!;
+  }
+  /** Każdy jedzie sam: nikogo nie widzi i nikt go nie dotknie. */
+  get apart(): boolean {
+    return this.rules.kind === 'lap';
+  }
+  get over(): boolean {
+    return this.state.phase === 'done';
+  }
+  /** Chwila, w której kończy się czas tej części. */
+  get deadline(): number {
+    return this.apart ? NEVER : this.state.start + this.part.clock;
+  }
+  /** Tempo narzucone przez sesję albo null, gdy decyduje gracz. */
+  tempo(i: number): Tempo | null {
+    return this.state.runners[i]!.stage === 'timed' ? null : 'save';
+  }
+  timed(i: number): boolean {
+    return this.state.runners[i]!.stage === 'timed';
+  }
+  form(i: number): number {
+    return this.timed(i) ? this.state.runners[i]!.form : 1;
+  }
+
+  /** Kolejność sprzed tej części: rozstrzyga między kierowcami bez czasu. */
+  private get before(): readonly string[] {
+    const last = this.state.results.at(-1);
+    if (last) return last.map((r) => r.driverId);
+    return [...this.host.entries]
+      .sort((a, b) => a.slot - b.slot)
+      .map((e) => e.driverId);
+  }
+  /** Czy to auto jedzie w tej części. */
+  active(i: number): boolean {
+    const last = this.state.results[this.state.part - 1];
+    return !last || last.some((r) => r.through && r.driverId === this.host.cars[i]!.driverId);
+  }
+
+  /** Bieżąca tabela tej części. */
+  table(): PartRow[] {
+    const { state, host } = this;
+    if (state.results[state.part]) return state.results[state.part]!;
+    const efforts = state.runners.flatMap(({ attempts, began, left }, i) =>
+      this.active(i) ? [{ driverId: host.cars[i]!.driverId, attempts, began, left }] : [],
+    );
+    return rankPart(efforts, this.before, this.part.go);
+  }
+
+  /** Wszyscy od najlepszego: bieżąca część, a za nią odpadli w poprzednich. */
+  ranking(): string[] {
+    const out = this.table().map((r) => r.driverId);
+    for (const rows of [...this.state.results].reverse())
+      for (const { driverId } of rows) if (!out.includes(driverId)) out.push(driverId);
+    return out;
+  }
+
+  /** Ile sekund potrzeba, żeby ze stanowiska dojechać do linii i zacząć pomiar. */
+  needs(i: number): number {
+    const { track, pits } = this.host;
+    return this.reach[i]! + secondsBetween(track, this.clock('save'), pits.lane.exit, track.length);
+  }
+  /** Czy ten kierowca zdąży jeszcze zacząć okrążenie pomiarowe, gdy wyjedzie teraz. */
+  inTime(i: number, time: number): boolean {
+    return time + this.needs(i) < this.deadline;
+  }
+
+  private clock(tempo: Tempo): LapClock {
+    return lapClock(this.host.track, roadTempo(this.host.track, tempo));
+  }
+
+  // ---- przestawianie aut ----
+
+  /** Sprawne auto na swoim stanowisku. Tak zaczyna się każda część i tak czekają wszyscy poza torem. */
+  private park(i: number, step: number): void {
+    const { cars, pits, reset } = this.host;
+    const { lane } = pits;
+    const car = cars[i]!;
+    const pit = pits.waiting(i, step);
+    const from = lane.s[Math.round(pit.u)]!;
+    const distance = Math.max(0, Math.ceil(car.distance / this.host.track.length)) * this.host.track.length + from;
+    this.place(car, distance, lane.lateral[Math.round(pit.u)]! + lane.garages * pit.w, 0);
+    car.pit = pit;
+    reset.call(this.host, i, lane.side);
+  }
+
+  private place(car: CarState, distance: number, lateral: number, speed: number): void {
+    Object.assign(car, {
+      ...{ distance, lateral, speed, lateralSpeed: 0, acceleration: 0 },
+      ...{ lap: Math.floor(distance / this.host.track.length) + 1, sectors: [], held: false },
+      ...{ trouble: null, burst: null, out: null, damage: INTACT, hits: [], energy: 1, boost: 0, drs: false },
+      ...{ locked: -1, lockFor: 0, lockForce: 0, lockFade: 0, slipFor: 0, slipForce: 0, slipSide: 0 },
+      ...{ box: null, pit: null, penalty: 0, passPenalty: 0, pass: null, spent: 0, tempo: 'save' },
+    });
+  }
+
+  private fit(car: CarState, compound: Compound): void {
+    car.tyres = freshTyres(compound, car.tyres.set + 1, car.distance);
+  }
+
+  /** Lotny start: rozpędzone auto z rozgrzanymi oponami tuż przed linią, dla każdego w tym samym miejscu. */
+  private fly(i: number): void {
+    const { track, cars, reset } = this.host;
+    const car = cars[i]!;
+    const back = Math.min(SESSION.flying, track.length * 0.2);
+    const speed = speedAt(track, this.clock('normal'), track.length - back) * SESSION.flyingPace;
+    this.place(car, -back, sample(track, track.lineLat, track.length - back), speed);
+    reset.call(this.host, i, 1);
+    car.tyres = { ...car.tyres, fittedAt: car.distance };
+  }
+
+  // ---- decyzje ----
+
+  /** Najlepsze opony na jedno szybkie okrążenie w tych warunkach. */
+  bestTyres(water: number): Compound {
+    const { track } = this.host;
+    let best = compoundsOn(track)[0]!;
+    for (const c of compoundsOn(track))
+      if (TYRES.compounds[c].grip * onWater(c, water) > TYRES.compounds[best].grip * onWater(best, water)) best = c;
+    return best;
+  }
+  /** Opony, które teraz doradza inżynier. W treningu najpierw te do wyścigu, potem miękkie. */
+  advisedTyres(i: number): Compound {
+    const { conditions, track } = this.host;
+    if (track.wet) return 'W';
+    const best = this.bestTyres(conditions?.water ?? 0);
+    return this.rules.kind === 'practice' && best === 'S' && this.state.runners[i]!.runs === 0 ? 'M' : best;
+  }
+
+  /** Rozkłada pierwsze wyjazdy części: w losowej, ale powtarzalnej kolejności i z odstępem. */
+  private plan(time: number): void {
+    const { state, host } = this;
+    const order = host.cars
+      .map(({ driverId }, i) => ({ i, dice: lockSeed(host.seed, `${driverId}/wyjazd ${state.part}`) }))
+      .filter(({ i }) => this.active(i))
+      .sort((a, b) =>
+        // pojedyncze okrążenia: najpierw rywale, a ludzie na końcu, więc znają już czas do pobicia
+        this.apart
+          ? Number(!host.entries[a.i]!.rival) - Number(!host.entries[b.i]!.rival) || a.dice - b.dice || a.i - b.i
+          : a.dice - b.dice || a.i - b.i,
+      );
+    order.forEach(({ i }, k) => {
+      const runner = state.runners[i]!;
+      if (this.apart) runner.go = time + SESSION.first + k * SESSION.flyingGap;
+      else if (runner.auto) runner.go = time + SESSION.first + k * SESSION.gap;
+    });
+  }
+
+  /** Polecenie gracza. Zwraca powód odmowy albo null. */
+  order(i: number, order: RunOrder, time: number): string | null {
+    const runner = this.state.runners[i]!;
+    const { stage } = runner;
+    if (this.over || !this.active(i) || stage === 'done') return 'w tej sesji już nie jedziesz';
+    if (order.run === 'auto') {
+      if (this.apart) return 'w tej sesji wyjazd jest ustalony';
+      runner.auto = order.on;
+      if (order.on && stage === 'garage') runner.go ??= time;
+      else if (stage === 'garage') runner.go = null;
+      return null;
+    }
+    if (order.run === 'go') {
+      if (stage !== 'garage') return 'auto jest już na torze';
+      if (!compoundsOn(this.host.track).includes(order.compound)) return 'tych opon nie ma przy tej pogodzie';
+      if (this.apart) {
+        runner.tyres = order.compound;
+        return null;
+      }
+      if (this.state.phase !== 'run' || time >= this.deadline) return 'czas tej części już minął';
+      Object.assign(runner, { auto: false, go: time, tyres: order.compound });
+      return null;
+    }
+    if (this.apart) return 'masz jedno okrążenie i nie da się go przerwać';
+    if (stage === 'garage') return 'auto stoi w garażu';
+    if (order.run === 'again') {
+      if (stage === 'in') return 'auto wraca już do garażu';
+      runner.auto = false;
+      runner.again = order.on;
+      return null;
+    }
+    runner.auto = false;
+    if (stage !== 'in') this.home(i, stage === 'timed' ? 'próba przerwana' : '');
+    return null;
+  }
+
+  /** Auto wraca do boksu przy najbliższej okazji. */
+  private home(i: number, why = ''): void {
+    const runner = this.state.runners[i]!;
+    const car = this.host.cars[i]!;
+    if (why && !runner.bad) runner.bad = why;
+    runner.stage = 'in';
+    runner.again = false;
+    if (!car.pit) car.box = { compound: car.tyres.compound, lap: this.host.pits.nextLap(car) };
+  }
+
+  /** Inżynier raz na sekundę: kiedy wyjechać i czy to już ostatnia chwila. */
+  private advise(i: number, time: number): void {
+    const runner = this.state.runners[i]!;
+    if (runner.stage !== 'garage' || this.apart || this.state.phase !== 'run') return;
+    const left = this.deadline - time - this.needs(i);
+    if (left < 0) {
+      runner.go = null;
+      return;
+    }
+    const last = left < SESSION.lastCall;
+    if (!runner.auto) {
+      // gracz, który nic nie wybrał, i tak dostaje jedną próbę: inżynier wysyła go w ostatniej bezpiecznej chwili
+      if (runner.go === null && last && !runner.left && this.rules.kind === 'quali') {
+        runner.go = time;
+        this.host.announce('run-call', this.host.cars[i]!, { reason: this.advisedTyres(i) });
+      }
+      return;
+    }
+    if (runner.go === null && this.wantsMore(i, time)) runner.go = time + SESSION.stand;
+    if (runner.go === null) return;
+    if (last) runner.go = Math.min(runner.go, time);
+    else if (runner.go <= time && (this.waits(time) || !this.clear(i))) runner.go = time + 1;
+  }
+
+  /** Mokry tor, który według prognozy będzie schnąć: warto wyjechać później. */
+  private waits(time: number): boolean {
+    const { conditions } = this.host;
+    if (!conditions || this.rules.kind !== 'quali') return false;
+    const { rain, outlook, water } = conditions;
+    const later = expectedRain(rain, outlook, (time + this.deadline) / 2);
+    return water > SESSION.wet && later < rain * 0.6 + 0.02;
+  }
+
+  /** Czy inżynier chce jeszcze jednej próby: w treningu zawsze, a w kwalifikacjach, gdy awans nie jest pewny. */
+  private wantsMore(i: number, time: number): boolean {
+    if (!this.inTime(i, time)) return false;
+    if (this.rules.kind === 'practice') return true;
+    return !this.safe(i);
+  }
+  private safe(i: number): boolean {
+    const { go } = this.part;
+    if (go === 0) return false;
+    const table = this.table();
+    const at = table.findIndex((r) => r.driverId === this.host.cars[i]!.driverId);
+    const mine = table[at]?.best;
+    const out = table[go]?.best;
+    return !!mine && at < go && !!out && out.time - mine.time > SESSION.safe;
+  }
+
+  /** Czy przy wyjeździe z alei nikt szybki nie będzie tuż obok, a wolny tuż przed nosem. */
+  private clear(i: number): boolean {
+    const { track, cars, pits } = this.host;
+    const mine = this.reach[i]!;
+    const fast = this.clock('attack');
+    if (cars.some((c, j) => j !== i && c.pit?.phase === 'out' && this.state.runners[j]!.stage === 'out')) return false;
+    return !cars.some((c, j) => {
+      const { stage } = this.state.runners[j]!;
+      if (j === i || c.pit || c.out || stage === 'garage' || stage === 'done') return false;
+      const way = mod(pits.lane.exit - c.distance, track.length);
+      const at = mod(c.distance, track.length);
+      const eta = secondsBetween(track, fast, at, at + way) - mine;
+      return stage === 'timed' ? eta > -SESSION.clear[0] && eta < SESSION.clear[1] : Math.abs(eta) < SESSION.clear[0];
+    });
+  }
+
+  // ---- krok ----
+
+  /** Przed ruchem: wyjazdy, zmiany części i decyzje inżyniera. */
+  prepare(step: number, time: number): void {
+    const { state, host } = this;
+    if (state.phase === 'done') return;
+    if (state.phase === 'break') {
+      if (time - state.since >= (state.part + 1 < this.rules.parts.length ? SESSION.pause : SESSION.end))
+        this.next(step, time);
+      return;
+    }
+    const second = step % Math.round(1 / DT) === 0;
+    state.runners.forEach((runner, i) => {
+      const car = host.cars[i]!;
+      if (second && this.active(i)) this.advise(i, time);
+      if (runner.stage === 'garage' && runner.go !== null && time >= runner.go && this.active(i)) this.leave(i, step);
+      // wezwanie mogło przepaść przy wjeździe: auto próbuje na następnym okrążeniu
+      if (second && runner.stage === 'in' && !car.pit && !car.box && !car.out && car.finishTime === null)
+        car.box = { compound: car.tyres.compound, lap: host.pits.nextLap(car) };
+    });
+  }
+
+  private leave(i: number, step: number): void {
+    const { host } = this;
+    const runner = this.state.runners[i]!;
+    const car = host.cars[i]!;
+    const compound = runner.tyres ?? this.advisedTyres(i);
+    Object.assign(runner, { stage: 'out', go: null, tyres: null, left: true, bad: '', again: false, lost: 0 });
+    runner.runs++;
+    this.fit(car, compound);
+    if (this.apart) this.fly(i);
+    else {
+      Object.assign(car, { damage: INTACT, energy: 1 });
+      const pit = car.pit!;
+      car.pit = { ...pit, compound, stop: { ...pit.stop!, ready: step } };
+    }
+    host.announce('run-go', car, { reason: compound });
+  }
+
+  /** Losuje formę na następny sektor: im szybsze tempo, tym większy rozrzut. */
+  private draw(i: number): void {
+    const runner = this.state.runners[i]!;
+    const a = nextLuck(runner.luck);
+    const b = nextLuck(a);
+    runner.luck = b;
+    const spread = this.host.cars[i]!.tempo === 'attack' ? SESSION.form[1] : SESSION.form[0];
+    runner.form = 1 - (spread * (a + b)) / 2 / 4294967296;
+  }
+
+  /** Auto minęło linię mety. */
+  crossed(i: number, time: number): void {
+    const { host, state } = this;
+    const car = host.cars[i]!;
+    const runner = state.runners[i]!;
+    const lasted = time - car.lapStart;
+    const { sectors } = car;
+    Object.assign(car, { lap: car.lap + 1, lapStart: time, sectors: [] });
+    if (car.pit || car.out || this.over) return;
+    if (runner.stage === 'timed') this.finish(i, lasted, sectors, time);
+    else if (runner.stage === 'out' || runner.stage === 'slow') this.start(i, time);
+  }
+
+  private start(i: number, time: number): void {
+    const runner = this.state.runners[i]!;
+    const car = this.host.cars[i]!;
+    if (time > this.deadline) {
+      this.host.announce('run-late', car, { reason: 'czas minął przed linią' });
+      return this.home(i);
+    }
+    Object.assign(runner, { stage: 'timed', began: true, bad: '', lost: 0, blocker: null, passed: 0 });
+    car.tempo = 'attack';
+    this.draw(i);
+    this.host.announce('lap-start', car, {});
+  }
+
+  private finish(i: number, lasted: number, [a = 0, b = 0]: readonly number[], at: number): void {
+    const { host, state, rules } = this;
+    const runner = state.runners[i]!;
+    const car = host.cars[i]!;
+    // czasy mają dokładność tysięcznej sekundy, więc remis zdarza się naprawdę
+    const time = milli(lasted) / 1000;
+    const parts = [a, b, time - a - b];
+    const before = this.table().find((r) => r.driverId === car.driverId);
+    const why = runner.bad;
+    runner.attempts.push({ time, sectors: parts, compound: car.tyres.compound, at, why });
+    if (!why)
+      parts.forEach((s, k) => {
+        if (state.sectors[k] === null || s < state.sectors[k]!) state.sectors[k] = s;
+      });
+    const row = this.table().find((r) => r.driverId === car.driverId)!;
+    const reason = why ? `void|${why}` : before?.best && before.best.time <= time ? 'slower' : 'best';
+    host.announce(why ? 'lap-void' : 'lap-done', car, { lead: milli(time), reason: `${reason}|${row.place}` });
+    car.lapTimes.push(time);
+    if (this.apart) {
+      runner.stage = 'done';
+      runner.since = at;
+      return;
+    }
+    const left = this.deadline - at;
+    const wear = car.tyres.wear;
+    if (rules.kind === 'practice') {
+      // w treningu okrążenia idą jedno po drugim, więc widać prawdziwe zużycie
+      if (left > 0 && (runner.auto ? wear > SESSION.worn : !runner.again || wear > 0.1)) return this.start(i, at);
+      return this.home(i);
+    }
+    const more = runner.auto
+      ? !this.safe(i) && wear > SESSION.keep && left < this.slowLap * SESSION.returnLaps
+      : runner.again;
+    runner.again = false;
+    if (more && left > this.slowLap + SESSION.spare) runner.stage = 'slow';
+    else this.home(i);
+  }
+
+  /** Po ruchu wszystkich aut. limits: ile razy każde auto wyjechało poza tor z własnej winy. */
+  after(step: number, time: number, limits: readonly number[], known: readonly number[], held: readonly boolean[]): void {
+    const { state, host } = this;
+    if (state.phase === 'done') return;
+    state.runners.forEach((runner, i) => {
+      const car = host.cars[i]!;
+      if (car.out && runner.stage !== 'done') {
+        if (runner.stage === 'timed') runner.bad = 'wypadek';
+        runner.stage = 'done';
+      }
+      if (runner.stage === 'timed') {
+        if (limits[i]! > known[i]!) this.spoil(i, 'limity toru');
+        if (car.burst) this.home(i, 'pęknięta opona');
+        else if (car.pit) this.home(i, 'próba przerwana');
+        if (car.sectors.length > 0 && car.sectors.length < 3) this.sector(i);
+        if (!this.apart) this.impeded(i, held[i]!);
+      } else if (runner.stage === 'in' && car.pit?.phase === 'stop') {
+        Object.assign(runner, { stage: 'garage', go: null, since: time });
+        car.energy = 1;
+      } else if (runner.stage === 'done' && this.apart && !car.pit && time - runner.since > SESSION.coolDown)
+        this.park(i, step + 1);
+    });
+    if (state.phase === 'run' && (time >= this.deadline || this.idle(time))) {
+      Object.assign(state, { phase: 'flag', since: time });
+      if (!this.apart) host.announce('part-flag', host.cars[0]!, { lead: state.part });
+    }
+    if (state.phase === 'flag' && !state.runners.some((r) => r.stage === 'timed' && !r.bad)) this.close(time);
+  }
+
+  /** Kara za kolizję w sesji: zamiast sekund pola na starcie. */
+  punish(penalties: ReadonlyArray<{ readonly driverId: string; readonly seconds: number; readonly reason: string }>): void {
+    const { state } = this;
+    for (const { driverId, seconds, reason } of penalties.slice(state.charged)) {
+      const places = seconds > SESSION.minor ? SESSION.contactDrop[1] : SESSION.contactDrop[0];
+      state.drops.push({ driverId, places, reason });
+    }
+    state.charged = penalties.length;
+  }
+
+  private spoil(i: number, why: string): void {
+    const runner = this.state.runners[i]!;
+    if (runner.bad) return;
+    runner.bad = why;
+    this.host.announce('lap-spoiled', this.host.cars[i]!, { reason: why, rule: 'LIMIT-02' });
+  }
+
+  /** Nowy sektor to nowe losowanie formy. */
+  private sector(i: number): void {
+    const runner = this.state.runners[i]!;
+    const done = this.host.cars[i]!.sectors.length;
+    if (runner.passed === done) return;
+    runner.passed = done;
+    this.draw(i);
+  }
+
+  /** Wolne auto przytrzymuje szybkie: po kilku sekundach winny traci pola na starcie. */
+  private impeded(i: number, held: boolean): void {
+    const { host, state } = this;
+    const runner = state.runners[i]!;
+    if (!held || runner.bad) return;
+    const me = host.cars[i]!;
+    const slow = host.cars.findIndex((o, j) => {
+      const { stage } = state.runners[j]!;
+      if (j === i || o.pit || o.out || o.trouble || o.burst) return false;
+      if (stage !== 'out' && stage !== 'slow' && stage !== 'in') return false;
+      const gap = around(me.distance, o.distance, host.track.length);
+      return gap > 0 && gap < CAR.length + SESSION.blockGap;
+    });
+    if (slow < 0) return;
+    const id = host.cars[slow]!.driverId;
+    if (runner.blocker !== id) Object.assign(runner, { blocker: id, lost: 0 });
+    const before = runner.lost;
+    runner.lost += DT;
+    if (before >= SESSION.blocked || runner.lost < SESSION.blocked) return;
+    host.announce('impeding', host.cars[slow]!, { rivalId: me.driverId, lead: SESSION.blockDrop, rule: 'KWAL-04' });
+    state.drops.push({ driverId: id, places: SESSION.blockDrop, reason: 'blokowanie na okrążeniu pomiarowym' });
+  }
+
+  /** Nikt nie jest na torze i nikt już nie wyjedzie: nie ma na co czekać. */
+  private idle(time: number): boolean {
+    return this.state.runners.every((r, i) => {
+      if (!this.active(i) || r.stage === 'done') return true;
+      if (this.apart || r.stage !== 'garage' || r.go !== null) return false;
+      if (!this.inTime(i, time)) return true;
+      return r.auto && !this.wantsMore(i, time);
+    });
+  }
+
+  private close(time: number): void {
+    const { state, host } = this;
+    const table = this.table();
+    state.results.push(table);
+    Object.assign(state, { phase: 'break', since: time });
+    const { go } = this.part;
+    host.announce('part-end', host.cars.find((c) => c.driverId === table[0]!.driverId)!, { lead: state.part });
+    if (go > 0)
+      for (const r of table)
+        if (!r.through)
+          host.announce('knocked-out', host.cars.find((c) => c.driverId === r.driverId)!, {
+            lead: r.place,
+            reason: r.note,
+          });
+  }
+
+  private next(step: number, time: number): void {
+    const { state, host } = this;
+    host.cars.forEach((_, i) => this.park(i, step));
+    if (state.part + 1 >= this.rules.parts.length) {
+      state.phase = 'done';
+      state.since = time;
+      const order = this.ranking();
+      for (const car of host.cars)
+        Object.assign(car, { finishTime: time, finishPlace: order.indexOf(car.driverId) + 1 });
+      return;
+    }
+    state.part++;
+    Object.assign(state, { phase: 'run', start: time, since: time, sectors: [null, null, null] });
+    state.runners.forEach((r, i) => {
+      Object.assign(r, { stage: this.active(i) ? 'garage' : 'done', go: null, tyres: null, again: false, bad: '' });
+      Object.assign(r, { attempts: [], began: false, left: false, runs: 0, lost: 0, blocker: null, since: time });
+    });
+    this.plan(time);
+    host.announce('part-start', host.cars[0]!, { lead: state.part });
+  }
+
+  // ---- obraz toru ----
+
+  /**
+   * Co widzi ten kierowca. Auto na okrążeniu pomiarowym jest dla wolnych jak lider, który je dubluje: ta sama zasada
+   * niebieskiej flagi każe im ustąpić. Na pojedynczym okrążeniu każdy widzi tylko siebie.
+   */
+  sight(road: readonly Seen[], i: number): readonly Seen[] {
+    const { cars, track } = this.host;
+    const me = road.find((s) => s.driverId === cars[i]!.driverId)!;
+    if (this.apart) return [me];
+    const level = (id: string): number => (this.timed(cars.findIndex((c) => c.driverId === id)) ? 1 : 0);
+    const mine = level(me.driverId);
+    return road.map((o) => {
+      if (o === me) return o;
+      const shift = Math.round(
+        (me.distance + around(me.distance, o.distance, track.length) - o.distance) / track.length + level(o.driverId) - mine,
+      );
+      if (shift === 0) return o;
+      const move = shift * track.length;
+      return {
+        ...o,
+        distance: o.distance + move,
+        ...(o.outside && { outside: { ...o.outside, distance: o.outside.distance + move } }),
+      };
+    });
+  }
+
+  /** Czy szybkie auto zbliża się z tyłu na tyle, że trzeba je przepuścić. */
+  yields(i: number): boolean {
+    const { cars, track } = this.host;
+    const me = cars[i]!;
+    return cars.some((o, j) => {
+      if (j === i || o.pit || o.out || !this.timed(j)) return false;
+      const gap = around(o.distance, me.distance, track.length);
+      return gap > -CAR.length && gap < SESSION.yieldTime * Math.max(o.speed, 30);
+    });
+  }
+}

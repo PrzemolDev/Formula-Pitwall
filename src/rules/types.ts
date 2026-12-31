@@ -20,6 +20,7 @@ export type RuleId =
   | 'DRS-05'
   | 'DRS-07'
   | 'FLAG-02'
+  | 'KWAL-04'
   | 'LIMIT-02'
   | 'LIMIT-03'
   | 'BOX-01'

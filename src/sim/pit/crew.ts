@@ -128,6 +128,9 @@ export function planPenalty(at: number, seconds: number): Stop {
   };
 }
 
+/** Auto czeka w sesji na swoim stanowisku: nikt przy nim nie pracuje, a ruszy dopiero, gdy dostanie nową chwilę ready. */
+export const planWait = (at: number): Stop => ({ ...planPenalty(at, 0), service: NEVER, ready: NEVER });
+
 /** Średni czas samej obsługi (s), do prognozy: dokładny wynik gracz pozna dopiero na stanowisku. */
 const average = (wing: boolean): number => {
   let sum = 0;
