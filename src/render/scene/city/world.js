@@ -793,6 +793,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       y = lerp(P.Y[i] + P.bankH(i, la) - 0.015, g, smooth(half[i] + 4, half[i] + 24, d));
     return d <= EXT[la > 0 ? 1 : 0][i] + 1 ? y : g;
   };
+  /* To samo podłoże, ale bez schodków co próbkę toru: po nim jadą i stoją auta w alei. */
+  const even = (x, z) => {
+    const [d, i] = near(x, z, 60, true);
+    if (i < 0) return hB(x, z);
+    const ahead = ((x - P.X[i]) * P.TX[i] + (z - P.Z[i]) * P.TZ[i]) / ds,
+      next = P.Y[mod(i + Math.sign(ahead), N)];
+    return surf(x, z) + (next - P.Y[i]) * Math.min(1, Math.abs(ahead)) * (1 - smooth(half[i] + 4, half[i] + 24, d));
+  };
   const PL = (P.PL = M.open
       ? lanePath(P, simLane, surf)
       : pitPath(P, PO, { s0: gar.s0, s1: gar.s1, lane: laneD, at: GL ? (s) => gp(s, laneD) : null }, surf)),
@@ -1306,7 +1314,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       row.push(
         [0, 0.33, 0.66, 1].map((t) => {
           const d = lerp(l, r, t);
-          return [d, surf(PL.X[k] - PL.TZ[k] * d, PL.Z[k] + PL.TX[k] * d) + 0.05];
+          return [d, even(PL.X[k] - PL.TZ[k] * d, PL.Z[k] + PL.TX[k] * d) + 0.05];
         }),
       );
     }
@@ -1420,18 +1428,25 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
        ma tam uskok i auto stałoby jednym bokiem w gruncie. Wynik: wysokość placu i jego udział w tym miejscu (0..1). */
     const aside = (x, z, k) => (x - PL.X[k]) * -PL.TZ[k] + (z - PL.Z[k]) * PL.TX[k],
       toBoxes = Math.sign(aside(wall[1][0].x, wall[1][0].z, wall[1][1])),
+      /* Rzędy punktów alei stoją co kilka metrów, a nawierzchnia między nimi jest pochyła: wysokość z samego najbliższego
+         rzędu robiła na zboczu schody, po których auto i kamera podskakiwały. Zwraca sąsiedni rząd i jego udział. */
+      beside = (x, z, k) => {
+        const ahead = ((x - PL.X[k]) * PL.TX[k] + (z - PL.Z[k]) * PL.TZ[k]) / PL.ds;
+        return [clamp(k + Math.sign(ahead), 0, PL.N - 1), Math.min(1, Math.abs(ahead))];
+      },
       yard = (x, z, deep = 0) => {
         const [, k] = PL.near(x, z);
         if (k < 0 || PL.TUN[k]) return null;
         const e = aside(x, z, k) * toBoxes,
           part = boxes(k);
         if (part <= 0 || e < laneW - 0.4 || e > Math.abs(D0 - laneD) + 1.2 + deep) return null;
-        const side = row[k][toBoxes > 0 ? 3 : 0];
-        return [side[1] - 0.05 + lift[k] + 0.012 * (e - laneW), part];
+        const [m, t] = beside(x, z, k),
+          edge = (r) => row[r][toBoxes > 0 ? 3 : 0][1] + lift[r];
+        return [lerp(edge(k), edge(m), t) - 0.05 + 0.012 * (e - laneW), lerp(part, boxes(m), t)];
       },
       D0 = apron[1],
       floor = (P.boxFloor = (x, z) => {
-        const y = surf(x, z),
+        const y = even(x, z),
           q = yard(x, z);
         return q ? lerp(y, q[0], q[1]) : y;
       });
@@ -1446,16 +1461,21 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     }
     /* wysokość narysowanej alei i płyty przed garażami w dowolnym punkcie: na niej jadą i stoją auta */
     P.ground = surf;
-    P.laneY = (x, z) => {
-      const [d, k] = PL.near(x, z);
-      if (k < 0 || d > laneW + 0.3) return floor(x, z) + 0.02;
-      const across = (x - PL.X[k]) * -PL.TZ[k] + (z - PL.Z[k]) * PL.TX[k],
+    /* wysokość jednego rzędu punktów alei na wprost miejsca x, z */
+    const rowY = (x, z, k) => {
+      const across = aside(x, z, k),
         c = row[k],
         j = across < c[1][0] ? 0 : across < c[2][0] ? 1 : 2,
         w = c[j + 1][0] - c[j][0];
       /* na wjeździe i wyjeździe aleja jest przycięta do krawędzi jezdni, więc dalej liczy się jezdnia */
-      if (w < 0.05 || across < c[0][0] - 0.3 || across > c[3][0] + 0.3) return surf(x, z) + 0.02;
+      if (w < 0.05 || across < c[0][0] - 0.3 || across > c[3][0] + 0.3) return even(x, z) + 0.02;
       return lerp(c[j][1], c[j + 1][1], clamp((across - c[j][0]) / w, 0, 1)) - 0.03 + lift[k];
+    };
+    P.laneY = (x, z) => {
+      const [d, k] = PL.near(x, z);
+      if (k < 0 || d > laneW + 0.3) return floor(x, z) + 0.02;
+      const [m, t] = beside(x, z, k);
+      return lerp(rowY(x, z, k), rowY(x, z, m), t);
     };
     for (const [a, b] of runs)
       add(

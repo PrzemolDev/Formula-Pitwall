@@ -12,6 +12,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Odprawa przed wyścigiem w weekendzie: plan, który radzi inżynier, i druga możliwość, każdy z oponami, oknem zjazdu i powodem. Uwzględnia dystans, pole startowe, pogodę i zużycie z treningu. Gdy trening był suchy, a wyścig ma być mokry, mówi, że te dane niewiele pomogą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
 
+### Poprawione
+
+- Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
+
 ### Zmienione
 
 - Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.

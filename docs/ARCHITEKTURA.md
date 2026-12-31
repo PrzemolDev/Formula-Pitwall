@@ -243,7 +243,7 @@ Pełna droga od danych źródłowych do toru w grze jest w `docs/NOWY-TOR.md`. W
 3. znaki, panele i ekrany powstają same; prawdziwe miejsca z mapy dopisz w `trackside/places.ts` według `docs/OTOCZENIE-TORU.md`,
 4. uruchom `npm run otoczenie -- <id>`: spis obiektów, pominięte z powodem i miejsca do ręcznej poprawki,
 5. uruchom `npm run build:plik`, potem `npm run bariery`,
-6. uruchom `npm run czysty-tor -- <id>`. Program przegląda narysowaną scenę i wypisuje wszystko, co stoi nad jezdnią, nad aleją albo przed bandą, oraz miejsca, w których auta jechałyby na innej wysokości niż nawierzchnia.
+6. uruchom `npm run czysty-tor -- <id>`. Program przegląda narysowaną scenę i wypisuje wszystko, co stoi nad jezdnią, nad aleją albo przed bandą, oraz miejsca, w których auta jechałyby na innej wysokości niż nawierzchnia. Wysokość, po której auta jadą aleją, liczy `laneHeights` w `src/render/pit/where.ts`: jest wygładzona i na końcach schodzi się z torem. `tests/wysokosc-alei.test.ts` pilnuje na każdym torze, żeby nie było w niej progów, bo auto i kamera na nich podskakują.
 
 ## Bandy
 
