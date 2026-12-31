@@ -263,7 +263,7 @@ const parts = {
     await newer.stop();
   },
 
-  /** Solo od menu do rewanżu na trzech torach bez restartu serwera, F8 i ponowne uruchomienie. */
+  /** Solo od menu do rewanżu na czterech torach bez restartu serwera, F8 i ponowne uruchomienie. */
   async solo() {
     let w = await solo(5631);
     const url = 'http://127.0.0.1:5631/';
@@ -274,7 +274,8 @@ const parts = {
     for (const [track, ...mood] of [
       ['monza'],
       ['monaco', '[data-timeofday=night]', '[data-weather=rain]'],
-      ['spielberg', '[data-timeofday=day]', '[data-weather=dry]'],
+      ['poznan', '[data-timeofday=day]', '[data-weather=dry]'],
+      ['spielberg'],
     ]) {
       await race(page, `[data-track=${track}]`, '[data-laps="3"]', ...mood);
       const done = await drive(page, FINISHED);
@@ -316,7 +317,7 @@ const parts = {
     await page.goto(url);
     await page.waitForFunction(() => window.pitwall?.view);
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('pitwall-historia') ?? '[]').length);
-    check('po ponownym uruchomieniu historia wyścigów zostaje', kept === 3, `${kept} wyścigi`);
+    check('po ponownym uruchomieniu historia wyścigów zostaje', kept === 4, `${kept} wyścigi`);
     const foreign = g.asked.filter((u) => !u.startsWith(url));
     check('gra nie pyta żadnego innego adresu', !foreign.length, foreign.join());
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));

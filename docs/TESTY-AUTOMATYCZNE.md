@@ -238,12 +238,12 @@ Komplet Vitest zajmuje w chmurze 219 s, z czego dwa pliki wyznaczają koniec: `s
 
 `npm run test:paczka -- <plik zip>` rozpakowuje ją do nowego folderu ze spacjami i polskimi znakami i sprawdza dokładnie te pliki:
 
-| Próba       | Co sprawdza                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------- |
-| `zawartosc` | sumy plików, brak zapisów i sekretów, wersja w instrukcjach                                          |
-| `okno`      | pytania w czarnym oknie, zajęty port, link dla znajomych                                             |
-| `adres`     | co podaje serwer i czy po aktualizacji przeglądarka od razu ma nową grę                              |
-| `solo`      | wyścigi na trzech torach bez restartu, nocna ulewa, rewanż, F8, ponowne uruchomienie, zero internetu |
-| `strategia` | potwierdzenie i odwołanie zjazdu, dwa postoje, wyniki                                                |
+| Próba       | Co sprawdza                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| `zawartosc` | sumy plików, brak zapisów i sekretów, wersja w instrukcjach                                            |
+| `okno`      | pytania w czarnym oknie, zajęty port, link dla znajomych                                               |
+| `adres`     | co podaje serwer i czy po aktualizacji przeglądarka od razu ma nową grę                                |
+| `solo`      | wyścigi na czterech torach bez restartu, nocna ulewa, rewanż, F8, ponowne uruchomienie, zero internetu |
+| `strategia` | potwierdzenie i odwołanie zjazdu, dwa postoje, wyniki                                                  |
 
 Każdą próbę można uruchomić osobno, także kilka naraz. Pozostałe testy działają na tej samej paczce po podaniu `PACZKA=<folder program>` dla `tools/test-sieci.mjs` i `GRA=<folder program>/gra.html` dla `tools/test-przegladarki.mjs`. Dwuklik `START.cmd` sprawdza się na Windows.
