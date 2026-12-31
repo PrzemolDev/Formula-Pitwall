@@ -117,6 +117,7 @@ Dwa dalsze narzędzia, też z powodem przy każdym wpisie:
 
 - `"rowno": true` w poprawce łączy oba końce odcinka jednym łagodnym łukiem. Służy tam, gdzie oba modele widzą korony drzew przy samej jezdni, jak na prostej Kemmel w Spa.
 - `"ostre"` obok `poprawki` wygładza wybrany odcinek mniej niż resztę toru, gdy załamanie drogi jest prawdziwe, jak dolina przed Raidillon.
+- `"schodek_m"` w części `budynki` dzieli długie domy na zboczu na części, żeby na każdą przypadało najwyżej tyle metrów spadku. Bez tego dom ma jeden poziom dachu, a z niższego końca wysoką ścianę.
 
 ## 4. Poprawki autora: `poprawki.json`
 
@@ -194,6 +195,14 @@ Nie dopisuj warunku na nazwę toru do wspólnego shadera. Gdy tor potrzebuje cze
 - budynek, trybunę lub drzewo przed bandą,
 - **każdy koniec starego toru lub wiaduktu, który wisi w powietrzu albo leży na poboczu**, wiadukt niższy niż 4,5 m nad jezdnią i drogę położoną w poprzek toru,
 - zjazd pod tor, który wchodzi na pobocze lub w budynek, i kładkę bez podpór.
+
+Do opisu toru (`docs/tory/<tor>.md`) przydaje się karta z mapą, profilem i liczbami. Dodatkowo potrzebuje pakietu matplotlib:
+
+```
+node --experimental-strip-types tools/tory/karta.ts <tor> > karta.json
+npm run tor -- podglad <tor> podglad.png
+python3 tools/tory/karta.py karta.json podglad.png docs/grafika/tory/<tor>/karta.jpg
+```
 
 Potem obejrzyj tor: cały z góry (`podglad`) i z bliska w grze (`widok`), w dzień, w nocy i w ulewie. Na końcu uruchom:
 

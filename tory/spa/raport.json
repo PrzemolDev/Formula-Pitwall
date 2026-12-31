@@ -87,7 +87,7 @@
     ]
   },
   "obiekty": {
-    "budynki": 353,
+    "budynki": 375,
     "trybuny": 8,
     "drzewa": 14000,
     "zjazdy_pod_tor": 3,
@@ -185,7 +185,13 @@
       "co": "przycięty budynek",
       "obiekt": "Stand Endurance",
       "s": 682.0,
-      "m2": 23
+      "m2": 21
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand Endurance",
+      "s": 682.0,
+      "m2": 2
     },
     {
       "co": "przycięty budynek",
@@ -227,7 +233,19 @@
       "co": "przycięty budynek",
       "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
       "s": 3030.2,
-      "m2": 677
+      "m2": 235
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
+      "s": 3030.2,
+      "m2": 235
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
+      "s": 3030.2,
+      "m2": 207
     },
     {
       "co": "przycięty budynek",
@@ -257,13 +275,37 @@
       "co": "przycięty budynek",
       "obiekt": "5d3a5e81-741a-446b-b3ce-a1dc1d7b4baa",
       "s": 5870.6,
-      "m2": 94
+      "m2": 42
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5d3a5e81-741a-446b-b3ce-a1dc1d7b4baa",
+      "s": 5870.6,
+      "m2": 52
     },
     {
       "co": "przycięty budynek",
       "obiekt": "Stand F1",
       "s": 6972.3,
-      "m2": 4176
+      "m2": 898
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 1285
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 1140
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 854
     },
     {
       "co": "zmieniony przez autora",
@@ -298,7 +340,7 @@
   ],
   "plik": {
     "nazwa": "src/render/scene/city/spa.data.js",
-    "bajty": 577639,
-    "sha256": "19612febfb3d3eaa018add7faacb34a0b420911e40473442b7536572de184a00"
+    "bajty": 578879,
+    "sha256": "3ba81ec1d4abc4434ee87759b89eaccd07d940b84058bcfa0f0c0cb1da42295b"
   }
 }

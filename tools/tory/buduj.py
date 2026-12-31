@@ -151,6 +151,8 @@ class Budowa:
             if not h:
                 h = 4 if g.area < 60 else self.o["budynki"]["wysokosc_m"] * (0.8 if g.area < 250 else 1 if g.area < 1500 else 1.15)
             czesci = wielokaty(shapely.make_valid(g))
+            if self.o["budynki"].get("schodek_m"):
+                czesci = [c for q in czesci for c in self._schodki(q, self.o["budynki"]["schodek_m"])]
             for q in czesci:
                 if q.intersects(wolne):
                     reszta = q.difference(wolne)
@@ -166,6 +168,25 @@ class Budowa:
         domy.sort(key=lambda b: (-b["waga"], b["q"].centroid.x))
         self.domy = domy[: self.o["budynki"]["najwiecej"]]
         self.trybuny = self._trybuny(trybuny)
+
+    def _schodki(self, q, spadek):
+        """Długi budynek na zboczu schodzi z nim stopniami. W całości miałby z jednego końca ścianę wysoką na kilka pięter."""
+        rogi = np.array(q.minimum_rotated_rectangle.exterior.coords)[:4]
+        a, b = rogi[1] - rogi[0], rogi[2] - rogi[1]
+        wzdluz, wszerz = (a, b) if np.hypot(*a) > np.hypot(*b) else (b, a)
+        dl = float(np.hypot(*wzdluz))
+        c = np.array(shapely.segmentize(q.exterior, 6).coords)
+        ile = min(int(np.ceil(np.ptp(self.teren.w(c[:, 0], c[:, 1])) / spadek)), int(dl // 8))
+        if ile < 2 or dl < 24:
+            return [q]
+        poczatek = rogi[0] if (a, b)[0] is wzdluz else rogi[1]
+        wszerz = wszerz * 1.1
+        wynik = []
+        for k in range(ile):
+            p0, p1 = poczatek + wzdluz * (k / ile), poczatek + wzdluz * ((k + 1) / ile)
+            pas = Polygon([p0 - wszerz, p1 - wszerz, p1 + wszerz, p0 + wszerz])
+            wynik += [e for e in wielokaty(q.intersection(pas)) if e.area > 12]
+        return wynik
 
     def _trybuny(self, lista):
         l, u = self.l, self.o["trybuny"]
