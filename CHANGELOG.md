@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.8.0, 31 grudnia 2026
+
 ### Dodane
 
 - Wolne miejsce na szybkim okrążeniu. W treningu i kwalifikacjach wolne auto z wyprzedzeniem zjeżdża na jedną stronę prostej, lekko odpuszcza dopiero z boku i wraca na linię, gdy minie je cała grupa. Gdy nie ma miejsca, jedzie przewidywalnie i ustępuje przy pierwszej okazji. Tak samo jeżdżą gracze i komputer. Panel mówi, co się dzieje, na przykład „Szybkie auto za nami. Zostajemy po prawej.”.
@@ -13,6 +15,18 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Radio zespołowe na cały weekend: 310 nowych kwestii, 220 inżyniera i 90 kierowcy, tymi samymi głosami co dotąd. Inżynier mówi o odstępach, sektorach, oponach rywali, walce, pogodzie i pracy służb, a w treningu i kwalifikacjach prowadzi od wyjazdu z garażu do wyniku. Pamięta, o czym mówił przed chwilą, i sprawdza każde zdanie jeszcze raz tuż przed wypowiedzeniem.
 - W pełnych rozmowach kierowca czasem sam o coś pyta albo zgłasza kłopot, a inżynier odpowiada tym, co jest prawdą w tej chwili. Na okrążeniu pomiarowym radio milczy, poza ostrzeżeniami i samą próbą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
+
+### Zmienione
+
+- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
+- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
+- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
+- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+
+## 0.7.6, 31 grudnia 2026
+
+### Dodane
+
 - Szósty tor, dodatkowy: prawdziwa duża pętla Toru Poznań w Przeźmierowie w skali 1:1, z 14 zakrętami, jedną strefą DRS na prostej startowej, limitem 60 km/h w alei i barierami tam, gdzie stoją naprawdę. „Grand Prix Polski” to zmyślony weekend: pełny dystans ma 75 okrążeń.
 - Za ogrodzeniem Toru Poznań widać ulicę Bukowską z jadącymi samochodami i lotnisko Ławica, z którego startują i na którym lądują samoloty. W nocy świecą reflektory, okna terminalu i lampy pasa.
 
@@ -25,10 +39,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Zmienione
 
 - Na początku 2. okrążenia u góry ekranu pojawia się plansza „DRS dostępny”, tak jak w transmisji wyścigu. Widać ją raz, przez 4 sekundy, w automacie i w trybie ręcznym, także przy oglądaniu rywala. Jeśli akurat jest żółta flaga albo ważniejsza wiadomość, plansza pokaże się zaraz po niej. Tak samo jest po restarcie i po deszczu. Wejście w strefę w trybie ręcznym ogłasza teraz osobna plansza „Strefa DRS, skrzydło gotowe”.
-- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
-- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
-- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
-- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 
 ## 0.7.5, 31 grudnia 2026
 
