@@ -1071,7 +1071,6 @@ const suites = {
     );
 
     // runda jako weekend ze sprintem: punkty z obu wyścigów, każde raz, także po odświeżeniu strony
-    await tab(g.page, 'sezon');
     await g.page.click('#end-season');
     await g.page.click('[data-plan=rounds-2]');
     await g.page.click('[data-plan=format-sprint]');
