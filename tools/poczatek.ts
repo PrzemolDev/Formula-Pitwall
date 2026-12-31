@@ -132,7 +132,7 @@ function drive(
 }
 
 function config(seed: number): RaceConfig {
-  const base = setupConfig({ ...DEFAULT_SETUP, track: trackId, laps, weather, stops: 'none' }, seed);
+  const base = setupConfig({ ...DEFAULT_SETUP, cars: 5, track: trackId, laps, weather, stops: 'none' }, seed);
   const size = base.grid.length;
   const grid = base.grid.map((entry, i): GridEntry => {
     // z ziarna na ziarno każde auto przesuwa się o jedno pole

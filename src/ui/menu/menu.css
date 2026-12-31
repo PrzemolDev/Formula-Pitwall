@@ -1227,6 +1227,24 @@
     min-height: 4.4em;
     margin: 0;
   }
+  /* dziesiątka mieści się bez przewijania na tym samym ekranie co piątka */
+  .gridc.n10 ol {
+    row-gap: 0.45em;
+    padding-bottom: 1.4em;
+  }
+  .gridc.n10 li {
+    min-height: 0;
+    padding: 0.15em 0.6em;
+  }
+  .gridc.n10 li:nth-child(even) {
+    transform: translateY(1.4em);
+  }
+  .gridc.n10 li > b {
+    font-size: 1.25em;
+  }
+  .gridc.n10 li canvas {
+    width: 6.4em !important;
+  }
   .gridc {
     background: #55565af5;
   }

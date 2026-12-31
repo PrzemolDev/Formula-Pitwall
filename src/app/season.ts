@@ -2,7 +2,7 @@
  * Sezon na tym komputerze: kalendarz z dostępnych torów, wyniki rund i klasyfikacja. Wynik rundy zapisuje się raz,
  * w jej własnym miejscu, więc odświeżenie strony ani powtórzony wyścig nie przyznają punktów drugi raz.
  */
-import type { RaceSetup } from '../sim/setup.ts';
+import { CAR_CHOICES, type CarCount, type RaceSetup } from '../sim/setup.ts';
 import { TRACKS } from '../sim/track.ts';
 import type { RaceRecord } from './history.ts';
 import { isRecord, load, newId, save } from './storage.ts';
@@ -31,6 +31,8 @@ export interface Season {
   readonly name: string;
   readonly at: number;
   readonly laps: number;
+  /** Liczba bolidów. Sezony sprzed wersji 0.6.0 jej nie mają i jadą w piątkę, tak jak się zaczęły. */
+  readonly cars?: CarCount;
   readonly rounds: readonly Round[];
 }
 /** Zakończony sezon. */
@@ -55,19 +57,21 @@ export interface SeasonPlan {
   readonly name: string;
   readonly rounds: number;
   readonly laps: number;
+  readonly cars: CarCount;
   /** Rundy nocne i w ulewie: wszystkie, co druga albo żadna. */
   readonly night: Mix;
   readonly rain: Mix;
 }
 export const ROUND_CHOICES = [2, 4, 6] as const;
 
-export function newSeason({ name, rounds, laps, night, rain }: SeasonPlan, at: number): Season {
+export function newSeason({ name, rounds, laps, cars, night, rain }: SeasonPlan, at: number): Season {
   const has = (mix: Mix, on: boolean): boolean => mix === 'always' || (mix === 'every' && on);
   return {
     id: newId(),
     name: name.trim() || 'Mój sezon',
     at,
     laps,
+    cars,
     rounds: Array.from({ length: rounds }, (_, i) => ({
       track: TRACKS[i % TRACKS.length]!.id,
       // przy dwóch torach zwykłe „co druga” dawałoby noc zawsze na tym samym, więc noc zmienia się co cały obieg torów
@@ -78,6 +82,9 @@ export function newSeason({ name, rounds, laps, night, rain }: SeasonPlan, at: n
     })),
   };
 }
+
+/** Ile bolidów jedzie w tym sezonie. */
+export const carsIn = ({ cars }: Season): CarCount => cars ?? 5;
 
 /** Numer następnej rundy albo null, gdy wszystkie są za nami. */
 export function nextRound({ rounds }: Season): number | null {
@@ -161,6 +168,7 @@ export function readCareer(v: unknown = load(KEY)): Career {
     isRecord(s) &&
     [s['id'], s['name']].every(text) &&
     [s['at'], s['laps']].every(Number.isFinite) &&
+    [undefined, ...CAR_CHOICES].includes(s['cars'] as undefined) &&
     Array.isArray(s['rounds']) &&
     s['rounds'].length > 0 &&
     s['rounds'].every(roundOk);

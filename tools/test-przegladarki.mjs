@@ -38,6 +38,8 @@ const PAGE = `http://127.0.0.1:${server.address().port}/`;
 /** Wszystkie kwestie radia, żeby mierzyć panele z najdłuższymi zdaniami. */
 const LINES = JSON.parse(readFileSync(new URL('../src/audio/glosy/kwestie.json', import.meta.url), 'utf8'));
 const SHOTS = process.env.SHOTS;
+/** Tyle aut ma nowa gra, dopóki gracz nie zmieni liczby w ustawieniach (DEFAULT_SETUP.cars). */
+const CARS = 10;
 /** Nazwa bolidu #24 taka, z jaką zbudowano grę: z prywatnych ustawień albo z repozytorium. */
 const OWN = new URL('../prywatne/ustawienia.json', import.meta.url);
 const RIVAL =
@@ -992,7 +994,7 @@ const suites = {
     const points = async () =>
       JSON.stringify((await season()).rounds.map((r) => r.result?.map((x) => x.points) ?? null));
     const first = await points();
-    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){4}\d+\],null\]$/.test(first) && first.includes('25'), first);
+    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){9}\d+\],null\]$/.test(first) && first.includes('25'), first);
     await g.page.reload();
     await g.page.waitForSelector('#start', { timeout: 90000 });
     check(
@@ -1062,7 +1064,7 @@ const suites = {
     );
     check(
       'runda ma wynik wszystkich, a rozbity gracz nie ma punktów',
-      rest.laps !== 0 && rest.result?.length === 5 && rest.result.find((r) => r.id === 'prz').points === 0,
+      rest.laps !== 0 && rest.result?.length === CARS && rest.result.find((r) => r.id === 'prz').points === 0,
       JSON.stringify(rest.result?.map((r) => [r.id, r.points])),
     );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
@@ -1294,7 +1296,11 @@ const suites = {
     const { page } = g;
     await race(page);
     const slots = async () => (await g.state()).zapis.config.grid.map((c) => c.slot).join();
-    check('domyślny jest ciasny start', (await slots()) === '0,1,2,3,4', await slots());
+    check(
+      'domyślny jest ciasny start',
+      (await slots()) === Array.from({ length: CARS }, (_, i) => i).join(),
+      await slots(),
+    );
     await g.driveTo(900);
     const waiting = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     let pressed = false;
@@ -1397,7 +1403,11 @@ const suites = {
     await page.evaluate(() => window.pitwall.toStartScreen());
     await g.frames(1);
     await race(page, '[data-layout=spread]');
-    check('luźny start daje dawne odstępy', (await slots()) === '0,6,14,21,28', await slots());
+    check(
+      'luźny start daje większe odstępy',
+      (await slots()) === Array.from({ length: CARS }, (_, i) => i * 3).join(),
+      await slots(),
+    );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
   },
@@ -1666,8 +1676,9 @@ const suites = {
     );
     check(
       'nie przybywa aut ani podpisów',
-      // pięć aut i zawsze jeden, zwykle ukryty podpis Safety Cara
-      runs.every((r) => r.tags === 6),
+      // po jednym na auto i zawsze jeden, zwykle ukryty podpis Safety Cara
+      runs.every((r) => r.tags === CARS + 1),
+      runs.map((r) => r.tags).join(),
     );
     // wykonujemy kilka klatek tak jak przeglądarka: druga pętla dałaby dwa wywołania na klatkę
     const loops = await page.evaluate(() => {
@@ -1738,7 +1749,7 @@ const suites = {
               lower.every((r) => /\+\d+ s/.test(r) || gap(r) - gap(whole[place - 1]) < 0.5) &&
               /Wszyscy na mecie/.test(bar) &&
               soon < 3 &&
-              whole.length === 5 &&
+              whole.length === CARS &&
               !whole.some((r) => /jedzie/.test(r)),
             `${bar}, po ${soon.toFixed(1)} s, niżej: ${lower.join(' | ') || 'nikt'}`,
           );
@@ -1757,10 +1768,10 @@ const suites = {
         const partial = await table();
         check(
           `${laps} okrążeń: tabelę można otworzyć od razu, a jadący kierowca ma napis „jedzie”`,
-          partial.length === 5 &&
+          partial.length === CARS &&
             partial.filter((r) => /jedzie/.test(r)).length === racing &&
-            /jedzie/.test(partial[4]),
-          partial[4],
+            /jedzie/.test(partial.at(-1)),
+          partial.at(-1),
         );
         await page.click('text=Obserwuj końcówkę');
         const last = (await g.state()).auta.filter((a) => a.meta === null).map((a) => a.kierowca);
@@ -1768,19 +1779,20 @@ const suites = {
         const waited = await g.finishRace();
         const final = await g.state();
         const rows = await table();
-        const places = rows.map((r) => r[0]).join('');
+        const places = rows.map((r) => /^\d+/.exec(r)?.[0]).join('');
         check(
           `${laps} okrążeń: kamera pokazuje ostatniego kierowcę, a po nim tabela otwiera się sama`,
-          last.includes(watched) && waited < 20,
+          // dziesięć aut mija metę dłużej niż pięć
+          last.includes(watched) && waited < 30,
           `po ${waited.toFixed(1)} s`,
         );
         check(
-          `${laps} okrążeń: pięciu na mecie, pięć różnych miejsc, każdy dokładnie ${laps} okrążeń`,
-          rows.length === 5 &&
-            places === '12345' &&
+          `${laps} okrążeń: wszyscy na mecie, każdy na innym miejscu, każdy dokładnie ${laps} okrążeń`,
+          rows.length === CARS &&
+            places === '12345678910' &&
             !rows.some((r) => /jedzie/.test(r)) &&
             final.auta.every((a) => a.meta !== null && a.czasy.length === laps) &&
-            new Set(final.auta.map((a) => a.meta)).size === 5,
+            new Set(final.auta.map((a) => a.meta)).size === CARS,
           rows.join(' | '),
         );
         await page.evaluate(() => {
@@ -2008,12 +2020,13 @@ const suites = {
       await page.locator('#menu select').nth(0).selectOption('v6');
       await page.locator('#menu select').nth(1).selectOption('full');
       await g.frames(3, 0.05);
+      // własny silnik ma najwyżej sześć najbliższych aut (FULL_VOICES), resztę słychać razem
       const chosen = await page.evaluate(() => {
         const { sound, radio } = window.pitwall;
         const saved = JSON.parse(localStorage.getItem('pitwall-dzwiek'));
         return [saved.profile, saved.talk, radio.mode, sound.mixer.profile.turbo, sound.mixer.voices.size].join();
       });
-      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,5', chosen);
+      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,6', chosen);
       check(`${name}: menu ma siedem suwaków`, (await page.locator('#menu input[type=range]').count()) === 7);
       await g.shot(`radio-menu-${name}`);
       await page.evaluate(() => window.pitwall.toStartScreen());
@@ -3002,7 +3015,7 @@ const suites = {
         await look('start');
         check(
           `${name}: na starcie jest własny grot, a rywale ${phone ? 'dopiero po dotknięciu' : 'od razu'}`,
-          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 4),
+          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : CARS - 1),
         );
         await g.driveTo(5793 + 1700);
         await look('jazda');
@@ -3019,7 +3032,7 @@ const suites = {
         check(
           `${name}: po dotknięciu widać rywali, strefy, numery i czasy sektorów, a wyścig trwa`,
           (await run('return r.step')) > step + 40 &&
-            (await seen('.rival')) === 4 &&
+            (await seen('.rival')) === CARS - 1 &&
             (await seen('.zone')) === 2 &&
             (await seen('.number')) > 0 &&
             /S1 \d+,\d{3}/.test(await text('#mini dl')),
@@ -3766,7 +3779,7 @@ const suites = {
     const past = JSON.parse(readFileSync(join(folder, 'historia.json'), 'utf8'));
     check(
       'raport ma stan aut, sprzęt, płynność i komunikaty',
-      facts.auta.length === 5 && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
+      facts.auta.length === CARS && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
     );
     check('obraz ma widok 3D i panele', facts.obrazZPanelami === true);
     const span = (past.at(-1).krok - past[0].krok) / 60;

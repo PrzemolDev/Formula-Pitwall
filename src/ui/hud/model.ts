@@ -57,7 +57,28 @@ export interface TowerRow {
   /** Szczegóły po rozwinięciu wiersza. */
   readonly age: number;
   readonly stops: number;
+  /** Przed tym wierszem skrót pominął kilka aut. */
+  readonly skipped: boolean;
 }
+/** Tyle wierszy ma skrót tabeli. */
+export const SHORT_TABLE = 5;
+/** Skrót tabeli: lider, gracz, oglądany rywal i najbliżsi sąsiedzi gracza, w kolejności z wyścigu. */
+export function shortTable<T extends { readonly id: string }>(
+  rows: readonly T[],
+  me: string,
+  watched: string,
+  most = SHORT_TABLE,
+): readonly T[] {
+  if (rows.length <= most) return rows;
+  const at = rows.findIndex((r) => r.id === me);
+  const near = rows.map((_, i) => i).sort((a, b) => Math.abs(a - at) - Math.abs(b - at) || a - b);
+  const kept = new Set([0, at, rows.findIndex((r) => r.id === watched), ...near].filter((i) => i >= 0));
+  const shown = new Set([...kept].slice(0, most));
+  return rows.filter((_, i) => shown.has(i));
+}
+/** Czy przy tej liczbie aut na tym ekranie jest co skracać. */
+const long = (s: Snapshot, compact: boolean): boolean => compact && s.rows.length > SHORT_TABLE;
+
 export interface TowerModel {
   readonly lap: number;
   readonly laps: number;
@@ -68,16 +89,23 @@ export interface TowerModel {
   readonly toLeader: boolean;
   readonly safety: { readonly watched: boolean; readonly where: string } | null;
   readonly rows: readonly TowerRow[];
+  /** Skrót albo cała tabela, gdy jest wybór; null, gdy wszystkie auta i tak się mieszczą. */
+  readonly table: 'short' | 'full' | null;
+  readonly cars: number;
 }
 
 /** Od tego opóźnienia (ms) łącze widać także w prostym HUD-zie. */
 const SLOW_PING = 250;
 
-export function towerOf(s: Snapshot): TowerModel {
+export function towerOf(s: Snapshot, compact: boolean): TowerModel {
   const me = mine(s);
   const { advanced, toLeader } = s.prefs;
   const ping = s.net?.ping ?? null;
+  const table = long(s, compact) ? (s.prefs.fullTower ? 'full' : 'short') : null;
+  const shown = table === 'short' ? shortTable(s.rows, s.me, s.follow) : s.rows;
   return {
+    table,
+    cars: s.rows.length,
     lap: Math.max(1, me.lap),
     laps: s.laps,
     time: advanced ? (s.time > 0 ? clock(me.finishTime ?? s.time, 0) : '0:00') : null,
@@ -88,7 +116,7 @@ export function towerOf(s: Snapshot): TowerModel {
       watched: s.follow === SAFETY_CAR_ID,
       where: s.map.safetyCar.u === null ? 'na torze' : 'aleja',
     },
-    rows: s.rows.map((r) => {
+    rows: shown.map((r, i) => {
       const { name, code, number } = s.people[r.id]!;
       const gap = toLeader ? r.toLeader : r.toPrevious;
       const word = r.out
@@ -112,6 +140,7 @@ export function towerOf(s: Snapshot): TowerModel {
         dead: r.out !== null,
         age: tyreAge(r, s.track.length),
         stops: r.pits.length,
+        skipped: i > 0 && r.position > shown[i - 1]!.position + 1,
       };
     }),
   };

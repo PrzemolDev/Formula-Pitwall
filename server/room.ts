@@ -17,6 +17,7 @@ import {
   DRIVERS,
   PLAYER_ID,
   RIVAL_ID,
+  roster,
   setupConfig,
   setupOf,
   startTyre,
@@ -87,7 +88,7 @@ interface Running {
 }
 
 /** Kolejność, w jakiej goście dostają wolne auta. */
-const SEATS = [RIVAL_ID, 'fer', 'var', 'sor', PLAYER_ID];
+const SEATS = [RIVAL_ID, 'fer', 'var', 'sor', PLAYER_ID, ...DRIVERS.slice(5).map((d) => d.id)];
 /** Po tylu ms bez połączenia miejsce w pokoju się zwalnia. W trakcie wyścigu czeka do końca. */
 const KEEP_SEAT = 60_000;
 /** Gdy komputer gospodarza zatnie się na dłużej, wyścig po prostu trwa dłużej, zamiast przeskoczyć do przodu. */
@@ -172,6 +173,7 @@ export class Room {
         return refuse('Pokój jest pełny: wszystkie bolidy są zajęte. Próbuję dalej.', FULL);
       const order = isHost ? [PLAYER_ID, ...SEATS] : SEATS;
       const free = (id: string): boolean =>
+        this.runs(id) &&
         this.members.every((x) => x.driverId !== id) &&
         // bolid gospodarza czeka na niego, dopóki są inne wolne
         (isHost || id !== PLAYER_ID || this.members.some((x) => x.host));
@@ -219,6 +221,7 @@ export class Room {
         return this.announce();
       case 'seat':
         if (running) return refuse('Bolid można zmienić dopiero w pokoju.');
+        if (!this.runs(m.driverId)) return refuse('Ten bolid nie jedzie w tej stawce.');
         if (this.members.some((x) => x !== member && x.driverId === m.driverId))
           return refuse('Ten bolid jest już zajęty.');
         member.driverId = m.driverId;
@@ -264,7 +267,13 @@ export class Room {
     }
     if (this.running) return refuse('Najpierw wróć do pokoju.');
     if (m.t === 'setup') {
-      this.setup = setupOf(m);
+      const next = setupOf(m);
+      const without = this.members.filter((x) => roster(next.cars).every((d) => d.id !== x.driverId));
+      // mniejsza stawka nie zabiera nikomu miejsca po cichu: gospodarz potwierdza, a gracz dostaje wolny bolid
+      if (without.length && !m.move)
+        return refuse(`W tej stawce nie ma bolidu, którym jedzie ${without.map((x) => this.nameOf(x)).join(', ')}.`);
+      this.setup = next;
+      for (const x of without) this.reseat(x);
       // zmienione zasady trzeba zaakceptować od nowa
       for (const x of this.members) x.ready = false;
     }
@@ -277,6 +286,24 @@ export class Room {
       this.log(`${this.nameOf(gone)}: miejsce zwolnione przez gospodarza`);
     }
     this.announce();
+  }
+
+  /** Czy ten bolid jedzie w obecnej stawce. */
+  private runs(driverId: string): boolean {
+    return roster(this.setup.cars).some((d) => d.id === driverId);
+  }
+  /** Przesadza gracza na wolny bolid. Ludzi jest najwyżej tylu, ile bolidów w najmniejszej stawce, więc zawsze jakiś jest. */
+  private reseat(member: Member): void {
+    const free = SEATS.find((id) => this.runs(id) && this.members.every((x) => x.driverId !== id));
+    if (!free) return;
+    const { number } = driver(member.driverId);
+    member.driverId = free;
+    this.log(`${this.nameOf(member)}: bolid #${driver(free).number} zamiast #${number}, bo stawka jest mniejsza`);
+    this.send(member, { t: 'you', driverId: free });
+    this.send(member, {
+      t: 'error',
+      text: `Stawka ma teraz mniej bolidów. Jedziesz bolidem ${driver(free).number} zamiast ${number}.`,
+    });
   }
 
   /**
@@ -330,9 +357,10 @@ export class Room {
   private start(): void {
     this.finishRecording('przerwany');
     const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
+    const humans = new Set(seats.values());
     const usual = startTyre(this.setup);
     const tyres = Object.fromEntries(this.members.map((x) => [x.driverId, x.tyres ?? usual]));
-    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed()), tyres), seats);
+    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed(), humans), tyres), seats);
     const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
     const info = { race: ++this.races, config: session.race.config, names };
     this.running = { info, session, hashes: new Map(), announced: 0, checks: 0, differences: 0, saved: false };

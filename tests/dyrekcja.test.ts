@@ -295,7 +295,7 @@ describe('Safety Car', () => {
     [515, 0, 21493.80610784359],
     [610, 1, 19567.744570572588],
   ])('auto z pękniętą oponą nie miesza w kolejce za Safety Carem (losowanie %i)', (seed, slot, fault) => {
-    const base = setupConfig({ ...DEFAULT_SETUP, track: 'monaco', laps: 10 }, seed);
+    const base = setupConfig({ ...DEFAULT_SETUP, cars: 5, track: 'monaco', laps: 10 }, seed);
     const rival = { defends: false, tempos: [], stops: [], ...base.grid[slot]!.rival };
     const grid = base.grid.map((g, i) => (i === slot ? { ...g, rival: { ...rival, fault } } : g));
     const race = new Race({ ...base, grid });
@@ -366,7 +366,9 @@ describe('kilka wypadków i ostatnie auta', () => {
     // w którym ta sytuacja naprawdę powstała.
     const close = (race: Race): boolean => race.order()[0]!.distance - race.order()[1]!.distance < 100;
     const staged = [614, 640, 646, 601, 605, 619].some((seed) => {
-      const race = new Race(setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10, carPace: 'varied' }, seed));
+      const race = new Race(
+        setupConfig({ ...DEFAULT_SETUP, cars: 5, track: 'monza', laps: 10, carPace: 'varied' }, seed),
+      );
       while (!race.over && !race.order()[0]!.pit) race.advance();
       if (race.over || !close(race)) return false;
       const [, second, ...rest] = race.order().map((c) => c.driverId);
@@ -383,7 +385,7 @@ describe('kilka wypadków i ostatnie auta', () => {
 
   it('gdy lider dopiero zjeżdża do boksu, Safety Car wyjeżdża przed autem, które po nim poprowadzi', () => {
     // dwa wypadki z losowania 565: prowadzący zjeżdżają po kolei, więc Safety Car stale trafiał na zjeżdżającego
-    const base = setupConfig({ ...DEFAULT_SETUP, track: 'monza', laps: 10, carPace: 'varied' }, 565);
+    const base = setupConfig({ ...DEFAULT_SETUP, cars: 5, track: 'monza', laps: 10, carPace: 'varied' }, 565);
     const faults: Readonly<Record<string, number>> = { lem: 8260.505882523163, fer: 11797.327903618338 };
     const race = new Race({
       ...base,

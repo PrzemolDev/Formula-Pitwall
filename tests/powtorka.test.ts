@@ -137,8 +137,9 @@ describe('ważne chwile', () => {
   });
   it('zmiana pozycji przez zjazd do boksu to postój, a nie wyprzedzenie', () => {
     let leader = '';
-    // ziarno spokojnego wyścigu: lista ma najwyżej 20 chwil i w bardzo ciekawym wyścigu postój przegrywa z walką
-    const rec = raced({ laps: 5 }, 4, (race) => {
+    // ziarno spokojnego wyścigu i mniejsza stawka: lista ma najwyżej 20 chwil i w bardzo ciekawym wyścigu postój
+    // przegrywa z walką
+    const rec = raced({ laps: 5, cars: 5 }, 4, (race) => {
       if (race.step !== 6000) return;
       leader = race.order()[0]!.driverId;
       race.submit({ type: 'pit', step: 6000, driverId: leader, compound: 'H', lap: 2 });

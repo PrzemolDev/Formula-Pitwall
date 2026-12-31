@@ -24,6 +24,7 @@ import {
   driver,
   DRIVERS,
   PLAYER_PLACE,
+  CAR_CHOICES,
   PLAYER_ID,
   setupConfig,
   withPlace,
@@ -87,6 +88,7 @@ import { readPrefs, savePrefs, type Prefs } from './prefs.ts';
 import { readProfile, writeProfile } from './profile-file.ts';
 import { allowed, routeOf, type Route } from './route.ts';
 import {
+  carsIn,
   closeSeason,
   newSeason,
   nextRound,
@@ -493,14 +495,20 @@ const LOOK_DELAY = 500;
 /** Tyle ostatnich decyzji trafia do skopiowanej diagnostyki. */
 const THOUGHTS_KEPT = 200;
 /** To, od czego zależy wygląd toru za menu. */
-type Conditions = Pick<RaceSetup, 'track' | 'timeOfDay' | 'weather'>;
-const placeOf = ({ track, timeOfDay, weather }: Conditions): { -readonly [K in keyof Conditions]: Conditions[K] } => ({
+type Conditions = Pick<RaceSetup, 'track' | 'cars' | 'timeOfDay' | 'weather'>;
+const placeOf = ({
   track,
+  cars,
+  timeOfDay,
+  weather,
+}: Conditions): { -readonly [K in keyof Conditions]: Conditions[K] } => ({
+  track,
+  cars,
   timeOfDay,
   weather,
 });
 const samePlace = (a: Conditions, b: Conditions): boolean =>
-  a.track === b.track && a.timeOfDay === b.timeOfDay && a.weather === b.weather;
+  a.track === b.track && a.cars === b.cars && a.timeOfDay === b.timeOfDay && a.weather === b.weather;
 
 export class Game {
   session!: Session;
@@ -682,16 +690,20 @@ export class Game {
     const round = this.round === null ? undefined : season?.rounds[this.round];
     if (!season || !round) return this.setup;
     const { track, timeOfDay, weather } = round;
-    return { ...DEFAULT_SETUP, track, timeOfDay, weather, laps: lapsOn(track, season.laps) };
+    return { ...DEFAULT_SETUP, cars: carsIn(season), track, timeOfDay, weather, laps: lapsOn(track, season.laps) };
   }
   chooseTyre(compound: Compound): void {
     this.startTyre = compound;
     this.net?.setTyres(compound);
     this.publish();
   }
+  /** W mniejszej stawce dalekie pole zamienia się na ostatnie, a po powrocie do większej wybór jest ten sam co przedtem. */
+  private get place(): number {
+    return Math.min(this.startPlace, this.plan.cars);
+  }
   /** Pole startowe w grze solo. W pokoju kolejność na polach jest stała. */
   choosePlace(place: number): void {
-    if (this.net || !Number.isInteger(place) || place < 1 || place > DRIVERS.length) return;
+    if (this.net || !Number.isInteger(place) || place < 1 || place > this.plan.cars) return;
     this.startPlace = place;
     this.publish();
   }
@@ -1026,8 +1038,9 @@ export class Game {
     this.go('start');
   }
   /** Ten sam tor i te same zasady co w zapisanym wyścigu. */
-  repeat({ track, laps, timeOfDay, weather }: RaceRecord): void {
-    this.prepare({ track, laps, timeOfDay, weather });
+  repeat({ track, laps, timeOfDay, weather, rows }: RaceRecord): void {
+    const cars = CAR_CHOICES.find((n) => n === rows.length) ?? this.setup.cars;
+    this.prepare({ track, laps, cars, timeOfDay, weather });
     this.go('start');
   }
   showRecord(record: RaceRecord): void {
@@ -1848,7 +1861,7 @@ export class Game {
   // ---- pętla ----
   private newSession(): void {
     const chosen = { [PLAYER_ID]: this.startTyre ?? startTyre(this.plan) };
-    const grid = withPlace(setupConfig(this.plan, newSeed()), PLAYER_ID, this.startPlace);
+    const grid = withPlace(setupConfig(this.plan, newSeed()), PLAYER_ID, this.place);
     const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
     this.recorded = null;
@@ -2311,7 +2324,7 @@ export class Game {
       plan: this.net ? this.setup : this.plan,
       round: this.round,
       startTyre: this.startTyre ?? startTyre(net?.room ?? this.plan),
-      startPlace: this.startPlace,
+      startPlace: this.place,
       record:
         this.screen === 'race'
           ? this.results

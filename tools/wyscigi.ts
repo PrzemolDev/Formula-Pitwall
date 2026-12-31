@@ -9,7 +9,7 @@ import { DEFAULT_SETUP, DRS_CHOICES, PLAYER_ID, setupConfig, withPlayers } from 
 const [setting = 'on', wanted = 'normal', who = 'ja', from = '0', to = '25'] = process.argv.slice(2);
 const drs = DRS_CHOICES.find((d) => d === setting) ?? 'on';
 const tempo: Tempo = TEMPOS.find((t) => t === wanted) ?? 'normal';
-const base = setupConfig({ ...DEFAULT_SETUP, laps: 10, drs });
+const base = setupConfig({ ...DEFAULT_SETUP, cars: 5, laps: 10, drs });
 const ids = who === 'wszyscy' ? base.grid.map((g) => g.driverId) : [PLAYER_ID];
 const names: Record<string, string> = {
   attack: 'ataki',
