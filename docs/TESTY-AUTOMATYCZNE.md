@@ -54,6 +54,12 @@ npm run seria -- --pogoda dynamic --niebo natural,cycle --okr 12 --zapis pogoda.
 npm run seria -- --raport wyniki.jsonl,inne.jsonl      # wspólna tabela z gotowych zapisów
 ```
 
+Czy służby zabierają każdy wrak i ile to trwa, sprawdza `npm run wraki`. Wypisuje wraki, które zostały na torze albo stały ponad minutę, oraz sprawne auta, które długo stoją:
+
+```
+npm run wraki -- --tor monza,spa --okr 3,10 --auta 5,10 --pogoda dry,rain --wypadek crash,none --ziarna 0-9
+```
+
 `node --experimental-strip-types tools/zjazd-w-deszczu.ts monza 12 1 3 cycle` jedzie ten sam wyścig dwa razy, ze zjazdem po przejściówki i bez niego, i rozbija różnicę na strefę boksów i tempo na torze.
 
 ## Wynik i kod wyjścia
