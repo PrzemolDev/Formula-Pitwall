@@ -218,8 +218,8 @@ export class QualiSession {
   table(): PartRow[] {
     const { state, host } = this;
     if (state.results[state.part]) return state.results[state.part]!;
-    const efforts = state.runners.flatMap(({ attempts, began, left }, i) =>
-      this.active(i) ? [{ driverId: host.cars[i]!.driverId, attempts, began, left }] : [],
+    const efforts = state.runners.flatMap(({ attempts, began, left, bad }, i) =>
+      this.active(i) ? [{ driverId: host.cars[i]!.driverId, attempts, began, left, bad }] : [],
     );
     return rankPart(efforts, this.before, this.part.go);
   }

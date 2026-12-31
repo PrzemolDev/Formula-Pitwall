@@ -22,6 +22,8 @@ export interface Effort {
   /** Zaczął okrążenie pomiarowe i czy w ogóle wyjechał na tor. */
   readonly began: boolean;
   readonly left: boolean;
+  /** Dlaczego przerwane okrążenie i tak by się nie liczyło; pusty tekst, gdy powodu nie ma. */
+  readonly bad?: string;
 }
 
 export interface PartRow {
@@ -68,7 +70,7 @@ export function rankPart(efforts: readonly Effort[], order: readonly string[], g
     driverId: e.driverId,
     place: i + 1,
     best,
-    note: best ? '' : (e.attempts.at(-1)?.why ?? NO_TIME[without(e)]!),
+    note: best ? '' : e.attempts.at(-1)?.why || (e.began && e.bad) || NO_TIME[without(e)]!,
     through: i < go,
   }));
 }

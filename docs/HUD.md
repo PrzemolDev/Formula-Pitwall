@@ -11,6 +11,10 @@ Panele nad obrazem 3D: co gdzie leży, skąd bierze dane i czego nie wolno zepsu
 
 Oba wydają te same polecenia i czytają tę samą migawkę (`Snapshot` z `src/app/game.ts`). Style dużego są w całości pod klasą `.vc`, a styl małego dołącza się tylko razem z nim, więc reguły się nie mieszają.
 
+## Trening i kwalifikacje
+
+Gdy trwa sesja (`s.session`), oba HUD-y zamiast kolejności, odstępów i poleceń wyścigu pokazują dwa wspólne panele z `src/ui/Session.tsx`: tabelę czasów z kreską awansu i panel własnego przejazdu z sektorami, oponami, wyjazdem, zjazdem i przyciskiem „Zdaj się na inżyniera”. Style są w `session.css`.
+
 ## Skąd biorą się dane
 
 `src/ui/hud/model.ts` zamienia migawkę na proste modele, po jednym na panel: `towerOf`, `carOf`, `commandsOf`, `pitTile`, `planOf`, `duelOf`, `bannerOf` i inne. Komponenty tylko je rysują. Każdy jest owinięty w `quiet` (`quiet.ts`): rysuje się od nowa dopiero po zmianie treści swojego modelu, a nie przy każdej z 10 migawek na sekundę. Mapa rysuje osobno tor i osobno auta.

@@ -61,10 +61,14 @@ export interface RadioFacts {
   readonly cheapStop?: boolean;
   /** Zmienna pogoda i rada o oponach. Bez tego pola warunki są stałe. */
   readonly weather?: WeatherView;
+  /** Trening albo kwalifikacje: nie ma wtedy mety, okrążeń do końca ani walki o pozycję. */
+  readonly session?: SessionFacts;
   /** Najważniejsza teraz rada strategiczna. Ta sama w tej samej sytuacji ma ten sam klucz. */
   readonly tip?: { readonly id: keyof typeof TIPS; readonly key: string } | null;
   /** W alei serwisowej odstępy na torze nic nie znaczą. */
   readonly inPit?: boolean;
+  /** W sesji: z tyłu dojeżdża auto na okrążeniu pomiarowym. */
+  readonly yields?: boolean;
   /** Przyjęte wezwanie do boksu. */
   readonly box?: {
     readonly compound: Compound;
@@ -132,6 +136,17 @@ const SKY: Readonly<Record<WeatherAdviceId, readonly [line: LineId, rank: number
 const SKY_HOLD = 4;
 const SKY_REST = 200;
 
+export interface SessionFacts {
+  readonly kind: 'practice' | 'quali' | 'lap';
+  readonly phase: 'run' | 'flag' | 'break' | 'done';
+  readonly part: number;
+  /** Ilu kierowców przechodzi dalej; 0, gdy nikt nie odpada. */
+  readonly go: number;
+  /** Miejsce gracza w tej części i to, co teraz robi. */
+  readonly place: number;
+  readonly stage: string;
+  readonly timed: boolean;
+}
 export interface PitFacts {
   /** Jedzie do mechaników albo czeka na wolne stanowisko. */
   readonly coming: boolean;
@@ -288,6 +303,8 @@ export class Radio {
   private owed = 0;
   private battles = 0;
   /** Rada o pogodzie: ta, która właśnie trwa, od ilu sekund, i ostatnia wypowiedziana. */
+  /** Własne czasy w tej sesji. */
+  private laps = 0;
   private skies: { id: WeatherAdviceId | null; held: number; said: WeatherAdviceId | null } = {
     id: null,
     held: 0,
@@ -328,6 +345,7 @@ export class Radio {
     this.tip = { key: '', since: 0, said: new Set() };
     this.pit = { call: '', early: false, held: false, clean: true };
     this.slow = SLOW;
+    this.laps = 0;
     this.skies = { id: null, held: 0, said: null };
   }
 
@@ -335,6 +353,7 @@ export class Radio {
   event(e: RaceEvent, f: RadioFacts): void {
     if (f.time - e.time > FRESH) return;
     this.time = f.time;
+    if (f.session) return this.sessionEvent(e, f);
     if (this.control(e, f)) return;
     const mine = e.driverId === f.me;
     this.nearby(e, f);
@@ -954,6 +973,7 @@ export class Radio {
       return;
     }
     if (last.toStart > 0) told.start = false;
+    if (f.session) return this.sessionRun(f, last);
     if (f.finished) return this.finish(f);
     this.boxCall(f, last);
     if (!told.start && f.time > 9) {
@@ -1003,8 +1023,104 @@ export class Radio {
     this.gaps(f, step);
   }
 
+  // ---- trening i kwalifikacje ----
+
+  /** Mówi tylko o własnym przejeździe gracza, bo tabelę i czasy rywali widać na ekranie. */
+  private sessionRun(f: RadioFacts, last: RadioFacts): void {
+    const { session: now } = f;
+    const old = last.session;
+    if (!now) return;
+    if (!this.told.start) {
+      this.told.start = true;
+      this.add(now.kind === 'lap' ? 'sesja-jedno' : 'sesja-start', {
+        ...{ rank: ORDER, wait: 8, reply: 'k-przyjalem' },
+        valid: (g) => g.session?.stage === 'garage',
+      });
+    }
+    // wolne auto ustępuje samo, a inżynier mówi dlaczego
+    if (f.yields && !last.yields)
+      this.add('sesja-przepusc', {
+        ...{ rank: DANGER, wait: 2, topic: 'przepusc', rest: 30 },
+        valid: (g) => g.yields === true,
+      });
+    if (f.yellow && !last.yellow && !f.inPit)
+      this.add(this.next('zolta-1', 'zolta-2'), {
+        ...{ rank: DANGER, wait: 3, topic: 'zolta', rest: 15 },
+        valid: (g) => g.yellow && !g.trouble && !g.inPit,
+      });
+    if (now.phase === 'break' && old?.phase !== 'break') {
+      this.laps = 0;
+      const through = now.go > 0 && now.place > 0 && now.place <= now.go;
+      const here = now.place > 0;
+      const said =
+        now.kind === 'practice' || !here
+          ? 'sesja-koniec'
+          : now.go > 0
+            ? through
+              ? 'sesja-awans'
+              : 'sesja-odpadamy'
+            : now.place === 1
+              ? 'sesja-pole'
+              : 'sesja-koniec';
+      // kto odpadł wcześniej, o końcu następnych części słyszy tylko raz, na samym końcu
+      if (here || now.go === 0) {
+        this.queue = [];
+        this.add(said, { rank: DANGER, wait: 8, valid: () => true });
+      }
+    }
+  }
+
+  private sessionEvent(e: RaceEvent, f: RadioFacts): void {
+    if (e.driverId !== f.me) return;
+    const { session } = f;
+    if (!session) return;
+    const still: Item['valid'] = (g) => g.session?.part === session.part && g.session.phase !== 'break';
+    const [what = '', detail = ''] = e.reason.split('|');
+    switch (e.kind as string) {
+      case 'run-call':
+        return this.add('sesja-ostatnia', { rank: ORDER, wait: 4, valid: still, reply: 'k-ruszam' });
+      case 'lap-start':
+        return this.add(session.kind === 'lap' ? 'sesja-czysto' : 'sesja-na-czas', {
+          ...{ rank: ORDER, wait: 4, valid: (g: RadioFacts) => g.session?.timed === true },
+          ...{ topic: 'na czas', rest: 60, reply: 'k-na-czas' as const },
+        });
+      case 'lap-void':
+        // inne powody gracz zna sam: przerwał próbę albo miał wypadek
+        if (detail === 'limity toru') this.add('sesja-skasowane', { rank: ORDER, wait: 6, valid: still });
+        return;
+      case 'lap-done': {
+        const place = Number(detail);
+        const { go, kind } = session;
+        const short = go > 0 && place > go;
+        const id =
+          what === 'slower'
+            ? 'sesja-gorzej'
+            : place === 1
+              ? 'sesja-pierwszy'
+              : short
+                ? 'sesja-za-malo'
+                : go > 0
+                  ? 'sesja-dobry'
+                  : 'sesja-poprawa';
+        // pierwszy czas w sesji bez awansu nie jest jeszcze poprawą
+        if (id === 'sesja-poprawa' && this.laps++ === 0) return;
+        this.laps++;
+        return this.add(id, {
+          ...{ rank: ORDER, wait: 6, valid: kind === 'lap' ? () => true : still },
+          ...(short && what !== 'slower' && { reply: 'k-poprawie' as const }),
+        });
+      }
+      case 'spin':
+        return this.add('obrot', { rank: DANGER, valid: (g) => g.trouble && !g.burst, reply: 'k-obrocilo' });
+      case 'retired':
+        return this.add('rozbity', { rank: DANGER, wait: 8, valid: () => true, reply: 'k-caly', answered: true });
+    }
+  }
+
   private beforeStart(f: RadioFacts): void {
     if (this.checked) {
+      // przed sesją nie ma świateł startowych, więc nie ma też o czym uprzedzać
+      if (f.session) return;
       const id = f.rain ? 'start-deszcz' : this.next('start-1', 'start-2', 'start-3');
       // zdanie musi się skończyć przed zgaśnięciem świateł
       this.add(id, { rank: ORDER, valid: (g) => g.toStart > LINES[id].seconds + 0.4, reply: 'k-przyjalem' });

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { peopleFrom } from '../src/app/people.ts';
+import { radioFacts } from '../src/app/radio-facts.ts';
+import { Radio, type LineId } from '../src/audio/radio.ts';
 import { pack, unpack } from '../src/net/protocol.ts';
 import {
   classification,
@@ -46,15 +49,25 @@ describe('tabela części', () => {
         effort('garaż2'),
         effort('wyjechał', [], false, true),
         effort('garaż1'),
-        effort('zaczął', [], true),
+        { ...effort('zaczął', [], true), bad: '' },
+        { ...effort('wypadł', [], true), bad: 'limity toru' },
         effort('skasowany', [lap(75, 1, 'limity toru')]),
         effort('z czasem', [lap(99)]),
       ],
-      ['garaż1', 'garaż2', 'wyjechał', 'zaczął', 'skasowany', 'z czasem'],
+      ['garaż1', 'garaż2', 'wyjechał', 'wypadł', 'zaczął', 'skasowany', 'z czasem'],
       1,
     );
-    expect(rows.map((r) => r.driverId)).toEqual(['z czasem', 'skasowany', 'zaczął', 'wyjechał', 'garaż1', 'garaż2']);
+    expect(rows.map((r) => r.driverId)).toEqual([
+      'z czasem',
+      'skasowany',
+      'wypadł',
+      'zaczął',
+      'wyjechał',
+      'garaż1',
+      'garaż2',
+    ]);
     expect(rows.slice(1).map((r) => r.note)).toEqual([
+      'limity toru',
       'limity toru',
       'nie ukończył okrążenia pomiarowego',
       'nie zdążył rozpocząć pomiaru',
@@ -297,5 +310,26 @@ describe('sesja na torze', () => {
         [],
       );
     }
+  });
+
+  it('radio mówi o sesji, a nie o mecie, postojach i okrążeniach wyścigu', () => {
+    const race = new Race(config('quali', { weather: 'dynamic' }, 4));
+    order(race, { run: 'auto', on: true });
+    const people = peopleFrom();
+    const said: LineId[] = [];
+    const radio = new Radio({ say: (id) => said.push(id), hush: () => undefined });
+    radio.mode = 'full';
+    let read = 0;
+    run(race, () => {
+      if (race.step % 3) return false;
+      const facts = radioFacts(race, 'prz', people);
+      for (; read < race.events.length; read++) radio.event(race.events[read]!, facts);
+      radio.update(facts, 3 * DT);
+      return race.phase === 'finished';
+    });
+    const talk = said.filter((id) => !/^(proba|k-|zolta-|obrot|rozbity)/.test(id));
+    expect(talk.filter((id) => !id.startsWith('sesja-'))).toEqual([]);
+    expect(talk).toContain('sesja-na-czas');
+    expect(talk.some((id) => ['sesja-awans', 'sesja-odpadamy'].includes(id))).toBe(true);
   });
 });

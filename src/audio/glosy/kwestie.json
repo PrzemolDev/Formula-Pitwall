@@ -1233,5 +1233,95 @@
     "who": "driver",
     "text": "Linia robi się sucha.",
     "seconds": 1.19
+  },
+  "sesja-start": {
+    "who": "engineer",
+    "text": "Tor jest otwarty. Powiedz, kiedy chcesz wyjechać.",
+    "seconds": 2.57
+  },
+  "sesja-jedno": {
+    "who": "engineer",
+    "text": "Masz jedno okrążenie. Opony są gotowe.",
+    "seconds": 2.05
+  },
+  "sesja-czysto": {
+    "who": "engineer",
+    "text": "Droga jest wolna. Możesz jechać na całość.",
+    "seconds": 2.56
+  },
+  "sesja-na-czas": {
+    "who": "engineer",
+    "text": "Teraz okrążenie pomiarowe. Pełne tempo.",
+    "seconds": 2.06
+  },
+  "sesja-pierwszy": {
+    "who": "engineer",
+    "text": "Najlepszy czas sesji. Świetne okrążenie.",
+    "seconds": 2.32
+  },
+  "sesja-dobry": {
+    "who": "engineer",
+    "text": "Dobry czas. Na razie awansujesz.",
+    "seconds": 1.88
+  },
+  "sesja-poprawa": {
+    "who": "engineer",
+    "text": "Poprawiłeś swój czas.",
+    "seconds": 1.09
+  },
+  "sesja-gorzej": {
+    "who": "engineer",
+    "text": "To było wolniejsze okrążenie. Zostaje poprzedni czas.",
+    "seconds": 2.99
+  },
+  "sesja-za-malo": {
+    "who": "engineer",
+    "text": "To na razie za mało na awans. Potrzebujemy szybszego okrążenia.",
+    "seconds": 3.59
+  },
+  "sesja-skasowane": {
+    "who": "engineer",
+    "text": "Ten czas się nie liczy. Wyjechałeś poza tor.",
+    "seconds": 2.4
+  },
+  "sesja-ostatnia": {
+    "who": "engineer",
+    "text": "To ostatnia chwila na wyjazd. Ruszamy.",
+    "seconds": 1.98
+  },
+  "sesja-awans": {
+    "who": "engineer",
+    "text": "Mamy awans. Przygotuj się do następnej części.",
+    "seconds": 2.63
+  },
+  "sesja-odpadamy": {
+    "who": "engineer",
+    "text": "Niestety, odpadamy. Odrobimy to w wyścigu.",
+    "seconds": 2.55
+  },
+  "sesja-pole": {
+    "who": "engineer",
+    "text": "Pierwsze pole startowe jest nasze! Brawo!",
+    "seconds": 2.34
+  },
+  "sesja-koniec": {
+    "who": "engineer",
+    "text": "Koniec sesji. Dobra praca.",
+    "seconds": 1.35
+  },
+  "sesja-przepusc": {
+    "who": "engineer",
+    "text": "Z tyłu jedzie szybkie auto. Przepuść je.",
+    "seconds": 2.26
+  },
+  "k-na-czas": {
+    "who": "driver",
+    "text": "Dobrze, jadę na czas.",
+    "seconds": 1.14
+  },
+  "k-poprawie": {
+    "who": "driver",
+    "text": "Wiem, gdzie tracę. Poprawię to.",
+    "seconds": 1.88
   }
 }
