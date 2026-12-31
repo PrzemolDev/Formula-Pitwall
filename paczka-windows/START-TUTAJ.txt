@@ -8,6 +8,8 @@ SOLO
 1. Kliknij START.cmd, wpisz 1 i naciśnij Enter.
 2. Gra otworzy się w przeglądarce. Wybierz "Szybki wyścig", tor i kliknij start.
 WireGuard i internet nie są potrzebne.
+Na ekranie toru wybierasz też liczbę bolidów (5 albo 10), pogodę i przebieg: Szybki wyścig, Krótkie GP, Pełne GP
+albo Weekend ze sprintem.
 
 
 ZE ZNAJOMYMI (robi to jedna osoba, gospodarz)
@@ -15,7 +17,8 @@ ZE ZNAJOMYMI (robi to jedna osoba, gospodarz)
 2. Kliknij START.cmd, wpisz 2 i naciśnij Enter.
 3. Przy adresie swojego tunelu naciśnij Enter albo wpisz jego numer.
 4. Gdy Windows zapyta o dostęp do sieci dla Node.js, zezwól dla sieci swojego tunelu.
-5. W pokoju kliknij "Kopiuj link" i wyślij go znajomym. Gotowa treść jest w pliku Wiadomosc-dla-znajomych.txt.
+5. W pokoju ustaw tor, liczbę bolidów, pogodę i przebieg ("Zmień tor", "Zmień zasady"), a potem kliknij
+   "Kopiuj link" i wyślij go znajomym. Gotowa treść jest w pliku Wiadomosc-dla-znajomych.txt.
 Znajomi włączają WireGuard i otwierają link w Chrome, Edge albo Firefoxie. Nic nie pobierają.
 
 

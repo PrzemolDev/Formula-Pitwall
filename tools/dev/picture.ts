@@ -244,6 +244,46 @@ export class GameWindow {
     }, more);
   }
 
+  /**
+   * Przewija bez rysowania do chwili, którą chcemy zmierzyć. „zjazd”: wszystkie auta mają wezwanie na to samo okrążenie
+   * i pierwsze jest już w alei. „restart”: auto stojące na torze wywołuje Safety Car, a lider właśnie mija linię po jego
+   * zjeździe. Obie chwile są wymuszone, więc nadają się tylko do pomiaru.
+   */
+  async until(moment: 'zjazd' | 'restart'): Promise<void> {
+    await this.browser.run((moment) => {
+      const { race } = window.pitwall.session;
+      if (moment === 'zjazd')
+        for (const { driverId, compound } of race.cars)
+          race.submit({ type: 'pit', step: race.step, driverId, compound, lap: 2 });
+    }, moment);
+    for (let left = 60 * 400; left > 0; left -= 600) {
+      const there = await this.browser.run((moment) => {
+        const g = window.pitwall;
+        const { view, session } = g;
+        const { race } = session;
+        const reached = (): boolean =>
+          moment === 'zjazd' ? race.cars.some((c: { pit: unknown }) => c.pit) : race.control?.state.phase === 'restart';
+        g.view = null;
+        for (let i = 0; i < 600 && !reached(); i++) {
+          g.update(1 / 60);
+          if (moment === 'zjazd' || race.time < 50 || race.cars.some((c: { out: unknown }) => c.out)) continue;
+          const last = race.order().at(-1);
+          const trouble = {
+            ...{ kind: 'spin', cause: 'burst', since: race.time, side: 1, from: last.lateral, entry: 0, push: 0 },
+            ...{ zone: 0, ahead: [], yaw: 1, turning: null },
+          };
+          Object.assign(last, { trouble, burst: null, box: null, speed: 0, acceleration: 0, lateralSpeed: 0 });
+          last.out = { at: race.time, corner: 'próba', hit: 9, cleared: false };
+        }
+        g.view = view;
+        g.snapCamera = true;
+        return reached();
+      }, moment);
+      if (there) return;
+    }
+    throw new Error(`Nie doczekałem się chwili: ${moment}.`);
+  }
+
   /** Czasy kolejnych klatek (ms) w grze, która jedzie sama. */
   async frames(warmUp: number, seconds: number): Promise<number[]> {
     return this.browser.run(

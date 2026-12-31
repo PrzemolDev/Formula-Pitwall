@@ -26,7 +26,19 @@ import { zipFolders } from './zip.ts';
 import * as visual from './visual.ts';
 
 // ---- argumenty ----
-const FLAGS = new Set(['obraz', 'okno', 'zmienione', 'wszystko', 'zip', 'bez-pytan', 'pomoc', 'ruch', 'kazda-klatka']);
+const FLAGS = new Set([
+  'obraz',
+  'okno',
+  'zmienione',
+  'wszystko',
+  'zip',
+  'bez-pytan',
+  'pomoc',
+  'ruch',
+  'kazda-klatka',
+  'stawki',
+  'bez-karty',
+]);
 const VALUES = new Set([
   ...[
     'track',
@@ -727,12 +739,14 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
   karta: {
     about:
-      'płynność na karcie graficznej: 5 i 22 auta, suchy dzień i nocna ulewa, z limitem ekranu i trzy razy bez; --ile 3; --track spa: ten tor z dziesięcioma autami',
+      'płynność na karcie graficznej: 5 i 22 auta, suchy dzień i nocna ulewa, z limitem ekranu i trzy razy bez; --ile 3; --track spa: ten tor z dziesięcioma autami; --stawki: 5 i 10 aut na starcie, w nocnej ulewie, przy wspólnym zjeździe i na restarcie',
     run: async (r, a) => {
       if (!PACKAGED) await suites.build(r);
       await visual.realGraphics(r, byId(['krotki-wyscig'])[0]!, {
         rounds: whole(a, 'ile', 3, 0),
         track: a.values.get('track'),
+        fiveTen: a.flags.has('stawki'),
+        force: a.flags.has('bez-karty'),
       });
     },
   },

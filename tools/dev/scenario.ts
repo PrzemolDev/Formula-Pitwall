@@ -114,7 +114,7 @@ const AS_BEFORE: Readonly<Record<string, string>> = {
 };
 
 /** Ustawienia, których ta wersja gry jeszcze nie zna. Taki scenariusz jest pomijany z nazwą brakującej funkcji. */
-export const missingIn = (setup: Readonly<Record<string, string>>): string[] =>
+export const missingIn = (setup: Readonly<Record<string, unknown>>): string[] =>
   Object.entries(setup)
     .filter(([key, value]) => !(key in DEFAULT_SETUP) && AS_BEFORE[key] !== value)
     .map(([key, value]) => `${key}=${value}`);
