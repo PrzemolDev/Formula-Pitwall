@@ -373,6 +373,9 @@ export function pitSigns(kit: Kit, c: Cells, lane: PitLane): void {
     const p = inLane(path, lane, u, w);
     return Frame.facing({ x: p.x, y: p.y + up, z: p.z }, Math.atan2(p.tz, p.tx));
   };
+  // napis na asfalcie leży razem z pochyłością, bo poziomy chowałby się do połowy w nawierzchni
+  const laid = (u: number, up: number): Frame =>
+    at(u, 0, up).tilted(0, 0, 0, -Math.atan((at(u + 1.6, 0).origin[1] - at(u - 1.6, 0).origin[1]) / 3.2));
   const s = (u: number): number => along(lane, lane.s, u);
   const { side, garages, limitFrom, limitTo } = lane;
   const kmh = lane.data.limitKmh;
@@ -394,7 +397,7 @@ export function pitSigns(kit: Kit, c: Cells, lane: PitLane): void {
       faces.face(face, [-0.8, 0.8], [0.05, 1.65], -0.02, cell);
       solids.rod(base.at(0, 0, 0.75), face.at(0, 0.95, 0.06), 0.07, STEEL);
     }
-    if (!end) for (const d of [7, 32]) decal(kit, at(u + d, 0, 0.05), 2.4, 3.2, c.painted(`${kmh}`));
+    if (!end) for (const d of [7, 32]) decal(kit, laid(u + d, 0.06), 2.4, 3.2, c.painted(`${kmh}`));
   }
 
   // wjazd: tablica z kierunkiem i zakreskowany klin, który oddziela aleję od toru

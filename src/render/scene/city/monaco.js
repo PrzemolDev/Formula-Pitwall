@@ -27,6 +27,8 @@ export const MONACO_META = {
     inner: 1,
     gar: [-258, -78],
   },
+  /* na wjeździe aleja schodzi w poprzek zbocza: bez tego nawierzchnia przechylała się i auto zapadało się w nią bokiem */
+  flatLane: true,
   off: 0,
   kerb: ['#d63a2a', '#f2eee4'],
   kerb2: '#d63a2a',

@@ -52,6 +52,17 @@ describe('wysokość alei serwisowej', () => {
       expect(bend[0], `próg w alei, metr ${bend[1]}, ${w} m od osi`).toBeLessThan(0.05);
       expect(off[0], `auto nie leży na nawierzchni, metr ${off[1]}, ${w} m od osi`).toBeLessThan(0.12);
     }
+    // aleja nie przechyla się na bok, bo auto zapadałoby się jednym kołem w nawierzchnię
+    let sunk = [0, 0];
+    for (let u = lane.enter; u <= lane.leave; u++)
+      for (const w of [-1, 1]) {
+        // przy samym torze liczy się pochylenie jezdni, a nie alei
+        if (Math.abs(lane.lateral[u]!) < track.halfWidth + 5) continue;
+        const p = inLane(path, lane, u, 0);
+        const depth = Math.abs(laneY(p.x - p.tz * w, p.z + p.tx * w) - p.y);
+        if (depth > sunk[0]!) sunk = [depth, u];
+      }
+    expect(sunk[0], `koło w nawierzchni, metr ${sunk[1]}`).toBeLessThan(0.15);
     for (const u of [lane.enter, lane.leave]) expect(y(u, 0)).toBeCloseTo(path.at(lane.s[u]!).y, 3);
   });
 });
