@@ -37,6 +37,26 @@ export interface EscapeRoad {
   readonly bollards: boolean;
 }
 
+/**
+ * Dojazd służb do rozbitego auta. Cały wpis jest nieobowiązkowy: bez niego program sam sprawdza, ile jest miejsca za bandą,
+ * i bierze najbliższą bramę albo wóz techniczny. Zasady są w src/render/rescue/plan.ts.
+ */
+export interface RescueAccess {
+  /** Punkty dojazdu: z tej strony wyjeżdża wóz z dźwigiem. Bez listy są nimi `gates` i `vehicles`. */
+  readonly access?: readonly Place[];
+  /**
+   * Odcinki poprawione ręcznie (od, do i strona): "dzwig" to przeniesienie auta nad bandą, "oslona" to parawan tam, gdzie
+   * wóz nie ma jak stanąć. away: odległość środka wozu od osi toru.
+   */
+  readonly spots?: ReadonlyArray<{
+    readonly from: number;
+    readonly to: number;
+    readonly side: Side;
+    readonly how: 'dzwig' | 'oslona';
+    readonly away?: number;
+  }>;
+}
+
 export interface TrackPlan {
   /** Panele świetlne według numerów z mapy. */
   readonly lights: readonly Place[];
@@ -70,6 +90,7 @@ export interface TrackPlan {
    * Bez wpisu trybuna jest prawie pełna.
    */
   readonly crowd?: Readonly<Record<string, number>>;
+  readonly rescue?: RescueAccess;
   /** Plan ułożony z samych danych toru: strony i odstępy dobiera program, a nie człowiek. */
   readonly automatic?: boolean;
 }
