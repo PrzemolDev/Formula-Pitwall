@@ -53,7 +53,17 @@ Nic nie jest rozciągnięte do długości oficjalnej. Brakujące 14 m to różni
 - **Granice sektorów, strefy DRS, panele i posterunki** odczytano z mapy z dokładnością kilku metrów.
 - **Domy i trybuny** stoją według mapy, ale ich wygląd jest własny. Mapa często nie podaje wysokości, więc jest dobrana (`tory/spa/poprawki.json`). Trybuna rallycrossu jest pusta, bo podczas Grand Prix nie patrzy na tor.
 - **Las** ma prawdziwe granice, ale pojedyncze drzewa są rozsypane losowo ze stałym ziarnem.
-- **Deszcz pada wszędzie tak samo.** Prawdziwa pogoda na części toru przyjdzie dopiero z pogodą dynamiczną.
+- **Deszcz nie zostaje na jednej części toru.** W pogodzie dynamicznej front przechodzi nad torem odcinek po odcinku, więc początek i koniec deszczu nie wypadają wszędzie naraz. Potem pada jednak nad całym torem, a woda na odcinkach różni się najwyżej o około 0,18 w skali od 0 do 1. Trwała ulewa w jednym sektorze przy suchym drugim wymaga zmiany wspólnej pogody.
+
+## Próba zmiennej pogody
+
+Samotna jazda, 20 okrążeń, deszcz w środku wyścigu (`cycle`, ziarno 1). Pilnuje tego `tests/pogoda-tory.test.ts`.
+
+| Opony                                             | Czas wyścigu |
+| ------------------------------------------------- | ------------ |
+| M, na 6. okrążeniu I, na 13. S                    | 2246,1 s     |
+| M, na 7. okrążeniu W, na 14. S                    | 2268,3 s     |
+| M przez cały deszcz, na 13. okrążeniu S na suchym | 2474,7 s     |
 
 ## Jak odtworzyć tor z plików
 
