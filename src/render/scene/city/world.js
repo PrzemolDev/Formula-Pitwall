@@ -25,6 +25,7 @@ import { MONZA_META } from './monza.js';
 import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, paddock, underpass } from './open.js';
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
+import { POZNAN_META } from './poznan.js';
 import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
 import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
@@ -34,6 +35,7 @@ const TRACKS = {
   monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
   monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
   interlagos: { load: async () => (await import('./interlagos.data.js')).INTERLAGOS, meta: INTERLAGOS_META },
+  poznan: { load: async () => (await import('./poznan.data.js')).POZNAN, meta: POZNAN_META },
   spa: { load: async () => (await import('./spa.data.js')).SPA, meta: SPA_META },
   spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };

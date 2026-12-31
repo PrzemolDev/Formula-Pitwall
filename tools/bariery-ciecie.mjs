@@ -123,7 +123,7 @@ export function solidAround() {
       if (d <= edge[i] + 0.7) return Math.min(d, edge[i]);
       return path.cfg.slopes && d <= far(i) + 0.4 ? edge[i] : -edge[i];
     });
-    if (!path.cfg.slopes) return wall;
+    if (!path.cfg.slopes && !path.cfg.mapped) return wall;
     // przerwa krótsza niż 15 m, za którą stoi narysowana ściana, to nie wjazd: linia bandy tylko ścina tam róg
     const run = (i, o) => {
       let n = 0;

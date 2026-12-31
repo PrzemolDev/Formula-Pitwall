@@ -1,0 +1,12 @@
+{
+  "id": "stawka-22-poznan",
+  "version": 1,
+  "about": "Pełna stawka 22 aut na Torze Poznań",
+  "track": "poznan",
+  "laps": 3,
+  "seed": 1,
+  "field": "duza",
+  "cars": 22,
+  "expect": {},
+  "sets": ["full"]
+}

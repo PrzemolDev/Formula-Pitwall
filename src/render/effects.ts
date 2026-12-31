@@ -27,6 +27,7 @@ export const EFFECTS = {
   crowd: 'Ruchomi kibice na trybunach',
   wind: 'Wiatr: flagi, drzewa i trawa',
   staff: 'Ruch ludzi zza band: sędziowie, fotografowie, kamery, ekipy',
+  around: 'Okolica toru: samochody na drodze i lotnisko',
   helicopter: 'Śmigłowiec transmisji (próba, widać go tylko z szerokich ujęć)',
   live: 'Obraz z toru na telebimach (próba)',
   labels: 'Nazwy i metry obiektów przy torze (podgląd)',

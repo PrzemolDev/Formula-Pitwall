@@ -182,6 +182,7 @@ describe('dowolna liczba okrążeń', () => {
       spielberg: 71,
       spa: 44,
       interlagos: 71,
+      poznan: 75,
     });
     // pełny dystans to co najmniej 305 km, a w Monako 260 km
     for (const t of TRACKS) expect(t.laps * t.length).toBeGreaterThan(t.id === 'monaco' ? 260000 : 305000);

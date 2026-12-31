@@ -1,0 +1,19 @@
+{
+  "zdjecie": {
+    "adres": "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution",
+    "zero": [350887.5, 507996.7],
+    "x": [0.999966295, -0.030350104, -0.018155053],
+    "z": [-0.030350104, -0.999966346, 0.039607629],
+    "skad": "przeliczenie z układu PL-1992 (EPSG:2180) na metry toru, dopasowane na siatce 1,8 km; największy błąd poniżej 20 cm"
+  },
+  "zmierzona_dlugosc_m": 4080.2,
+  "pole_depo": 350692062,
+  "operator": {
+    "dlugosc_m": 4083,
+    "szerokosc_m": 12,
+    "zakrety": "14 (9 w prawo, 5 w lewo)",
+    "wysokosci_m": [83.3, 90.0],
+    "adres": "https://aw.poznan.pl/tor-samochodowy"
+  },
+  "stan": "31 grudnia 2026"
+}

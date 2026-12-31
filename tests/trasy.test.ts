@@ -57,8 +57,12 @@ describe.each(TRACKS.map((t) => t.id))('trasy na torze %s', (id) => {
   it('późny szczyt wychodzi z pojedynczego zakrętu szybciej niż auto, które wjechało po wewnętrznej', () => {
     // w Spa są też łuki, w których auto prawie nie zwalnia, i Malmedy tuż za szykaną: tam późny szczyt nic nie daje,
     // a kierowca wybiera go tylko wtedy, gdy wychodzi szybciej
-    const slow = ['La Source', 'Zakręt 9', 'Campus'];
-    const single = zones.filter((z) => !turnsBack(track, z) && (id !== 'spa' || slow.includes(z.name)));
+    // w Poznaniu Mała patelnia i Zakręt 14 to szybkie łuki, na których obie trasy trwają tyle samo co do setnej sekundy
+    const slow: Readonly<Record<string, readonly string[]>> = {
+      spa: ['La Source', 'Zakręt 9', 'Campus'],
+      poznan: ['Duża patelnia', 'Zakręt Sławińskiego'],
+    };
+    const single = zones.filter((z) => !turnsBack(track, z) && (slow[id]?.includes(z.name) ?? true));
     for (const z of single) {
       const time = (id: number): number => {
         const lane = track.lanes[id as LaneId];

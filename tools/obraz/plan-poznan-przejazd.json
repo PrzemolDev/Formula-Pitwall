@@ -1,0 +1,216 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "poznan",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "poznan-przejazd-1",
+          "at": {
+            "lap": 1,
+            "s": 100
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-2",
+          "at": {
+            "lap": 1,
+            "s": 450
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-3",
+          "at": {
+            "lap": 1,
+            "s": 870
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-4",
+          "at": {
+            "lap": 1,
+            "s": 1200
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-5",
+          "at": {
+            "lap": 1,
+            "s": 1480
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-6",
+          "at": {
+            "lap": 1,
+            "s": 1900
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-7",
+          "at": {
+            "lap": 1,
+            "s": 2200
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-8",
+          "at": {
+            "lap": 1,
+            "s": 2450
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-9",
+          "at": {
+            "lap": 1,
+            "s": 2660
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-10",
+          "at": {
+            "lap": 1,
+            "s": 3000
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-11",
+          "at": {
+            "lap": 1,
+            "s": 3200
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-12",
+          "at": {
+            "lap": 1,
+            "s": 3500
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-13",
+          "at": {
+            "lap": 1,
+            "s": 3745
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "poznan-przejazd-14",
+          "at": {
+            "lap": 1,
+            "s": 3950
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        }
+      ]
+    }
+  ]
+}

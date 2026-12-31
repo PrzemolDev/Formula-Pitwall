@@ -287,11 +287,17 @@ export function ovalShape(o, { near, ground, BD }) {
   const ends = (i) => smooth(4, 46, Math.min(L[i], L[n - 1] - L[i]));
   return p.map(([x, z], i) => {
     const [tx, tz] = dir[i],
-      lift = cross < 0 ? 0 : o.up * smooth(165, 32, Math.abs(L[i] - L[cross])),
+      /* hill: droga wjeżdża na prawdziwy nasyp, więc dochodzi do poziomu wiaduktu tylko tyle, ile brakuje ziemi */
+      lift =
+        cross < 0
+          ? 0
+          : o.hill
+            ? Math.max(0, ground(...p[cross]) + o.up - ground(x, z)) * smooth(135, 45, Math.abs(L[i] - L[cross]))
+            : o.up * smooth(165, 32, Math.abs(L[i] - L[cross])),
       bank = o.h * ends(i),
       nx = -tz * out,
       nz = tx * out,
-      base = cross >= 0 && lift > 0.05 ? lerp(ground(x, z), ground(...p[cross]), lift / o.up) : ground(x, z),
+      base = cross >= 0 && lift > 0.05 && !o.hill ? lerp(ground(x, z), ground(...p[cross]), lift / o.up) : ground(x, z),
       row = [0, 0.25, 0.5, 0.75, 1].map((t) => {
         const w = (t - 0.5) * o.w,
           q = [x + nx * w, z + nz * w];

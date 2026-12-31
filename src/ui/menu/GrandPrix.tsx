@@ -33,6 +33,11 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
             <p className="lead">
               <FlagMark flag={place.flag} /> {place.country}, {kilometres(length)}, {lapsWord(setup.laps)}
             </p>
+            {place.label && (
+              <p className="hint" id="tor-dodatkowy">
+                <b>{place.label}.</b> {place.event}.
+              </p>
+            )}
             <Outline track={setup.track} big />
             <ul>
               <li>
@@ -53,7 +58,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
             <p className="hint">
               {count(setup.cars - (room?.players.length ?? 1), 'bolid', 'bolidy', 'bolidów')} komputera,{' '}
               {setup.format === 'race' ? `około ${minutes(setup)}` : weekendTime(setup)}. Otoczenie toru: © autorzy
-              OpenStreetMap, Overture Maps, Copernicus, licencja ODbL. Nitka: f1-circuits, MIT.
+              OpenStreetMap, Overture Maps, Copernicus, licencja ODbL. {place.credit ?? 'Nitka: f1-circuits, MIT.'}
             </p>
           </section>
           <section className="card gpo">
@@ -73,7 +78,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
         </div>
         <div className="gpc" role="group" aria-label="Tor">
           {TRACKS.map((t) => {
-            const { picture, color, flag, short } = placeInfo(t.id);
+            const { picture, color, flag, short, label } = placeInfo(t.id);
             const on = t.id === setup.track;
             return (
               <button
@@ -95,6 +100,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
                 <span>
                   <FlagMark flag={flag} /> {kilometres(t.length)}, {t.laps} okr.
                 </span>
+                {label && <small>{label}</small>}
               </button>
             );
           })}

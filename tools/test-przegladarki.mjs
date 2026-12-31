@@ -4679,6 +4679,14 @@ suites.interlagos = () =>
     [60, 200, 320, 425, 610, 800, 920, 1383, 1563, 1983, 2128, 2320, 2470, 2723, 2940, 3230, 3640, 3900, 4200],
   );
 
+suites.poznan = () =>
+  suites.monako(
+    'poznan',
+    'Tor Poznań',
+    6,
+    [60, 250, 520, 880, 1230, 1480, 1640, 2020, 2230, 2350, 2660, 2830, 3050, 3190, 3450, 3745, 3950],
+  );
+
 const chosen = process.argv.slice(2);
 for (const name of chosen.length ? chosen : Object.keys(suites)) {
   console.log(`\n== ${name}`);

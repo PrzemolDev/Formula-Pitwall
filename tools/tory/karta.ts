@@ -22,6 +22,10 @@ const n = heights.length;
 const lapsWord = (v: number): string =>
   `${v} ${v % 10 >= 2 && v % 10 <= 4 && Math.floor(v / 10) % 10 !== 1 ? 'okrążenia' : 'okrążeń'}`;
 const pl = (x: number, digits = 0): string => x.toFixed(digits).replace('.', ',');
+// tor z własnym pomiarem podaje autora nitki w tor.json, a pozostałe mają ją z f1-circuits
+const autor = JSON.parse(readFileSync(new URL(`../../tory/${id}/tor.json`, import.meta.url), 'utf8')).linia?.autor;
+const nitka = autor ?? 'f1-circuits, Tomislav Bacinger (MIT)';
+const wysokosci = autor ? 'numeryczny model terenu GUGiK i AWS Terrain Tiles' : 'Copernicus i AWS Terrain Tiles';
 console.log(
   JSON.stringify({
     nazwa: info.name,
@@ -41,7 +45,6 @@ console.log(
       ],
       ['Strefy DRS', track.drs.map((z) => z.name).join(', ')],
     ],
-    zrodla:
-      'Nitka: f1-circuits, Tomislav Bacinger (MIT). Mapa: © OpenStreetMap contributors, Overture Maps Foundation (ODbL). Wysokości: Copernicus i AWS Terrain Tiles. Obraz: Copernicus Sentinel-2.',
+    zrodla: `Nitka: ${nitka}. Mapa: © OpenStreetMap contributors, Overture Maps Foundation (ODbL). Wysokości: ${wysokosci}. Obraz: Copernicus Sentinel-2.`,
   }),
 );
