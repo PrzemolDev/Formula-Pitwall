@@ -3502,7 +3502,7 @@ const suites = {
           return reached;
         };
         // zakaz widać na każdym ekranie, także na telefonie w pionie i bez radia
-        const banned = (words) => /nie wyprzedz/i.test(words);
+        const banned = (words) => /zakaz wyprzedzania/i.test(words);
         const problems = [];
         const look = async (where) => {
           const r = await inspect(page);
