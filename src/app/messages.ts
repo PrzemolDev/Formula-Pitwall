@@ -1,4 +1,7 @@
-/** Krótkie komunikaty o walce gracza. Powstają z rejestru zdarzeń wyścigu, niczego same nie rozstrzygają. */
+/**
+ * Krótkie komunikaty o walce gracza. Powstają z rejestru zdarzeń wyścigu, niczego same nie rozstrzygają. Wypadki, praca
+ * służb, DRS i pogoda mają własny baner (notices.ts).
+ */
 import type { PassKind } from '../rules/stewards.ts';
 import type { EventKind, RaceEvent } from '../sim/types.ts';
 import type { Grade } from '../sim/damage.ts';
@@ -12,8 +15,6 @@ export interface Message {
   readonly time: number;
   /** Do tego czasu wyścigu zwykła decyzja kierowcy nie zastąpi komunikatu. */
   readonly holds?: number;
-  /** Wypadek: do tego czasu może go zastąpić tylko następny wypadek. */
-  readonly urgent?: true;
 }
 
 /** Zdarzenia, które nie są warte zasłonięcia wiadomości o zderzeniu. */
@@ -36,33 +37,11 @@ const CHANCE: Readonly<Record<string, string>> = {
   uszkodzenie: 'jedzie uszkodzonym autem, jest okazja',
 };
 export const nextMessage = (shown: Message | null, e: RaceEvent, fresh: Message | null): Message | null =>
-  !fresh || (shown?.holds !== undefined && e.time < shown.holds && (shown.urgent ? !fresh.urgent : QUIET.has(e.kind)))
-    ? shown
-    : fresh;
+  !fresh || (shown?.holds !== undefined && e.time < shown.holds && QUIET.has(e.kind)) ? shown : fresh;
 
 const SIDE = (inside: boolean): string => (inside ? 'po wewnętrznej' : 'po zewnętrznej');
 /** Siła kontaktu: 1 otarcie, 2 uderzenie, 3 mocne uderzenie. */
 export const HIT = ['', 'otarcie', 'uderzenie', 'mocne uderzenie'] as const;
-
-/** Wiadomość o wypadku, której przez kilka sekund nic nie zasłoni. */
-const loud = (text: string, time: number): Message => ({ text, tone: 'bad', time, holds: time + 4, urgent: true });
-/** Powód odpadnięcia, gdy auta nie da się już prowadzić. */
-const WRECKED = 'uszkodzone zawieszenie';
-/** Powód wypadku ze scenariusza. */
-const LOST = 'utrata panowania';
-/** Wypadek innego auta. */
-const accident = ({ kind, corner, time, reason }: RaceEvent): ((who: string) => Message) | null =>
-  kind === 'retired'
-    ? (who) =>
-        loud(
-          reason === WRECKED ? `${who} kończy z połamanym autem: ${corner}` : `Wypadek! ${who} rozbija auto: ${corner}`,
-          time,
-        )
-    : kind === 'burst'
-      ? (who) => loud(`${who}: pękła opona, ${corner}`, time)
-      : kind === 'spin' && reason === LOST
-        ? (who) => loud(`${who} traci panowanie nad bolidem: ${corner}`, time)
-        : null;
 
 /** Krótki powód pomyłki, jeśli jest znany: „: mokry tor”. */
 const cause = ({ reason }: RaceEvent): string => {
@@ -85,24 +64,6 @@ function damageMessage({ reason, time }: RaceEvent): Message | null {
 }
 
 /** Decyzje dyrekcji dotyczą wszystkich, także tych, którzy w wypadku nie brali udziału. */
-function announced({ kind, corner, time }: RaceEvent, who: string): Message | null {
-  const say = (text: string, tone: Message['tone'], holds = 3): Message => ({ text, tone, time, holds: time + holds });
-  switch (kind) {
-    case 'hazard':
-      return say(`${who} stoi przy torze (${corner}): żółta flaga`, 'plain');
-    case 'vsc':
-      return say(corner ? `VSC! ${who} rozbija auto: ${corner}` : 'VSC do mety: za mało okrążeń na Safety Car', 'bad');
-    case 'sc':
-      return say(`Safety Car! ${who} rozbija auto: ${corner}`, 'bad');
-    case 'sc-stays':
-      return say(`Kolejny wypadek (${who}): Safety Car zostaje`, 'bad');
-    case 'cleared':
-      return say(`Tor wolny: służby zabrały auto ${who}`, 'plain', 1);
-    default:
-      // zapowiedź końca i zieloną flagę pokazuje pasek neutralizacji
-      return null;
-  }
-}
 export const FOR_ALL: ReadonlySet<EventKind> = new Set([
   ...(['hazard', 'cleared', 'vsc', 'vsc-ending', 'vsc-end'] as const),
   ...(['sc', 'sc-led', 'sc-stays', 'sc-in', 'sc-end'] as const),
@@ -155,9 +116,6 @@ export function messageFor(
   position: number,
 ): Message | null {
   const mine = e.driverId === playerId;
-  // o wypadku dowiadują się wszyscy, nie tylko jego uczestnicy
-  if (!mine && accident(e)) return accident(e)!(code(e.driverId));
-  if (FOR_ALL.has(e.kind)) return announced(e, code(e.driverId));
   if (!mine && e.rivalId !== playerId) return null;
   const other = code(mine ? (e.rivalId ?? '') : e.driverId);
   const say = (text: string, tone: Message['tone'] = 'plain'): Message => ({ text, tone, time: e.time });
@@ -190,10 +148,6 @@ export function messageFor(
         : null;
     case 'spray':
       return mine ? say(`Dużo wody za ${other}, wychodzisz z jego śladu`) : null;
-    case 'drs-wet':
-      return say('DRS wyłączony: mokry tor', 'bad');
-    case 'drs-dry':
-      return say('DRS znowu działa: linia wyschła', 'good');
     case 'chance':
       return mine ? say(`${other}: ${CHANCE[e.reason] ?? 'jest okazja'}`, 'good') : null;
     case 'probe':
@@ -243,10 +197,6 @@ export function messageFor(
       return mine ? null : say(`${other} musi oddać Ci pozycję`, 'good');
     case 'gaveback':
       return mine ? say(`Pozycja oddana: P${position}`) : say(`${other} oddaje Ci pozycję: P${position}`, 'good');
-    case 'drs':
-      return mine ? say('DRS otwarty', 'good') : null;
-    case 'drs-refused':
-      return mine ? say(`Bez DRS: ${e.reason}`) : null;
     case 'boost':
       return mine ? say('Boost!', 'good') : null;
     case 'boost-refused':
@@ -255,15 +205,6 @@ export function messageFor(
       return mine ? say(`Boost przerwany: ${e.reason}`) : null;
     case 'tyres-gone':
       return mine ? say('Opony skończone: auto jest bardzo wolne', 'bad') : null;
-    case 'burst':
-      return loud(e.lead ? 'Pękła opona! Auto wpada w poślizg' : 'Pękła opona. Powoli do boksu', e.time);
-    case 'retired':
-      return loud(
-        e.reason === WRECKED
-          ? 'Zawieszenie połamane: auto nie dojedzie do mety'
-          : 'Auto rozbite o barierę: koniec wyścigu',
-        e.time,
-      );
     case 'damage':
       return mine ? damageMessage(e) : null;
     case 'repaired':
@@ -309,7 +250,14 @@ export function messageFor(
       return mine && e.reason ? say(`Zablokowane koło: ${e.reason}`, 'bad') : null;
     // o zapasie opon mówi inżynier, a stan widać na tablicy auta
     case 'tyres-low':
-    // decyzje dyrekcji są wyżej, decyzje sędziów mają kartę, a flagi własny pasek
+    // wypadki, prace służb i DRS mają baner u góry ekranu
+    case 'burst':
+    case 'retired':
+    case 'drs':
+    case 'drs-refused':
+    case 'drs-wet':
+    case 'drs-dry':
+    // decyzje dyrekcji też, decyzje sędziów mają kartę, a flagi własny pasek
     case 'hazard':
     case 'cleared':
     case 'vsc':

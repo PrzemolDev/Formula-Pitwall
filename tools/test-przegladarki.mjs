@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|wraki|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|wraki|baner|baner-wypadek|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -200,6 +200,7 @@ const inspect = async (page) => {
       'watching',
       'lights',
       'yellow',
+      'notice',
       'case',
       'battle',
       'radio',
@@ -219,7 +220,7 @@ const inspect = async (page) => {
       .map((p) => p.name);
     const cut = [
       ...document.querySelectorAll(
-        '#ses-table button, #ses-table button > *, #ses-run button, .ses-state, .ses-time, .tile, .tile *, .cmd, .cmd *, .cb *, #battle, #battle b, #yellow, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
+        '#ses-table button, #ses-table button > *, #ses-run button, .ses-state, .ses-time, .tile, .tile *, .cmd, .cmd *, .cb *, #battle, #battle b, #yellow, #notice, #notice *, #case, #case *, #drs, #drs *, #tyres, #tyres *, .mode small, #tower button, #tower em, .speed, .mode b, .times div, #strip > *, #cams button, #pit b, #pit span, #pit strong, #pit p, #pit dd',
       ),
     ]
       .filter(
@@ -268,6 +269,62 @@ const small = async (page) => {
     view.resize(innerWidth, innerHeight);
   });
 };
+/** Próby banera: gra w kilku rozmiarach okna, odczyt widocznego tekstu i układ paneli. */
+const banners = (sizes, play) =>
+  Promise.all(
+    sizes.map(async ([width, height]) => {
+      const name = `${width}×${height}`;
+      const touch = width < 1100;
+      const g = await open({ width, height, touch });
+      const { page } = g;
+      await small(page);
+      /** Baner w kadrze, nieprzezroczysty i niczym nie zasłonięty. */
+      const banner = async () => {
+        await settle(page);
+        return page.evaluate(() => {
+          const e = document.querySelector('#notice');
+          const r = e?.getBoundingClientRect();
+          if (!r?.width || r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight) return '';
+          if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return '';
+          const old = e.style.pointerEvents;
+          e.style.pointerEvents = 'auto';
+          const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          e.style.pointerEvents = old;
+          return e.contains(top) ? e.innerText.replace(/\s+/g, ' ').trim() : '';
+        });
+      };
+      const problems = [];
+      const look = async (where) => {
+        const r = await inspect(page);
+        for (const k of ['overlaps', 'outside', 'cut'])
+          if (r[k].length) problems.push(`${where} ${k}: ${r[k].join('; ')}`);
+        await g.shot(`baner-${where}-${width}x${height}`);
+      };
+      const until = (ready) =>
+        page.evaluate((ready) => {
+          const p = window.pitwall;
+          const { view } = p;
+          const done = new Function('p', 'r', 'drs', `return ${ready}`);
+          p.view = null;
+          let n = 0;
+          const now = () => done(p, p.session.race, p.session.race.drsView('prz'));
+          while (!now() && n++ < 60 * 400) p.update(1 / 60);
+          p.view = view;
+          p.snapCamera = true;
+          p.update(1 / 60);
+          p.publish();
+          return n < 60 * 400;
+        }, ready);
+      await play({ name, touch, g, page, banner, look, until });
+      check(
+        `${name}: panele się nie zasłaniają, a napisy mieszczą się w całości`,
+        !problems.length,
+        problems.join(' || '),
+      );
+      check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
+      await g.browser.close();
+    }),
+  );
 const suites = {
   async ui() {
     const sizes = sizesOf('1920x1080,1366x768,860x390');
@@ -1557,7 +1614,7 @@ const suites = {
         const open_ = await text('#drs');
         check(
           `${name}: DRS otwiera się sam najwcześniej na 2. okrążeniu, a klapa na modelu jest podniesiona`,
-          zone.lap >= 2 && /DRS otwarty( 0,\d{3} s)?$/i.test(open_) && zone.open > 0.9,
+          zone.lap >= 2 && /DRS aktywny( 0,\d{3} s)?$/i.test(open_) && zone.open > 0.9,
           `okrążenie ${zone.lap}, ${open_}, klapa ${zone.open.toFixed(2)}`,
         );
         await tidy('DRS otwarty');
@@ -2053,7 +2110,11 @@ const suites = {
         window.pitwall.publish();
       });
       await page.waitForTimeout(50);
-      check(`${name}: żółta flaga od razu daje ostrzeżenie`, (await line()).includes('wyprzedzaj'), await line());
+      check(
+        `${name}: żółta flaga od razu daje ostrzeżenie`,
+        (await line()).includes('zakaz wyprzedzania'),
+        await line(),
+      );
       // najdłuższe zdania muszą się zmieścić tak samo jak krótkie
       const longest = 'Ostrzeżenie za limity toru. Następny wyjazd to kara.';
       await page.evaluate((text) => {
@@ -3586,6 +3647,102 @@ const suites = {
         await g.browser.close();
       }),
     );
+  },
+
+  /** Baner DRS: tekst naprawdę widoczny na ekranie, na każdym rozmiarze okna. */
+  async baner() {
+    await banners(sizesOf('1280x720,1366x768,1920x1080,2560x1440,844x390,390x844'), async (x) => {
+      const { name, touch, g, page, banner, look, until } = x;
+      await race(page);
+      await page.evaluate(() => {
+        const p = window.pitwall;
+        p.setDrsMode('manual');
+        p.start({ laps: 8 });
+        p.setTempo('attack');
+      });
+      await g.frames(2, 1 / 60);
+      check(
+        `${name}: auto dostaje zgodę na DRS`,
+        await until("drs.status === 'ready' && !drs.now && r.car('prz').lap > 1"),
+      );
+      check(`${name}: przed strefą DRS nie jest jeszcze dostępny`, !/dostępny/i.test(await banner()), await banner());
+      check(`${name}: auto wjeżdża w strefę`, await until('drs.now'));
+      const call = await banner();
+      const wanted = /^DRS dostępny$/i;
+      check(`${name}: planszę „DRS dostępny” widać na ekranie`, wanted.test(call), call);
+      const marked = await page.evaluate(() => {
+        const s = getComputedStyle(document.querySelector('#c-drs'));
+        const b = getComputedStyle(document.querySelector('#c-drs'), '::before');
+        return s.outlineWidth !== '0px' && s.outlineStyle !== 'none' ? s.outlineWidth : b.boxShadow;
+      });
+      check(`${name}: przycisk DRS jest podświetlony`, /px/.test(marked), marked);
+      await look('dostepny');
+      // próba kontrolna: bez banera to samo sprawdzenie musi wypaść źle
+      await page.addStyleTag({ content: '#notice { display: none !important; }' }).then(async (tag) => {
+        check(`${name}: próba kontrolna wykrywa brak banera`, !wanted.test(await banner()));
+        await tag.evaluate((e) => e.remove());
+      });
+      // rywal na ekranie, a plansza nadal dotyczy mojego auta
+      await page.evaluate(() => (window.pitwall.watch('lem'), window.pitwall.publish()));
+      check(
+        `${name}: przy oglądaniu rywala mówi, o czyim aucie`,
+        /^Twój bolid: DRS/i.test(await banner()),
+        await banner(),
+      );
+      await look('ogladanie');
+      await page.evaluate(() => (window.pitwall.backToMe(), window.pitwall.publish()));
+      if (touch) await page.tap('#c-drs');
+      else await page.keyboard.press('d');
+      await g.frames(2, 1 / 60);
+      check(`${name}: po naciśnięciu skrzydło jest aktywne`, /^DRS aktywny/i.test(await banner()), await banner());
+      await look('aktywny');
+      // zbieg: strefa, żółta flaga i zamówiony zjazd
+      await until("drs.now && r.car('prz').lap > 1");
+      await page.evaluate(() => {
+        const p = window.pitwall;
+        const r = p.session.race;
+        r.officials.state.yellow[r.officials.sectorOf(r.car('prz').distance)] = r.time + 5;
+        p.update(1 / 60);
+        p.publish();
+      });
+      const flag = (await words(page, '#yellow')).replace(/\s+/g, ' ');
+      check(
+        `${name}: żółta flaga ma nazwę zakrętu i zabiera planszę DRS`,
+        /flaga .+, zakaz wyprzedzania/i.test(flag),
+        flag,
+      );
+      check(`${name}: pod żółtą flagą nie ma planszy o DRS`, !/DRS/.test(await banner()), await banner());
+      await look('zolta');
+    });
+  },
+
+  /** Wypadek, neutralizacja i służby naraz, a potem powrót do gry. */
+  async 'baner-wypadek'() {
+    await banners(sizesOf('1280x720,1366x768,1920x1080,2560x1440,844x390,390x844'), async (x) => {
+      const { name, g, page, banner, look, until } = x;
+      await trial(page, 'vsc');
+      await g.frames(2, 1 / 60);
+      await until('r.events.some((e) => e.kind === "retired")');
+      const crash = await banner();
+      check(`${name}: wypadek ma miejsce i nazwisko`, /^Wypadek: \S+/i.test(crash), crash);
+      await look('wypadek');
+      await until('r.control.state.hazards.some((h) => h.clearAt !== null)');
+      check(`${name}: widać, że pracują służby`, /^Służby usuwają bolid/i.test(await banner()), await banner());
+      await look('sluzby');
+      await until('r.cars.some((c) => c.out?.cleared)');
+      check(`${name}: po pracy służb wrak jest usunięty`, /^Wrak usunięty/i.test(await banner()), await banner());
+      await look('usuniety');
+      // powrót do gry nie odtwarza dawnych banerów
+      await until('!p.notices.current');
+      await page.evaluate(() => {
+        const p = window.pitwall;
+        p.notices.reset();
+        p.eventsRead = 0;
+        p.update(1 / 60);
+        p.publish();
+      });
+      check(`${name}: po powrocie do gry nie wracają stare powiadomienia`, (await banner()) === '', await banner());
+    });
   },
 
   /** Zmienna pogoda wybrana w menu: prognoza przed startem, mapa i strategia w wyścigu, zjazd po przejściówki i suchy koniec. */

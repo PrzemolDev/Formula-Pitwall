@@ -4,9 +4,18 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Plansze jak w transmisji wyścigu. U góry ekranu pojawia się krótka wiadomość o wypadku i jego miejscu, pracy służb, zabranym wraku, DRS, deszczu albo ostatnim okrążeniu i po chwili sama znika. Są w dużym i małym HUD-zie, także przy oglądaniu rywala.
+- DRS mówi trzy różne rzeczy: że jest dozwolony, że Twoje auto dostało go na następną prostą i że skrzydło jest otwarte. Gdy pomiar się nie uda, widać prawdziwy odstęp. W trybie ręcznym kafelek DRS ma grubą ramkę dokładnie wtedy, gdy skrzydło wolno otworzyć.
+- Żółta flaga podaje nazwę zakrętu, a po niej widać, że znów wolno wyprzedzać.
+
 ### Poprawione
 
 - Wyścig ze znajomymi zaczyna się tak samo jak solo: najpierw cały tor z góry, potem przejazd po polach startowych, a dopiero po nim światła. Serwer czeka, aż wszyscy obejrzą prezentację albo ją pominą i wczytają tor, najwyżej 20 sekund, więc światła zapalają się u wszystkich naraz. Tak samo zaczyna się wyścig w weekendzie Grand Prix.
+- Kafelek DRS nie pisze już tego samego przed strefą i w strefie, a w kwalifikacjach poza próbą nie twierdzi, że nikogo nie ma z przodu.
+- Gdy drugi wypadek zdarzy się podczas zjazdu Safety Cara, pasek mówi, że wróci on na tor, a nie że „wyjeżdża”.
+- Na telefonie w pionie z ręcznym DRS napis Boosta nie wychodzi z przycisku, a na ekranie 1280 px mieści się „Oszczędzaj”.
 - Po zabraniu rozbitego auta nic po nim nie zostaje na torze. Wcześniej bolid znikał, ale jego podpis z numerem stał w tym miejscu do końca wyścigu, także na widoku całego toru, więc wyglądało to jak porzucony wrak. Gdy oglądasz auto, które właśnie zabrano, kamera wraca do Twojego bolidu.
 - Służby zabierają także auto rozbite w ostatnich sekundach wyścigu i już po mecie zwycięzcy. Wyniki na to nie czekają.
 - Auto uderzone drugi raz, gdy wracało na tor po obrocie, zostaje na miejscu i czeka na służby. Wcześniej potrafiło jechać dalej jako rozbite.

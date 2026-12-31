@@ -141,6 +141,7 @@ export function App({ game }: { game: Game }) {
   // podpowiedź o dźwięku ustępuje wszystkiemu, co dotyczy wyścigu
   const busy =
     s.message ||
+    s.notice ||
     s.card ||
     s.giveBack ||
     s.yellowHere ||
@@ -156,7 +157,7 @@ export function App({ game }: { game: Game }) {
     <div
       id="stage"
       ref={stage}
-      className={`${race ? 'race' : 'start'} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}`}
+      className={`${race ? 'race' : 'start'} shot-${s.shot}${s.showroom ? ' showroom' : ''}${s.prefs.calm ? ' calm' : ''}${s.held ? ' waiting' : ''}`}
       style={{ '--hud': s.prefs.scale / 100 } as CSSProperties}
     >
       <canvas ref={canvas} aria-label="Widok wyścigu z helikoptera" />

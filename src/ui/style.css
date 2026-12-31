@@ -342,6 +342,11 @@ select {
   white-space: nowrap;
 }
 
+/* światła pojawiają się dopiero, gdy wszyscy są gotowi */
+.waiting #lights {
+  visibility: hidden;
+}
+
 /* ---- pokój gry przez sieć ---- */
 
 .primary:disabled {

@@ -871,7 +871,7 @@ suites.wypadek = async () => {
   );
   check(
     'na telefonie w pionie, bez dźwięku, widać zakaz wyprzedzania',
-    /nie wyprzedzaj/.test(views[2].words),
+    /zakaz wyprzedzania/.test(views[2].words),
     views[2].words.replace(/\s+/g, ' '),
   );
   await phone.shot('siec-telefon-safety-car');
