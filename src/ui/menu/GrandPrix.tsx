@@ -71,7 +71,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
         </div>
         <div className="gpc" role="group" aria-label="Tor">
           {TRACKS.map((t) => {
-            const { picture, color, flag } = placeInfo(t.id);
+            const { picture, color, flag, short } = placeInfo(t.id);
             const on = t.id === setup.track;
             return (
               <button
@@ -89,9 +89,9 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
                 }
               >
                 {!picture && <Outline track={t.id} />}
-                <b>{t.name}</b>
+                <b>{short ?? t.name}</b>
                 <span>
-                  <FlagMark flag={flag} /> {kilometres(t.length)}, {lapsWord(t.laps)}
+                  <FlagMark flag={flag} /> {kilometres(t.length)}, {t.laps} okr.
                 </span>
               </button>
             );
