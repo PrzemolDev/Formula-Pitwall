@@ -2077,4 +2077,14 @@
     font-size: 14px;
     padding: 3px 11px;
   }
+  /* oba naraz są ciaśniejsze, żeby zostać między tabelą a podpisem auta */
+  #battle ~ #radio {
+    line-height: 1.2;
+    padding: 1px 11px;
+  }
+  #battle:has(~ #radio) {
+    line-height: 1.2;
+    padding: 2px 12px 0;
+    margin-bottom: -2px;
+  }
 }

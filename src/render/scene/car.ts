@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { deinterleaveGeometry } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../../look/look.ts';
 import type { HeldWheels } from '../pit/crew.ts';
 import { NOSE, type LooseNose } from '../pit/moves.ts';
@@ -89,6 +89,8 @@ interface Level extends Paintable {
   readonly root: THREE.Object3D;
   readonly solid: Shell;
   readonly lights: Shell;
+  /** Cztery koła złożone w jedną bryłę, tylko w dalekiej wersji. */
+  readonly joined: THREE.BufferGeometry | null;
 }
 export type CarAssets = Readonly<Record<(typeof ALWAYS)[number], Level>> & {
   /** Wersja na zbliżenia: doczytuje się w tle, więc przez pierwszą chwilę jej nie ma. */
@@ -136,7 +138,8 @@ async function loadLevel(detail: Detail): Promise<Level> {
   const parts = [new THREE.Mesh(solid.whole), ...others.map((m) => new THREE.Mesh(m.geometry))];
   others.forEach((m, i) => parts[i + 1]!.matrix.copy(m.matrixWorld));
   const ground = materialOf(root.getObjectByName('Body')!).map!;
-  return { root, solid, lights: shellOf(placed(LIGHTS)), parts, ground, zones, size };
+  const joined = detail === 'far' ? mergeGeometries(placed(WHEEL).map(([, g]) => g)) : null;
+  return { root, solid, lights: shellOf(placed(LIGHTS)), parts, ground, zones, size, joined };
 }
 
 export async function loadCar(): Promise<CarAssets> {
@@ -204,6 +207,8 @@ interface Body {
   readonly wheels: readonly THREE.Object3D[];
   /** Lakier nowego nosa w rękach mechaników: to samo malowanie, ale bez rys. Powstaje przy pierwszej wymianie. */
   clean: Material | null;
+  /** Cztery koła jako jedna bryła, tylko w dalekiej wersji. */
+  readonly joined: THREE.Mesh | null;
   /** Malowanie gracza na karcie graficznej; null, zanim powstanie. */
   livery: THREE.WebGLRenderTarget | null;
 }
@@ -307,9 +312,13 @@ export class Car {
     put(shell).castShadow = true;
     const lamps = new THREE.Mesh(lights.whole, this.lights);
     put(lamps);
-    put(copy('Number'), this.digits);
     put(copy('Helmet'), this.helmet);
-    put(copy('TCam'), this.camera);
+    // w dziesięciu autach drobiazgi kosztują: numer i kamera nad głową mają z daleka po parę pikseli, a cień kół i klapy
+    // ginie w cieniu auta
+    if (detail !== 'far') {
+      put(copy('Number'), this.digits);
+      put(copy('TCam'), this.camera);
+    }
     const flap = put(copy('RearWingFlap'), paint);
     const hubs = HUB.map((n) => put(copy(n), undefined, group));
     const wheels = WHEEL.map((n, i) => hubs[i]!.getObjectByName(n)!);
@@ -318,7 +327,9 @@ export class Car {
       const upright = hubs[i]!.getObjectByName(n);
       if (upright && isMesh(upright)) upright.material = paint;
     }
-    for (const w of [flap, ...wheels]) w.castShadow = true;
+    for (const w of detail === 'close' ? [flap, ...wheels] : detail === 'race' ? wheels : []) w.castShadow = true;
+    const joined = level.joined && new THREE.Mesh(level.joined, this.tyres[0]);
+    if (joined) group.add(joined);
     this.g.add(group);
     const body: Body = {
       level,
@@ -330,10 +341,12 @@ export class Car {
       flap,
       hubs,
       wheels,
+      joined,
       clean: null,
       livery: null,
     };
     this.bodies.set(detail, body);
+    this.join();
     return body;
   }
 
@@ -345,6 +358,21 @@ export class Car {
     if (detail === 'close' && !this.bodies.has('close') && this.assets.close) this.addCloseUp(this.assets.close);
     const shown = detail === 'close' && !this.bodies.get('close')?.livery ? 'race' : detail;
     for (const [d, { group }] of this.bodies) group.visible = d === shown;
+  }
+
+  /**
+   * Daleko nie widać skrętu ani obrotu kół, więc cztery rysują się naraz: przy dziesięciu autach to kilkanaście poleceń
+   * mniej. Auto z różnymi oponami, bez koła, z pękniętą oponą albo krzywym zawieszeniem ma każde koło osobno.
+   */
+  private join(): void {
+    const { tilt, toe } = this.wreck;
+    const plain = this.flat === null && ![...tilt, ...toe].some(Boolean);
+    const same = this.fitted[0] !== null && this.fitted.every((c) => c === this.fitted[0]);
+    for (const { joined, hubs } of this.bodies.values()) {
+      if (!joined) continue;
+      joined.visible = plain && same;
+      for (const hub of hubs) hub.visible = !joined.visible;
+    }
   }
 
   private addCloseUp(level: Level): void {
@@ -470,6 +498,7 @@ export class Car {
     });
     this.contact.setWheels(fitted.map((c) => c !== null));
     this.fitted = [...fitted];
+    this.join();
   }
 
   /** Pokazuje nosy trzymane przez mechaników, w malowaniu tego auta i z tą samą dokładnością co samo auto. */
@@ -518,6 +547,7 @@ export class Car {
     if (wheel === this.flat) return;
     this.flat = wheel;
     for (const { wheels } of this.bodies.values()) wheels.forEach((w, i) => w.scale.copy(i === wheel ? FLAT : WHOLE));
+    this.join();
   }
 
   /** Widoczne uszkodzenia. Każda wersja modelu wygląda tak samo, więc zmiana kamery niczego nie naprawia. */
@@ -528,6 +558,7 @@ export class Car {
     this.contact.setSteer(this.aimed());
     this.contact.setTilt(-wreck.tilt[0], wreck.tilt[1]);
     for (const body of this.bodies.values()) this.damage(body);
+    this.join();
   }
   private damage({ level, solid, lamps, hubs, flap }: Body): void {
     const { wreck } = this;
