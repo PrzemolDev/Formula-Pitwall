@@ -22,7 +22,7 @@ Pliki leżą w `src/ui/menu`, a dane w `src/app` (`route.ts`, `history.ts`, `sea
 
 ## Liczba okrążeń
 
-Gracz wybiera dowolną liczbę od 1 do pełnego Grand Prix. Granicę podaje `TrackInfo.laps`: Monza 53, Monako 78, Spielberg 71. Nowy tor musi podać swoją. Przycina ją `lapsOn` w ekranach, w kliencie i na serwerze.
+Gracz wybiera dowolną liczbę od 1 do pełnego Grand Prix. Granicę podaje `TrackInfo.laps`: Monza 53, Monako 78, Spielberg 71, Spa 44. Nowy tor musi podać swoją. Przycina ją `lapsOn` w ekranach, w kliencie i na serwerze.
 
 Do 10 okrążeń opony zużywają się jak dotąd. W dłuższym wyścigu starczają proporcjonalnie dłużej (`getTrack(id, wet, laps)` daje tor z polem `stretch`), bo przy krótkim życiu opon pełny wyścig wymagałby od 7 do 11 postojów. Prognoza opon w długim wyścigu liczy krótki wzorzec i mnoży wynik, a końcówkę życia opony liczy dokładnie.
 

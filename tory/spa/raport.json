@@ -1,0 +1,346 @@
+{
+  "tor": "Circuit de Spa-Francorchamps",
+  "nitka": {
+    "dlugosc_m": 6989.75,
+    "probki": 2798,
+    "krok_m": 2.4981
+  },
+  "wysokosci": {
+    "roznica_wysokosci_m": 100.83,
+    "najwieksze_nachylenie_proc": 12.33,
+    "najwieksza_zmiana_nachylenia_na_metr": 0.001917,
+    "na_mecie": {
+      "skok_wysokosci_m": 0.0007,
+      "skok_nachylenia": 0.000286
+    },
+    "niepewne_odcinki": [
+      {
+        "od": 87,
+        "do": 797,
+        "o_m": 13.4
+      },
+      {
+        "od": 862,
+        "do": 987,
+        "o_m": 5.2
+      },
+      {
+        "od": 1192,
+        "do": 1719,
+        "o_m": 11.6
+      },
+      {
+        "od": 1801,
+        "do": 2016,
+        "o_m": 5.9
+      },
+      {
+        "od": 2508,
+        "do": 2668,
+        "o_m": 5.0
+      },
+      {
+        "od": 2765,
+        "do": 2883,
+        "o_m": 4.7
+      },
+      {
+        "od": 2973,
+        "do": 3260,
+        "o_m": 15.3
+      },
+      {
+        "od": 3657,
+        "do": 3725,
+        "o_m": 4.2
+      },
+      {
+        "od": 4222,
+        "do": 4422,
+        "o_m": 7.5
+      },
+      {
+        "od": 4711,
+        "do": 4866,
+        "o_m": 6.9
+      },
+      {
+        "od": 5029,
+        "do": 6023,
+        "o_m": 10.6
+      },
+      {
+        "od": 6118,
+        "do": 6195,
+        "o_m": 4.9
+      },
+      {
+        "od": 6380,
+        "do": 6613,
+        "o_m": 8.2
+      },
+      {
+        "od": 6800,
+        "do": 6875,
+        "o_m": 4.3
+      }
+    ]
+  },
+  "obiekty": {
+    "budynki": 375,
+    "trybuny": 8,
+    "drzewa": 14000,
+    "zjazdy_pod_tor": 3,
+    "kladki": 0,
+    "woda": 13
+  },
+  "trybuny": [
+    {
+      "id": "trybuna-la-source-2",
+      "s": 249.8,
+      "wysokosc_m": 9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-la-source-1",
+      "s": 254.8,
+      "wysokosc_m": 9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-la-source-3",
+      "s": 259.8,
+      "wysokosc_m": 9,
+      "dach": false
+    },
+    {
+      "id": "trybuna-grandstand-silver-1",
+      "s": 497.1,
+      "wysokosc_m": 12.4,
+      "dach": false
+    },
+    {
+      "id": "trybuna-endurance",
+      "s": 602.0,
+      "wysokosc_m": 22,
+      "dach": false
+    },
+    {
+      "id": "trybuna-rx",
+      "s": 749.4,
+      "wysokosc_m": 22,
+      "dach": false
+    },
+    {
+      "id": "trybuna-raidillon",
+      "s": 1114.2,
+      "wysokosc_m": 8.2,
+      "dach": false
+    },
+    {
+      "id": "trybuna-f1",
+      "s": 6902.3,
+      "wysokosc_m": 14.2,
+      "dach": false
+    }
+  ],
+  "zmiany_wobec_mapy": [
+    {
+      "co": "odsunięta trybuna",
+      "obiekt": "Tribune Raidillon",
+      "s": 1114.2,
+      "m": 4.3
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 2635.5,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 4993.8,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "pominięty wjazd do tunelu",
+      "obiekt": "droga pod torem",
+      "s": 6799.9,
+      "powod": "za mało miejsca na zjazd"
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "333c8e65-8816-4f9f-820e-def3d5bd53ad",
+      "s": 209.8,
+      "m2": 136
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "56121c13-c6d9-4e8d-8ef9-da5f7fa19a76",
+      "s": 237.3,
+      "m2": 201
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand Endurance",
+      "s": 682.0,
+      "m2": 21
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand Endurance",
+      "s": 682.0,
+      "m2": 2
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Hotel de l'Eau Rouge",
+      "s": 891.8,
+      "m2": 1
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Salons de l'Eau Rouge",
+      "s": 904.3,
+      "m2": 121
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "c117f37e-e1e2-46cb-bacd-a4d07507e155",
+      "s": 2393.2,
+      "m2": 37
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "d4e3e271-54ce-4a0a-b4c9-2e7e87de2d9b",
+      "s": 2505.6,
+      "m2": 15
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "8bdcdeaa-a4d3-4733-988c-605637a67341",
+      "s": 2520.6,
+      "m2": 17
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "cd14805e-7528-442b-8c7d-e28f43443c08",
+      "s": 2578.1,
+      "m2": 478
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
+      "s": 3030.2,
+      "m2": 235
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
+      "s": 3030.2,
+      "m2": 235
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "708a6c3f-8898-496e-a431-9bb15e30b1e8",
+      "s": 3030.2,
+      "m2": 207
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "08a6614a-1573-4f02-87e3-0a1f52d89870",
+      "s": 3190.1,
+      "m2": 203
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "07aefa72-39bb-4df9-b437-f9cee13ce79c",
+      "s": 4624.0,
+      "m2": 277
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "bbdaa108-d38b-4c48-af1b-cdf23462156d",
+      "s": 4893.8,
+      "m2": 4
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "284c9e2e-0c71-43cf-afaa-597ad420c1f6",
+      "s": 4946.3,
+      "m2": 139
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5d3a5e81-741a-446b-b3ce-a1dc1d7b4baa",
+      "s": 5870.6,
+      "m2": 42
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "5d3a5e81-741a-446b-b3ce-a1dc1d7b4baa",
+      "s": 5870.6,
+      "m2": 52
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 898
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 1285
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 1140
+    },
+    {
+      "co": "przycięty budynek",
+      "obiekt": "Stand F1",
+      "s": 6972.3,
+      "m2": 854
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "21d9075e-1355-44bd-ae23-0226df8c77ab",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "79e28247-522e-45d6-84f2-7e73f03f883a",
+      "s": 0,
+      "powod": "niskie boksy starej alei przy zjeździe do Eau Rouge; mapa nie podaje wysokości"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "956deadf-7abe-41b0-b04a-b797e548ac66",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "e53d904a-7d1a-4539-894b-657a7d06dd8c",
+      "s": 0,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "co": "zmieniony przez autora",
+      "obiekt": "f2519862-c469-4ca6-b05c-0b3b2457f167",
+      "s": 0,
+      "powod": "budynek boksów F1 ma garaże, piętro z salonami i taras; mapa nie podaje wysokości"
+    }
+  ],
+  "plik": {
+    "nazwa": "src/render/scene/city/spa.data.js",
+    "bajty": 578879,
+    "sha256": "3ba81ec1d4abc4434ee87759b89eaccd07d940b84058bcfa0f0c0cb1da42295b"
+  }
+}

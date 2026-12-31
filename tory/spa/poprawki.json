@@ -1,0 +1,36 @@
+{
+  "usun": [],
+  "zmien": [
+    {
+      "id": "956deadf-7abe-41b0-b04a-b797e548ac66",
+      "name": "Trybuna La Source 1",
+      "height": 9,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "id": "e53d904a-7d1a-4539-894b-657a7d06dd8c",
+      "name": "Trybuna La Source 2",
+      "height": 9,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "id": "21d9075e-1355-44bd-ae23-0226df8c77ab",
+      "name": "Trybuna La Source 3",
+      "height": 9,
+      "powod": "mapa ma tę trybunę bez nazwy i bez wysokości"
+    },
+    {
+      "id": "f2519862-c469-4ca6-b05c-0b3b2457f167",
+      "height": 11,
+      "powod": "budynek boksów F1 ma garaże, piętro z salonami i taras; mapa nie podaje wysokości"
+    },
+    {
+      "id": "79e28247-522e-45d6-84f2-7e73f03f883a",
+      "height": 6.5,
+      "powod": "niskie boksy starej alei przy zjeździe do Eau Rouge; mapa nie podaje wysokości"
+    }
+  ],
+  "dodaj": [],
+  "pobocza": [],
+  "kladki": []
+}

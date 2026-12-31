@@ -1,0 +1,14 @@
+{
+  "id": "krotki-spa",
+  "version": 1,
+  "about": "Zwykły wyścig z gry w Spa, 3 okrążenia",
+  "track": "spa",
+  "laps": 3,
+  "seed": 1,
+  "expect": {
+    "finished": {
+      "eq": 5
+    }
+  },
+  "sets": ["standard"]
+}

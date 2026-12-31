@@ -1,0 +1,148 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "spa",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "spa-start",
+          "step": 60,
+          "camera": {
+            "follow": 1,
+            "dist": 78,
+            "tilt": 72,
+            "turn": 176,
+            "ahead": -42
+          },
+          "sharp": true
+        },
+        {
+          "id": "spa-raidillon",
+          "at": {
+            "lap": 1,
+            "s": 1030
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 64,
+            "tilt": 80,
+            "turn": 160,
+            "ahead": -24
+          }
+        },
+        {
+          "id": "spa-kemmel",
+          "at": {
+            "lap": 1,
+            "s": 1900
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 46,
+            "tilt": 79,
+            "turn": 12,
+            "ahead": 14
+          }
+        },
+        {
+          "id": "spa-les-combes-hud",
+          "at": {
+            "lap": 1,
+            "s": 2240
+          },
+          "drawn": 2,
+          "panels": true
+        },
+        {
+          "id": "spa-pouhon",
+          "at": {
+            "lap": 1,
+            "s": 3700
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 120,
+            "tilt": 66,
+            "turn": 20,
+            "ahead": 20
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "spa",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "commands": [
+        {
+          "type": "pit",
+          "step": 600,
+          "driverId": "prz",
+          "compound": "H",
+          "lap": 1
+        }
+      ],
+      "shots": [
+        {
+          "id": "spa-postoj",
+          "stopped": 0.8,
+          "drawn": 2,
+          "camera": {
+            "dist": 15,
+            "tilt": 68,
+            "turn": 205,
+            "ahead": 0,
+            "follow": 0
+          }
+        }
+      ]
+    },
+    {
+      "setup": {
+        "track": "spa",
+        "laps": 5,
+        "timeOfDay": "night",
+        "weather": "rain",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "spa-noc-raidillon",
+          "at": {
+            "lap": 1,
+            "s": 1010
+          },
+          "drawn": 3,
+          "camera": {
+            "dist": 58,
+            "tilt": 79,
+            "turn": 165,
+            "ahead": -20
+          }
+        },
+        {
+          "id": "spa-noc-ulewa",
+          "at": {
+            "lap": 1,
+            "s": 6560
+          },
+          "drawn": 3
+        }
+      ]
+    }
+  ]
+}

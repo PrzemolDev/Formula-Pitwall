@@ -3,7 +3,9 @@ import type { RaceRecord } from '../../app/history.ts';
 import { PERSONA_NAMES } from '../../sim/battle/traits.ts';
 import { CHARACTERS, type RaceSetup } from '../../sim/setup.ts';
 import { trackInfo } from '../../sim/track.ts';
+import type { Country } from './parts.tsx';
 import monaco from './img/monaco.jpg';
+import spa from './img/spa-francorchamps.jpg';
 import spielberg from './img/spielberg.jpg';
 import monza from './img/monza.jpg';
 
@@ -51,15 +53,19 @@ export const seconds = (v: number, digits = 1): string => `${v.toFixed(digits).r
 
 export interface Place {
   readonly country: string;
+  readonly flag?: Country;
   readonly about: string;
   readonly tip: string;
   readonly picture?: string;
   /** Kolor karty toru, który nie ma jeszcze zdjęcia. */
   readonly color: string;
+  /** Nazwa na małej karcie, gdy pełna się na niej nie mieści. */
+  readonly short?: string;
 }
 const PLACES: Readonly<Record<string, Place>> = {
   monza: {
     country: 'Włochy',
+    flag: 'it',
     about: 'Park, stare trybuny, fragment dawnego owalu',
     tip: 'Długie proste nagradzają cień aerodynamiczny. Zostaw Boost na pierwszą szykanę.',
     picture: monza,
@@ -67,6 +73,7 @@ const PLACES: Readonly<Record<string, Place>> = {
   },
   monaco: {
     country: 'Monako',
+    flag: 'mc',
     about: 'Port, tunel, bariery tuż przy torze',
     tip: 'Pozycja startowa jest warta więcej niż tempo.',
     picture: monaco,
@@ -74,10 +81,20 @@ const PLACES: Readonly<Record<string, Place>> = {
   },
   spielberg: {
     country: 'Austria',
+    flag: 'at',
     about: 'Wzgórza Styrii i krótkie okrążenie',
     tip: 'W pierwszej połowie okrążenia są trzy proste zakończone mocnym hamowaniem, czyli trzy okazje do ataku.',
     picture: spielberg,
     color: '#5b2a3a',
+  },
+  spa: {
+    country: 'Belgia',
+    flag: 'be',
+    about: 'Las w Ardenach i najdłuższe okrążenie w kalendarzu',
+    tip: 'Dobre wyjście z La Source daje cień aż do Les Combes. Tam najłatwiej wyprzedzić.',
+    picture: spa,
+    color: '#23402c',
+    short: 'Spa',
   },
 };
 export const placeInfo = (track: string): Place =>

@@ -9,9 +9,9 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 23;
-/** Starsze wersje, w których wyścig ze stałą pogodą jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
-export const SAME_MODELS: readonly number[] = [22];
+export const MODEL_VERSION = 25;
+/** Starsze wersje, w których każdy ich wyścig jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
+export const SAME_MODELS: readonly number[] = [24];
 export const knownModel = (model: number): boolean => model === MODEL_VERSION || SAME_MODELS.includes(model);
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */
@@ -1025,6 +1025,8 @@ export const CONTACT = {
   strikerLoss: 4,
   /** Ile prędkości zabiera bariera na każdy m/s uderzenia w bok i od jakiego uderzenia jest o tym komunikat. */
   wallLoss: 1.2,
+  /** Poniżej tej prędkości (m/s) banda już nie hamuje: auto ociera się o nią i odjeżdża wzdłuż niej. */
+  wallCrawl: 1.5,
   wallHit: 1,
   /** Jaka część prędkości uderzenia wraca jako odbicie od bandy. */
   wallBounce: 0.35,

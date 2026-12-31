@@ -2,6 +2,7 @@
  * Jedno wejście do pracy nad torami. Cały opis krok po kroku: docs/NOWY-TOR.md.
  *
  *   npm run tor -- pobierz <tor> [mapa] [wysokosci] [satelita]    dane źródłowe do tory/<tor>/zrodla (potrzebna sieć)
+ *   npm run tor -- nitka <tor> [--sprawdz]                        nitka dla symulacji z punktów GPS w tory/<tor>/zrodla
  *   npm run tor -- buduj <tor> [--sprawdz]                        plik otoczenia dla gry, raport i profil wysokości
  *   npm run tor -- sprawdz [tor]                                  kontrola: nitka, wysokości, licencje, kolizje, wiadukty
  *   npm run tor -- podglad <tor> [plik.png] [od_s] [do_s]         widok z góry bez uruchamiania gry
@@ -15,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const PYTHON = { pobierz: 'pobierz.py', buduj: 'buduj.py', podglad: 'podglad.py' };
+const PYTHON = { pobierz: 'pobierz.py', nitka: 'nitka.py', buduj: 'buduj.py', podglad: 'podglad.py' };
 const NODE = { sprawdz: 'kontrola.mjs', widok: 'widok.mjs', sciany: 'sciany.mjs' };
 const [command, ...args] = process.argv.slice(2);
 

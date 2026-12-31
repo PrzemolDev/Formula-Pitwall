@@ -38,7 +38,7 @@ const until = (race: Race, ready: () => boolean, onStep?: () => void): void => {
 
 describe('pęknięta opona', () => {
   it('przy małej prędkości kierowca utrzymuje auto na torze i spokojnie dojeżdża po nowe opony', () => {
-    for (const id of ['monza', 'monaco', 'spielberg']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
       const race = solo(1, 4, id);
       const car = race.car('prz');
       until(race, () => car.lap === 1 && car.distance > race.track.length * 0.05 && car.speed < BURST.control - 3);
@@ -206,7 +206,7 @@ describe('zjazd wymuszają tylko opony', () => {
   const low = (race: Race, id = 'prz') =>
     race.events.filter((e) => e.kind === 'tyres-low' && e.driverId === id).map((e) => [e.lead, e.reason]);
 
-  it.each(['monza', 'monaco', 'spielberg'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
     '%s: rada przy 20, ostrzeżenie przy 10, luz przy 5 procentach i pęknięcie przy zerze',
     (track) => {
       const race = solo(2, 10, track);
@@ -266,12 +266,15 @@ describe('zjazd wymuszają tylko opony', () => {
 });
 
 describe('grupa przy wyjeździe z alei i przy wolnym aucie', () => {
-  it.each(['monza', 'monaco', 'spielberg'])('%s: nikt nie staje, nie dotyka innych i nie traci dużo', (track) => {
-    for (const r of [...exits(track, 9), ...slowCar(track, 8)]) {
-      expect(r.contacts).toBe(0);
-      expect(r.gap).toBeGreaterThan(0.5);
-      expect(r.still).toBe(0);
-      expect(r.worst).toBeLessThan(2);
-    }
-  });
+  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
+    '%s: nikt nie staje, nie dotyka innych i nie traci dużo',
+    (track) => {
+      for (const r of [...exits(track, 9), ...slowCar(track, 8)]) {
+        expect(r.contacts).toBe(0);
+        expect(r.gap).toBeGreaterThan(0.5);
+        expect(r.still).toBe(0);
+        expect(r.worst).toBeLessThan(2);
+      }
+    },
+  );
 });
