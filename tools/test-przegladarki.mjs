@@ -3605,7 +3605,9 @@ const suites = {
               ? !!p.results
               : until === 'break'
                 ? p.session.race.session.state.phase === 'break'
-                : mine().stage === until;
+                : until === 'next'
+                  ? p.session.race.session.state.phase === 'run'
+                  : mine().stage === until;
           let n = 0;
           for (; n < 60 * seconds && !met(); n++) p.update(1 / 60);
           p.view = view;
@@ -3745,7 +3747,7 @@ const suites = {
     check('po powrocie zaczyna się od Q2', /od części Q2/.test((await texts('.lead'))[0]), (await texts('.lead'))[0]);
     await small(page);
     await enter('Q2 po wczytaniu');
-    await play(30, 'garage');
+    await play(30, 'next');
     const part = await page.evaluate(() => window.pitwall.session.race.session.state.part);
     check('trwa Q2', part === 1, String(part));
     if (await page.locator('#ses-auto').count()) await page.click('#ses-auto');
