@@ -42,6 +42,24 @@ import {
   type RaceInfo,
   type RoomState,
 } from '../src/net/protocol.ts';
+import {
+  adviceFor,
+  atBreak,
+  configOf,
+  fitFormat,
+  forecastOf,
+  infoOf,
+  liveOf,
+  newWeekend,
+  nextSession,
+  readResult,
+  resumed,
+  sessionsOf,
+  withSession,
+  type SavedWeekend,
+  type SessionPlan,
+  type WeekendInfo,
+} from '../src/weekend/weekend.ts';
 
 /** Połączenie z jedną przeglądarką. */
 export interface Link {
@@ -55,6 +73,12 @@ export interface RoomOptions {
   readonly log?: (text: string) => void;
   /** Zapis zakończonego wyścigu albo wyścigu, w którym wykryto różnicę. */
   readonly save?: (name: string, recording: Recording & { names: Readonly<Record<string, string>> }) => void;
+  /** Zapis weekendu po każdej zmianie. Null: gospodarz zamknął ten weekend i nie ma do czego wracać. */
+  readonly keep?: (id: string, weekend: SavedWeekend | null) => void;
+  /** Weekend sprzed wyłączenia serwera. */
+  readonly resume?: SavedWeekend | null;
+  /** Wiadomość dla gospodarza na początek. */
+  readonly notice?: string | null;
 }
 
 interface Member {
@@ -67,6 +91,8 @@ interface Member {
   ping: number | null;
   /** Od kiedy nie ma połączenia (ms). */
   goneAt: number;
+  /** Inżynier przejął kwalifikacje nieobecnego gracza. */
+  covered: boolean;
   /** Numer ostatniego polecenia w tym wyścigu i odpowiedzi na ostatnie z nich, na wypadek powtórek. */
   lastCommand: number;
   answers: Map<number, string | null>;
@@ -90,12 +116,17 @@ interface Running {
   checks: number;
   differences: number;
   saved: boolean;
+  /** Część kwalifikacji, której przerwa ma już zapis, i czy wynik sesji jest już w weekendzie. */
+  part: number;
+  closed?: boolean;
 }
 
 /** Kolejność, w jakiej goście dostają wolne auta. */
 const SEATS = [RIVAL_ID, 'fer', 'var', 'sor', PLAYER_ID, ...DRIVERS.slice(5).map((d) => d.id)];
 /** Po tylu ms bez połączenia miejsce w pokoju się zwalnia. W trakcie wyścigu czeka do końca. */
 const KEEP_SEAT = 60_000;
+/** Po tylu ms bez połączenia w treningu i kwalifikacjach próby gracza prowadzi inżynier. */
+const COVER = 10_000;
 /** Gdy komputer gospodarza zatnie się na dłużej, wyścig po prostu trwa dłużej, zamiast przeskoczyć do przodu. */
 const LONGEST_STALL = 1000;
 const PING_REPORT = 2000;
@@ -121,6 +152,9 @@ export class Room {
    */
   private skySeed = newSeed();
   private outlook: { readonly key: string; readonly sky: SkyStart } | null = null;
+  /** Trwający albo właśnie skończony weekend. Dopóki trwa, jego zasad i miejsc nie da się zmienić. */
+  private saved: SavedWeekend | null;
+  private notice: string | null;
   private last: number;
   private rest = 0;
   private reported = 0;
@@ -129,6 +163,9 @@ export class Room {
   constructor(options: RoomOptions, now: number) {
     this.options = options;
     this.last = now;
+    this.saved = options.resume ?? null;
+    this.notice = options.notice ?? null;
+    if (this.saved) this.setup = this.saved.weekend.setup;
   }
 
   // ---- połączenia ----
@@ -185,7 +222,8 @@ export class Room {
       this.dropGone(now);
       if (this.members.length >= MAX_PLAYERS)
         return refuse('Pokój jest pełny: wszystkie bolidy są zajęte. Próbuję dalej.', FULL);
-      const order = isHost ? [PLAYER_ID, ...SEATS] : SEATS;
+      // po wznowieniu weekendu miejsce poznaje się po nazwie, bo klucze dotyczą poprzedniego uruchomienia
+      const order = [...(isHost ? [PLAYER_ID] : []), ...this.leftSeats(), ...SEATS];
       const free = (id: string): boolean =>
         this.runs(id) &&
         this.members.every((x) => x.driverId !== id) &&
@@ -202,6 +240,7 @@ export class Room {
         link: null,
         ping: null,
         goneAt: now,
+        covered: false,
         lastCommand: 0,
         answers: new Map(),
         racing: false,
@@ -232,12 +271,16 @@ export class Room {
         return;
       case 'name':
         member.name = cleanName(m.name);
+        this.findSeat(member);
         return this.announce();
       case 'seat':
         if (running) return refuse('Bolid można zmienić dopiero w pokoju.');
         if (!this.runs(m.driverId)) return refuse('Ten bolid nie jedzie w tej stawce.');
         if (this.members.some((x) => x !== member && x.driverId === m.driverId))
           return refuse('Ten bolid jest już zajęty.');
+        // w środku weekendu bolid ma już wyniki, więc nie da się przesiąść na lepszy
+        if (this.going && !this.leftSeats().includes(m.driverId))
+          return refuse('W czasie weekendu można wrócić tylko do bolidu, którym jechał człowiek.');
         member.driverId = m.driverId;
         member.ready = false;
         this.send(member, { t: 'you', driverId: m.driverId });
@@ -261,6 +304,7 @@ export class Room {
       case 'free':
       case 'start':
       case 'lobby':
+      case 'endWeekend':
         if (!member.host) return refuse('To może zrobić tylko gospodarz.');
         return this.hostOrder(m, refuse);
     }
@@ -280,8 +324,16 @@ export class Room {
       return this.announce();
     }
     if (this.running) return refuse('Najpierw wróć do pokoju.');
+    if (m.t === 'endWeekend') {
+      if (this.going) this.options.keep?.(this.saved!.weekend.id, null);
+      this.saved = this.notice = null;
+      for (const x of this.members) x.ready = false;
+      return this.announce();
+    }
     if (m.t === 'setup') {
-      const next = setupOf(m);
+      if (this.going) return refuse('Trwa weekend. Najpierw go dokończcie albo zakończ go przed czasem.');
+      this.saved = this.notice = null;
+      const next = fitFormat(setupOf(m));
       const without = this.members.filter((x) => roster(next.cars).every((d) => d.id !== x.driverId));
       // mniejsza stawka nie zabiera nikomu miejsca po cichu: gospodarz potwierdza, a gracz dostaje wolny bolid
       if (without.length && !m.move)
@@ -300,6 +352,33 @@ export class Room {
       this.log(`${this.nameOf(gone)}: miejsce zwolnione przez gospodarza`);
     }
     this.announce();
+  }
+
+  /** Weekend zaczęty i jeszcze nieskończony. */
+  private get going(): boolean {
+    return this.saved !== null && nextSession(this.saved.weekend) !== null;
+  }
+  /** Bolidy, którymi w tym weekendzie jechali ludzie, a teraz są wolne. */
+  private leftSeats(): string[] {
+    if (!this.going) return [];
+    return Object.keys(this.saved!.weekend.humans).filter((id) => this.members.every((x) => x.driverId !== id));
+  }
+  /** Gracz znany z nazwy wraca do swojego bolidu, jeśli nikt go nie zajął. */
+  private findSeat(member: Member): void {
+    if (this.running || !this.going) return;
+    const { weekend } = this.saved!;
+    const mine = (id: string): boolean => weekend.humans[id] === member.name;
+    const own = Object.keys(weekend.humans).find(mine);
+    if (!own || mine(member.driverId)) return;
+    const there = this.members.find((x) => x.driverId === own);
+    // dwie osoby mogły usiąść odwrotnie, zanim podały nazwy; kto ma tę samą nazwę, zostaje
+    if (there && (there.name === member.name || there.host)) return;
+    const seat = (x: Member, id: string): void => {
+      x.driverId = id;
+      this.send(x, { t: 'you', driverId: id });
+    };
+    if (there) seat(there, member.driverId);
+    seat(member, own);
   }
 
   /** Czy ten bolid jedzie w obecnej stawce. */
@@ -372,26 +451,96 @@ export class Room {
     this.finishRecording('przerwany');
     const seats = new Map(this.members.map((x) => [x.token, x.driverId]));
     const humans = new Set(seats.values());
-    const usual = startTyre(this.setup, this.forecast);
+    const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
+    const stage = this.openStage(names);
+    const usual = stage
+      ? adviceFor(this.saved!.weekend, stage, forecastOf(this.saved!.weekend, stage))
+      : startTyre(this.setup, this.forecast);
     const allowed = compoundsFor(this.setup);
     const tyres = Object.fromEntries(
       this.members.map((x) => [x.driverId, x.tyres && allowed.includes(x.tyres) ? x.tyres : usual]),
     );
-    const session = new RaceSession(withTyres(setupConfig(this.setup, newSeed(), humans, this.skySeed), tyres), seats);
-    this.skySeed = newSeed();
+    const half = stage && this.saved!.live?.id === stage.id ? this.saved!.live : null;
+    const config = stage
+      ? configOf(this.saved!.weekend, stage, humans)
+      : setupConfig(this.setup, newSeed(), humans, this.skySeed);
+    const session = new RaceSession(
+      half || (stage && stage.kind !== 'race') ? config : withTyres(config, tyres),
+      seats,
+      half ? resumed(half, humans) : undefined,
+    );
+    if (!stage) this.skySeed = newSeed();
     this.outlook = null;
-    const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
-    const info = { race: ++this.races, config: openConfig(session.race.config), names };
-    this.running = { info, session, hashes: new Map(), announced: 0, told: 0, checks: 0, differences: 0, saved: false };
+    const info = { race: ++this.races, config: openConfig(session.race.config), names, stage };
+    this.running = {
+      ...{ info, session, hashes: new Map(), checks: 0, differences: 0, saved: false },
+      // wznowiona sesja ma już za sobą część kroków i decyzji o pogodzie
+      ...{ announced: session.race.step, told: session.race.log.length },
+      part: half?.saved.session?.part ?? -1,
+    };
     this.rest = 0;
     for (const x of this.members) {
       x.racing = true;
       x.lastCommand = 0;
+      x.covered = false;
       x.answers.clear();
+      if (stage) x.tyres = null;
     }
-    this.log(`Wyścig ${info.race}: ${this.setup.laps} okr., ${Object.values(names).join(', ')}`);
-    this.toRacers({ t: 'race', ...info });
+    const what = stage ? stage.name : `${this.setup.laps} okr.`;
+    this.log(`Wyścig ${info.race}: ${what}, ${Object.values(names).join(', ')}`);
+    if (half) for (const x of this.members) this.sendState(x);
+    else this.toRacers({ t: 'race', ...info });
     this.announce();
+  }
+
+  /** Sesja weekendu, która teraz rusza, albo null w szybkim wyścigu. Po skończonym weekendzie zaczyna się nowy. */
+  private openStage(names: Readonly<Record<string, string>>): SessionPlan | null {
+    if (this.setup.format === 'race') return null;
+    if (!this.going) {
+      const weekend = newWeekend(newSeed().toString(36), this.setup, newSeed(), this.skySeed, names);
+      this.saved = { weekend, live: null };
+      this.skySeed = newSeed();
+      this.notice = null;
+    }
+    const { weekend } = this.saved!;
+    this.saved = { ...this.saved!, weekend: { ...weekend, humans: { ...weekend.humans, ...names } } };
+    this.keep();
+    return nextSession(this.saved.weekend);
+  }
+  private keep(): void {
+    if (this.saved) this.options.keep?.(this.saved.weekend.id, this.saved);
+  }
+
+  /** Przerwa między częściami kwalifikacji i koniec sesji: jedyne chwile, w których zmienia się zapis weekendu. */
+  private follow(running: Running): void {
+    const { stage } = running.info;
+    const { race } = running.session;
+    if (!stage || !this.saved) return;
+    const part = race.session?.state.part ?? -1;
+    if (atBreak(race) && part !== running.part) {
+      running.part = part;
+      this.saved = { ...this.saved, live: liveOf(race, stage) };
+      this.keep();
+    }
+    if (race.phase !== 'finished' || running.closed) return;
+    running.closed = true;
+    this.saved = { weekend: withSession(this.saved.weekend, readResult(race, stage)), live: null };
+    this.keep();
+    this.announce();
+  }
+  /** Kto stracił połączenie w kwalifikacjach, nie stoi w garażu do końca: jego próby prowadzi inżynier. */
+  private cover(running: Running, now: number): void {
+    const { race } = running.session;
+    if (!race.session || race.phase !== 'racing') return;
+    for (const x of this.members) {
+      if (x.link) x.covered = false;
+      if (x.link || !x.racing || x.covered || now - x.goneAt < COVER) continue;
+      x.covered = true;
+      const runner = race.session.state.runners[race.cars.findIndex((c) => c.driverId === x.driverId)]!;
+      if (runner.auto || runner.quit) continue;
+      const done = running.session.order(x.token, x.driverId, { type: 'run', run: 'auto', on: true });
+      if (done.ok) this.toRacers({ t: 'cmd', race: running.info.race, command: done.command });
+    }
   }
 
   /** Wywoływane często; samo liczy, ile kroków minęło. now w ms, z zegara, który się nie cofa. */
@@ -404,6 +553,7 @@ export class Room {
     if (!running) return;
     const { race } = running.session;
     if (race.over) return;
+    this.cover(running, now);
     this.rest += passed / 1000;
     const steps = Math.floor(this.rest / DT + 1e-9);
     this.rest = Math.max(0, this.rest - steps * DT);
@@ -411,6 +561,7 @@ export class Room {
       race.advance();
       this.tellSky(running);
       if (race.step % CHECK_EVERY === 0) running.hashes.set(race.step, stateHash(race, false));
+      this.follow(running);
     }
     if (race.step - running.announced >= TICK_EVERY || race.over) {
       running.announced = race.step;
@@ -460,16 +611,34 @@ export class Room {
       ...this.setup,
       forecast: this.forecast,
       waiting: this.waiting(),
+      weekend: this.weekend,
+      notice: this.notice,
     };
   }
 
   /** Warunki i prognoza najbliższego wyścigu, gdy pogoda ma się zmieniać. */
   private get forecast(): SkyStart | null {
-    const { track, laps, weather, sky } = this.setup;
+    const { track, laps, weather, sky, format, practice } = this.setup;
     if (weather !== 'dynamic') return null;
-    const key = `${track} ${laps} ${sky}`;
-    if (this.outlook?.key !== key) this.outlook = { key, sky: skyFor(track, laps, sky, this.skySeed).sky };
+    if (this.going) return this.weekend!.forecast;
+    const key = `${track} ${laps} ${sky} ${format} ${practice}`;
+    if (this.outlook?.key !== key)
+      this.outlook = {
+        key,
+        sky:
+          format === 'race'
+            ? skyFor(track, laps, sky, this.skySeed).sky
+            : forecastOf({ setup: this.setup, skySeed: this.skySeed }, sessionsOf(this.setup)[0]!)!,
+      };
     return this.outlook.sky;
+  }
+  private told: { readonly saved: SavedWeekend; readonly info: WeekendInfo } | null = null;
+  /** Weekend bez ziaren, które zdradzają przyszłą pogodę. */
+  private get weekend(): WeekendInfo | null {
+    if (!this.saved) return null;
+    if (this.told?.saved !== this.saved)
+      this.told = { saved: this.saved, info: infoOf(this.saved.weekend, this.saved.live) };
+    return this.told.info;
   }
 
   private finishRecording(note: string): void {

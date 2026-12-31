@@ -8,6 +8,7 @@ import { MODEL_VERSION } from '../sim/params.ts';
 import { lapsOn, setupOf, type RaceSetup } from '../sim/setup.ts';
 import { CLOSE, PROTOCOL, unpack, type FromClient, type FromServer, type RoomState } from './protocol.ts';
 import { RemoteSession } from './session.ts';
+import { fitFormat } from '../weekend/weekend.ts';
 import type { Compound } from '../sim/pit/state.ts';
 import type { Order } from '../sim/types.ts';
 
@@ -119,7 +120,7 @@ export class NetClient {
     if (!this.room) return;
     const next = setupOf({ ...this.room, ...change });
     // po zmianie toru na taki z krótszym Grand Prix dystans skraca się razem z nim
-    this.send({ t: 'setup', ...next, laps: lapsOn(next.track, next.laps), ...(move && { move }) });
+    this.send({ t: 'setup', ...fitFormat({ ...next, laps: lapsOn(next.track, next.laps) }), ...(move && { move }) });
   }
   freeSeat(driverId: string): void {
     this.send({ t: 'free', driverId });
@@ -131,6 +132,10 @@ export class NetClient {
   }
   backToLobby(): void {
     this.send({ t: 'lobby' });
+  }
+
+  endWeekend(): void {
+    this.send({ t: 'endWeekend' });
   }
 
   /** Kończy pracę klienta na dobre. */
@@ -237,7 +242,7 @@ export class NetClient {
       case 'race':
       case 'state': {
         const saved = m.t === 'state' ? m.saved : undefined;
-        const { race, config, names } = m;
+        const { race, config, names, stage } = m;
         const outbox = {
           order: (id: number, n: number, driverId: string, order: Order) =>
             this.status === 'online' && this.send({ t: 'cmd', race: id, n, driverId, ...order }),
@@ -245,7 +250,9 @@ export class NetClient {
           now: this.options.now,
         };
         const n = m.t === 'state' ? m.n : 0;
-        this.session = new RemoteSession({ race, config, names }, this.driverId!, outbox, saved, n);
+        // w weekendzie wybór opon dotyczy jednego wyścigu
+        if (stage) this.tyres = null;
+        this.session = new RemoteSession({ race, config, names, stage }, this.driverId!, outbox, saved, n);
         if (saved) this.restores++;
         this.startUntil = -Infinity;
         this.onRace(this.session, !saved);

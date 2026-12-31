@@ -25,6 +25,8 @@ import {
   type Mode,
   type Talk,
 } from './dialog.ts';
+import { keepWeekend, lastWeekend } from './weekend-store.ts';
+import type { RoomOptions } from './room.ts';
 import { startServer, VERSION_PATH, type RunningServer } from './server.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,6 +58,14 @@ function saveRecording(name: string, recording: object): void {
   }
 }
 
+const keep: RoomOptions['keep'] = (id, weekend) => {
+  try {
+    keepWeekend(RECORDINGS, id, weekend);
+  } catch (e) {
+    say(`${time()}  Nie udało się zapisać weekendu: ${(e as Error).message}`);
+  }
+};
+
 /** Wersja gry, która działa już pod tym adresem, albo null, gdy to inny program. */
 async function running(address: string, port: number): Promise<string | null> {
   const get = (path: string): Promise<Response> =>
@@ -81,6 +91,10 @@ async function main(): Promise<void> {
   const word = process.argv.slice(2).find(isMode);
   let port = Number(option('port') ?? DEFAULT_PORT);
   const log = (text: string): void => say(`${time()}  ${text}`);
+  // solo weekend zapisuje przeglądarka, a pokój ma go na dysku gospodarza
+  const found = lastWeekend(RECORDINGS);
+  if (found.resume) log('Znalazłem niedokończony weekend. Gospodarz może go wznowić w pokoju.');
+  if (found.notice) log(found.notice);
   const alsoAllow = option('posrednik')?.split(',') ?? [];
   const input = createInterface({ input: process.stdin, output: process.stdout });
   const talk: Talk = { say, ask: async (question) => (await input.question(question)).trim() };
@@ -93,7 +107,7 @@ async function main(): Promise<void> {
     address = await pick();
     while (!server)
       try {
-        server = await startServer({ address, port, page, log, save: saveRecording, alsoAllow });
+        server = await startServer({ address, port, page, log, save: saveRecording, alsoAllow, keep, ...found });
       } catch (e) {
         const { code = '' } = e as NodeJS.ErrnoException;
         if (!isKnownProblem(code)) throw e;

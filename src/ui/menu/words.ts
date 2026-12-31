@@ -88,4 +88,5 @@ const WHERE: Readonly<Record<RaceRecord['where'], string>> = {
   siec: 'ze znajomymi',
   sezon: 'runda sezonu',
 };
-export const whereText = (r: RaceRecord): string => WHERE[r.where];
+export const whereText = (r: RaceRecord): string =>
+  `${WHERE[r.where]}${r.session ? (r.session === 'sprint' ? ', sprint' : ', wyścig weekendu') : ''}`;

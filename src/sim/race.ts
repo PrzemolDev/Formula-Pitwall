@@ -396,7 +396,8 @@ export class Race {
 
   /** Ile świateł startowych pali się teraz. */
   get lights(): number {
-    if (this.step >= LIGHTS_OUT_STEP) return 0;
+    // trening i kwalifikacje nie mają wspólnego startu
+    if (this.session || this.step >= LIGHTS_OUT_STEP) return 0;
     return Math.min(START.lights, Math.floor((this.step * DT) / START.lightInterval) + 1);
   }
 
@@ -904,7 +905,13 @@ export class Race {
     if (this.config.style !== 'queue') this.supervise(clock.endTime, finished);
     if (session) {
       const { limits, penalties } = this.officials.state;
-      session.after(this.step, clock.endTime, limits, known, this.cars.map((c) => c.held));
+      session.after(
+        this.step,
+        clock.endTime,
+        limits,
+        known,
+        this.cars.map((c) => c.held),
+      );
       session.punish(penalties);
       this.flush();
     }
@@ -1553,7 +1560,11 @@ export class Race {
       const energy =
         car.finishTime !== null
           ? null
-          : { store: car.energy, boosting: car.boost > 0, last: session ? session.timed(i) : car.lap >= this.config.laps };
+          : {
+              store: car.energy,
+              boosting: car.boost > 0,
+              last: session ? session.timed(i) : car.lap >= this.config.laps,
+            };
       return driver.think(seen, at, clock, car.heldAt, {
         yellow,
         giveTo,

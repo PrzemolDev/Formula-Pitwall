@@ -5,8 +5,9 @@ import type { RaceSetup } from '../../sim/setup.ts';
 import { TRACKS, trackInfo } from '../../sim/track.ts';
 import { Forecast } from './Forecast.tsx';
 import { Foot, Ic, Outline, Screen } from './parts.tsx';
+import { FormatPick } from './Weekend.tsx';
 import { CarsPick, LapsPick, LayoutPick, MoodPick, MoreRules, ScenarioPick } from './Rules.tsx';
-import { seatsLost } from './Rooms.tsx';
+import { going, seatsLost } from './Rooms.tsx';
 import { count, kilometres, lapsWord, minutes, placeInfo, skyText } from './words.ts';
 
 /** Wybór toru i zasad. Karty powstają z listy torów gry, więc nowy tor pojawia się tu sam. */
@@ -15,7 +16,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
   const setup: RaceSetup = room ?? s.setup;
   const change = (part: Partial<RaceSetup>, move?: boolean): void =>
     room ? game.client!.setup(part, move) : game.prepare(part);
-  const disabled = !!room && (!s.net!.host || room.phase === 'race');
+  const disabled = !!room && (!s.net!.host || room.phase === 'race' || going(room));
   const rules = { setup, change, disabled };
   const { name, length } = trackInfo(setup.track);
   const place = placeInfo(setup.track);
@@ -56,6 +57,7 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
             </p>
           </section>
           <section className="card gpo">
+            <FormatPick {...rules} />
             <LapsPick {...rules} />
             <CarsPick {...rules} sitting={room ? seatsLost(room, s.people) : []} />
             <MoodPick {...rules} />

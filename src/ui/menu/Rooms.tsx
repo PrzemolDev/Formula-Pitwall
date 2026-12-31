@@ -11,6 +11,8 @@ import { copyText } from '../copy.ts';
 import { JoinForm } from './Join.tsx';
 import { colorsOf, Drv, FlagMark, Foot, Ic, Outline, Screen, shown, Ty } from './parts.tsx';
 import { CarsPick, LapsPick, LayoutPick, MoreRules, MoodPick, RulesList, ScenarioPick } from './Rules.tsx';
+import { FormatPick, Programme } from './Weekend.tsx';
+import { nextSession } from '../../weekend/weekend.ts';
 import { count, lapsWord, minutes, moodText } from './words.ts';
 import picture from './img/monza.jpg';
 
@@ -18,6 +20,8 @@ type Online = NetState & { readonly room: RoomState };
 /** Pokój, z którym jest teraz połączenie. */
 const online = (net: NetState | null): Online | null =>
   net?.room && net.status === 'online' ? { ...net, room: net.room } : null;
+/** Weekend trwa, więc zasad i miejsc nie da się zmienić. */
+export const going = ({ weekend }: RoomState): boolean => weekend !== null && nextSession(weekend) !== null;
 const mine = ({ room, driverId }: Online): Player | undefined => room.players.find((p) => p.driverId === driverId);
 
 /** Gracze w bolidach, których nie ma w mniejszej stawce. */
@@ -210,7 +214,7 @@ export function RoomSetup({ game, s }: { game: Game; s: Snapshot }) {
 
 function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
   const { room } = net;
-  const disabled = !net.host || room.phase === 'race';
+  const disabled = !net.host || room.phase === 'race' || going(room);
   const rules = { setup: room, change: (part: object, move?: boolean) => game.client!.setup(part, move), disabled };
   return (
     <Screen name="pokoj" scale={s.prefs.scale} picture={picture}>
@@ -219,6 +223,7 @@ function RoomRules({ game, s, net }: { game: Game; s: Snapshot; net: Online }) {
         <div className="cols c2">
           <section className="card">
             <h2>Wyścig</h2>
+            <FormatPick {...rules} />
             <LapsPick {...rules} />
             <CarsPick {...rules} sitting={seatsLost(room, s.people)} />
             <MoodPick {...rules} />
@@ -303,15 +308,27 @@ export function Lobby({ game, s }: { game: Game; s: Snapshot }) {
                 />
               ))}
             </ol>
+            {(room.format !== 'race' || room.notice) && (
+              <>
+                <h2 className="next">Weekend</h2>
+                {room.notice && net.host && <p className="alert">{room.notice}</p>}
+                <Programme setup={room} weekend={room.weekend} />
+                {room.weekend && (
+                  <a className="lnk" href="#weekend">
+                    Wyniki, pola startowe i opony
+                  </a>
+                )}
+              </>
+            )}
             <h2 className="next">Zasady</h2>
             <TrackLine
               track={room.track}
               text={`${lapsWord(room.laps)}, ok. ${minutes(room)}`}
-              change={net.host && !running}
+              change={net.host && !running && !going(room)}
             />
             <RulesList setup={room} />
             <a className="lnk" href="#pokoj">
-              {net.host && !running ? 'Zmień zasady' : 'Zobacz zasady'}
+              {net.host && !running && !going(room) ? 'Zmień zasady' : 'Zobacz zasady'}
             </a>
           </section>
           <section className="side">
@@ -328,7 +345,7 @@ export function Lobby({ game, s }: { game: Game; s: Snapshot }) {
                 </span>
                 <u>Garaż</u>
               </a>
-              <a className="gpl tyrebutton" href="#start">
+              <a className="gpl tyrebutton" href={room.weekend ? '#weekend' : '#start'}>
                 <Ty c={room.weather === 'rain' ? 'W' : s.startTyre} big />
                 <span>
                   <b>Opony na start</b>
@@ -376,7 +393,7 @@ function StartButton({ game, net }: { game: Game; net: Online }) {
   if (room.phase === 'race') return null;
   return net.host ? (
     <button className="pri go" disabled={room.waiting !== null || net.starting} onClick={() => client.start()}>
-      Start
+      {room.weekend && nextSession(room.weekend) ? `Start: ${nextSession(room.weekend)!.name}` : 'Start'}
     </button>
   ) : (
     <button className={`pri go${ready ? ' done' : ''}`} aria-pressed={ready} onClick={() => client.setReady(!ready)}>

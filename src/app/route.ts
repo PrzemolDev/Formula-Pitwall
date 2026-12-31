@@ -8,6 +8,7 @@ export const ROUTES = [
   'start',
   'garaz',
   'sezon',
+  'weekend',
   'ustawienia',
   'wyniki',
 ] as const;

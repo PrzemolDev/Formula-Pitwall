@@ -47,6 +47,8 @@ export interface RaceRecord {
   /** Kiedy się skończył (ms). */
   readonly at: number;
   readonly where: 'solo' | 'siec' | 'sezon';
+  /** Wyścig z weekendu: sprint albo główny. Szybkie wyścigi tego nie mają. */
+  readonly session?: 'sprint' | 'race';
   readonly track: string;
   readonly trackName: string;
   readonly laps: number;
@@ -69,6 +71,7 @@ export interface RecordContext {
   readonly id: string;
   readonly at: number;
   readonly where: RaceRecord['where'];
+  readonly session?: RaceRecord['session'];
   readonly me: string;
   readonly people: People;
   readonly humans: ReadonlySet<string>;
@@ -89,6 +92,7 @@ export function recordOf(race: Race, x: RecordContext): RaceRecord {
     id: x.id,
     at: x.at,
     where: x.where,
+    ...(x.session && { session: x.session }),
     track: config.trackId,
     trackName: trackInfo(config.trackId).name,
     laps: config.laps,
@@ -144,6 +148,7 @@ export const readRecord = (v: unknown): RaceRecord | null =>
   [v['id'], v['track'], v['trackName'], v['me']].every(text) &&
   [v['at'], v['laps']].every(finite) &&
   ['solo', 'siec', 'sezon'].includes(String(v['where'])) &&
+  [undefined, 'sprint', 'race'].includes(v['session'] as undefined) &&
   ['day', 'night'].includes(String(v['timeOfDay'])) &&
   (WEATHER_CHOICES as readonly string[]).includes(String(v['weather'])) &&
   [undefined, 'equal', 'near', 'varied'].includes(v['carPace'] as undefined) &&

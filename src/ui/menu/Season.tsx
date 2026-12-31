@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Game, Snapshot } from '../../app/game.ts';
 import { PLAYER_ID } from '../../sim/setup.ts';
-import { CAR_CHOICES, LAP_CHOICES, lapsOn } from '../../sim/setup.ts';
+import { CAR_CHOICES, FORMAT_CHOICES, LAP_CHOICES, lapsOn } from '../../sim/setup.ts';
 import {
   carsIn,
   nextRound,
@@ -9,12 +9,16 @@ import {
   ROUND_CHOICES,
   standings,
   type Mix,
+  type RoundRow,
   type Season as SeasonData,
   type SeasonPlan,
 } from '../../app/season.ts';
+import { SPRINT_POINTS } from '../../rules/points.ts';
 import { trackInfo, TRACKS } from '../../sim/track.ts';
 import { Drv, Foot, Ic, Outline, Screen } from './parts.tsx';
 import { LapsField } from './Rules.tsx';
+import { formatName } from './Weekend.tsx';
+import { SPRINT_NEEDS } from '../../weekend/weekend.ts';
 import { StatsTable } from './Stats.tsx';
 import { count, lapsWord, moodText, when, whereText } from './words.ts';
 import { placeOf } from '../../app/history.ts';
@@ -44,7 +48,9 @@ export function SeasonScreen({ game, s }: { game: Game; s: Snapshot }) {
           </div>
           {upcoming && (
             <button className="pri go" onClick={() => game.prepareRound()} disabled={!!s.net || s.settling}>
-              {s.settling ? 'Reszta stawki dojeżdża' : `${done ? 'Kontynuuj' : 'Zacznij'}: runda ${next! + 1}`}
+              {s.settling
+                ? 'Reszta stawki dojeżdża'
+                : `${done || upcoming.sprint ? 'Kontynuuj' : 'Zacznij'}: runda ${next! + 1}`}
             </button>
           )}
         </header>
@@ -58,7 +64,10 @@ export function SeasonScreen({ game, s }: { game: Game; s: Snapshot }) {
             </div>
             <div className="card">
               <h2>Zasady sezonu</h2>
-              <p>Punkty: {POINTS.join(', ')}. Liczą się miejsca po karach, a rozbity bolid nie dostaje punktów.</p>
+              <p>
+                Punkty: {POINTS.join(', ')}. Sprint: {SPRINT_POINTS.join(', ')}. Liczą się miejsca po karach, a rozbity
+                bolid nie dostaje punktów.
+              </p>
               <p>Remis: więcej zwycięstw, potem drugich miejsc i kolejnych, na końcu lepsza ostatnia runda.</p>
               <p>Każdą rundę jedzie się raz. Wyjście przed metą nie zapisuje wyniku.</p>
             </div>
@@ -107,6 +116,10 @@ const Calendar = ({ season, next }: { season: SeasonData; next: number | null })
   </ol>
 );
 
+const placeIn = (rows: readonly RoundRow[], id: string): string => {
+  const i = rows.findIndex((x) => x.id === id);
+  return rows[i]?.out ? 'odpada' : `P${i + 1}`;
+};
 function Table({ season }: { season: SeasonData }) {
   const rows = standings(season);
   if (!rows.length)
@@ -142,9 +155,16 @@ function Table({ season }: { season: SeasonData }) {
                 <td>
                   <Drv d={{ ...r, human: r.id === PLAYER_ID }} />
                 </td>
-                {r.places.map((p, k) => (
-                  <td key={k}>{p.out ? 'odpada' : `P${p.place}`}</td>
-                ))}
+                {ridden.map(({ i: k }) => {
+                  const p = placeIn(season.rounds[k]!.result!, r.id);
+                  const sprint = season.rounds[k]!.sprint?.find((x) => x.id === r.id)?.points;
+                  return (
+                    <td key={k}>
+                      {p}
+                      {sprint ? <small> +{sprint} sprint</small> : null}
+                    </td>
+                  );
+                })}
                 <td>
                   <b>{r.points}</b>
                 </td>
@@ -177,6 +197,8 @@ function NewSeason({ game }: { game: Game }) {
     rounds: 4,
     laps: 5,
     cars: 10,
+    format: 'race',
+    practice: false,
     night: 'every',
     rain: 'never',
     changing: 'never',
@@ -230,6 +252,14 @@ function NewSeason({ game }: { game: Game }) {
       {row('Dystans rundy', 'laps', [...LAP_CHOICES.map((n) => [n, String(n)] as const), [FULL, 'Pełne GP'] as const])}
       <LapsField value={plan.laps} max={FULL} set={(laps) => setPlan({ ...plan, laps })} />
       <p className="hint">Na torze z krótszym Grand Prix runda ma tyle okrążeń, ile prawdziwy wyścig.</p>
+      {row(
+        'Przebieg rundy',
+        'format',
+        FORMAT_CHOICES.map((id) => [id, formatName(id)] as const),
+      )}
+      {plan.format === 'sprint' && plan.laps < SPRINT_NEEDS && (
+        <p className="hint">Rundy ze sprintem mają co najmniej {SPRINT_NEEDS} okrążeń głównego wyścigu.</p>
+      )}
       {row(
         'Bolidy w stawce',
         'cars',

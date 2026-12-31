@@ -16,6 +16,10 @@ export interface ServerOptions {
   readonly page: string | Buffer;
   readonly log?: (text: string) => void;
   readonly save?: RoomOptions['save'];
+  /** Zapis weekendu i weekend, od którego pokój zaczyna. */
+  readonly keep?: RoomOptions['keep'];
+  readonly resume?: RoomOptions['resume'];
+  readonly notice?: RoomOptions['notice'];
   /** Dodatkowe adresy strony, np. pośrednik opóźniający połączenie w testach. */
   readonly alsoAllow?: readonly string[];
 }
@@ -56,6 +60,8 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       hostKey,
       ...(o.log ? { log: o.log } : {}),
       ...(o.save ? { save: o.save } : {}),
+      ...(o.keep ? { keep: o.keep } : {}),
+      ...{ resume: o.resume ?? null, notice: o.notice ?? null },
     },
     now(),
   );

@@ -99,11 +99,33 @@ import {
   readCareer,
   saveCareer,
   withResult,
+  withSprint,
   type Career,
   type SeasonPlan,
 } from './season.ts';
 import { graphicsNow, hasOwn, readBefore, readChoice, saveBefore, saveChoice, type GraphicsChoice } from './quality.ts';
 import { newId, save } from './storage.ts';
+import { sessionView, type SessionView } from './session-view.ts';
+import { readWeekend, saveWeekend } from './weekend-store.ts';
+import {
+  adviceFor,
+  atBreak,
+  configOf,
+  fitFormat,
+  forecastOf,
+  infoOf,
+  liveOf,
+  newWeekend,
+  nextSession,
+  readResult,
+  sessionsOf,
+  withSession,
+  type LiveSession,
+  type SessionPlan,
+  type Weekend,
+  type WeekendInfo,
+} from '../weekend/weekend.ts';
+import type { RunOrder } from '../sim/quali.ts';
 import { buildText } from '../version.ts';
 
 /** Skąd bierze się wyścig: z lokalnej sesji albo z serwera. */
@@ -277,6 +299,14 @@ export interface Snapshot {
   readonly career: Career;
   /** Zasady najbliższego wyścigu: rundy sezonu albo szybkiego wyścigu. */
   readonly plan: RaceSetup;
+  /** Trening albo kwalifikacje na ekranie. Null w wyścigu. */
+  readonly session: SessionView | null;
+  /** Sesja weekendu, która trwa. Null w szybkim wyścigu i w menu. */
+  readonly stage: SessionPlan | null;
+  /** Rozpoczęty weekend solo albo pokoju. */
+  readonly weekend: WeekendInfo | null;
+  /** Dlaczego zapisanego weekendu nie da się wznowić. */
+  readonly weekendProblem: string | null;
   /** Runda sezonu, do której gracz się szykuje albo którą jedzie. */
   readonly round: number | null;
   /** Opony, na których chcę ruszyć. */
@@ -449,6 +479,8 @@ const readFilm = (): boolean => {
 };
 /** Tyle sekund czeka na potwierdzenie wezwanie, które zdąży dopiero na następne okrążenie. */
 const ASK_TIME = 5;
+/** Tyle razy szybciej płynie czas, gdy gracz czeka w garażu. */
+const HURRY = 8;
 /** Ile ms przycisk pokazuje, że polecenie zostało przyjęte albo odrzucone. */
 const ANSWER_SHOWN = { yes: 1300, no: 2600 } as const;
 /** Odmowa z wyścigu dotyczy ostatniego polecenia gracza, jeśli przyszła najwyżej tyle ms po nim. */
@@ -534,6 +566,14 @@ export class Game {
   private history = readHistory();
   private career = readCareer();
   private round: number | null = null;
+  /** Weekend solo, przerwana część jego sesji i sesja, która jest teraz na ekranie. */
+  private weekend: Weekend | null = null;
+  private half: LiveSession | null = null;
+  private stage: SessionPlan | null = null;
+  private weekendProblem: string | null = null;
+  /** Wynik tej sesji jest już zapisany, a przerwa tej części ma już swój zapis. */
+  private closed = false;
+  private savedPart = -1;
   /** Null: opony podpowiedziane do toru i dystansu. */
   private startTyre: Compound | null = null;
   private startPlace = PLAYER_PLACE;
@@ -630,6 +670,10 @@ export class Game {
 
   constructor() {
     this.radio.mode = this.sound.settings.talk;
+    const { saved, problem } = readWeekend();
+    this.weekend = saved?.weekend ?? null;
+    this.half = saved?.live ?? null;
+    this.weekendProblem = problem;
     this.newSession();
     this.enter(this.firstRoute());
   }
@@ -689,16 +733,21 @@ export class Game {
   prepare(change: Partial<RaceSetup>): void {
     if (this.net || this.screen !== 'start') return;
     const next = { ...this.setup, ...change };
-    this.setup = { ...next, laps: lapsOn(next.track, next.laps) };
+    this.setup = fitFormat({ ...next, laps: lapsOn(next.track, next.laps) });
     this.publish();
   }
   /** Zasady najbliższego wyścigu solo: runda sezonu ma stałe, a szybki wyścig te, które wybrał gracz. */
   private get plan(): RaceSetup {
+    if (this.weekend && (this.stage || this.route === 'weekend')) return this.weekend.setup;
     const { season } = this.career;
     const round = this.round === null ? undefined : season?.rounds[this.round];
     if (!season || !round) return this.setup;
     const { track, timeOfDay, weather } = round;
-    return { ...DEFAULT_SETUP, cars: carsIn(season), track, timeOfDay, weather, laps: lapsOn(track, season.laps) };
+    const { format = 'race', practice = false } = season;
+    return fitFormat({
+      ...{ ...DEFAULT_SETUP, format, practice, cars: carsIn(season), track, timeOfDay, weather },
+      laps: lapsOn(track, season.laps),
+    });
   }
   /** Ziarno pogody najbliższego wyścigu solo: losuje się wcześniej, żeby prognoza przed startem dotyczyła tego wyścigu. */
   private skyLuck: number | null = null;
@@ -707,11 +756,120 @@ export class Game {
   }
   private skyShown: { key: string; sky: SkyStart } | null = null;
   private get forecast(): SkyStart | null {
-    const { track, laps, weather, sky } = this.plan;
+    const { plan } = this;
+    const { track, laps, weather, sky, format, practice } = plan;
     if (weather !== 'dynamic') return null;
-    const key = `${track} ${laps} ${sky} ${this.skySeed}`;
-    if (this.skyShown?.key !== key) this.skyShown = { key, sky: skyFor(track, laps, sky, this.skySeed).sky };
+    const key = `${track} ${laps} ${sky} ${format} ${practice} ${this.skySeed}`;
+    if (this.skyShown?.key !== key)
+      this.skyShown = {
+        key,
+        // przed weekendem widać prognozę jego pierwszej sesji
+        sky:
+          format === 'race'
+            ? skyFor(track, laps, sky, this.skySeed).sky
+            : forecastOf({ setup: plan, skySeed: this.skySeed }, sessionsOf(plan)[0]!)!,
+      };
     return this.skyShown.sky;
+  }
+
+  // ---- weekend ----
+  private infoShown: { weekend: Weekend; half: LiveSession | null; info: WeekendInfo } | null = null;
+  /** Weekend do pokazania: w pokoju mówi o nim serwer. */
+  private get weekendInfo(): WeekendInfo | null {
+    if (this.net) return this.net.room?.weekend ?? null;
+    const { weekend, half } = this;
+    if (!weekend) return null;
+    if (this.infoShown?.weekend !== weekend || this.infoShown.half !== half)
+      this.infoShown = { weekend, half, info: infoOf(weekend, half) };
+    return this.infoShown.info;
+  }
+  private setWeekend(weekend: Weekend | null, half: LiveSession | null): void {
+    this.weekend = weekend;
+    this.half = half;
+    this.weekendProblem = null;
+    this.forgetful = !saveWeekend(weekend && { weekend, live: half });
+  }
+  /** Nowy weekend na ustawieniach szybkiego wyścigu albo rundy sezonu. Zastępuje niedokończony. */
+  private beginWeekend(): void {
+    const { season } = this.career;
+    const weekend = newWeekend(newId(), this.plan, newSeed(), this.skySeed, { [PLAYER_ID]: this.ownName });
+    this.skyLuck = null;
+    this.setWeekend(
+      this.round !== null && season ? { ...weekend, round: { season: season.id, index: this.round } } : weekend,
+      null,
+    );
+    this.runStage();
+  }
+  /** Następna sesja weekendu: od początku albo od przerwanej części. */
+  runStage(): void {
+    if (this.net) return this.net.start();
+    const { weekend } = this;
+    const next = weekend && nextSession(weekend);
+    if (!next || this.settling.size) return;
+    this.trial = null;
+    this.stage = next;
+    this.round = this.career.season?.id === weekend.round?.season ? (weekend.round?.index ?? null) : null;
+    this.openRace();
+    this.newSession();
+    this.sendDrsMode();
+    if (next.kind === 'race') this.introduce(false);
+    this.publish();
+  }
+  /** Ten sam weekend jeszcze raz: te same zasady, nowe losy. */
+  againWeekend(): void {
+    if (!this.weekend || this.net) return;
+    this.setup = this.weekend.setup;
+    this.round = null;
+    this.setWeekend(null, null);
+    this.beginWeekend();
+  }
+  /** Zamyka weekend bez reszty sesji. Punkty zapisane wcześniej w sezonie zostają. */
+  dropWeekend(): void {
+    if (this.net) return this.net.endWeekend();
+    this.setWeekend(null, null);
+    this.go('menu');
+  }
+  /** Trening jest nieobowiązkowy: pominięty zostaje w programie bez czasów. */
+  skipPractice(): void {
+    const { weekend } = this;
+    const next = weekend && nextSession(weekend);
+    if (!next || next.kind !== 'practice' || this.screen === 'race' || this.net) return;
+    const race = new RaceSession(configOf(weekend, next, new Set([PLAYER_ID])), new Map([[LOCAL_CLIENT, PLAYER_ID]]));
+    this.setWeekend(withSession(weekend, readResult(race.race, next)), null);
+    this.publish();
+  }
+  /** Zapisuje wynik sesji, zawsze najwyżej raz i tylko w weekendzie, z którego pochodzi. */
+  private closeStage(race: Race, stage: SessionPlan, id: string): void {
+    if (this.weekend?.id === id) this.setWeekend(withSession(this.weekend, readResult(race, stage)), null);
+  }
+  /** Między częściami kwalifikacji powstaje zapis, do którego można wrócić po zamknięciu gry. */
+  private saveHalf(race: Race): void {
+    const part = race.session?.state.part ?? -1;
+    if (this.net || !this.stage || !this.weekend || !atBreak(race) || part === this.savedPart) return;
+    this.savedPart = part;
+    this.setWeekend(this.weekend, liveOf(race, this.stage));
+  }
+  /** Polecenie w treningu i kwalifikacjach: wyjazd, zjazd, następna próba, inżynier albo koniec. */
+  run(order: RunOrder): void {
+    if (this.screen === 'race' && this.session.race.session) this.sendOrder({ type: 'run', ...order });
+  }
+  /** Czas w garażu solo może płynąć szybciej. Na własnym okrążeniu pomiarowym wraca do zwykłego. */
+  hurry(on: boolean): void {
+    if (!this.session.race.session) return;
+    this.hurrying = on;
+    this.setRate(on ? HURRY : 1);
+  }
+  private hurrying = false;
+  private calmDown(): void {
+    const { race } = this.session;
+    if (!this.hurrying || !race.session) return;
+    if (race.session.timed(race.cars.findIndex((c) => c.driverId === this.me))) this.hurry(false);
+  }
+  /** Opony podpowiadane na start najbliższego wyścigu. */
+  private usualTyre(plan: RaceSetup, forecast: SkyStart | null): Compound {
+    const { weekendInfo: weekend } = this;
+    const next = weekend && nextSession(weekend);
+    return next?.kind === 'race' ? adviceFor(weekend!, next, forecast) : startTyre(plan, forecast);
   }
   chooseTyre(compound: Compound): void {
     this.startTyre = compound;
@@ -814,7 +972,7 @@ export class Game {
     if (this.nick) net.setName(this.nick);
     if (this.startTyre) net.setTyres(this.startTyre);
     net.onRace = (session, fresh) => this.enterRace(session, fresh);
-    net.onLobby = () => this.backToMenu('lobby');
+    net.onLobby = () => this.backToMenu(net.room?.weekend ? 'weekend' : 'lobby');
     net.setLook(this.look);
     net.onLook = () => this.setPlayer(this.me, this.names);
     let met = false;
@@ -845,6 +1003,8 @@ export class Game {
   private enterRace(session: RemoteSession, fresh: boolean): void {
     this.closeReplay();
     const same = !fresh && this.screen === 'race' && this.raceNumber === session.info.race;
+    this.stage = session.info.stage;
+    if (this.stage) this.startTyre = null;
     session.loop.beforeStep = () => this.remember();
     this.session = session;
     this.loop = session.loop;
@@ -862,7 +1022,7 @@ export class Game {
     this.remember();
     if (fresh) this.sendDrsMode();
     // powrót do trwającego wyścigu nie zaczyna się od prezentacji
-    if (fresh && session.race.step < 60) this.introduce(true);
+    if (fresh && session.race.step < 60 && !session.race.session) this.introduce(true);
   }
   private setPlayer(me: string, names: Readonly<Record<string, string>>): void {
     this.me = me;
@@ -885,6 +1045,8 @@ export class Game {
     const before = this.route;
     this.route = to;
     if (to === 'menu' || to === 'gp' || to === 'sezon') this.round = null;
+    if (to === 'weekend' && !this.net && this.weekend?.round?.season === this.career.season?.id)
+      this.round = this.weekend?.round?.index ?? null;
     if (to === 'garaz' && !this.draft) this.draft = this.freshDraft();
     this.view?.showroom.show(to === 'garaz');
     // wygląd próbowany w garażu widać tylko w garażu
@@ -920,6 +1082,7 @@ export class Game {
     this.screen = 'start';
     this.panel = null;
     this.trial = null;
+    this.stage = null;
     this.radio.reset();
     this.newSession();
     this.go(route, true);
@@ -1056,7 +1219,10 @@ export class Game {
     const round = this.career.season && nextRound(this.career.season);
     if (round === null || this.net || this.settling.size) return;
     this.round = round;
-    this.go('start');
+    const { weekend } = this;
+    // runda w kilku sesjach mogła się już zacząć
+    const begun = weekend?.round?.season === this.career.season!.id && weekend.round.index === round;
+    this.go(begun && nextSession(weekend) ? 'weekend' : 'start');
   }
   /** Ten sam tor i te same zasady co w zapisanym wyścigu. */
   repeat({ track, laps, timeOfDay, weather, rows }: RaceRecord): void {
@@ -1074,14 +1240,20 @@ export class Game {
       id: net ? `${this.room?.room ?? 'pokoj'}-${this.raceNumber}` : this.raceId,
       at: Date.now(),
       where: net ? 'siec' : this.round === null ? 'solo' : 'sezon',
+      ...(this.stage && { session: this.stage.id === 'sprint' ? 'sprint' : 'race' }),
       ...{ me, people, humans: new Set(net ? Object.keys(names) : [me]) },
     };
   }
   /** Zapisuje skończony wyścig, zawsze najwyżej raz. Próby nie są wyścigami, więc nie trafiają do historii. */
   private keepResult(): void {
     const { race } = this.session;
-    if (this.recorded || this.trial || race.phase !== 'finished') return;
-    this.recorded = this.keep(race, this.context, this.round, this.career.season?.id);
+    this.saveHalf(race);
+    if (this.recorded || this.closed || this.trial || race.phase !== 'finished') return;
+    const { stage, weekend } = this;
+    if (stage && weekend && !this.net) this.closeStage(race, stage, weekend.id);
+    this.closed = true;
+    // trening i kwalifikacje zostają w wynikach weekendu, a do historii trafiają wyścigi
+    if (!race.session) this.recorded = this.keep(race, this.context, this.round, this.career.season?.id);
   }
   private keep(race: Race, context: RecordContext, round: number | null, id: string | undefined): RaceRecord {
     const record = recordOf(race, context);
@@ -1090,27 +1262,34 @@ export class Game {
     this.forgetful = !readHistory().some((r) => r.id === record.id);
     const { season } = this.career;
     if (round !== null && season && season.id === id)
-      this.setCareer({ ...this.career, season: withResult(season, round, record) });
+      this.setCareer({
+        ...this.career,
+        season: (record.session === 'sprint' ? withSprint : withResult)(season, round, record),
+      });
     return record;
   }
   /** Gracz wychodzi po swojej mecie albo wypadku, a inni jeszcze jadą: gra dolicza ich do końca, żeby wynik był pełny. */
   private settle(): void {
     const { race } = this.session;
-    if (this.net || this.trial || this.recorded || !this.roundDone) return;
-    const { context, round } = this;
+    if (this.net || this.trial || this.recorded || this.closed || !this.roundDone) return;
+    const { context, round, stage, weekend } = this;
     const season = this.career.season?.id;
+    const finish = (): void => {
+      if (stage && weekend) this.closeStage(race, stage, weekend.id);
+      if (!race.session) this.keep(race, context, round, season);
+    };
     const ride = (ms: number): boolean => {
       const end = performance.now() + ms;
       while (race.phase !== 'finished' && performance.now() < end) race.advance();
       return race.phase === 'finished';
     };
-    if (ride(SETTLE_NOW)) return void this.keep(race, context, round, season);
+    if (ride(SETTLE_NOW)) return finish();
     this.settling.add(context.id);
     const more = (): void => {
       if (this.abort.signal.aborted) return;
       if (!ride(this.screen === 'race' ? SETTLE_RACING : SETTLE_PIECE)) return void setTimeout(more, 0);
       this.settling.delete(context.id);
-      this.keep(race, context, round, season);
+      finish();
       this.publish();
     };
     setTimeout(more, 0);
@@ -1145,6 +1324,7 @@ export class Game {
   // ---- prezentacja przed startem i podium ----
   /** Start z menu: przed pierwszym światłem krótka prezentacja, o ile gracz jej nie wyłączył. */
   begin(): void {
+    if (!this.net && this.plan.format !== 'race') return this.beginWeekend();
     this.start();
     if (!this.net) this.introduce(false);
   }
@@ -1201,7 +1381,7 @@ export class Game {
   // ---- akcje gracza ----
   start(setup: Partial<RaceSetup> = {}): void {
     if (this.net) return this.net.start();
-    this.trial = null;
+    this.trial = this.stage = null;
     this.setup = { ...this.setup, ...setup };
     this.openRace();
     this.newSession();
@@ -1211,18 +1391,30 @@ export class Game {
   restart(): void {
     if (this.trial && !this.net) return this.startTrial(this.trial);
     // rozegranej rundy sezonu nie można powtórzyć, bo jej wynik już się liczy
-    if (this.round !== null && this.roundDone) return;
-    this.start();
+    if ((this.round !== null || this.stage) && this.roundDone) return;
+    if (!this.stage || this.net) return this.start();
+    // sesja weekendu zaczyna się od nowa z tymi samymi losami: pogoda i forma rywali zostają
+    if (this.weekend) this.setWeekend(this.weekend, null);
+    this.runStage();
   }
+  /** Gracz ma już swój wynik: meta, wypadek albo koniec udziału w kwalifikacjach. */
   private get roundDone(): boolean {
-    const { finishTime, out } = this.session.race.car(this.me);
-    return finishTime !== null || out !== null;
+    const { race } = this.session;
+    const { finishTime, out } = race.car(this.me);
+    const i = race.cars.findIndex((c) => c.driverId === this.me);
+    const { session } = race;
+    const waiting =
+      session?.rules.kind === 'quali' && (!session.active(i) || session.state.runners[i]!.stage === 'done');
+    return (
+      finishTime !== null || (out !== null && !session) || waiting || (session !== null && race.phase === 'finished')
+    );
   }
   /** Próba postoju: gotowe ustawienie aut kilkanaście sekund przed ostatnią chwilą na wezwanie. */
   startTrial(id: TrialId): void {
     const found = trial(id);
     if (this.net || !found) return;
     this.trial = id;
+    this.stage = null;
     this.round = null;
     this.setup = { ...this.setup, track: found.config.trackId, timeOfDay: 'day', weather: 'dry' };
     this.openRace();
@@ -1238,7 +1430,7 @@ export class Game {
   toStartScreen(): void {
     if (this.net) return this.net.backToLobby();
     this.settle();
-    this.backToMenu(this.round === null ? 'menu' : 'sezon');
+    this.backToMenu(this.stage ? 'weekend' : this.round === null ? 'menu' : 'sezon');
   }
   setTempo(tempo: Tempo): void {
     if (this.screen !== 'race') return;
@@ -1256,6 +1448,7 @@ export class Game {
    */
   box(compound?: Compound, onLap?: number): void {
     if (this.screen !== 'race') return;
+    if (this.session.race.session) return this.boxOrGo(compound);
     const view = pitView(this.session.race, this.me, null, this.tyres(), this.wing);
     if (!view?.forecast) return;
     if (view.blocked) return this.refuse(`Bez zjazdu: ${view.blocked}`);
@@ -1279,6 +1472,12 @@ export class Game {
     // powtórzone naciśnięcie niczego nie zmienia
     if (view.order?.compound === wanted && !view.order.penalty) return;
     this.sendOrder({ type: 'pit', compound: wanted, lap, ...this.wingOrder() });
+  }
+  /** W treningu i kwalifikacjach ten sam przycisk wypuszcza auto z garażu, a na torze wzywa je z powrotem. */
+  private boxOrGo(compound?: Compound): void {
+    const { mine } = sessionView(this.session.race, this.me)!;
+    if (mine.stage === 'garage') this.run({ run: 'go', compound: compound ?? mine.chosen ?? mine.advised });
+    else this.run({ run: 'box' });
   }
   /** Co stanie się z resztą wyścigu, gdyby zjechać na końcu tego okrążenia po te opony. Tylko podgląd w panelu strategii. */
   outlookFor(compound: Compound, lap: number): Outlook | null {
@@ -1889,7 +2088,24 @@ export class Game {
     const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
     this.recorded = null;
-    this.session = new RaceSession(config, new Map([[LOCAL_CLIENT, PLAYER_ID]]));
+    this.closed = this.hurrying = false;
+    this.savedPart = -1;
+    const seats = new Map([[LOCAL_CLIENT, PLAYER_ID]]);
+    const { stage, weekend, half } = this;
+    if (stage && weekend) {
+      this.raceId = `${weekend.id}-${stage.id}`;
+      const going = half?.id === stage.id ? half : null;
+      const own = configOf(weekend, stage, new Set([PLAYER_ID]));
+      const tyre = this.startTyre ?? adviceFor(weekend, stage, forecastOf(weekend, stage));
+      this.session = new RaceSession(
+        going || stage.kind !== 'race' ? own : withTyres(own, { [PLAYER_ID]: tyre }),
+        seats,
+        going?.saved,
+      );
+      this.savedPart = going?.saved.session?.part ?? -1;
+      // każdy wyścig weekendu ma inny dystans i pogodę, więc wybór opon dotyczy tylko najbliższego
+      if (stage.kind === 'race') this.startTyre = null;
+    } else this.session = new RaceSession(config, seats);
     this.ask = null;
     this.wing = null;
     this.sectorLog.clear();
@@ -1974,6 +2190,7 @@ export class Game {
       if (!introAt(intro.t, intro.live) || (intro.live && this.session.race.phase !== 'countdown')) this.skipIntro();
     }
     if (!waiting) this.loop.advance(seconds);
+    this.calmDown();
     this.blackBox.look(this.session.race);
     this.sectorLog.read(this.session.race.car(this.me), `${this.net?.session?.info.race ?? 'solo'}`);
     this.readEvents();
@@ -2073,6 +2290,7 @@ export class Game {
   /** Po mecie gracza: chwila na własny finisz, potem kamera na walczących, a tabela dopiero po ostatnim aucie. */
   private showEnding(): void {
     const { race } = this.session;
+    if (race.session) return void (this.results ||= race.phase === 'finished');
     const { finishTime, out } = race.car(this.me);
     const finished = finishTime ?? out?.at ?? null;
     if (finished === null || this.results) return;
@@ -2345,7 +2563,12 @@ export class Game {
     const net = this.netState();
     const drs = race.drsView(this.me);
     const pit = this.pitNow();
-    const forecast = net ? (net.room?.forecast ?? null) : this.forecast;
+    // w weekendzie prognoza dotyczy następnej sesji
+    const forecast = net
+      ? (net.room?.forecast ?? null)
+      : this.route === 'weekend' || this.stage
+        ? (this.weekendInfo?.forecast ?? null)
+        : this.forecast;
     this.snapshot = {
       screen: this.screen,
       route: this.route,
@@ -2361,7 +2584,11 @@ export class Game {
       career: this.career,
       plan: this.net ? this.setup : this.plan,
       round: this.round,
-      startTyre: this.startTyre ?? startTyre(net?.room ?? this.plan, forecast),
+      session: this.screen === 'race' ? sessionView(race, this.me) : null,
+      stage: this.stage,
+      weekend: this.weekendInfo,
+      weekendProblem: this.weekendProblem,
+      startTyre: this.startTyre ?? this.usualTyre(net?.room ?? this.plan, forecast),
       forecast,
       startPlace: this.place,
       record:

@@ -206,9 +206,7 @@ export class QualiSession {
   private get before(): readonly string[] {
     const last = this.state.results.at(-1);
     if (last) return last.map((r) => r.driverId);
-    return [...this.host.entries]
-      .sort((a, b) => a.slot - b.slot)
-      .map((e) => e.driverId);
+    return [...this.host.entries].sort((a, b) => a.slot - b.slot).map((e) => e.driverId);
   }
   /** Czy to auto jedzie w tej części. */
   active(i: number): boolean {
@@ -558,7 +556,13 @@ export class QualiSession {
   }
 
   /** Po ruchu wszystkich aut. limits: ile razy każde auto wyjechało poza tor z własnej winy. */
-  after(step: number, time: number, limits: readonly number[], known: readonly number[], held: readonly boolean[]): void {
+  after(
+    step: number,
+    time: number,
+    limits: readonly number[],
+    known: readonly number[],
+    held: readonly boolean[],
+  ): void {
     const { state, host } = this;
     if (state.phase === 'done') return;
     state.runners.forEach((runner, i) => {
@@ -589,7 +593,9 @@ export class QualiSession {
   }
 
   /** Kara za kolizję w sesji: zamiast sekund pola na starcie. */
-  punish(penalties: ReadonlyArray<{ readonly driverId: string; readonly seconds: number; readonly reason: string }>): void {
+  punish(
+    penalties: ReadonlyArray<{ readonly driverId: string; readonly seconds: number; readonly reason: string }>,
+  ): void {
     const { state } = this;
     for (const { driverId, seconds, reason } of penalties.slice(state.charged)) {
       const places = seconds > SESSION.minor ? SESSION.contactDrop[1] : SESSION.contactDrop[0];
@@ -658,14 +664,22 @@ export class QualiSession {
     state.results.push(table);
     Object.assign(state, { phase: 'break', since: time });
     const { go } = this.part;
-    host.announce('part-end', host.cars.find((c) => c.driverId === table[0]!.driverId)!, { lead: state.part });
+    host.announce(
+      'part-end',
+      host.cars.find((c) => c.driverId === table[0]!.driverId)!,
+      { lead: state.part },
+    );
     if (go > 0)
       for (const r of table)
         if (!r.through)
-          host.announce('knocked-out', host.cars.find((c) => c.driverId === r.driverId)!, {
-            lead: r.place,
-            reason: r.note,
-          });
+          host.announce(
+            'knocked-out',
+            host.cars.find((c) => c.driverId === r.driverId)!,
+            {
+              lead: r.place,
+              reason: r.note,
+            },
+          );
   }
 
   private next(step: number, time: number): void {
@@ -705,7 +719,9 @@ export class QualiSession {
     return road.map((o) => {
       if (o === me) return o;
       const shift = Math.round(
-        (me.distance + around(me.distance, o.distance, track.length) - o.distance) / track.length + level(o.driverId) - mine,
+        (me.distance + around(me.distance, o.distance, track.length) - o.distance) / track.length +
+          level(o.driverId) -
+          mine,
       );
       if (shift === 0) return o;
       const move = shift * track.length;

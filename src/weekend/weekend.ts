@@ -129,6 +129,8 @@ export interface Weekend {
   readonly humans: Readonly<Record<string, string>>;
   /** Wyniki zakończonych sesji, w kolejności programu. Ich liczba mówi, która sesja jest następna. */
   readonly results: readonly SessionResult[];
+  /** Runda sezonu, której wynik daje ten weekend. */
+  readonly round?: { readonly season: string; readonly index: number };
 }
 
 export const newWeekend = (
@@ -154,12 +156,13 @@ const SETS_GRID: Readonly<Partial<Record<SessionId, readonly SessionId[]>>> = {
 export function gridOf(weekend: Pick<Weekend, 'results'>, id: SessionId): readonly GridSlot[] | null {
   const from = weekend.results.find((r) => SETS_GRID[id]?.includes(r.id));
   return (
-    from &&
-    gridFor(
-      from.rows.map((r) => r.driverId),
-      from.drops,
-    )
-  ) ?? null;
+    (from &&
+      gridFor(
+        from.rows.map((r) => r.driverId),
+        from.drops,
+      )) ??
+    null
+  );
 }
 
 /** Tyle okrążeń trwa sesja w spokojnym tempie: do niej dopasowany jest przebieg zmiennej pogody. */
@@ -175,7 +178,7 @@ function extraOf({ setup }: Pick<Weekend, 'setup'>, plan: SessionPlan): { tyreLa
 }
 
 /** Warunki na początku tej sesji i jej prognoza. Zależą tylko od ziaren weekendu. */
-export function forecastOf(weekend: Weekend, plan: SessionPlan): SkyStart | null {
+export function forecastOf(weekend: Pick<Weekend, 'setup' | 'skySeed'>, plan: SessionPlan): SkyStart | null {
   const { setup, skySeed } = weekend;
   if (setup.weather !== 'dynamic') return null;
   const laps = extraOf(weekend, plan).skyLaps ?? plan.laps;
@@ -239,9 +242,7 @@ export function readResult(race: Race, plan: SessionPlan): SessionResult {
   return {
     id: plan.id,
     drops: [...state.drops],
-    parts: parts.map((rows) =>
-      rows.map(({ driverId, best, note }) => ({ driverId, time: best?.time ?? null, note })),
-    ),
+    parts: parts.map((rows) => rows.map(({ driverId, best, note }) => ({ driverId, time: best?.time ?? null, note }))),
     rows: classification(parts).map((driverId, i) => {
       const part = parts.findLastIndex((rows) => rows.some((r) => r.driverId === driverId));
       const row = parts[part]!.find((r) => r.driverId === driverId)!;
@@ -299,7 +300,12 @@ export function practiceNotes({ rows }: SessionResult, driverId: string): readon
     const times = laps.filter((l) => l.compound === compound).map((l) => l.time);
     const best = Math.min(...times);
     const worst = Math.max(...times);
-    found.push({ compound, best, laps: times.length, fade: times.length > 2 ? (worst - best) / (times.length - 1) : null });
+    found.push({
+      compound,
+      best,
+      laps: times.length,
+      fade: times.length > 2 ? (worst - best) / (times.length - 1) : null,
+    });
   }
   return found.sort((a, b) => a.best - b.best);
 }
@@ -308,7 +314,8 @@ export function practiceNotes({ rows }: SessionResult, driverId: string): readon
 export interface LiveSession {
   readonly id: SessionId;
   readonly model: number;
-  readonly config: RaceConfig;
+  /** Część, od której zaczyna się dalszy ciąg, na przykład Q2. */
+  readonly from: string;
   readonly saved: SavedRace;
 }
 export interface SavedWeekend {
@@ -321,8 +328,35 @@ export const atBreak = (race: Race): boolean => {
   return session !== null && session.state.phase === 'break' && session.state.part + 1 < session.rules.parts.length;
 };
 export const liveOf = (race: Race, plan: SessionPlan): LiveSession => ({
-  ...{ id: plan.id, model: MODEL_VERSION, config: race.config, saved: race.save() },
+  ...{ id: plan.id, model: MODEL_VERSION, saved: race.save() },
+  from: race.session!.rules.parts[race.session!.state.part + 1]!.name,
 });
+/** Stan do wznowienia. Za graczy, którzy nie wrócili, decyduje inżynier, tak jak za rywali. */
+export function resumed({ saved }: LiveSession, humans: ReadonlySet<string>): SavedRace {
+  const { session } = saved;
+  if (!session) return saved;
+  const runners = session.runners.map((r, i) =>
+    humans.has(saved.cars[i]!.driverId) ? r : { ...r, auto: true, quit: false },
+  );
+  return { ...saved, session: { ...session, runners } };
+}
+
+/** To, co o weekendzie wolno wiedzieć każdemu: bez ziaren, które zdradzają przyszłą pogodę. */
+export interface WeekendInfo extends Pick<Weekend, 'id' | 'setup' | 'humans' | 'results'> {
+  /** Warunki i prognoza następnej sesji. */
+  readonly forecast: SkyStart | null;
+  /** Następna sesja była już częściowo rozegrana: nazwa części, od której się zaczyna. */
+  readonly from: string | null;
+}
+export function infoOf(weekend: Weekend, live: LiveSession | null): WeekendInfo {
+  const { id, setup, humans, results } = weekend;
+  const next = nextSession(weekend);
+  return {
+    ...{ id, setup, humans, results },
+    forecast: next && forecastOf(weekend, next),
+    from: next && live?.id === next.id ? live.from : null,
+  };
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const finite = (v: unknown): boolean => Number.isFinite(v);
@@ -335,7 +369,9 @@ export function checkWeekend(v: unknown): { readonly ok: SavedWeekend } | { read
   if (!isRecord(v) || !isRecord(v['weekend'])) return bad;
   const w = v['weekend'];
   if (w['version'] !== WEEKEND_VERSION)
-    return { problem: 'Zapis weekendu pochodzi z innej wersji gry, więc nie da się go wznowić. Plik zostaje bez zmian.' };
+    return {
+      problem: 'Zapis weekendu pochodzi z innej wersji gry, więc nie da się go wznowić. Plik zostaje bez zmian.',
+    };
   const { setup, results, humans } = w;
   if (!text(w['id']) || !finite(w['seed']) || !finite(w['skySeed'])) return bad;
   if (!isRecord(setup) || !isRecord(humans) || !Array.isArray(results)) return bad;
@@ -362,7 +398,10 @@ export function checkWeekend(v: unknown): { readonly ok: SavedWeekend } | { read
   const live = v['live'];
   // przerwana sesja z innego modelu wyścigu zaczyna się od nowa, a wyniki zostają
   const usable =
-    isRecord(live) && live['model'] === MODEL_VERSION && live['id'] === programme[results.length]?.id && isRecord(live['saved']);
+    isRecord(live) &&
+    live['model'] === MODEL_VERSION &&
+    live['id'] === programme[results.length]?.id &&
+    isRecord(live['saved']);
   return { ok: { weekend: w as unknown as Weekend, live: usable ? (live as unknown as LiveSession) : null } };
 }
 

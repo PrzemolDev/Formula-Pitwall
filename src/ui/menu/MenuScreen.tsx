@@ -7,6 +7,7 @@ import { Menu } from './Menu.tsx';
 import { Options } from './Options.tsx';
 import { Invited, Lobby, RoomSetup } from './Rooms.tsx';
 import { SeasonScreen } from './Season.tsx';
+import { WeekendScreen } from './Weekend.tsx';
 
 const SCREENS = {
   menu: Menu,
@@ -17,6 +18,7 @@ const SCREENS = {
   start: StartGrid,
   garaz: Garage,
   sezon: SeasonScreen,
+  weekend: WeekendScreen,
   ustawienia: Options,
   wyniki: SavedResult,
 } as const;

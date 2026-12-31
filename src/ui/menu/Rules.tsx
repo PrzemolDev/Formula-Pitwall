@@ -22,6 +22,7 @@ import {
 import { trackInfo } from '../../sim/track.ts';
 import { SKY_CHOICES, type SkyPlan } from '../../sim/weather.ts';
 import { Ic } from './parts.tsx';
+import { formatName } from './Weekend.tsx';
 import { lapsWord, minutes } from './words.ts';
 
 type Names<K extends keyof RaceSetup> = Readonly<Record<RaceSetup[K] & string, readonly [name: string, note: string]>>;
@@ -396,6 +397,7 @@ export function MoreRules({ setup, change, disabled }: RulesProps) {
 /** Zasady jednym spojrzeniem. */
 export function RulesList({ setup }: { setup: RaceSetup }) {
   const rows: ReadonlyArray<readonly [string, string]> = [
+    ['Przebieg', `${formatName(setup.format)}${setup.practice ? ', z treningiem' : ''}`],
     ['Bolidy', String(setup.cars)],
     ['Start', LAYOUTS[setup.layout][0]],
     ['Pora dnia', TIMES[setup.timeOfDay][0]],
