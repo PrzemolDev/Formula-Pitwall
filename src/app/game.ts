@@ -701,7 +701,10 @@ export class Game {
     return { ...DEFAULT_SETUP, cars: carsIn(season), track, timeOfDay, weather, laps: lapsOn(track, season.laps) };
   }
   /** Ziarno pogody najbliższego wyścigu solo: losuje się wcześniej, żeby prognoza przed startem dotyczyła tego wyścigu. */
-  private skySeed = newSeed();
+  private skyLuck: number | null = null;
+  private get skySeed(): number {
+    return (this.skyLuck ??= newSeed());
+  }
   private skyShown: { key: string; sky: SkyStart } | null = null;
   private get forecast(): SkyStart | null {
     const { track, laps, weather, sky } = this.plan;
@@ -1879,9 +1882,10 @@ export class Game {
   // ---- pętla ----
   private newSession(): void {
     const chosen = { [PLAYER_ID]: this.startTyre ?? startTyre(this.plan, this.forecast) };
-    const grid = withPlace(setupConfig(this.plan, newSeed(), undefined, this.skySeed), PLAYER_ID, this.place);
+    const sky = this.plan.weather === 'dynamic' ? this.skySeed : 0;
+    const grid = withPlace(setupConfig(this.plan, newSeed(), undefined, sky), PLAYER_ID, this.place);
     // następny wyścig dostaje własną pogodę
-    this.skySeed = newSeed();
+    this.skyLuck = null;
     const config = (this.trial && trial(this.trial)?.config) || withTyres(grid, chosen);
     this.raceId = newId();
     this.recorded = null;
