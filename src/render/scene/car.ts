@@ -309,7 +309,8 @@ export class Car {
     put(lamps);
     put(copy('Number'), this.digits);
     put(copy('Helmet'), this.helmet);
-    put(copy('TCam'), this.camera);
+    // w dziesięciu autach drobiazgi kosztują: kamera nad głową ma z daleka jeden piksel, a cień kół i klapy ginie w cieniu auta
+    if (detail !== 'far') put(copy('TCam'), this.camera);
     const flap = put(copy('RearWingFlap'), paint);
     const hubs = HUB.map((n) => put(copy(n), undefined, group));
     const wheels = WHEEL.map((n, i) => hubs[i]!.getObjectByName(n)!);
@@ -318,7 +319,7 @@ export class Car {
       const upright = hubs[i]!.getObjectByName(n);
       if (upright && isMesh(upright)) upright.material = paint;
     }
-    for (const w of [flap, ...wheels]) w.castShadow = true;
+    for (const w of detail === 'close' ? [flap, ...wheels] : detail === 'race' ? wheels : []) w.castShadow = true;
     this.g.add(group);
     const body: Body = {
       level,
