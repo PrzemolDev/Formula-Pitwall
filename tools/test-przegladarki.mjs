@@ -994,7 +994,7 @@ const suites = {
     const points = async () =>
       JSON.stringify((await season()).rounds.map((r) => r.result?.map((x) => x.points) ?? null));
     const first = await points();
-    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){4}\d+\],null\]$/.test(first) && first.includes('25'), first);
+    check('runda 1 daje punkty każdemu', /^\[\[(\d+,){9}\d+\],null\]$/.test(first) && first.includes('25'), first);
     await g.page.reload();
     await g.page.waitForSelector('#start', { timeout: 90000 });
     check(
@@ -1296,7 +1296,11 @@ const suites = {
     const { page } = g;
     await race(page);
     const slots = async () => (await g.state()).zapis.config.grid.map((c) => c.slot).join();
-    check('domyślny jest ciasny start', (await slots()) === '0,1,2,3,4', await slots());
+    check(
+      'domyślny jest ciasny start',
+      (await slots()) === Array.from({ length: CARS }, (_, i) => i).join(),
+      await slots(),
+    );
     await g.driveTo(900);
     const waiting = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     let pressed = false;
@@ -1399,7 +1403,11 @@ const suites = {
     await page.evaluate(() => window.pitwall.toStartScreen());
     await g.frames(1);
     await race(page, '[data-layout=spread]');
-    check('luźny start daje dawne odstępy', (await slots()) === '0,6,14,21,28', await slots());
+    check(
+      'luźny start daje większe odstępy',
+      (await slots()) === Array.from({ length: CARS }, (_, i) => i * 3).join(),
+      await slots(),
+    );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
     await g.browser.close();
   },
@@ -1670,6 +1678,7 @@ const suites = {
       'nie przybywa aut ani podpisów',
       // po jednym na auto i zawsze jeden, zwykle ukryty podpis Safety Cara
       runs.every((r) => r.tags === CARS + 1),
+      runs.map((r) => r.tags).join(),
     );
     // wykonujemy kilka klatek tak jak przeglądarka: druga pętla dałaby dwa wywołania na klatkę
     const loops = await page.evaluate(() => {
@@ -1770,10 +1779,11 @@ const suites = {
         const waited = await g.finishRace();
         const final = await g.state();
         const rows = await table();
-        const places = rows.map((r) => r[0]).join('');
+        const places = rows.map((r) => /^\d+/.exec(r)?.[0]).join('');
         check(
           `${laps} okrążeń: kamera pokazuje ostatniego kierowcę, a po nim tabela otwiera się sama`,
-          last.includes(watched) && waited < 20,
+          // dziesięć aut mija metę dłużej niż pięć
+          last.includes(watched) && waited < 30,
           `po ${waited.toFixed(1)} s`,
         );
         check(
@@ -3005,7 +3015,7 @@ const suites = {
         await look('start');
         check(
           `${name}: na starcie jest własny grot, a rywale ${phone ? 'dopiero po dotknięciu' : 'od razu'}`,
-          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : 4),
+          (await seen(':is(.trackmap, .tmap) .me')) === 1 && (await seen('.rival')) === (phone ? 0 : CARS - 1),
         );
         await g.driveTo(5793 + 1700);
         await look('jazda');
@@ -3022,7 +3032,7 @@ const suites = {
         check(
           `${name}: po dotknięciu widać rywali, strefy, numery i czasy sektorów, a wyścig trwa`,
           (await run('return r.step')) > step + 40 &&
-            (await seen('.rival')) === 4 &&
+            (await seen('.rival')) === CARS - 1 &&
             (await seen('.zone')) === 2 &&
             (await seen('.number')) > 0 &&
             /S1 \d+,\d{3}/.test(await text('#mini dl')),

@@ -988,6 +988,13 @@
     padding: 0 8px;
     gap: 6px;
   }
+  /* z Safety Carem i przyciskiem całej listy tabela musi się zmieścić nad panelem własnego auta */
+  #tower:has(.safety):has(.whole):not(.all) button {
+    height: 28px;
+  }
+  #tower:has(.safety):has(.whole):not(.all) .whole {
+    height: 24px;
+  }
   #tower button > b {
     width: 16px;
   }
@@ -2015,6 +2022,13 @@
     width: calc(100vw - 16px);
     grid-template-columns: 1fr 164px;
     margin-top: 104px;
+  }
+  /* pod tabelą jest jeszcze przycisk całej listy albo wiersz Safety Cara */
+  body:has(#tower .whole) #mini.large {
+    margin-top: 134px;
+  }
+  body:has(#tower .safety):has(#tower .whole) #mini.large {
+    margin-top: 164px;
   }
 }
 /* telefon w pionie: jedna linia z najkrótszą wersją zakazu, żeby pod paskiem zmieściły się komunikaty */
