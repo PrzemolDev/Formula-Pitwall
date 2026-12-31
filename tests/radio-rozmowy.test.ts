@@ -541,15 +541,17 @@ describe('trening i kwalifikacje', () => {
   });
 
   it('wyjazd i powrót: powód podaje symulacja, a zdanie pada także w alei', () => {
-    const go = (reason: string, x: Change): string | undefined => {
-      const t = setup('standard', x);
+    const go = (reason: string, x: Change, mode: 'standard' | 'full' = 'standard'): string | undefined => {
+      const t = setup(mode, x);
       t.tell('run-go', 'prz', { reason });
       return t.run(6)[0];
     };
     const out = { stage: 'out' };
     const alley = { inPit: true };
     const some = [attempt(90)];
-    expect(go('S', quali(out, {}, alley))).toBe('kw-wyjazd');
+    expect(go('S', quali(out, {}, alley), 'full')).toBe('kw-wyjazd');
+    // zwykłe rozmowy nie zapowiadają każdego wyjazdu w kwalifikacjach, bo mówiłyby częściej niż dotąd
+    expect(go('S', quali(out, {}, alley))).toBeUndefined();
     expect(go('H', session(out, { attempts: some }, alley))).toBe('tr-twarde');
     expect(go('M', session(out, { attempts: some }, alley))).toBe('tr-posrednie');
     expect(go('M', session(out, { programme: 'quali' }, alley))).toMatch(/^tr-szybki/);

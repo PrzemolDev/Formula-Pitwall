@@ -181,7 +181,8 @@ describe('rady i radio', () => {
     expect([...calls].some((id) => id === 'to-i' || id.startsWith('sector'))).toBe(true);
     expect(calls.has('to-slick')).toBe(true);
     const weather = heard.filter((id) => id.startsWith('pogoda'));
-    expect(weather).toContain('pogoda-drs-nie');
+    // o wyłączonym DRS radio mówi jednym z dwóch zdań, na zmianę
+    expect(heard.filter((id) => id === 'pogoda-drs-nie' || id === 'drs-mokro')).toHaveLength(1);
     expect(weather).toContain('pogoda-sucha');
     // ta sama uwaga nie wraca, a wszystkich razem jest tyle, ile da się wysłuchać
     expect(new Set(weather).size).toBe(weather.length);

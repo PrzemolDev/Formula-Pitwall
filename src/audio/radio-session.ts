@@ -110,7 +110,10 @@ export class SessionTalk {
   opening(part: number): void {
     const id = (['kw-q1', 'kw-q2', 'kw-q3'] as const)[part];
     if (id)
-      this.say(id, (g) => g.session?.part === part && g.session.stage === 'garage', { wait: 10, reply: 'k-przyjalem' });
+      this.say(id, (g) => g.session?.part === part && g.session.stage === 'garage', {
+        // poza trybem pełnym o drugiej części mówi już samo zdanie o awansie
+        ...{ full: part === 1, wait: 10, reply: 'k-przyjalem' as const },
+      });
   }
 
   /** Wyjazd z garażu: po co i na czym. */
@@ -122,7 +125,8 @@ export class SessionTalk {
       this.held = false;
       return this.say('kw-luka', out, { wait: 4 });
     }
-    if (kind === 'quali') return this.say('kw-wyjazd', out, { rank: RIVAL, topic: 'wyjazd', rest: 150, wait: 6 });
+    if (kind === 'quali')
+      return this.say('kw-wyjazd', out, { rank: RIVAL, full: true, topic: 'wyjazd', rest: 150, wait: 6 });
     const long = run.programme === 'race';
     const tyres = compound === 'H' ? 'tr-twarde' : compound === 'M' ? 'tr-posrednie' : null;
     // o oponach mówi za pierwszym razem, gdy są inne niż poprzednio
