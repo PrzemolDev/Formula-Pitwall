@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|wraki|baner|baner-wypadek|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|wraki|baner|baner-wypadek|boost|kary|szkody|pogoda|zmienna|trening|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -161,6 +161,35 @@ async function trial(page, id) {
   await page.click(`#t-${id}`);
   await page.waitForFunction(() => !window.pitwall.building, null, { polling: 50, timeout: 90000 });
 }
+
+/** Rozgrywa trening albo kwalifikacje bez rysowania, aż pojawią się wyniki, wybrany stan auta gracza albo minie podany czas (s). */
+const playing =
+  (page) =>
+  (seconds, until = 'results') =>
+    page.evaluate(
+      ([seconds, until]) => {
+        const p = window.pitwall;
+        const { view } = p;
+        p.view = null;
+        const mine = () =>
+          p.session.race.session?.state.runners[p.session.race.cars.findIndex((c) => c.driverId === p.me)];
+        const met = () =>
+          until === 'results'
+            ? !!p.results
+            : until === 'break'
+              ? p.session.race.session.state.phase === 'break'
+              : until === 'next'
+                ? p.session.race.session.state.phase === 'run'
+                : mine().stage === until;
+        let n = 0;
+        for (; n < 60 * seconds && !met(); n++) p.update(1 / 60);
+        p.view = view;
+        p.update(1 / 60);
+        p.publish();
+        return met() ? n / 60 : Infinity;
+      },
+      [seconds, until],
+    );
 
 /** Próba uruchomiona bez klikania, gdy sprawdzane jest coś innego niż menu. */
 async function direct(page, id) {
@@ -3914,6 +3943,88 @@ const suites = {
     );
   },
 
+  /** Trening z programem i wnioskami, kwalifikacje z przerwaną próbą i odprawa przed wyścigiem. */
+  async trening() {
+    await Promise.all(
+      sizesOf('1366x768,844x390').map(async ([width, height]) => {
+        const name = `${width}×${height}`;
+        const g = await open({ width, height, touch: height < 500 });
+        const { page } = g;
+        const play = playing(page);
+        const text = async (selector) => (await page.innerText(selector)).replace(/\s+/g, ' ');
+        const enter = async () => {
+          await page.click('.pri.go');
+          await built(page);
+          await small(page);
+          await g.frames(2);
+        };
+        const look = async (shot, where) => {
+          await g.frames(3);
+          const { overlaps, outside, cut } = await inspect(page);
+          const faults = [...overlaps, ...outside, ...cut];
+          check(`${name}: ${where}, panele mieszczą się i nie nachodzą na siebie`, !faults.length, faults.join('; '));
+          await g.shot(`trening-${shot}-${width}`);
+        };
+        await small(page);
+        await page.evaluate(() => (location.hash = '#gp'));
+        await page.waitForSelector('[data-format=race]');
+        await page.click('[data-track=monza]');
+        await page.click('[data-cars="10"]');
+        await page.click('[data-format=full]');
+        await page.check('#pick-practice');
+        await page.click('.pri.choose');
+        await page.waitForSelector('.pri.go');
+        await enter();
+        check(`${name}: w treningu są trzy programy`, (await page.locator('[data-program]').count()) === 3);
+        await page.click('[data-program=race]');
+        await page.click('#ses-run [data-tyre=M]');
+        await look('garaz', 'garaż');
+        await page.click('#ses-go');
+        check(`${name}: auto wyjeżdża`, (await play(60, 'out')) < 60);
+        await look('wyjazd', 'okrążenie wyjazdowe');
+        check(`${name}: przed linią jest przygotowanie`, (await play(200, 'prep')) < 200);
+        await look('przygotowanie', 'przygotowanie');
+        check(`${name}: próba się zaczyna`, (await play(60, 'timed')) < 60);
+        await look('proba', 'próba');
+        check(`${name}: trening się kończy`, (await play(900)) < 900);
+        await page.waitForSelector('#practice-study');
+        check(`${name}: są trzy wnioski`, (await page.locator('#practice-study li').count()) === 3);
+        console.log(`     ${await text('#practice-study')}`);
+        await g.shot(`trening-wnioski-${width}`);
+        await page.click('#results .go');
+        await page.waitForSelector('.pri.go');
+
+        await enter();
+        await page.click('#ses-go');
+        check(`${name}: kwalifikacje, próba się zaczyna`, (await play(260, 'timed')) < 260);
+        await look('q1', 'próba w Q1');
+        await page.click('#ses-abort');
+        check(`${name}: po przerwaniu auto zostaje na torze`, (await play(5, 'abort')) < 5);
+        await look('przerwana', 'przerwana próba');
+        check(`${name}: i zaczyna następną`, (await play(260, 'timed')) < 260);
+        await play(200, 'in');
+        await page.click('#ses-auto');
+        check(`${name}: kwalifikacje się kończą`, (await play(2400)) < 2400);
+        await page.click('#results .go');
+        await page.waitForSelector('#race-brief');
+        const brief = await text('#race-brief');
+        check(`${name}: odprawa ma radę i drugą możliwość`, /Radzi inżynier.*Druga możliwość/.test(brief), brief);
+        await page.locator('#race-brief').scrollIntoViewIfNeeded();
+        await g.shot(`trening-odprawa-${width}`);
+        const chosen = await page.getAttribute('#race-brief [aria-pressed=true]', 'data-tyre');
+        const advised = await page.getAttribute('#race-brief .brief', 'data-first');
+        check(`${name}: zaznaczone są opony z rady`, chosen === advised, `${chosen} ${advised}`);
+        await enter();
+        check(
+          `${name}: na tych oponach auto rusza`,
+          (await page.evaluate(() => window.pitwall.session.race.car('prz').tyres.compound)) === chosen,
+        );
+        check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
+        await g.browser.close();
+      }),
+    );
+  },
+
   /** Cały weekend ze sprintem na 5 aut: od wyboru w menu po punkty, z odświeżaniem strony między sesjami. */
   async weekend() {
     const [width, height] = sizesOf('1366x768')[0];
@@ -3921,32 +4032,7 @@ const suites = {
     const { page } = g;
     const texts = (selector) => page.locator(selector).allInnerTexts();
     const flat = (list) => list.map((t) => t.replace(/\s+/g, ' ').trim());
-    /** Rozgrywa sesję bez rysowania, aż pojawią się wyniki albo minie podany czas (s). */
-    const play = (seconds, until = 'results') =>
-      page.evaluate(
-        ([seconds, until]) => {
-          const p = window.pitwall;
-          const { view } = p;
-          p.view = null;
-          const mine = () =>
-            p.session.race.session?.state.runners[p.session.race.cars.findIndex((c) => c.driverId === p.me)];
-          const met = () =>
-            until === 'results'
-              ? !!p.results
-              : until === 'break'
-                ? p.session.race.session.state.phase === 'break'
-                : until === 'next'
-                  ? p.session.race.session.state.phase === 'run'
-                  : mine().stage === until;
-          let n = 0;
-          for (; n < 60 * seconds && !met(); n++) p.update(1 / 60);
-          p.view = view;
-          p.update(1 / 60);
-          p.publish();
-          return met() ? n / 60 : Infinity;
-        },
-        [seconds, until],
-      );
+    const play = playing(page);
     const inRace = async () => {
       await built(page);
       await small(page);

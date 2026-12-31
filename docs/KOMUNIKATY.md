@@ -48,11 +48,15 @@ W automacie skrzydło otwiera się w tej samej chwili, w której wolno, więc od
 | kara, ostrzeżenie, oddanie pozycji                | decyzja sędziów                      | karta u góry             | karta u góry      | tak              | nic                                                  | bez zmian                                      |
 | ostatnie okrążenie                                | linia mety przed nim                 | plansza                  | plansza           | tak              | widoczne tylko w liczniku                            | plansza                                        |
 | kwalifikacje: próba, czas, skasowanie, awans      | sesje weekendu                       | dół i tabela             | plansza i tabela  | tak              | DRS poza próbą pisał „nikt z przodu”                 | kafelek „na próbie”                            |
+| ustępowanie szybkiemu autu, wolny tor przed próbą | dopóki trwa przyczyna                | panel przejazdu          | panel przejazdu   | samo „przepuść”  | powodu i strony                                      | zdanie w panelu                                |
+| co po próbie, strata w ruchu                      | po linii mety                        | dół                      | plansza           | nie              | powodu                                               | jedno zdanie                                   |
+| opony trzymają dłużej albo krócej niż plan        | raz na komplet, od 3 okrążeń         | plansza                  | plansza           | nie              | całej wiadomości                                     | plansza                                        |
+| zjazd wezwany przez zespół po pęknięciu opony     | dopóki czeka zjazd                   | rada przy boksach        | panel boksów      | nie              | powodu                                               | rada przy boksach                              |
 
 Zmiana pozycji przez zjazd rywala do boksu nie jest nazywana wyprzedzeniem.
 
 ## Brakujące nagrania
 
-Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dozwolony”. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
+Te wiadomości są na razie tylko tekstem na ekranie i nie mają głosu: „Służby usuwają bolid”, „Wrak usunięty”, „Uwaga, bolid na torze”, „Zielona flaga, znów wolno wyprzedzać”, „DRS dozwolony”, „Opony trzymają lepiej” oraz zdania o tym, po której stronie auto zostaje i co dalej po próbie. Plansze o pojedynczych strefach DRS celowo milczą w radiu, bo powtarzałyby się co okrążenie.
 
 Porównanie przed zmianą i po niej: `grafika/hud-0-7-5.jpg`.

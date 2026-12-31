@@ -9,7 +9,7 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 27;
+export const MODEL_VERSION = 28;
 /** Starsze wersje, w których każdy ich wyścig jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
 export const SAME_MODELS: readonly number[] = [];
 export const knownModel = (model: number): boolean => model === MODEL_VERSION || SAME_MODELS.includes(model);
@@ -301,7 +301,7 @@ export const TYRES = {
 /** Trening i kwalifikacje: sesje bez wspólnego startu. Czasy w sekundach, drogi w metrach. */
 export const SESSION = {
   /** Długość treningu i jednej części kwalifikacji w spokojnych okrążeniach: przygotowanie, próba i zapas na drugą. */
-  practice: 5,
+  practice: 7,
   clock: 3.5,
   /** Pierwszy wyjazd po rozpoczęciu części i odstęp między następnymi, gdy decyduje inżynier. */
   first: 2,
@@ -310,6 +310,7 @@ export const SESSION = {
   launch: 2.5,
   /** Tyle przed ostatnią możliwą chwilą inżynier wysyła auto, które jeszcze nie jechało. */
   lastCall: 6,
+  lastGap: 4,
   /** Najkrótszy pobyt w garażu między wyjazdami. */
   stand: 20,
   /** Przewaga nad pierwszym odpadającym, przy której inżynier nie ryzykuje następnej próby. */
@@ -321,6 +322,17 @@ export const SESSION = {
   returnLaps: 2.4,
   /** Trening: przy tej kondycji inżynier wzywa po następny komplet. */
   worn: 0.45,
+  /** Trening: szybkie okrążenia na jednym komplecie i długość długiego przejazdu, gdy programy układa inżynier. */
+  tries: 2,
+  stint: 3,
+  /** Tyle sekund przed linią kierowca szykuje się do próby, a od tylu pilnuje miejsca za autem z przodu. */
+  prep: 14,
+  settle: 30,
+  /** Odstęp (s) od auta z przodu na początku próby i najmniejsza część spokojnej prędkości przy robieniu miejsca. */
+  space: 3,
+  slowest: 0.72,
+  /** O ruchu inżynier mówi od tylu sekund jazdy za kimś i od takiej straty w sektorze. */
+  slowed: [0.8, 0.1],
   /** Szybkie auto tyle przed i tyle za miejscem wyjazdu każe poczekać w garażu. */
   clear: [3, 7],
   /** Woda na linii, od której przy schnącym torze opłaca się poczekać. */
@@ -344,6 +356,60 @@ export const SESSION = {
   /** Przerwa między częściami i wyniki po ostatniej. */
   pause: 18,
   end: 6,
+} as const;
+
+/**
+ * Wolne miejsce na szybkim okrążeniu (way.ts): jak auto spoza próby przepuszcza w treningu i kwalifikacjach auto, które
+ * jedzie na czas. Metry, sekundy i części spokojnej prędkości.
+ */
+export const WAY = {
+  /** Tyle sekund przed spotkaniem kierowca zaczyna o nim myśleć i od tylu wie, że szybki jest już blisko. */
+  warn: 8,
+  close: 2.2,
+  /** Bliżej niż tyle sekund za wolnym autem szybki traci już czas, więc trzeba go przepuścić wcześniej. */
+  interferes: 1.4,
+  /** Co ile kroków powstaje nowa decyzja i ile najbliższych odcinków kierowca porównuje. */
+  every: 6,
+  choices: 8,
+  /** Odstęp między bokami aut, zapas przy zjeździe i dopuszczalny brak (m) oraz odległość boku auta od krawędzi toru. */
+  gap: 1.05,
+  spare: 0.9,
+  slack: 0.15,
+  settled: 0.4,
+  edge: 0.45,
+  /** Odcinek: największa krzywizna linii (1/m), najmniejsza długość (m) i o ile metrów krótszy przy mokrym hamowaniu. */
+  bend: 0.002,
+  /** Wąski odcinek, na którym szybki też musi się przesunąć: większa dopuszczalna krzywizna. */
+  tightBend: 0.004,
+  /** Tyle metrów drogi potrzebuje szybki, żeby przed hamowaniem wrócić na linię o metr. */
+  back: 30,
+  shortest: 60,
+  braking: 110,
+  /** Ruch w bok (m/s) i czas na jego początek (s). */
+  sideways: 2.8,
+  start: 0.5,
+  /** Najmniejsza część prędkości w planie i w trakcie manewru, i największa, gdy linia jest już wolna. */
+  least: 0.66,
+  floor: 0.55,
+  most: 0.96,
+  /** Odpuszczenie gazu (m/s²): bez hamowania, które zaskoczyłoby auto z tyłu. */
+  coast: 8,
+  /** Tyle metrów między zderzakami ma być na końcu odcinka i od tylu auta jadą już obok siebie. */
+  clear: 12,
+  beside: 3,
+  /** Za końcem odcinka czeka z boku na auto, które jest najwyżej tyle sekund za nim, jeśli linia jest wolna przez tyle metrów. */
+  late: 1,
+  reach: 30,
+  /** Wolny wraca na linię dopiero, gdy szybki jest o tyle metrów z przodu. */
+  past: 10,
+  /** Szybkie auta bliżej siebie niż tyle sekund przepuszcza się razem. */
+  together: 2.6,
+  /** Tyle sekund przed zrównaniem szybki zaczyna robić sobie miejsce obok auta, które stoi już z boku. */
+  seen: 2.2,
+  /** Drugie wolne auto bliżej niż tyle metrów zjeżdża na tę samą stronę. */
+  pair: 130,
+  /** Przed metą: od tylu sekund auto, które zaraz zacznie próbę, ma już prawo do swojej linii. */
+  soon: 6,
 } as const;
 
 /** Auto zatrzymane tuż za wrakiem: cofa, przesuwa się w bok i omija go, zamiast stać za nim do końca. */

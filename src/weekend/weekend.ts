@@ -7,7 +7,7 @@
  * Między sesjami przechodzą tylko: kolejność i kary na polach startowych, punkty oraz wnioski z treningu. Auto jest przed
  * każdą sesją sprawne i ma komplet świeżych opon, więc wypadek w sprincie nie zabiera nikomu głównego wyścigu.
  */
-import { classification, gridFor, type Attempt, type GridDrop, type GridSlot } from '../rules/qualifying.ts';
+import { classification, gridFor, type GridDrop, type GridSlot } from '../rules/qualifying.ts';
 import { pointsFor, POINTS, SPRINT_POINTS } from '../rules/points.ts';
 import { lockSeed } from '../sim/locks.ts';
 import { MODEL_VERSION, type Compound } from '../sim/params.ts';
@@ -20,7 +20,6 @@ import {
   roster,
   setupConfig,
   skyFor,
-  startTyre,
   withOrder,
   type RaceSetup,
   type WeekendFormat,
@@ -28,6 +27,7 @@ import {
 import { trackInfo } from '../sim/track.ts';
 import type { RaceConfig } from '../sim/types.ts';
 import type { SkyStart } from '../sim/weather.ts';
+import type { PracticeLap } from './practice.ts';
 
 export type SessionId = 'practice' | 'lap' | 'quali' | 'sprint-lap' | 'sprint' | 'race';
 export interface SessionPlan {
@@ -103,8 +103,8 @@ export interface SessionRow {
   readonly note: string;
   /** W której części kwalifikacji kierowca skończył: 0 to Q1. */
   readonly part: number;
-  /** Ważne okrążenia pomiarowe z treningu, do wniosków inżyniera. */
-  readonly laps: ReadonlyArray<{ readonly time: number; readonly compound: Compound }>;
+  /** Okrążenia pomiarowe z treningu, także nieważne: wnioski same wybierają czyste. */
+  readonly laps: readonly PracticeLap[];
   readonly points: number;
   readonly out: boolean;
 }
@@ -166,10 +166,13 @@ export function gridOf(weekend: Pick<Weekend, 'results'>, id: SessionId): readon
 }
 
 /** Tyle okrążeń trwa sesja w spokojnym tempie: do niej dopasowany jest przebieg zmiennej pogody. */
-const SKY_LAPS: Readonly<Record<SessionKind, number>> = { practice: 6, quali: 14, lap: 3 };
+const SKY_LAPS: Readonly<Record<SessionKind, number>> = { practice: 8, quali: 14, lap: 3 };
 
 /** Dystans opon i pogody w tej sesji. */
-function extraOf({ setup }: Pick<Weekend, 'setup'>, plan: SessionPlan): { tyreLaps?: number; skyLaps?: number } {
+export function extraOf(
+  { setup }: Pick<Weekend, 'setup'>,
+  plan: Pick<SessionPlan, 'id' | 'kind' | 'laps'>,
+): { tyreLaps?: number; skyLaps?: number } {
   // sprint jedzie na oponach głównego wyścigu, więc żaden postój nie jest potrzebny
   if (plan.kind === 'race') return plan.laps === setup.laps ? {} : { tyreLaps: setup.laps };
   // w kwalifikacjach opony mają wytrzymać drugą próbę także przy krótkim Grand Prix
@@ -184,10 +187,6 @@ export function forecastOf(weekend: Pick<Weekend, 'setup' | 'skySeed'>, plan: Se
   const laps = extraOf(weekend, plan).skyLaps ?? plan.laps;
   return skyFor(setup.track, laps, setup.sky, lockSeed(skySeed, plan.id)).sky;
 }
-
-/** Opony, które inżynier podpowiada na start tego wyścigu. */
-export const adviceFor = (weekend: Pick<Weekend, 'setup'>, plan: SessionPlan, sky: SkyStart | null): Compound =>
-  startTyre({ ...weekend.setup, laps: plan.laps }, sky, extraOf(weekend, plan).tyreLaps);
 
 /** Konfiguracja sesji: wszystko, czego potrzebuje symulacja. humans: kto teraz siedzi w autach. */
 export function configOf(weekend: Weekend, plan: SessionPlan, humans: ReadonlySet<string>): RaceConfig {
@@ -238,7 +237,6 @@ export function readResult(race: Race, plan: SessionPlan): SessionResult {
     };
   const { state } = session;
   const parts = state.phase === 'run' || state.phase === 'flag' ? [...state.results, session.table()] : state.results;
-  const valid = (a: Attempt): boolean => !a.why;
   return {
     id: plan.id,
     drops: [...state.drops],
@@ -251,10 +249,7 @@ export function readResult(race: Race, plan: SessionPlan): SessionResult {
         ...{ driverId, place: i + 1, note: row.note, part, points: 0, out: false },
         time: row.best?.time ?? null,
         compound: (row.best?.compound as Compound) ?? null,
-        laps:
-          plan.kind === 'practice'
-            ? runner.attempts.filter(valid).map((a) => ({ time: a.time, compound: a.compound as Compound }))
-            : [],
+        laps: plan.kind === 'practice' ? runner.attempts.map((a) => ({ ...a, compound: a.compound as Compound })) : [],
       };
     }),
   };
@@ -282,32 +277,6 @@ export function pointsOf({ results }: Pick<Weekend, 'results'>): readonly Points
     })
     .sort((a, b) => b.total - a.total || a.place - b.place)
     .map(({ place: _, ...row }) => row);
-}
-
-/** Wnioski z treningu: najlepszy czas na każdej mieszance i to, ile traci się na okrążeniu jej zużycia. */
-export interface PracticeNote {
-  readonly compound: Compound;
-  readonly best: number;
-  readonly laps: number;
-  readonly fade: number | null;
-}
-export function practiceNotes({ rows }: SessionResult, driverId: string): readonly PracticeNote[] {
-  const mine = rows.find((r) => r.driverId === driverId)?.laps ?? [];
-  // kto prawie nie jeździł, korzysta z danych całej stawki
-  const laps = mine.length >= 2 ? mine : rows.flatMap((r) => r.laps);
-  const found: PracticeNote[] = [];
-  for (const compound of new Set(laps.map((l) => l.compound))) {
-    const times = laps.filter((l) => l.compound === compound).map((l) => l.time);
-    const best = Math.min(...times);
-    const worst = Math.max(...times);
-    found.push({
-      compound,
-      best,
-      laps: times.length,
-      fade: times.length > 2 ? (worst - best) / (times.length - 1) : null,
-    });
-  }
-  return found.sort((a, b) => a.best - b.best);
 }
 
 /** Zapis w przerwie między częściami kwalifikacji: wraca się do niego zamiast zaczynać sesję od nowa. */

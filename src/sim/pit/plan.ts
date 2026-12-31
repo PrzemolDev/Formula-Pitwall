@@ -30,9 +30,18 @@ export interface StopPlan {
 
 const usable = ({ laps }: Stint): number => laps - Math.max(SPARE_LAPS, laps * SPARE_PART);
 
+/** Ile razy szybciej od wzorca zużywają się opony według treningu. */
+export type WearFactors = Readonly<Partial<Record<Compound, number>>>;
+
 const lives = new WeakMap<Track, Map<string, Stint>>();
-/** Nowy komplet zużywa się zawsze tak samo, więc liczy się raz. */
-function fresh(track: Track, compound: Compound, tempo: Tempo): Stint {
+/** Nowy komplet zużywa się zawsze tak samo, więc liczy się raz. worn: poprawka z treningu. */
+function fresh(track: Track, compound: Compound, tempo: Tempo, worn: WearFactors = {}): Stint {
+  const factor = worn[compound] ?? 1;
+  if (factor !== 1) {
+    // te same stany opony mijają tyle razy szybciej
+    const { laps, time } = fresh(track, compound, tempo);
+    return { laps: laps / factor, time: (n) => time(n * factor) / factor };
+  }
   let known = lives.get(track);
   if (!known) lives.set(track, (known = new Map()));
   let stint = known.get(compound + tempo);
@@ -57,13 +66,14 @@ interface Search {
   readonly laps: number;
   readonly tempo: Tempo;
   readonly most?: number;
+  readonly worn?: WearFactors;
 }
 /** Cały koszt postoju w planie (s). */
 const priceOf = ({ id }: Track): number => trackInfo(id).stop + trackInfo(id).traffic;
 
 /** Najszybszy podział dla każdej kolejności opon, od najszybszego planu. first: opony, na których auto już jedzie. */
 function search(
-  { track, laps, tempo, most = MOST_STOPS }: Search,
+  { track, laps, tempo, most = MOST_STOPS, worn }: Search,
   first: Compound,
   now: Stint,
   done: number,
@@ -82,7 +92,7 @@ function search(
     if (calm) plans.push({ first, stops: [], ...calm });
   }
   for (const second of most > 0 ? sets : []) {
-    const b = fresh(track, second, tempo);
+    const b = fresh(track, second, tempo, worn);
     const reachB = usable(b);
     const best = { time: Infinity, lap: 0 };
     for (let x = from; x < laps && x - done <= reach; x++) {
@@ -92,7 +102,7 @@ function search(
     }
     if (best.lap) plans.push({ first, stops: [{ lap: best.lap, compound: second }], time: best.time });
     for (const third of most > 1 ? sets : []) {
-      const c = fresh(track, third, tempo);
+      const c = fresh(track, third, tempo, worn);
       const reachC = usable(c);
       const two = { time: Infinity, x: 0, y: 0 };
       for (let x = from; x < laps - 1 && x - done <= reach; x++) {
@@ -130,22 +140,24 @@ export function startPlans(
   laps: number,
   tempo: Tempo = 'normal',
   most = MOST_STOPS,
+  worn: WearFactors | null = null,
 ): readonly StopPlan[] {
+  if (worn) return planned(track, laps, tempo, most, worn);
   let known = starts.get(track);
   if (!known) starts.set(track, (known = new Map()));
   const key = `${laps} ${tempo} ${most}`;
   let plans = known.get(key);
-  if (!plans)
-    known.set(
-      key,
-      (plans = sorted(
-        compoundsOn(track).flatMap((first) =>
-          search({ track, laps, most, tempo }, first, fresh(track, first, tempo), 0, () => fresh(track, first, 'save')),
-        ),
-      )),
-    );
+  if (!plans) known.set(key, (plans = planned(track, laps, tempo, most)));
   return plans;
 }
+const planned = (track: Track, laps: number, tempo: Tempo, most: number, worn: WearFactors = {}): readonly StopPlan[] =>
+  sorted(
+    compoundsOn(track).flatMap((first) =>
+      search({ track, laps, most, tempo, worn }, first, fresh(track, first, tempo, worn), 0, () =>
+        fresh(track, first, 'save', worn),
+      ),
+    ),
+  );
 
 /** Plany na resztę wyścigu dla auta na torze, od najszybszego. Pusta lista: opony nie dotrwają żadną drogą. */
 export const plansFrom = (
@@ -166,7 +178,14 @@ export const plansFrom = (
   );
 
 /** Czas (s) od miejsca done do mety z podanymi zjazdami albo null, gdy któryś komplet nie dotrwa. */
-function timeWith(track: Track, laps: number, now: Stint, done: number, stops: readonly BoxOrder[]): number | null {
+function timeWith(
+  track: Track,
+  laps: number,
+  now: Stint,
+  done: number,
+  stops: readonly BoxOrder[],
+  worn?: WearFactors,
+): number | null {
   let time = 0;
   let from = done;
   let stint = now;
@@ -175,7 +194,7 @@ function timeWith(track: Track, laps: number, now: Stint, done: number, stops: r
     if (to <= from || to - from > usable(stint)) return null;
     time += stint.time(to - from) + (stop ? priceOf(track) : 0);
     from = to;
-    if (stop) stint = fresh(track, stop.compound, 'normal');
+    if (stop) stint = fresh(track, stop.compound, 'normal', worn);
   }
   return time;
 }
@@ -220,20 +239,7 @@ export function outlook(track: Track, laps: number, car: Worn, order: BoxOrder |
   const best = plans[0];
   if (!best) return null;
   const other = plans.find((p) => p.stops.length !== best.stops.length);
-  const usual = timeWith(track, laps, now, done, best.stops);
-  const stops = best.stops.map((stop, i) => {
-    const reach = (step: -1 | 1): number => {
-      let { lap } = stop;
-      if (usual === null || (order && i === 0)) return lap;
-      for (;;) {
-        const moved = best.stops.map((s, k) => (k === i ? { ...s, lap: lap + step } : s));
-        const time = lap + step > done ? timeWith(track, laps, now, done, moved) : null;
-        if (time === null || time > usual + EQUAL) return lap;
-        lap += step;
-      }
-    };
-    return { ...stop, from: reach(-1), to: reach(1) };
-  });
+  const stops = ranged(track, laps, now, done, best.stops, order ? 1 : 0);
   return {
     stops,
     other: other ? { stops: other.stops.length, behind: other.time - best.time } : null,
@@ -241,6 +247,39 @@ export function outlook(track: Track, laps: number, car: Worn, order: BoxOrder |
     ordered: order !== null,
   };
 }
+
+/** Zjazdy z zakresem okrążeń, w którym wynik jest prawie ten sam. fixed: tyle pierwszych zjazdów jest już ustalonych. */
+function ranged(
+  track: Track,
+  laps: number,
+  now: Stint,
+  done: number,
+  stops: readonly BoxOrder[],
+  fixed = 0,
+  worn?: WearFactors,
+): Outlook['stops'] {
+  const usual = timeWith(track, laps, now, done, stops, worn);
+  return stops.map((stop, i) => {
+    const reach = (step: -1 | 1): number => {
+      let { lap } = stop;
+      if (usual === null || i < fixed) return lap;
+      for (;;) {
+        const moved = stops.map((s, k) => (k === i ? { ...s, lap: lap + step } : s));
+        const time = lap + step > done ? timeWith(track, laps, now, done, moved, worn) : null;
+        if (time === null || time > usual + EQUAL) return lap;
+        lap += step;
+      }
+    };
+    return { ...stop, from: reach(-1), to: reach(1) };
+  });
+}
+/** Okna zjazdów dla planu sprzed startu. */
+export const spansOf = (
+  track: Track,
+  laps: number,
+  { first, stops }: Pick<StopPlan, 'first' | 'stops'>,
+  worn?: WearFactors,
+): Outlook['stops'] => ranged(track, laps, fresh(track, first, 'normal', worn), 0, stops, 0, worn);
 
 /** Najlepszy czas od zjazdu na końcu tego okrążenia, gdy ten postój kosztuje loss sekund. Razem z oponami, po które zjechać. */
 export function stopNow(

@@ -5,6 +5,8 @@
  * którego obowiązuje. Dzięki temu powrót do gry nie odtwarza starych powiadomień.
  */
 import { zoneAhead } from '../sim/corners.ts';
+import { lapsAt } from '../sim/forecast.ts';
+import { freshTyres } from '../sim/tyres.ts';
 import type { DrsView } from '../sim/drs.ts';
 import type { Race } from '../sim/race.ts';
 import { drsIn, type CarState, type RaceEvent } from '../sim/types.ts';
@@ -95,6 +97,8 @@ export class NoticeBoard {
   private told = '';
   /** Automat: od kiedy skrzydło mogłoby się otworzyć. */
   private ready: number | null = null;
+  /** Komplet opon, o którym już powiedział, że zużywa się inaczej, niż zakładał plan. */
+  private judged = -1;
   /** Kiedy ostatnio mówił o początku albo końcu deszczu. */
   private weather = -Infinity;
 
@@ -102,6 +106,7 @@ export class NoticeBoard {
     this.held = [];
     this.seen = this.race = this.ready = null;
     this.told = '';
+    this.judged = -1;
     this.weather = -Infinity;
   }
 
@@ -295,8 +300,23 @@ export class NoticeBoard {
       });
     if (old.spun && !now.spun)
       this.put('obrót', 1, time, { icon: 'car', own: true, title: 'Auto opanowane', note: 'kierowca wraca do tempa' });
+    if (now.lap !== old.lap && !neutral && !now.yellow) this.wear(race, car, time);
     if (!race.session && now.lap === race.config.laps && old.lap === now.lap - 1 && now.lap > 1)
       this.put('okrążenie', 1, time, { icon: 'flag', title: 'Ostatnie okrążenie', note: '' });
+  }
+
+  /** Raz na komplet: opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan dla tempa Normalnie. */
+  private wear(race: Race, car: CarState, time: number): void {
+    const { set } = car.tyres;
+    const drift = this.judged === set ? 0 : driftOf(race, car);
+    if (drift === 0) return;
+    this.judged = set;
+    const laps = LAPS_WORD[Math.abs(drift)] ?? `${Math.abs(drift)} okr.`;
+    this.put('zużycie', 2, time, {
+      ...{ icon: 'wrench' as const, own: true, tone: drift > 0 ? ('go' as const) : ('info' as const) },
+      title: drift > 0 ? 'Opony trzymają lepiej' : 'Opony zużywają się szybciej',
+      note: drift > 0 ? `możemy zostać ${laps} dłużej` : `zjazd wypada ${laps} wcześniej`,
+    });
   }
 
   /** Najważniejszy wpis, a wśród równych najnowszy. */
@@ -306,6 +326,28 @@ export class NoticeBoard {
       if (!best || h.rank > best.rank || (h.rank === best.rank && h.from >= best.from)) best = h;
     return best;
   }
+}
+
+const LAPS_WORD: Readonly<Record<number, string>> = { 1: 'kółko', 2: 'dwa kółka', 3: 'trzy kółka', 4: 'cztery kółka' };
+/** Od tylu okrążeń na komplecie widać już prawdziwe zużycie, a nie sam początek. */
+const JUDGE_FROM = 3;
+/** Różnica mniejsza niż taka część zasięgu nowego kompletu mieści się w dokładności prognozy. */
+const JUDGE_PART = 0.06;
+/**
+ * O ile pełnych okrążeń dłużej (albo krócej, na minusie) wystarczą te opony, niż zakładał plan dla nowego kompletu. Zero,
+ * gdy różnica nic nie zmienia: jest za mała, jest za wcześnie, pogoda się zmienia albo opony i tak dojadą do mety.
+ */
+export function driftOf(race: Race, car: CarState): number {
+  const { track, water, session, pits, config } = race;
+  if (water || session || !pits || car.box || car.lap >= config.laps) return 0;
+  const { tyres, distance } = car;
+  const driven = (distance - Math.max(0, tyres.fittedAt)) / track.length;
+  if (driven < JUDGE_FROM) return 0;
+  const left = lapsAt(track, car, 'normal');
+  if (left >= config.laps - distance / track.length) return 0;
+  const expected = lapsAt(track, { tyres: freshTyres(tyres.compound, 0, 0), distance: 0 }, 'normal');
+  const drift = driven + left - expected;
+  return Math.abs(drift) < Math.max(1, expected * JUDGE_PART) ? 0 : Math.trunc(drift);
 }
 
 const MEASURED = 'o dostępności decyduje pomiar odstępu';

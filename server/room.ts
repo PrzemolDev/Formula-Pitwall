@@ -43,7 +43,6 @@ import {
   type RoomState,
 } from '../src/net/protocol.ts';
 import {
-  adviceFor,
   atBreak,
   configOf,
   fitFormat,
@@ -60,6 +59,7 @@ import {
   type SessionPlan,
   type WeekendInfo,
 } from '../src/weekend/weekend.ts';
+import { adviceFor } from '../src/weekend/briefing.ts';
 
 /** Połączenie z jedną przeglądarką. */
 export interface Link {
@@ -461,12 +461,14 @@ export class Room {
     const humans = new Set(seats.values());
     const names = Object.fromEntries(this.members.map((x) => [x.driverId, this.nameOf(x)]));
     const stage = this.openStage(names);
-    const usual = stage
-      ? adviceFor(this.saved!.weekend, stage, forecastOf(this.saved!.weekend, stage))
-      : startTyre(this.setup, this.forecast);
+    // bez własnego wyboru każdy rusza na oponach, które widzi jako radę inżyniera
+    const usual = (driverId: string): Compound =>
+      stage?.kind === 'race'
+        ? adviceFor(this.saved!.weekend, stage, forecastOf(this.saved!.weekend, stage), driverId)
+        : startTyre(this.setup, this.forecast);
     const allowed = compoundsFor(this.setup);
     const tyres = Object.fromEntries(
-      this.members.map((x) => [x.driverId, x.tyres && allowed.includes(x.tyres) ? x.tyres : usual]),
+      this.members.map((x) => [x.driverId, x.tyres && allowed.includes(x.tyres) ? x.tyres : usual(x.driverId)]),
     );
     const half = stage && this.saved!.live?.id === stage.id ? this.saved!.live : null;
     const config = stage
