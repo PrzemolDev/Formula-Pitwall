@@ -483,6 +483,7 @@ const NET: Readonly<Record<string, { port: number; limit: number }>> = {
   scenariusz: { port: 6600, limit: 900 },
   weekend: { port: 7000, limit: 1200 },
   prezentacja: { port: 7300, limit: 300 },
+  dziesiatka: { port: 7400, limit: 1200 },
 };
 export const NET_NAMES = Object.keys(NET);
 const busy = (port: number): Promise<boolean> =>
