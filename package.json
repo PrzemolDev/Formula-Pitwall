@@ -1,7 +1,7 @@
 {
   "name": "formula-pitwall",
-  "version": "0.7.6",
-  "wydanie": "Playtest 2b",
+  "version": "0.8.0",
+  "wydanie": "Playtest 3",
   "private": true,
   "description": "Formula Pitwall: przeglądarkowa gra strategiczna o wyścigach. Zderzenia, DRS i sędziowie, tory Monza, Monako, Spielberg, Spa-Francorchamps, Interlagos i Tor Poznań, własny wygląd bolidu, gra przez sieć.",
   "type": "module",

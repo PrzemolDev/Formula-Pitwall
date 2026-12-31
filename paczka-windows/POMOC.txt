@@ -46,9 +46,13 @@ PIERWSZA PRÓBA
 Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
 
 
-PRÓBA WERSJI 0.7.6
-Tor Poznań razem. 10 bolidów, 5 okrążeń, każdy zjeżdża raz do boksu. Sprawdźcie, czy u każdego przed startem widać
-tor z góry, czy światła gasną u wszystkich naraz i czy auto jedzie aleją płynnie, bez podskoków.
+TRZY PRÓBY WERSJI 0.8.0
+1. Tor Poznań razem. 10 bolidów, 5 okrążeń, każdy zjeżdża raz do boksu. Sprawdźcie, czy u każdego przed startem
+   widać tor z góry, czy światła gasną u wszystkich naraz i czy auto jedzie aleją płynnie, bez podskoków.
+2. Szybkie okrążenie w ruchu. Pełne GP, 10 bolidów. W Q1 jedna osoba jedzie próbę, a druga wolno wraca do boksu tuż
+   przed nią. Sprawdźcie, czy wolne auto zjeżdża z linii i czy obie osoby widzą na panelu, co się dzieje.
+3. Trening i plan. Pełne GP z treningiem. Wybierzcie różne programy, a przed wyścigiem porównajcie wnioski i odprawę.
+   Sprawdźcie, czy rada o oponach i oknie zjazdu zgadza się z tym, co potem dzieje się w wyścigu.
 
 
 TRZY PRÓBY WERSJI 0.7.5

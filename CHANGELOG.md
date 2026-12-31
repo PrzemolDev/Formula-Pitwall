@@ -4,7 +4,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
-## 0.7.6, 31 grudnia 2026
+## 0.8.0, 31 grudnia 2026
 
 ### Dodane
 
@@ -13,6 +13,18 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Trzy programy treningu: tempo kwalifikacyjne, tempo wyścigowe i inżynier. Po sesji są trzy krótkie wnioski: które opony, kiedy zjechać i gdzie tracisz czas. Każdy mówi, czy pochodzi z Twoich okrążeń, z okrążeń stawki czy z obliczeń, i na ilu okrążeniach się opiera. Pominięcie treningu niczego nie zabiera.
 - Odprawa przed wyścigiem w weekendzie: plan, który radzi inżynier, i druga możliwość, każdy z oponami, oknem zjazdu i powodem. Uwzględnia dystans, pole startowe, pogodę i zużycie z treningu. Gdy trening był suchy, a wyścig ma być mokry, mówi, że te dane niewiele pomogą.
 - W wyścigu plansza mówi, gdy opony trzymają wyraźnie dłużej albo krócej, niż zakładał plan. Gdy pęknie opona i zespół sam wzywa auto, przy boksach widać dlaczego.
+
+### Zmienione
+
+- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
+- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
+- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
+- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
+
+## 0.7.6, 31 grudnia 2026
+
+### Dodane
+
 - Szósty tor, dodatkowy: prawdziwa duża pętla Toru Poznań w Przeźmierowie w skali 1:1, z 14 zakrętami, jedną strefą DRS na prostej startowej, limitem 60 km/h w alei i barierami tam, gdzie stoją naprawdę. „Grand Prix Polski” to zmyślony weekend: pełny dystans ma 75 okrążeń.
 - Za ogrodzeniem Toru Poznań widać ulicę Bukowską z jadącymi samochodami i lotnisko Ławica, z którego startują i na którym lądują samoloty. W nocy świecą reflektory, okna terminalu i lampy pasa.
 
@@ -24,10 +36,6 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Zmienione
 
 - Na początku 2. okrążenia u góry ekranu pojawia się plansza „DRS dostępny”, tak jak w transmisji wyścigu. Widać ją raz, przez 4 sekundy, w automacie i w trybie ręcznym, także przy oglądaniu rywala. Jeśli akurat jest żółta flaga albo ważniejsza wiadomość, plansza pokaże się zaraz po niej. Tak samo jest po restarcie i po deszczu. Wejście w strefę w trybie ręcznym ogłasza teraz osobna plansza „Strefa DRS, skrzydło gotowe”.
-- Spadek tempa w treningu liczy się z kolejności okrążeń na jednym komplecie, bez okrążeń z błędem, ruchem i flagą. Wcześniej była to różnica między najlepszym i najgorszym czasem.
-- Trening trwa siedem spokojnych okrążeń zamiast pięciu, więc mieści się w nim dłuższy przejazd.
-- Gra przez sieć ma nową wersję wiadomości (21). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
-- Model jazdy ma numer 28. Sam wyścig przebiega jak dotąd, zmieniły się trening i kwalifikacje. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 
 ## 0.7.5, 31 grudnia 2026
 
