@@ -17,6 +17,11 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 - Luźny start dziesięciu aut ustawia je co 24 metry, więc cała stawka mieści się na prostej startowej.
 - Gra przez sieć ma nową wersję wiadomości (17). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
+- Model jazdy ma numer 23. Powtórki i zapisy z wersji 0.5.2 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
+
+### Poprawione
+
+- Auto, które po wypadnięciu z toru stanęło przy zwężającym się poboczu, wraca na tor w kilkanaście sekund. Wcześniej mogło ocierać się o barierę nawet dwie minuty.
 
 ## 0.5.2, Playtest 1, 30 grudnia 2026
 
