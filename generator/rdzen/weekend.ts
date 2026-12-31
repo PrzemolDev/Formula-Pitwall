@@ -69,7 +69,9 @@ export function zakrety(t: Track, nazwa: (s: number) => string): Zakret[] {
     return [{ nazwa: '', strona: z > 0 ? 'R' : 'L', od: a * ds, do: b * ds, s: gdzie * ds, promien: 1 / najw, kat }];
   });
   const L = n * ds;
-  const kolejne = out.map((c) => ({ ...c, od: mod(c.od, L), do: mod(c.do, L), s: mod(c.s, L) })).sort((p, q) => p.s - q.s);
+  const kolejne = out
+    .map((c) => ({ ...c, od: mod(c.od, L), do: mod(c.do, L), s: mod(c.s, L) }))
+    .sort((p, q) => p.s - q.s);
   const nazwy = kolejne.map((c) => nazwa(c.s));
   return kolejne.map((c, i) => {
     const ile = nazwy.filter((v) => v === nazwy[i]).length;
@@ -82,7 +84,10 @@ export function zakrety(t: Track, nazwa: (s: number) => string): Zakret[] {
 export function proste(z: readonly Zakret[], L: number): Prosta[] {
   if (!z.length) return [{ od: 0, dlugosc: L }];
   return z
-    .map((c, i) => ({ od: c.do, dlugosc: z.length > 1 ? mod(z[(i + 1) % z.length]!.od - c.do, L) : L - mod(c.do - c.od, L) }))
+    .map((c, i) => ({
+      od: c.do,
+      dlugosc: z.length > 1 ? mod(z[(i + 1) % z.length]!.od - c.do, L) : L - mod(c.do - c.od, L),
+    }))
     .sort((a, b) => b.dlugosc - a.dlugosc);
 }
 
@@ -110,7 +115,8 @@ export function planujWeekend(
   for (const c of w.zakrety) {
     const [s] = naTorze(t, metry(c.gdzie));
     const k = zak.reduce((b, z, i) => (Math.abs(roznica(z.s, s, L)) < Math.abs(roznica(zak[b]!.s, s, L)) ? i : b), 0);
-    if (zak[k] && Math.abs(roznica(zak[k].s, s, L)) < 60) zak = zak.map((z, i) => (i === k ? { ...z, nazwa: c.nazwa } : z));
+    if (zak[k] && Math.abs(roznica(zak[k].s, s, L)) < 60)
+      zak = zak.map((z, i) => (i === k ? { ...z, nazwa: c.nazwa } : z));
     else uwagi.push(`Zakręt „${c.nazwa}” nie leży już na trasie, jego nazwa jest pominięta.`);
   }
   const lista = proste(zak, L);
@@ -123,17 +129,30 @@ export function planujWeekend(
     const b = zak.length > 1 ? mod(po.od - z.do, L) / 2 : 60;
     const od = z.s - mod(z.s - z.od, L) - clamp(a - 2, 0, 60);
     const doo = z.s + mod(z.do - z.s, L) + clamp(b - 2, 0, 30);
-    return { name: z.nazwa, turns: z.strona, from: Math.max(0, Math.round(od)), to: Math.min(Math.round(L) - 1, Math.round(doo)) };
+    return {
+      name: z.nazwa,
+      turns: z.strona,
+      from: Math.max(0, Math.round(od)),
+      to: Math.min(Math.round(L) - 1, Math.round(doo)),
+    };
   });
 
   let sektory: [number, number];
-  if (w.sektory) sektory = w.sektory.map((p) => Math.round(naTorze(t, metry(p))[0])).sort((a, b) => a - b) as [number, number];
+  if (w.sektory)
+    sektory = w.sektory.map((p) => Math.round(naTorze(t, metry(p))[0])).sort((a, b) => a - b) as [number, number];
   else
     sektory = [1, 2].map((k) => {
       // granica sektora wypada na prostej, najbliżej jednej trzeciej czasu okrążenia
       let [best, s] = [Infinity, (k * L) / 3];
       for (let i = 0; i < t.n; i++) {
-        const luz = Math.min(...zak.map((z) => (mod(i * t.ds - z.od, L) <= mod(z.do - z.od, L) ? 0 : Math.min(mod(z.od - i * t.ds, L), mod(i * t.ds - z.do, L)))), 40);
+        const luz = Math.min(
+          ...zak.map((z) =>
+            mod(i * t.ds - z.od, L) <= mod(z.do - z.od, L)
+              ? 0
+              : Math.min(mod(z.od - i * t.ds, L), mod(i * t.ds - z.do, L)),
+          ),
+          40,
+        );
         const zle = Math.abs(czas[i]! - (k * okrazenie) / 3) + (luz < 40 ? (40 - luz) / 8 : 0);
         if (zle < best) [best, s] = [zle, i * t.ds];
       }
@@ -142,7 +161,11 @@ export function planujWeekend(
 
   const szeroko = (s: number): number => 2 * (t.halves ? t.halves[Math.round(mod(s, L) / t.ds) % t.n]! : t.halfWidth);
   const strefy = w.drs
-    ? w.drs.map((d) => ({ name: d.nazwa, detection: naTorze(t, metry(d.pomiar))[0], activation: naTorze(t, metry(d.poczatek))[0] }))
+    ? w.drs.map((d) => ({
+        name: d.nazwa,
+        detection: naTorze(t, metry(d.pomiar))[0],
+        activation: naTorze(t, metry(d.poczatek))[0],
+      }))
     : lista
         .filter((p) => p.dlugosc >= PROSTA_DRS)
         .slice(0, 3)
@@ -155,16 +178,27 @@ export function planujWeekend(
           }
           const przed = zak.find((z) => z.do === p.od);
           // pomiar przed ostatnim zakrętem, otwarcie skrzydła dopiero po jego wyjściu
-          return [{ name: ulica(mod(p.od + p.dlugosc / 2, L)), detection: mod((przed?.od ?? p.od) - 60, L), activation: mod(p.od + 70, L) }];
+          return [
+            {
+              name: ulica(mod(p.od + p.dlugosc / 2, L)),
+              detection: mod((przed?.od ?? p.od) - 60, L),
+              activation: mod(p.od + 70, L),
+            },
+          ];
         })
         .sort((a, b) => a.activation - b.activation);
-  if (!w.drs && !strefy.length) uwagi.push(`Najdłuższa prosta ma ${Math.round(lista[0]?.dlugosc ?? 0)} m: tor nie dostaje DRS.`);
+  if (!w.drs && !strefy.length)
+    uwagi.push(`Najdłuższa prosta ma ${Math.round(lista[0]?.dlugosc ?? 0)} m: tor nie dostaje DRS.`);
   return {
     zakrety: zak,
     proste: lista,
     corners,
     sektory,
-    drs: strefy.map((d) => ({ name: d.name, detection: [null, Math.round(d.detection)], activation: [null, Math.round(d.activation)] })),
+    drs: strefy.map((d) => ({
+      name: d.name,
+      detection: [null, Math.round(d.detection)],
+      activation: [null, Math.round(d.activation)],
+    })),
     okrazenie,
     // tak jak w przepisach: najmniej okrążeń, które dają ponad 305 km
     okrazenia: w.okrazenia ?? Math.ceil(305000 / L),

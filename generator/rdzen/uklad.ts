@@ -45,8 +45,7 @@ export function mercator([lon, lat]: LonLat, lon0: number, k = 1): [number, numb
   const e = EP2 * c * c;
   const a = (lon - lon0) * RAD * c;
   const nu = A / Math.sqrt(1 - E2 * s * s);
-  const east =
-    k * nu * (a + ((1 - t + e) * a ** 3) / 6 + ((5 - 18 * t + t * t + 72 * e - 58 * EP2) * a ** 5) / 120);
+  const east = k * nu * (a + ((1 - t + e) * a ** 3) / 6 + ((5 - 18 * t + t * t + 72 * e - 58 * EP2) * a ** 5) / 120);
   const north =
     k *
     (meridian(f) +

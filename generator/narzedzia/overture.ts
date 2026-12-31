@@ -17,22 +17,36 @@ interface Cecha {
     readonly class?: string;
     readonly subtype?: string;
     readonly name?: string;
-    readonly sources?: ReadonlyArray<{ readonly record_id?: string | null; readonly between?: readonly number[] | null }> | null;
+    readonly sources?: ReadonlyArray<{
+      readonly record_id?: string | null;
+      readonly between?: readonly number[] | null;
+    }> | null;
     readonly width_rules?: ReadonlyArray<{ readonly value?: number }> | null;
     readonly road_flags?: ReadonlyArray<{ readonly values?: readonly string[] }> | null;
-    readonly level_rules?: ReadonlyArray<{ readonly value?: number; readonly between?: readonly number[] | null }> | null;
-    readonly access_restrictions?: ReadonlyArray<{ readonly access_type?: string; readonly when?: { readonly heading?: string | null; readonly mode?: unknown } | null }> | null;
+    readonly level_rules?: ReadonlyArray<{
+      readonly value?: number;
+      readonly between?: readonly number[] | null;
+    }> | null;
+    readonly access_restrictions?: ReadonlyArray<{
+      readonly access_type?: string;
+      readonly when?: { readonly heading?: string | null; readonly mode?: unknown } | null;
+    }> | null;
   };
   readonly geometry: { readonly type: string; readonly coordinates: unknown };
 }
 type Ramka = readonly [number, number, number, number];
 
 /** Dzieli linię na kawałki o różnym poziomie: [początek, koniec, poziom], w ułamkach długości. */
-function podziel(l: readonly LonLat[], zakresy: ReadonlyArray<readonly [number, number, number]>, zwykly: number): Array<[LonLat[], number]> {
+function podziel(
+  l: readonly LonLat[],
+  zakresy: ReadonlyArray<readonly [number, number, number]>,
+  zwykly: number,
+): Array<[LonLat[], number]> {
   if (!zakresy.length) return [[[...l], zwykly]];
   const S = [0];
   const skala = Math.cos((l[0]![1] * Math.PI) / 180);
-  for (let i = 1; i < l.length; i++) S.push(S[i - 1]! + Math.hypot((l[i]![0] - l[i - 1]![0]) * skala, l[i]![1] - l[i - 1]![1]));
+  for (let i = 1; i < l.length; i++)
+    S.push(S[i - 1]! + Math.hypot((l[i]![0] - l[i - 1]![0]) * skala, l[i]![1] - l[i - 1]![1]));
   const poziom = (i: number): number => {
     const t = (S[i]! + S[i + 1]!) / 2 / S.at(-1)!;
     return zakresy.find(([a, b]) => t >= a && t <= b)?.[2] ?? zwykly;
@@ -46,7 +60,13 @@ function podziel(l: readonly LonLat[], zakresy: ReadonlyArray<readonly [number, 
   return out;
 }
 
-export function zOverture(folder: string, [w, s, e, n]: Ramka, opisy: string | undefined, stan: string, pobrano: string): Mapa {
+export function zOverture(
+  folder: string,
+  [w, s, e, n]: Ramka,
+  opisy: string | undefined,
+  stan: string,
+  pobrano: string,
+): Mapa {
   const plik = (nazwa: string): Cecha[] => {
     const p = join(folder, `${nazwa}.json`);
     return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as Cecha[]) : [];
@@ -54,32 +74,56 @@ export function zOverture(folder: string, [w, s, e, n]: Ramka, opisy: string | u
   const tagi = opisy ? (JSON.parse(readFileSync(opisy, 'utf8')) as Record<string, { opis: Opis }>) : {};
   const linia = (c: unknown): LonLat[] => (c as number[][]).map(([a, b]) => [e7(a!), e7(b!)]);
   const widac = (l: readonly LonLat[]): boolean => l.some(([a, b]) => a >= w && a <= e && b >= s && b <= n);
-  const numer = (c: Cecha): string | undefined => c.properties.sources?.map((z) => /^w\d+/.exec(z.record_id ?? '')?.[0]).find(Boolean);
+  const numer = (c: Cecha): string | undefined =>
+    c.properties.sources?.map((z) => /^w\d+/.exec(z.record_id ?? '')?.[0]).find(Boolean);
   const zrodla = (c: Cecha): string => numer(c) ?? c.properties.id.slice(0, 13);
 
   const drogi = plik('drogi').flatMap((c) => {
     if (c.geometry.type !== 'LineString') return [];
     const l = linia(c.geometry.coordinates);
     if (!widac(l)) return [];
-    const { class: klasa = '', subtype, name, road_flags, level_rules, access_restrictions, width_rules } = c.properties;
+    const {
+      class: klasa = '',
+      subtype,
+      name,
+      road_flags,
+      level_rules,
+      access_restrictions,
+      width_rules,
+    } = c.properties;
     const id = zrodla(c);
     const t = tagi[id.slice(1)]?.opis ?? {};
     const flagi = new Set((road_flags ?? []).flatMap((f) => f.values ?? []));
-    const zakaz = (access_restrictions ?? []).filter((r) => r.access_type === 'denied' && r.when?.heading).map((r) => r.when!.heading);
+    const zakaz = (access_restrictions ?? [])
+      .filter((r) => r.access_type === 'denied' && r.when?.heading)
+      .map((r) => r.when!.heading);
     const zwykly = level_rules?.find((r) => !r.between)?.value ?? 0;
-    const poziomy = podziel(l, (level_rules ?? []).flatMap((r) => (r.between ? [[r.between[0]!, r.between[1]!, r.value ?? 0] as const] : [])), zwykly);
+    const poziomy = podziel(
+      l,
+      (level_rules ?? []).flatMap((r) => (r.between ? [[r.between[0]!, r.between[1]!, r.value ?? 0] as const] : [])),
+      zwykly,
+    );
     return poziomy.flatMap(([kawalek, poziom], k) => {
       const d = drogaZOpisu(`${id}${k ? `-${k}` : ''}`, kawalek, {
-      ...t,
-      ...(width_rules?.[0]?.value ? { width: String(width_rules[0].value) } : {}),
-      ...(subtype === 'rail' ? { railway: 'rail', highway: undefined } : { highway: t['highway'] ?? (klasa === 'unknown' ? 'service' : klasa) }),
-      name: name ?? t['name'],
-      // Overture nie mówi wprost, co jest rondem, ale w opisach zostaje nazwa i jeden kierunek
-      junction: t['junction'] ?? (/^rondo /i.test(name ?? '') && zakaz.includes('backward') ? 'roundabout' : undefined),
-      // w Overture jeden odcinek bywa zlepkiem kilku linii, więc kierunek bierzemy z niego, a nie z opisu pierwszej z nich
-      oneway: zakaz.includes('backward') ? 'yes' : zakaz.includes('forward') ? '-1' : undefined,
-      ...(poziom ? { layer: String(poziom) } : { layer: undefined, bridge: flagi.has('is_bridge') ? 'yes' : undefined, tunnel: flagi.has('is_tunnel') ? 'yes' : undefined }),
-    });
+        ...t,
+        ...(width_rules?.[0]?.value ? { width: String(width_rules[0].value) } : {}),
+        ...(subtype === 'rail'
+          ? { railway: 'rail', highway: undefined }
+          : { highway: t['highway'] ?? (klasa === 'unknown' ? 'service' : klasa) }),
+        name: name ?? t['name'],
+        // Overture nie mówi wprost, co jest rondem, ale w opisach zostaje nazwa i jeden kierunek
+        junction:
+          t['junction'] ?? (/^rondo /i.test(name ?? '') && zakaz.includes('backward') ? 'roundabout' : undefined),
+        // w Overture jeden odcinek bywa zlepkiem kilku linii, więc kierunek bierzemy z niego, a nie z opisu pierwszej z nich
+        oneway: zakaz.includes('backward') ? 'yes' : zakaz.includes('forward') ? '-1' : undefined,
+        ...(poziom
+          ? { layer: String(poziom) }
+          : {
+              layer: undefined,
+              bridge: flagi.has('is_bridge') ? 'yes' : undefined,
+              tunnel: flagi.has('is_tunnel') ? 'yes' : undefined,
+            }),
+      });
       return d ? [d] : [];
     });
   });
@@ -96,12 +140,22 @@ export function zOverture(folder: string, [w, s, e, n]: Ramka, opisy: string | u
         'building:levels': p['num_floors'] ? String(p['num_floors']) : undefined,
         'roof:shape': p['roof_shape'] as string | undefined,
       };
-      const b = budynekZOpisu(`${zrodla(c)}${k ? `-${k}` : ''}`, obrys!.slice(0, -1), opis, otwory.map((o) => o.slice(0, -1)));
+      const b = budynekZOpisu(
+        `${zrodla(c)}${k ? `-${k}` : ''}`,
+        obrys!.slice(0, -1),
+        opis,
+        otwory.map((o) => o.slice(0, -1)),
+      );
       return b ? [b] : [];
     });
   });
   const KLASY: Readonly<Record<string, Opis>> = {
-    ...{ forest: { landuse: 'forest' }, wood: { natural: 'wood' }, parking: { amenity: 'parking' }, railway: { landuse: 'railway' } },
+    ...{
+      forest: { landuse: 'forest' },
+      wood: { natural: 'wood' },
+      parking: { amenity: 'parking' },
+      railway: { landuse: 'railway' },
+    },
     ...{ pedestrian: { place: 'square' }, plaza: { place: 'square' }, grassland: { landuse: 'grass' } },
   };
   const obszary = [...plik('uzytkowanie'), ...plik('teren'), ...plik('woda'), ...plik('urzadzenia')].flatMap((c) => {
@@ -112,11 +166,19 @@ export function zOverture(folder: string, [w, s, e, n]: Ramka, opisy: string | u
     const klasa = klasaObszaru(woda ? { natural: 'water' } : (KLASY[k] ?? { landuse: k, leisure: k, natural: k }));
     if (!klasa) return [];
     const pola = (g.type === 'Polygon' ? [g.coordinates] : (g.coordinates as unknown[])) as unknown[][];
-    return pola.map((r) => ({ klasa, obrys: linia(r[0]).slice(0, -1), ...(p.name ? { nazwa: p.name } : {}) })).filter((o) => widac(o.obrys));
+    return pola
+      .map((r) => ({ klasa, obrys: linia(r[0]).slice(0, -1), ...(p.name ? { nazwa: p.name } : {}) }))
+      .filter((o) => widac(o.obrys));
   });
   const punkty = (nazwa: string): Array<[Cecha, LonLat]> =>
-    plik(nazwa).flatMap((c) => (c.geometry.type === 'Point' ? [[c, linia([c.geometry.coordinates])[0]!] as [Cecha, LonLat]] : [])).filter(([, p]) => widac([p]));
-  const drzewa = punkty('teren').filter(([c]) => c.properties.class === 'tree').map(([, p]) => p);
+    plik(nazwa)
+      .flatMap((c) =>
+        c.geometry.type === 'Point' ? [[c, linia([c.geometry.coordinates])[0]!] as [Cecha, LonLat]] : [],
+      )
+      .filter(([, p]) => widac([p]));
+  const drzewa = punkty('teren')
+    .filter(([c]) => c.properties.class === 'tree')
+    .map(([, p]) => p);
   const przeszkody = punkty('urzadzenia').flatMap(([c, gdzie]) => {
     const k = c.properties.class ?? '';
     const rodzaj = przeszkoda({ barrier: k, amenity: k, historic: k, tourism: k });

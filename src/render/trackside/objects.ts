@@ -6,7 +6,7 @@
 import type { PitLane } from '../../sim/pit/lane.ts';
 import { along, pitLane, uOf } from '../../sim/pit/lane.ts';
 import { GRID } from '../../sim/params.ts';
-import { mod, wallFace, type Track } from '../../sim/track.ts';
+import { halfAt, mod, wallFace, type Track } from '../../sim/track.ts';
 import { distanceBoards, heavyZones } from '../scene/boards.ts';
 import { houseAt } from './houses.ts';
 import { planFor, type Place, type Side, type TrackPlan } from './places.ts';
@@ -78,18 +78,18 @@ export const plainName = (name: string): string =>
 
 /** Tablica stoi najdalej tyle metrów za krawędzią jezdni, a przy bliższej bandzie wisi na niej. */
 const sideways = (track: Track, s: number, side: Side): number =>
-  side * Math.min(wallFace(track, s, side), track.halfWidth + 6.6);
+  side * Math.min(wallFace(track, s, side), halfAt(track, s) + 6.6);
 
 /** Czy w tym miejscu, obok toru, nie biegnie inny fragment toru. */
 export function clearOfTrack(track: Track, s: number, lateral: number, room: number): boolean {
-  const { n, ds, x, z, tx, tz, halfWidth } = track;
+  const { n, ds, x, z, tx, tz } = track;
   const i = mod(Math.round(s / ds), n);
   const [px, pz] = [x[i]! - tz[i]! * lateral, z[i]! + tx[i]! * lateral];
   const reach = Math.ceil((Math.abs(lateral) + 12) / ds);
   const step = Math.max(1, Math.round(2 / ds));
   for (let k = reach; k <= n - reach; k += step) {
     const j = (i + k) % n;
-    if (Math.hypot(x[j]! - px, z[j]! - pz) < halfWidth + room) return false;
+    if (Math.hypot(x[j]! - px, z[j]! - pz) < halfAt(track, j * ds) + room) return false;
   }
   return true;
 }
@@ -98,7 +98,7 @@ const besideLane = (lane: PitLane | null, track: Track, s: number, side: Side): 
   if (!lane || lane.side !== side) return false;
   const rel = s > track.length / 2 ? s - track.length : s;
   if (rel < lane.s[0]! || rel > lane.s[lane.n - 1]!) return false;
-  return Math.abs(along(lane, lane.lateral, uOf(lane, rel))) < track.halfWidth + 14;
+  return Math.abs(along(lane, lane.lateral, uOf(lane, rel))) < halfAt(track, s) + 14;
 };
 
 /** Strona, po której wszystkie tablice jednego hamowania widać z największej odległości. */

@@ -178,7 +178,7 @@ const SAMPLE = 2.5;
 /** Tor bez opisanych band (w trakcie budowy): dalej niż tyle metrów od osi toru środek auta nie wyjedzie. */
 const FAR_WALL = 10.4;
 /** Połowa szerokości auta i 10 cm luzu. */
-const WALL_GAP = 1.1;
+export const WALL_GAP = 1.1;
 export const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
 /** Rzut GPS na płaszczyznę. Na obszarze 2 km błąd wobec dokładnej projekcji jest pomijalny. */

@@ -1,7 +1,7 @@
 /** Widok 3D: scena, bolidy, kamera i podpisy. Dostaje gotowe położenia aut i niczego nie zmienia w wyścigu. */
 import * as THREE from 'three';
 import { GAME } from '../rules/fia2025.ts';
-import { mod, sample, type Track } from '../sim/track.ts';
+import { halfAt, mod, sample, type Track } from '../sim/track.ts';
 import { puddleAt, soaked, underRoof } from '../sim/water.ts';
 import type { Driver } from '../sim/setup.ts';
 import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type Rect } from './camera.ts';
@@ -379,7 +379,7 @@ export class RaceView {
     this.rig.setShot(shot);
     if (zoom) Object.assign(this.rig.zoom, zoom);
     this.broadcast = new Broadcast(path.len, CAMERAS[track.id]);
-    this.wear.setTrack(path, track.halfWidth);
+    this.wear.setTrack(path, (s) => halfAt(track, s));
     this.buildScene();
     this.garages.setLane(path, this.lane, this.world!.G);
     this.crews.setLane(path, this.lane);
@@ -746,7 +746,7 @@ export class RaceView {
           followed.pit ? 0 : followed.lateral,
           sample(this.track, this.track.curvature, followed.distance),
         ],
-        half: this.track.halfWidth + (followed.pit ? 30 : -0.2),
+        half: halfAt(this.track, followed.distance) + (followed.pit ? 30 : -0.2),
         ...{ at, slope: [(b.x - a.x) * rise, (b.z - a.z) * rise], dist: away },
         screen: [this.size.w * this.renderer.getPixelRatio(), this.size.h * this.renderer.getPixelRatio()],
       },
@@ -903,10 +903,10 @@ export class RaceView {
       return c;
     }
     const order = [...cars].sort((a, b) => b.distance - a.distance);
-    const { length, halfWidth } = this.track;
+    const { length } = this.track;
     const shot = gridShot(
       order.map((p) => p.distance),
-      halfWidth,
+      halfAt(this.track, 0),
       length,
       k,
     );
@@ -974,7 +974,7 @@ export class RaceView {
   /** Kogo pokazać w scenariuszu z wypadkiem: rozbijający się bolid albo ruszający Safety Car. Null: zwykły widok. */
   private accident(poses: readonly CarPose[], safetyCar: CarPose | null, followed: CarPose): CarPose | null {
     if (!this.staged || !this.film || this.rig.shot !== 'own' || followed.pit) return null;
-    const victim = poses.find((p) => p.crash !== null && crashShot(p.crash, p.lateral, this.track.halfWidth));
+    const victim = poses.find((p) => p.crash !== null && crashShot(p.crash, p.lateral, halfAt(this.track, p.distance)));
     if (victim) return victim;
     return safetyCar?.pit && this.safetyOut !== null && this.safetyOut < SAFETY_FILM ? safetyCar : null;
   }
@@ -992,7 +992,7 @@ export class RaceView {
       to = new THREE.Vector3(base.x, base.y + 0.7, base.z);
       fov = 40;
     } else {
-      const shot = crashShot(car.crash ?? 0, car.lateral, this.track.halfWidth)!;
+      const shot = crashShot(car.crash ?? 0, car.lateral, halfAt(this.track, car.distance))!;
       const eye = this.path.at(car.distance - shot.back, shot.lateral);
       const aim = this.path.at(car.distance + shot.ahead, car.lateral);
       from = new THREE.Vector3(eye.x, eye.y + shot.up, eye.z);
@@ -1552,7 +1552,7 @@ export class RaceView {
       const dry = (s: number): boolean => (sky ? sky.water.at(s, 0) : wet ? soaked(this.track, s) : 0) <= 0.2;
       this.recorded.marks.show(Math.floor(poses[0].step) + 1, snap, {
         ...{ skids, wear, path, dry },
-        halfWidth: this.track.halfWidth,
+        halfWidth: (s) => halfAt(this.track, s),
       });
     }
     for (const pose of poses) {
@@ -1648,7 +1648,7 @@ export class RaceView {
         const at = g.localToWorld(new THREE.Vector3(rear.x - 0.3, 0, rear.side * rear.z));
         this.puff(at, p, pose.speed, this.carScale * 0.8, raceDt);
       }
-      const off = !pit && Math.abs(pose.lateral) > this.track.halfWidth;
+      const off = !pit && Math.abs(pose.lateral) > halfAt(this.track, pose.distance);
       if (raceDt > 0 && pose.speed > 6 && (off || pose.spinning)) {
         const at = g.localToWorld(new THREE.Vector3(-1.9, 0, 0));
         this.puff(at, p, pose.speed, this.carScale * 1.25, raceDt, off ? 1 : 0);
@@ -1676,7 +1676,7 @@ export class RaceView {
   /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */
   private slide(pose: CarPose, p: Spot, g: THREE.Group, water: number): void {
     const paved = water <= 0.2 && !pose.pit;
-    const how = paved ? slidesOf(pose, pose.torn?.wheel ?? null, this.track.halfWidth, g.scale.x) : [];
+    const how = paved ? slidesOf(pose, pose.torn?.wheel ?? null, halfAt(this.track, pose.distance), g.scale.x) : [];
     WHEELS.forEach((w, i) => {
       const at = how[i] ? g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z)) : null;
       this.skids.mark(`${pose.id}${i}`, at && [at.x, p.y + 0.045, at.z], how[i] ?? 'lock');
@@ -1688,14 +1688,15 @@ export class RaceView {
     const level = FX.ride.value;
     if (level <= 0) return void model.setRide(FLAT_ROAD, STILL, 0);
     const { pit, distance, lateral, speed, acceleration, slope, yaw, torn } = pose;
-    const { halfWidth, curvature } = this.track;
+    const { curvature } = this.track;
+    const half = halfAt(this.track, distance);
     const turn = Math.atan(slope) + yaw;
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const ground = WHEELS.map((w, i) => {
       if (pit || i === torn?.wheel) return 0;
       const [x, z] = [w.x * scale, w.side * w.z * scale];
       const out = lateral + x * s + z * c;
-      return this.world!.kerbs.height(distance + x * c - z * s, Math.sign(out), Math.abs(out) - halfWidth) / scale;
+      return this.world!.kerbs.height(distance + x * c - z * s, Math.sign(out), Math.abs(out) - half) / scale;
     });
     const bend = pit ? 0 : sample(this.track, curvature, distance) * speed * speed;
     ride.update({ ground, forward: acceleration, sideways: bend }, dt, snap);
@@ -1716,7 +1717,7 @@ export class RaceView {
   private floor({ floor }: CarObject, pose: CarPose, p: Spot, dt: number, snap: boolean, water: number): void {
     const { pit, speed, distance, lateral, flat, torn } = pose;
     if (pit || water > 0.2 || FX.bits.value <= 0) return floor.rest();
-    const out = Math.abs(lateral) + 0.9 - this.track.halfWidth;
+    const out = Math.abs(lateral) + 0.9 - halfAt(this.track, distance);
     const hit = floor.update(
       {
         speed,
@@ -1771,7 +1772,7 @@ export class RaceView {
       {
         ...{ at: g.position, tx: Math.cos(g.rotation.y), tz: -Math.sin(g.rotation.y), speed, water },
         scale: g.scale.x,
-        off: !pit && Math.abs(lateral) > this.track.halfWidth,
+        off: !pit && Math.abs(lateral) > halfAt(this.track, distance),
         puddle: [deep(-1), deep(1)],
         crowd: spots.filter((o) => o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 22).length,
         emitters: spots.length,

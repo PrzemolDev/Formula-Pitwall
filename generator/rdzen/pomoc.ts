@@ -141,7 +141,8 @@ export class Kratki<T> {
     const out = new Set<T>();
     const f = (v: number): number => Math.floor(v / this.bok);
     for (let i = f(p[0] - r); i <= f(p[0] + r); i++)
-      for (let j = f(p[1] - r); j <= f(p[1] + r); j++) for (const t of this.pola.get(Kratki.klucz(i, j)) ?? []) out.add(t);
+      for (let j = f(p[1] - r); j <= f(p[1] + r); j++)
+        for (const t of this.pola.get(Kratki.klucz(i, j)) ?? []) out.add(t);
     return out;
   }
 }

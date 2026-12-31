@@ -231,7 +231,13 @@ export const NOWY_WARIANT: Wariant = {
   otoczenie: { pas: 140, budynki: [], modele: [], trybuny: [], szczegoly: [], puste: [] },
   uwagi: [],
 };
-export const nowyProjekt = (id: string, nazwa: string, miejsce: string, rodzaj: RodzajToru, odniesienie: LonLat): Projekt => ({
+export const nowyProjekt = (
+  id: string,
+  nazwa: string,
+  miejsce: string,
+  rodzaj: RodzajToru,
+  odniesienie: LonLat,
+): Projekt => ({
   format: FORMAT,
   wersja: WERSJA_FORMATU,
   id,
@@ -247,8 +253,11 @@ export const nowyProjekt = (id: string, nazwa: string, miejsce: string, rodzaj: 
 export const DOBRE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const punkt = (v: unknown): v is LonLat =>
-  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
-  Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 85;
+  Array.isArray(v) &&
+  v.length === 2 &&
+  v.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+  Math.abs(v[0] as number) <= 180 &&
+  Math.abs(v[1] as number) <= 85;
 
 /** Czyta projekt z pliku. Rzuca błąd z wyjaśnieniem po polsku, gdy pliku nie da się użyć. */
 export function wczytajProjekt(dane: unknown): Projekt {
@@ -256,7 +265,8 @@ export function wczytajProjekt(dane: unknown): Projekt {
   if (!p || typeof p !== 'object' || p.format !== FORMAT) throw new Error('To nie jest projekt toru Formula Pitwall.');
   if (typeof p.wersja !== 'number' || p.wersja > WERSJA_FORMATU)
     throw new Error(`Projekt zapisał nowszy generator (format ${p.wersja}). Zaktualizuj repozytorium.`);
-  if (typeof p.id !== 'string' || !DOBRE_ID.test(p.id)) throw new Error('Identyfikator projektu może mieć tylko małe litery, cyfry i myślniki.');
+  if (typeof p.id !== 'string' || !DOBRE_ID.test(p.id))
+    throw new Error('Identyfikator projektu może mieć tylko małe litery, cyfry i myślniki.');
   if (!punkt(p.odniesienie)) throw new Error('Projekt nie ma punktu odniesienia.');
   if (!p.warianty || !Object.keys(p.warianty).length) throw new Error('Projekt nie ma ani jednego wariantu.');
   const warianty = Object.fromEntries(
@@ -269,7 +279,8 @@ export function wczytajProjekt(dane: unknown): Projekt {
         weekend: { ...NOWY_WARIANT.weekend, ...w.weekend },
         otoczenie: { ...NOWY_WARIANT.otoczenie, ...w.otoczenie },
       };
-      if (pelny.trasa.punkty.some((q) => !punkt(q.gdzie))) throw new Error(`Wariant ${k} ma punkt trasy bez położenia.`);
+      if (pelny.trasa.punkty.some((q) => !punkt(q.gdzie)))
+        throw new Error(`Wariant ${k} ma punkt trasy bez położenia.`);
       return [k, pelny];
     }),
   );
@@ -285,6 +296,10 @@ export const zapiszProjekt = (p: Projekt): string => `${JSON.stringify(p, null, 
 
 /** Kopia wariantu pod nową literą. */
 export function kopiaWariantu(p: Projekt, z: string, nazwa: string): { projekt: Projekt; klucz: string } {
-  const klucz = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((l) => !p.warianty[l]) ?? `W${Object.keys(p.warianty).length + 1}`;
-  return { projekt: { ...p, warianty: { ...p.warianty, [klucz]: { ...structuredClone(p.warianty[z]!), nazwa } } }, klucz };
+  const klucz =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((l) => !p.warianty[l]) ?? `W${Object.keys(p.warianty).length + 1}`;
+  return {
+    projekt: { ...p, warianty: { ...p.warianty, [klucz]: { ...structuredClone(p.warianty[z]!), nazwa } } },
+    klucz,
+  };
 }

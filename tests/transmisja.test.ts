@@ -240,10 +240,10 @@ describe('ślady w powtórce', () => {
     const path = scenePath(track);
     const world = () => {
       const [skids, wear] = [new Skids(), new Wear()];
-      wear.setTrack(path, track.halfWidth);
+      wear.setTrack(path, () => track.halfWidth);
       const marks = new RecordedMarks(tape.trail, tape.last);
       const show = (step: number, again: boolean): void =>
-        marks.show(step, again, { skids, wear, path, halfWidth: track.halfWidth, dry: () => true });
+        marks.show(step, again, { skids, wear, path, halfWidth: () => track.halfWidth, dry: () => true });
       const look = () => [skids.mesh.geometry.attributes['aSkid']!.array.slice(), wear.rubber.slice()];
       return { show, look };
     };

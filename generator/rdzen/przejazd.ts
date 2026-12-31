@@ -37,8 +37,7 @@ export function przejazd(source: TrackSource, info: TrackInfo): Przejazd | null 
     }
     if (okr >= 2) {
       const okrazenie = race.time - start;
-      for (let k = 1; k < n; k++)
-        if (czas[k]! < 0) [czas[k], predkosc[k]] = [czas[k - 1]!, predkosc[k - 1]!];
+      for (let k = 1; k < n; k++) if (czas[k]! < 0) [czas[k], predkosc[k]] = [czas[k - 1]!, predkosc[k - 1]!];
       return { okrazenie, czas, predkosc };
     }
   }

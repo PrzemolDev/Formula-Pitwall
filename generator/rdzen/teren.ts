@@ -29,7 +29,9 @@ export interface Siatka extends Omit<PlikSiatki, 'dane'> {
 }
 
 const przez = async (b: Uint8Array, s: { readable: ReadableStream; writable: WritableStream }): Promise<Uint8Array> =>
-  new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(s as ReadableWritablePair)).arrayBuffer());
+  new Uint8Array(
+    await new Response(new Blob([b as BlobPart]).stream().pipeThrough(s as ReadableWritablePair)).arrayBuffer(),
+  );
 export const naTekst = (u: Uint8Array): string => {
   let s = '';
   for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192));
@@ -43,7 +45,7 @@ export async function wczytajSiatke(p: PlikSiatki): Promise<Siatka> {
   const v = new DataView(b.buffer);
   const z = new Int16Array(p.w * p.h);
   for (let i = 0, s = 0; i < z.length; i++) {
-    s = (s + v.getInt16(i * 2, true)) << 16 >> 16;
+    s = ((s + v.getInt16(i * 2, true)) << 16) >> 16;
     z[i] = s;
   }
   const { dane: _dane, ...opis } = p;
@@ -69,16 +71,23 @@ export function odczyt(s: Siatka, e: number, n: number): number | null {
 }
 
 /** Siatka z pliku ASCII Grid (.asc) z Geoportalu, w układzie PL-1992. */
-export function zAsc(tekst: string, opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo' | 'stan' | 'pobrano' | 'licencja'>): Siatka {
+export function zAsc(
+  tekst: string,
+  opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo' | 'stan' | 'pobrano' | 'licencja'>,
+): Siatka {
   const pole_ = (k: string): number => Number(new RegExp(`${k}\\s+(-?[\\d.]+)`, 'i').exec(tekst)?.[1] ?? NaN);
   const [w, h, krok, brak] = [pole_('ncols'), pole_('nrows'), pole_('cellsize'), pole_('nodata_value')];
   const rog = Number.isFinite(pole_('xllcorner'));
-  const [x, y] = rog ? [pole_('xllcorner') + krok / 2, pole_('yllcorner') + krok / 2] : [pole_('xllcenter'), pole_('yllcenter')];
+  const [x, y] = rog
+    ? [pole_('xllcorner') + krok / 2, pole_('yllcorner') + krok / 2]
+    : [pole_('xllcenter'), pole_('yllcenter')];
   if (![w, h, krok, x, y].every(Number.isFinite)) throw new Error('Plik .asc nie ma pełnego nagłówka.');
   const wiersze = tekst.split(/\r?\n/).filter((l) => /^\s*-?\d/.test(l));
   const v = wiersze.join(' ').trim().split(/\s+/).map(Number);
   if (v.length < w * h) throw new Error('Plik .asc jest niepełny.');
-  const z = Int16Array.from({ length: w * h }, (_, i) => (v[i] === brak || v[i]! < -100 ? BRAK : Math.round(v[i]! * 10)));
+  const z = Int16Array.from({ length: w * h }, (_, i) =>
+    v[i] === brak || v[i]! < -100 ? BRAK : Math.round(v[i]! * 10),
+  );
   return { format: 'formula-pitwall/siatka', wersja: 1, ...opis, e0: x, n0: y + (h - 1) * krok, krok, w, h, z };
 }
 
@@ -86,7 +95,11 @@ export function zAsc(tekst: string, opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo' |
  * Siatka z pliku TIFF z liczbami zmiennoprzecinkowymi, takiego, jaki oddaje usługa wysokości Geoportalu.
  * Obsługuje tylko dane bez kompresji, bo innych ta usługa nie wysyła.
  */
-export function zTiff(b: ArrayBuffer, opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo' | 'stan' | 'pobrano' | 'licencja'>, brzeg: readonly [e0: number, n0: number, e1: number, n1: number]): Siatka {
+export function zTiff(
+  b: ArrayBuffer,
+  opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo' | 'stan' | 'pobrano' | 'licencja'>,
+  brzeg: readonly [e0: number, n0: number, e1: number, n1: number],
+): Siatka {
   const v = new DataView(b);
   const le = v.getUint16(0) === 0x4949;
   const pola = new Map<number, number[]>();
@@ -96,7 +109,11 @@ export function zTiff(b: ArrayBuffer, opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo'
     const p = p0 + 2 + i * 12;
     const [t, ile] = [v.getUint16(p + 2, le), v.getUint32(p + 4, le)];
     const o = (SZER[t] ?? 1) * ile > 4 ? v.getUint32(p + 8, le) : p + 8;
-    if (t === 3 || t === 4) pola.set(v.getUint16(p, le), Array.from({ length: ile }, (_, k) => (t === 3 ? v.getUint16(o + k * 2, le) : v.getUint32(o + k * 4, le))));
+    if (t === 3 || t === 4)
+      pola.set(
+        v.getUint16(p, le),
+        Array.from({ length: ile }, (_, k) => (t === 3 ? v.getUint16(o + k * 2, le) : v.getUint32(o + k * 4, le))),
+      );
   }
   const g = (k: number, d = NaN): number => pola.get(k)?.[0] ?? d;
   const [w, h] = [g(256), g(257)];
@@ -110,16 +127,28 @@ export function zTiff(b: ArrayBuffer, opis: Pick<PlikSiatki, 'rodzaj' | 'zrodlo'
     const [tw, th] = [g(322), g(323)];
     const kol = Math.ceil(w / tw);
     pola.get(324)!.forEach((o, k) => {
-      for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) wpisz((k % kol) * tw + x, Math.floor(k / kol) * th + y, o + (y * tw + x) * 4);
+      for (let y = 0; y < th; y++)
+        for (let x = 0; x < tw; x++) wpisz((k % kol) * tw + x, Math.floor(k / kol) * th + y, o + (y * tw + x) * 4);
     });
   } else {
     const r = g(278, h);
     pola.get(273)!.forEach((o, k) => {
-      for (let y = 0; y < Math.min(r, h - k * r); y++) for (let x = 0; x < w; x++) wpisz(x, k * r + y, o + (y * w + x) * 4);
+      for (let y = 0; y < Math.min(r, h - k * r); y++)
+        for (let x = 0; x < w; x++) wpisz(x, k * r + y, o + (y * w + x) * 4);
     });
   }
   const krok = (brzeg[2] - brzeg[0]) / w;
-  return { format: 'formula-pitwall/siatka', wersja: 1, ...opis, e0: brzeg[0] + krok / 2, n0: brzeg[3] - krok / 2, krok, w, h, z };
+  return {
+    format: 'formula-pitwall/siatka',
+    wersja: 1,
+    ...opis,
+    e0: brzeg[0] + krok / 2,
+    n0: brzeg[3] - krok / 2,
+    krok,
+    w,
+    h,
+    z,
+  };
 }
 
 /**
@@ -145,13 +174,19 @@ export function zmierzDomy(mapa: Mapa, nmpt: Siatka, nmt: Siatka): Mapa {
         }
       }
     if (dach.length < 4) return b;
-    const ile = (a: number[], q: number): number => a.sort((s, t) => s - t)[clamp(Math.floor(a.length * q), 0, a.length - 1)]!;
+    const ile = (a: number[], q: number): number =>
+      a.sort((s, t) => s - t)[clamp(Math.floor(a.length * q), 0, a.length - 1)]!;
     const h = ile(dach, 0.92) - ile(grunt, 0.5);
     if (h < 2 || h > 150) return b;
     const rozrzut = ile(dach, 0.9) - ile(dach, 0.45);
     const duzy = Math.abs(pole(w)) > 900;
     const { dach: znany } = b;
-    return { ...b, wysokosc: Math.round(h * 10) / 10, pewnosc: 'potwierdzone', dach: znany ?? (rozrzut > 1.1 && !duzy ? 'spadzisty' : 'plaski') };
+    return {
+      ...b,
+      wysokosc: Math.round(h * 10) / 10,
+      pewnosc: 'potwierdzone',
+      dach: znany ?? (rozrzut > 1.1 && !duzy ? 'spadzisty' : 'plaski'),
+    };
   });
   return { ...mapa, budynki };
 }

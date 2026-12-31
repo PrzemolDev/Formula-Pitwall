@@ -45,12 +45,17 @@ export function wyznacz(graf: Graf, { trasa }: Pick<Wariant, 'trasa'>): Trasa {
       linia.push(q);
       L += d;
     });
-    const rodzaj = lacznik || !droga ? 'lacznik' : droga.klasa === 'deptak' || droga.klasa === 'chodnik' ? 'deptak' : 'jezdnia';
+    const rodzaj =
+      lacznik || !droga ? 'lacznik' : droga.klasa === 'deptak' || droga.klasa === 'chodnik' ? 'deptak' : 'jezdnia';
     if (L > od) odcinki.push({ od, do: L, droga: lacznik ? null : droga, rodzaj });
   };
-  const wolno = (i: number) => (punkty[i]!.droga === 'deptak' || punkty[(i + 1) % n]!.droga === 'deptak' ? 'deptak' : 'jezdnia') as 'deptak' | 'jezdnia';
+  const wolno = (i: number) =>
+    (punkty[i]!.droga === 'deptak' || punkty[(i + 1) % n]!.droga === 'deptak' ? 'deptak' : 'jezdnia') as
+      'deptak' | 'jezdnia';
   /* punkt na końcu łącznika może leżeć poza siecią: zostaje tam, gdzie wskazał go autor */
-  const zaczepy: Array<Zaczep | null> = punkty.map((p, i) => graf.zaczep(p.gdzie, wolno(i), p.droga === 'lacznik' || punkty[(i + 1) % n]!.droga === 'lacznik' ? 8 : 60));
+  const zaczepy: Array<Zaczep | null> = punkty.map((p, i) =>
+    graf.zaczep(p.gdzie, wolno(i), p.droga === 'lacznik' || punkty[(i + 1) % n]!.droga === 'lacznik' ? 8 : 60),
+  );
   const miejsca = punkty.map((p, i): Pkt => zaczepy[i]?.miejsce ?? graf.u.metry(p.gdzie));
   const ile = zamknieta ? n : n - 1;
   for (let k = 0; k < ile; k++) {

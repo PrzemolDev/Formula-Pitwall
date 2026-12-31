@@ -53,7 +53,8 @@ export function zaokraglij(p: readonly Pkt[], promien: number): Pkt[] {
     const od = Math.atan2(s[1] - o[1], s[0] - o[0]);
     const obrot = mod(Math.atan2(e[1] - o[1], e[0] - o[0]) - od + Math.PI, 2 * Math.PI) - Math.PI;
     const ile = Math.max(2, Math.ceil((Math.abs(obrot) * r) / 1.5));
-    for (let k = 0; k <= ile; k++) out.push([o[0] + r * Math.cos(od + (obrot * k) / ile), o[1] + r * Math.sin(od + (obrot * k) / ile)]);
+    for (let k = 0; k <= ile; k++)
+      out.push([o[0] + r * Math.cos(od + (obrot * k) / ile), o[1] + r * Math.sin(od + (obrot * k) / ile)]);
   }
   out.push(p.at(-1)!);
   return out;
@@ -93,7 +94,13 @@ export function budujAleje(t: Track, b: Boksy, metry: (p: LonLat) => Pkt, wysoko
     const droga = mod(wyjazd - wjazd, L);
     for (let d = ZJAZD; d <= droga - ZJAZD; d += 10) srodek.push(obok(wjazd + d, przy));
   }
-  const rogi: Pkt[] = [obok(wjazd - 8, brzeg(wjazd - 8)), obok(wjazd, brzeg(wjazd)), ...srodek, obok(wyjazd, brzeg(wyjazd)), obok(wyjazd + 8, brzeg(wyjazd + 8))];
+  const rogi: Pkt[] = [
+    obok(wjazd - 8, brzeg(wjazd - 8)),
+    obok(wjazd, brzeg(wjazd)),
+    ...srodek,
+    obok(wyjazd, brzeg(wyjazd)),
+    obok(wyjazd + 8, brzeg(wyjazd + 8)),
+  ];
   const osie = co(zaokraglij(rogi, b.promien), 2.5);
   const dlug = dlugosc(osie);
 

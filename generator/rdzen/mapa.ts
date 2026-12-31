@@ -16,7 +16,8 @@ export interface Warstwa {
   readonly pewnosc: Pewnosc;
 }
 
-export type KlasaDrogi = 'glowna' | 'zbiorcza' | 'lokalna' | 'osiedlowa' | 'wewnetrzna' | 'deptak' | 'chodnik' | 'schody' | 'kolej';
+export type KlasaDrogi =
+  'glowna' | 'zbiorcza' | 'lokalna' | 'osiedlowa' | 'wewnetrzna' | 'deptak' | 'chodnik' | 'schody' | 'kolej';
 export interface DrogaMapy {
   /** Numer linii w OpenStreetMap albo numer kolejny z pliku. */
   readonly id: string;
@@ -104,7 +105,9 @@ export function drogaZOpisu(id: string, linia: readonly LonLat[], t: Opis): Drog
   if (!klasa || linia.length < 2) return null;
   const rondo = t['junction'] === 'roundabout' || t['junction'] === 'circular';
   const [pasy, szerokosc] = [liczba(t['lanes']), liczba(t['width'])];
-  const poziom = Number(t['layer'] ?? (t['bridge'] && t['bridge'] !== 'no' ? 1 : t['tunnel'] && t['tunnel'] !== 'no' ? -1 : 0));
+  const poziom = Number(
+    t['layer'] ?? (t['bridge'] && t['bridge'] !== 'no' ? 1 : t['tunnel'] && t['tunnel'] !== 'no' ? -1 : 0),
+  );
   return {
     ...{ id, klasa, linia: linia.map(([a, b]) => [e7(a), e7(b)] as const) },
     ...(t['name'] ? { nazwa: t['name'] } : {}),
@@ -117,7 +120,22 @@ export function drogaZOpisu(id: string, linia: readonly LonLat[], t: Opis): Drog
   };
 }
 
-const ZIELEN = new Set(['grass', 'meadow', 'park', 'garden', 'village_green', 'recreation_ground', 'cemetery', 'scrub', 'pitch', 'flowerbed', 'allotments', 'farmland', 'orchard', 'playground']);
+const ZIELEN = new Set([
+  'grass',
+  'meadow',
+  'park',
+  'garden',
+  'village_green',
+  'recreation_ground',
+  'cemetery',
+  'scrub',
+  'pitch',
+  'flowerbed',
+  'allotments',
+  'farmland',
+  'orchard',
+  'playground',
+]);
 export function klasaObszaru(t: Opis): KlasaObszaru | null {
   const v = (k: string): string => t[k] ?? '';
   if (v('natural') === 'water' || v('waterway') === 'riverbank' || v('landuse') === 'basin') return 'woda';
@@ -129,7 +147,12 @@ export function klasaObszaru(t: Opis): KlasaObszaru | null {
   return null;
 }
 
-export function budynekZOpisu(id: string, obrys: readonly LonLat[], t: Opis, otwory: ReadonlyArray<readonly LonLat[]> = []): BudynekMapy | null {
+export function budynekZOpisu(
+  id: string,
+  obrys: readonly LonLat[],
+  t: Opis,
+  otwory: ReadonlyArray<readonly LonLat[]> = [],
+): BudynekMapy | null {
   if (!t['building'] || t['building'] === 'no' || obrys.length < 3) return null;
   const h = liczba(t['height']);
   const p = liczba(t['building:levels']);

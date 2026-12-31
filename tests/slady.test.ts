@@ -9,7 +9,7 @@ const path = scenePath(monza);
 const len = path.len;
 const fresh = (): Wear => {
   const wear = new Wear();
-  wear.setTrack(path, monza.halfWidth);
+  wear.setTrack(path, () => monza.halfWidth);
   return wear;
 };
 const at = (map: Float32Array, s: number, lateral: number): number =>
@@ -92,7 +92,7 @@ describe('guma na jezdni', () => {
     expect(sum(wear.rubber)).toBe(0);
     wear.drive('a', len, 0, true);
     const monaco = getTrack('monaco');
-    wear.setTrack(scenePath(monaco), monaco.halfWidth);
+    wear.setTrack(scenePath(monaco), () => monaco.halfWidth);
     expect(sum(wear.rubber)).toBe(0);
   });
 

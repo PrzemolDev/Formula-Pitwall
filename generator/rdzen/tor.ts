@@ -74,10 +74,14 @@ export interface GotowyTor {
 export class NiePrzejezdna extends Error {}
 
 /** Oś samej trasy, bez reszty toru: do szybkiego podglądu w edytorze. */
-export function samaOs(p: Podklad, w: Wariant): { trasa: Trasa; os: Os | null; sciany: Sciany; domy: Podklad['domy']; usuniete: Podklad['domy'] } {
+export function samaOs(
+  p: Podklad,
+  w: Wariant,
+): { trasa: Trasa; os: Os | null; sciany: Sciany; domy: Podklad['domy']; usuniete: Podklad['domy'] } {
   const puste = w.otoczenie.puste.map((o) => o.obrys.map((q) => p.u.metry(q)));
   const usun = new Set(w.otoczenie.budynki.filter((b) => b.usun).map((b) => b.id));
-  const znika = (d: Podklad['domy'][number]): boolean => usun.has(d.id) || puste.some((o) => wWielokacie(srodek(d.obrys), o));
+  const znika = (d: Podklad['domy'][number]): boolean =>
+    usun.has(d.id) || puste.some((o) => wWielokacie(srodek(d.obrys), o));
   const domy = p.domy.filter((d) => !znika(d));
   const usuniete = p.domy.filter(znika);
   const mur = sciany(domy);
@@ -139,21 +143,51 @@ export function zbudujTor(pr: Projekt, klucz: string, p: Podklad): GotowyTor {
     return h === null ? 0 : h - poziom;
   };
   const aleja = w.boksy ? budujAleje(golas, w.boksy, metry, naZiemi) : null;
-  const opis: TrackInfo = { id, name: nazwa, length: Math.round(L), lap: 80, laps: 60, medium: 0.75, stop: 20, traffic: 4 };
+  const opis: TrackInfo = {
+    id,
+    name: nazwa,
+    length: Math.round(L),
+    lap: 80,
+    laps: 60,
+    medium: 0.75,
+    stop: 20,
+    traffic: 4,
+  };
   const jazda = przejazd(szkielet, opis);
   if (!jazda) throw new NiePrzejezdna('Próbne auto nie przejechało okrążenia, więc na tym torze nie da się ścigać.');
   // zakręt nazywa rondo, na którym leży, a poza rondami ulica, w którą się skręca
   const zakret = (s: number): string => {
-    for (const d of [0, 10, -10, 20, -20, 30, -30]) if (/^rondo/i.test(ulica(s + d))) return ulica(s + d).replace(/^rondo/, 'Rondo');
+    for (const d of [0, 10, -10, 20, -20, 30, -30])
+      if (/^rondo/i.test(ulica(s + d))) return ulica(s + d).replace(/^rondo/, 'Rondo');
     const u1 = [22, 12, 0].map((d) => ulica(s + d)).find((v) => !/^(łącznik|droga bez)/.test(v)) ?? 'Łącznik';
     return u1.length > 22 ? u1.split(' ').at(-1)! : u1;
   };
   const weekend = planujWeekend(golas, w.weekend, metry, { zakret, ulica }, jazda);
   const walls = bandy(golas, w, mur, aleja, metry);
-  const source: TrackSource = { ...szkielet, corners: weekend.corners, drs: weekend.drs, sectorEnds: weekend.sektory, walls };
+  const source: TrackSource = {
+    ...szkielet,
+    corners: weekend.corners,
+    drs: weekend.drs,
+    sectorEnds: weekend.sektory,
+    walls,
+  };
   const track = buildTrack(source);
   return {
-    ...{ id, nazwa, source, pit: aleja?.dane ?? null, track, wysokosci, poziom, zTerenu, trasa, os, aleja, weekend, jazda },
+    ...{
+      id,
+      nazwa,
+      source,
+      pit: aleja?.dane ?? null,
+      track,
+      wysokosci,
+      poziom,
+      zTerenu,
+      trasa,
+      os,
+      aleja,
+      weekend,
+      jazda,
+    },
     ...{ sciany: mur, domy, usuniete, surowe, ulica, mostow },
     odchylenie: Float64Array.from({ length: n }, (_, i) => zOsi(os.odchylenie, i)),
     info: {
@@ -181,19 +215,28 @@ function stopSekund(a: Aleja, t: Track): number {
 }
 
 /** Wysokości jezdni: teren pod osią, wygładzony; most biegnie prosto od przyczółka do przyczółka. */
-function profil(t: Track, p: Podklad, trasa: Trasa, surowe: Float64Array): Pick<GotowyTor, 'wysokosci' | 'poziom' | 'zTerenu' | 'mostow'> {
+function profil(
+  t: Track,
+  p: Podklad,
+  trasa: Trasa,
+  surowe: Float64Array,
+): Pick<GotowyTor, 'wysokosci' | 'poziom' | 'zTerenu' | 'mostow'> {
   const { n, ds } = t;
   const zera = { wysokosci: new Array<number>(n).fill(0), poziom: 0, zTerenu: false, mostow: 0 };
   if (!p.teren) return zera;
   const H = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     // średnia z trzech miejsc w poprzek jezdni: krawężnik albo rów obok nie przechyla profilu
-    const h = [-3, 0, 3].map((d) => odczyt(p.teren!, ...doPL1992(p.u.mapa([t.x[i]! - t.tz[i]! * d, t.z[i]! + t.tx[i]! * d]))));
+    const h = [-3, 0, 3].map((d) =>
+      odczyt(p.teren!, ...doPL1992(p.u.mapa([t.x[i]! - t.tz[i]! * d, t.z[i]! + t.tx[i]! * d]))),
+    );
     const znane = h.filter((v): v is number => v !== null);
     if (!znane.length) return zera;
     H[i] = znane.reduce((a, b) => a + b, 0) / znane.length;
   }
-  const most = Uint8Array.from(surowe, (m) => (trasa.odcinki.some((o) => (o.droga?.poziom ?? 0) > 0 && m >= o.od - 8 && m <= o.do + 8) ? 1 : 0));
+  const most = Uint8Array.from(surowe, (m) =>
+    trasa.odcinki.some((o) => (o.droga?.poziom ?? 0) > 0 && m >= o.od - 8 && m <= o.do + 8) ? 1 : 0,
+  );
   let mostow = 0;
   for (let i = 0; i < n; i++) {
     if (!most[i] || most[mod(i - 1, n)]) continue;
@@ -222,14 +265,18 @@ function bandy(t: Track, w: Wariant, mur: Sciany, aleja: Aleja | null, metry: Po
         if (b.strona !== 'obie' && (b.strona === 'prawa' ? 1 : -1) !== side) continue;
         const d = Math.abs(roznica(i * ds, s[0], L));
         if (b.odstep === null) brak[i] = d <= b.dlugosc / 2 ? 1 : brak[i]!;
-        else odstep += (b.odstep - odstep) * gladko((b.dlugosc / 2 + (b.przejscie ?? 30) - d) / Math.max(b.przejscie ?? 30, 0.1));
+        else
+          odstep +=
+            (b.odstep - odstep) * gladko((b.dlugosc / 2 + (b.przejscie ?? 30) - d) / Math.max(b.przejscie ?? 30, 0.1));
       }
       const [sciana] = mur.mierz([t.x[i]!, t.z[i]!], t.tx[i]!, t.tz[i]!, side, 1.6);
       D[i] = Math.max(half + CIASNA_BANDA, Math.min(half + odstep, sciana - w.asfalt.odDomu * 0.6, DALEKA_BANDA));
     }
     // w zwężeniu banda schodzi do środka przed domem, a nie dopiero przy jego rogu
     const nisko = D.map((_, i) => Math.min(...[-2, -1, 0, 1, 2].map((k) => D[mod(i + k, n)]!)));
-    const G = wygladz(nisko, () => 6, ds).map((v, i) => clamp(Math.min(v, D[i]!), halfAt(t, i * ds) + CIASNA_BANDA, DALEKA_BANDA));
+    const G = wygladz(nisko, () => 6, ds).map((v, i) =>
+      clamp(Math.min(v, D[i]!), halfAt(t, i * ds) + CIASNA_BANDA, DALEKA_BANDA),
+    );
     if (aleja && aleja.dane.side === side) {
       // przy wjeździe i wyjeździe aleja przechodzi przez linię bandy: tam jest przerwa
       for (const [x, z] of aleja.osie) {

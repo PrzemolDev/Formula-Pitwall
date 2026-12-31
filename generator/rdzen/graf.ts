@@ -82,13 +82,21 @@ export class Graf {
       if (d > zasieg || (best && d >= best.odleglosc)) continue;
       const miejsce: Pkt = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
       const koniec = [a, b].find((k) => odleglosc(this.wezly[k]!, miejsce) < 4);
-      best = koniec === undefined ? { miejsce, a, b, droga, odleglosc: d } : { miejsce: this.wezly[koniec]!, a: koniec, b: koniec, droga, odleglosc: d };
+      best =
+        koniec === undefined
+          ? { miejsce, a, b, droga, odleglosc: d }
+          : { miejsce: this.wezly[koniec]!, a: koniec, b: koniec, droga, odleglosc: d };
     }
     return best;
   }
 
   /** Najkrótsza droga między dwoma miejscami albo null, gdy sieć jest w tym miejscu przerwana. */
-  droga(z: Zaczep, na: Zaczep, jak: Droga, o: { podPrad?: boolean; wylaczone?: ReadonlyArray<readonly [Pkt, number]> } = {}): Kawalek[] | null {
+  droga(
+    z: Zaczep,
+    na: Zaczep,
+    jak: Droga,
+    o: { podPrad?: boolean; wylaczone?: ReadonlyArray<readonly [Pkt, number]> } = {},
+  ): Kawalek[] | null {
     if (z.droga === na.droga && z.a !== z.b && z.a === na.a && z.b === na.b)
       return [{ droga: z.droga, linia: [z.miejsce, na.miejsce] }];
     const n = this.wezly.length;
@@ -110,7 +118,7 @@ export class Graf {
       const o_ = kopiec.pop()!;
       if (kopiec.length) {
         kopiec[0] = o_;
-        for (let i = 0; ; ) {
+        for (let i = 0; ;) {
           const [l, r] = [2 * i + 1, 2 * i + 2];
           let m = i;
           if (l < kopiec.length && kopiec[l]![0] < kopiec[m]![0]) m = l;
@@ -125,7 +133,10 @@ export class Graf {
     const zle = (d: DrogaMapy, wprzod: boolean): boolean =>
       !Graf.wolno(d, jak) || (!!d.rondo && !o.podPrad && d.kierunek !== 0 && (d.kierunek === 1) !== wprzod);
     const zamkniete = (p: Pkt): boolean => (o.wylaczone ?? []).some(([q, r]) => odleglosc(p, q) < r);
-    for (const [k, wprzod] of [[z.a, false], [z.b, true]] as const)
+    for (const [k, wprzod] of [
+      [z.a, false],
+      [z.b, true],
+    ] as const)
       if (z.a === z.b || !zle(z.droga, wprzod)) {
         const d = odleglosc(z.miejsce, this.wezly[k]!);
         if (d < koszt[k]!) {
@@ -135,9 +146,11 @@ export class Graf {
         }
       }
     const cel = (k: number): number =>
-      k === na.a && (na.a === na.b || !zle(na.droga, true)) ? odleglosc(this.wezly[k]!, na.miejsce)
-      : k === na.b && !zle(na.droga, false) ? odleglosc(this.wezly[k]!, na.miejsce)
-      : Infinity;
+      k === na.a && (na.a === na.b || !zle(na.droga, true))
+        ? odleglosc(this.wezly[k]!, na.miejsce)
+        : k === na.b && !zle(na.droga, false)
+          ? odleglosc(this.wezly[k]!, na.miejsce)
+          : Infinity;
     let [koniec, ile] = [-1, Infinity];
     while (kopiec.length) {
       const [v, k] = wyjmij();

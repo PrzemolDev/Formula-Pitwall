@@ -5,6 +5,11 @@
  */
 import { WALLS } from './houses.data.js';
 
+/* tor spoza gry: obrysy domów w decymetrach, tak samo zapisane; woła to tylko generator torów */
+export const addHouses = (id, rings) => {
+  WALLS[id] = rings;
+};
+
 export function houseWalls(id) {
   const out = [];
   for (const ring of WALLS[id] ?? []) {

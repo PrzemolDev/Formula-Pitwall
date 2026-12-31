@@ -2,7 +2,7 @@
  * Kontrola otoczenia dowolnego toru: co wymaga ręcznej poprawki i w którym miejscu. Czyta gotowy spis obiektów
  * i prawdziwe położenia tablic, więc widzi to samo, co gracz. Korzystają z niej `npm run otoczenie`, testy i podgląd.
  */
-import { mod, openAt, wallFace, type Track } from '../../sim/track.ts';
+import { halfAt, mod, openAt, wallFace, type Track } from '../../sim/track.ts';
 import type { ScenePath } from '../scene/path.ts';
 import { houseAt } from './houses.ts';
 import { besideHouse, crowded, type Kind, type ObjectList } from './objects.ts';
@@ -38,8 +38,8 @@ export function problems(track: Track, path: ScenePath, list: ObjectList, spots:
     const low = Math.min(...face.map((p) => p[1])) - ground;
     // najbliższy punkt toru, także innego jego fragmentu, na przykład po drugiej stronie nawrotu
     const nearest = Math.min(...face.map(([x, , z]) => path.near(x, z)[0]));
-    if (low < HEADROOM && nearest < track.halfWidth)
-      note('przeszkoda', `wystaje ${(track.halfWidth - nearest).toFixed(1)} m nad jezdnię`);
+    if (low < HEADROOM && nearest < halfAt(track, s))
+      note('przeszkoda', `wystaje ${(halfAt(track, s) - nearest).toFixed(1)} m nad jezdnię`);
     const here = path.at(s);
     const outer = Math.max(...face.map(([x, , z]) => ((z - here.z) * here.tx - (x - here.x) * here.tz) * side));
     const house = houseAt(track, s, side);

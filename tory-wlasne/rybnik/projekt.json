@@ -15,8 +15,6 @@
       "nazwa": "A: deptakiem pod bazyliką",
       "opis": "Wariant główny. Z Gliwickiej skręca w Powstańców Śląskich, jedzie deptakiem między kamienicami, wychodzi na plac przed bazyliką i wraca na Kościuszki.",
       "trasa": {
-        "zamknieta": true,
-        "wylaczone": [],
         "punkty": [
           {
             "gdzie": [
@@ -146,7 +144,9 @@
             "droga": "jezdnia",
             "nazwa": "Kościuszki"
           }
-        ]
+        ],
+        "zamknieta": true,
+        "wylaczone": []
       },
       "asfalt": {
         "szerokosc": 10,
@@ -314,20 +314,20 @@
             "rodzaj": "vip",
             "nazwa": "Strefa VIP",
             "gdzie": [
-              18.5513605,
-              50.094386
+              18.5514464,
+              50.0944131
             ],
             "obrot": 349,
-            "dlugosc": 34,
-            "szerokosc": 14,
+            "dlugosc": 30,
+            "szerokosc": 12,
             "wysokosc": 9
           },
           {
             "rodzaj": "medyczny",
             "nazwa": "Centrum medyczne",
             "gdzie": [
-              18.5510377,
-              50.0930173
+              18.5510199,
+              50.0929943
             ],
             "obrot": 349,
             "dlugosc": 16,
@@ -338,11 +338,11 @@
             "rodzaj": "ciezarowki",
             "nazwa": "Ciężarówki zespołów",
             "gdzie": [
-              18.551282,
-              50.0938099
+              18.5511225,
+              50.0939569
             ],
-            "obrot": 349,
-            "dlugosc": 120,
+            "obrot": 359,
+            "dlugosc": 100,
             "szerokosc": 16,
             "wysokosc": 4
           }
@@ -452,8 +452,6 @@
       "nazwa": "B: przez Łony",
       "opis": "Omija deptak istniejącymi ulicami: Łony, Staszica, Wysoka i Saint Vallier.",
       "trasa": {
-        "zamknieta": true,
-        "wylaczone": [],
         "punkty": [
           {
             "gdzie": [
@@ -591,7 +589,9 @@
             "droga": "jezdnia",
             "nazwa": "Saint Vallier przy Kościuszki"
           }
-        ]
+        ],
+        "zamknieta": true,
+        "wylaczone": []
       },
       "asfalt": {
         "szerokosc": 10,
@@ -759,20 +759,20 @@
             "rodzaj": "vip",
             "nazwa": "Strefa VIP",
             "gdzie": [
-              18.5513605,
-              50.094386
+              18.5514464,
+              50.0944131
             ],
             "obrot": 349,
-            "dlugosc": 34,
-            "szerokosc": 14,
+            "dlugosc": 30,
+            "szerokosc": 12,
             "wysokosc": 9
           },
           {
             "rodzaj": "medyczny",
             "nazwa": "Centrum medyczne",
             "gdzie": [
-              18.5510377,
-              50.0930173
+              18.5510199,
+              50.0929943
             ],
             "obrot": 349,
             "dlugosc": 16,
@@ -783,11 +783,11 @@
             "rodzaj": "ciezarowki",
             "nazwa": "Ciężarówki zespołów",
             "gdzie": [
-              18.551282,
-              50.0938099
+              18.5511225,
+              50.0939569
             ],
-            "obrot": 349,
-            "dlugosc": 120,
+            "obrot": 359,
+            "dlugosc": 100,
             "szerokosc": 16,
             "wysokosc": 4
           }
@@ -876,12 +876,10 @@
         "Teren po Ryfamie jest w stanie po wyburzeniu fabryki, pod boksy. W rzeczywistości planowane są tam mieszkania i żłobek."
       ]
     },
-    "C": {
+    "R": {
       "nazwa": "C: start na terenie po Ryfamie",
       "opis": "Do porównania: tor A, ale prosta startowa biegnie przez teren po Ryfamie zamiast po Kościuszki.",
       "trasa": {
-        "zamknieta": true,
-        "wylaczone": [],
         "punkty": [
           {
             "gdzie": [
@@ -1051,7 +1049,9 @@
             "droga": "jezdnia",
             "nazwa": "Chrobrego"
           }
-        ]
+        ],
+        "zamknieta": true,
+        "wylaczone": []
       },
       "asfalt": {
         "szerokosc": 10,
@@ -1171,6 +1171,511 @@
       },
       "uwagi": [
         "Tylko do porównania czasu i przebiegu. Prosta na Kościuszki jest przerwana, a boksy nie są jeszcze ustawione."
+      ]
+    },
+    "C": {
+      "nazwa": "C: bazylika, Saint Vallier i Focus Park",
+      "opis": "Pomysł właściciela. Do bazyliki jak A, potem Saint Vallier i Stromą na plac Wolności obok Focus Parku i Chrobrego na linię startu.",
+      "trasa": {
+        "punkty": [
+          {
+            "gdzie": [
+              18.5478,
+              50.09205
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Kościuszki za Chrobrego"
+          },
+          {
+            "gdzie": [
+              18.5466406,
+              50.0891946
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Piłsudskiego"
+          },
+          {
+            "gdzie": [
+              18.544499,
+              50.0894111
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Plac Armii Krajowej"
+          },
+          {
+            "gdzie": [
+              18.5337875,
+              50.0894226
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Reymonta"
+          },
+          {
+            "gdzie": [
+              18.5330806,
+              50.0902115
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Wodzisławska za rondem"
+          },
+          {
+            "gdzie": [
+              18.5367232,
+              50.0953092
+            ],
+            "droga": "jezdnia",
+            "nazwa": "rondo Topolczany"
+          },
+          {
+            "gdzie": [
+              18.537002,
+              50.0954002
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Dworek"
+          },
+          {
+            "gdzie": [
+              18.5349724,
+              50.0999174
+            ],
+            "droga": "jezdnia",
+            "nazwa": "rondo Wileńskie"
+          },
+          {
+            "gdzie": [
+              18.5350541,
+              50.1001517
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Kotucza"
+          },
+          {
+            "gdzie": [
+              18.5461009,
+              50.1019138
+            ],
+            "droga": "jezdnia",
+            "nazwa": "rondo Gliwickie"
+          },
+          {
+            "gdzie": [
+              18.5461991,
+              50.1018872
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Gliwicka"
+          },
+          {
+            "gdzie": [
+              18.5446318,
+              50.0975356
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Powstańców Śląskich"
+          },
+          {
+            "gdzie": [
+              18.546854,
+              50.0977063
+            ],
+            "droga": "deptak",
+            "nazwa": "deptak"
+          },
+          {
+            "gdzie": [
+              18.5492601,
+              50.0976527
+            ],
+            "droga": "deptak",
+            "nazwa": "plac przed bazyliką"
+          },
+          {
+            "gdzie": [
+              18.5493469,
+              50.0973381
+            ],
+            "droga": "lacznik",
+            "nazwa": "zjazd z placu"
+          },
+          {
+            "gdzie": [
+              18.5491303,
+              50.0965816
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Kościuszki"
+          },
+          {
+            "gdzie": [
+              18.5478278,
+              50.09529
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Saint Vallier"
+          },
+          {
+            "gdzie": [
+              18.5463636,
+              50.0956947
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Saint Vallier za kamienicami"
+          },
+          {
+            "gdzie": [
+              18.54538,
+              50.09578
+            ],
+            "droga": "lacznik",
+            "nazwa": "przez skwer przy Focus Parku"
+          },
+          {
+            "gdzie": [
+              18.54485,
+              50.095585
+            ],
+            "droga": "lacznik",
+            "nazwa": "skwer"
+          },
+          {
+            "gdzie": [
+              18.54434,
+              50.09545
+            ],
+            "droga": "lacznik",
+            "nazwa": "zjazd na plac Wolności"
+          },
+          {
+            "gdzie": [
+              18.5442675,
+              50.0949182
+            ],
+            "droga": "jezdnia",
+            "nazwa": "plac Wolności"
+          },
+          {
+            "gdzie": [
+              18.5464341,
+              50.0932085
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Chrobrego"
+          }
+        ],
+        "zamknieta": true,
+        "wylaczone": []
+      },
+      "asfalt": {
+        "szerokosc": 10,
+        "wygladzenie": 14,
+        "najmniejszyPromien": 11,
+        "bariera": 1.4,
+        "odDomu": 0.6,
+        "szerokosci": [],
+        "przesuniecia": [],
+        "luki": [],
+        "bariery": [],
+        "szykany": []
+      },
+      "weekend": {
+        "start": [
+          18.5478,
+          50.09205
+        ],
+        "sektory": null,
+        "zakrety": [],
+        "drs": null
+      },
+      "boksy": {
+        "strona": "lewa",
+        "garaze": "lewa",
+        "wjazd": [
+          18.5490625,
+          50.0963474
+        ],
+        "wyjazd": [
+          18.5475,
+          50.0914
+        ],
+        "przez": [
+          [
+            18.5490772,
+            50.0959723
+          ],
+          [
+            18.5488983,
+            50.0953688
+          ],
+          [
+            18.548817,
+            50.0950914
+          ],
+          [
+            18.5492289,
+            50.095012
+          ],
+          [
+            18.5499572,
+            50.0949024
+          ],
+          [
+            18.5506434,
+            50.0947971
+          ],
+          [
+            18.5506151,
+            50.0933395
+          ],
+          [
+            18.5507153,
+            50.093088
+          ],
+          [
+            18.5506291,
+            50.0925955
+          ],
+          [
+            18.55009,
+            50.0926627
+          ],
+          [
+            18.5493338,
+            50.0927768
+          ],
+          [
+            18.5493338,
+            50.0927768
+          ],
+          [
+            18.5484,
+            50.09292
+          ],
+          [
+            18.5480821,
+            50.0926
+          ],
+          [
+            18.5479107,
+            50.092
+          ],
+          [
+            18.547825,
+            50.0917
+          ]
+        ],
+        "promien": 16,
+        "odToru": 9,
+        "stanowiska": 10,
+        "odstep": 14,
+        "srodek": [
+          18.5506258,
+          50.0939873
+        ],
+        "ograniczenie": 80,
+        "plac": [
+          [
+            18.5503496,
+            50.0948139
+          ],
+          [
+            18.5516943,
+            50.0945852
+          ],
+          [
+            18.551301,
+            50.0932702
+          ],
+          [
+            18.5511391,
+            50.0926398
+          ],
+          [
+            18.5505656,
+            50.0926556
+          ],
+          [
+            18.5504193,
+            50.0933388
+          ],
+          [
+            18.5498578,
+            50.0935705
+          ]
+        ],
+        "obiekty": [
+          {
+            "rodzaj": "trybuna",
+            "nazwa": "Trybuna główna Ryfama",
+            "gdzie": [
+              18.5503294,
+              50.0939862
+            ],
+            "obrot": 359,
+            "dlugosc": 120,
+            "szerokosc": 14,
+            "wysokosc": 13
+          },
+          {
+            "rodzaj": "kontrola",
+            "nazwa": "Centrum kontroli wyścigu",
+            "gdzie": [
+              18.5508959,
+              50.0932236
+            ],
+            "obrot": 359,
+            "dlugosc": 14,
+            "szerokosc": 12,
+            "wysokosc": 18
+          },
+          {
+            "rodzaj": "podium",
+            "nazwa": "Podium",
+            "gdzie": [
+              18.5504197,
+              50.0932938
+            ],
+            "obrot": 359,
+            "dlugosc": 12,
+            "szerokosc": 6,
+            "wysokosc": 5
+          },
+          {
+            "rodzaj": "vip",
+            "nazwa": "Strefa VIP",
+            "gdzie": [
+              18.5514464,
+              50.0944131
+            ],
+            "obrot": 349,
+            "dlugosc": 30,
+            "szerokosc": 12,
+            "wysokosc": 9
+          },
+          {
+            "rodzaj": "medyczny",
+            "nazwa": "Centrum medyczne",
+            "gdzie": [
+              18.5510199,
+              50.0929943
+            ],
+            "obrot": 349,
+            "dlugosc": 16,
+            "szerokosc": 10,
+            "wysokosc": 5
+          },
+          {
+            "rodzaj": "ciezarowki",
+            "nazwa": "Ciężarówki zespołów",
+            "gdzie": [
+              18.5511225,
+              50.0939569
+            ],
+            "obrot": 359,
+            "dlugosc": 100,
+            "szerokosc": 16,
+            "wysokosc": 4
+          }
+        ]
+      },
+      "otoczenie": {
+        "pas": 140,
+        "budynki": [],
+        "modele": [],
+        "trybuny": [
+          {
+            "nazwa": "Trybuna Kościuszki",
+            "gdzie": [
+              18.5481407,
+              50.0932399
+            ],
+            "strona": "prawa",
+            "dlugosc": 60,
+            "rzedy": 8
+          },
+          {
+            "nazwa": "Trybuna Wodzisławska",
+            "gdzie": [
+              18.5350104,
+              50.0930981
+            ],
+            "strona": "prawa",
+            "dlugosc": 70,
+            "rzedy": 8
+          },
+          {
+            "nazwa": "Trybuna Kotucza",
+            "gdzie": [
+              18.5419159,
+              50.1022122
+            ],
+            "strona": "lewa",
+            "dlugosc": 70,
+            "rzedy": 8
+          }
+        ],
+        "szczegoly": [
+          {
+            "gdzie": [
+              18.546854,
+              50.0977063
+            ],
+            "dlugosc": 330,
+            "opis": "kamienice przy deptaku"
+          },
+          {
+            "gdzie": [
+              18.5490939,
+              50.0974721
+            ],
+            "dlugosc": 170,
+            "opis": "plac przed bazyliką"
+          }
+        ],
+        "puste": [
+          {
+            "obrys": [
+              [
+                18.5503214,
+                50.0948318
+              ],
+              [
+                18.5510774,
+                50.0947538
+              ],
+              [
+                18.5517496,
+                50.0946574
+              ],
+              [
+                18.5513426,
+                50.0933063
+              ],
+              [
+                18.5511672,
+                50.0926219
+              ],
+              [
+                18.5505517,
+                50.0926465
+              ],
+              [
+                18.5503914,
+                50.0933387
+              ],
+              [
+                18.5498158,
+                50.0935703
+              ]
+            ],
+            "powod": "Teren po fabryce Ryfama w stanie po wyburzeniu, zagospodarowany na boksy. W rzeczywistości planowane są tam mieszkania i żłobek, więc to zmiana autorska, tylko w grze."
+          }
+        ]
+      },
+      "uwagi": [
+        "Deptak na Powstańców Śląskich i plac przed bazyliką dostają asfalt i bariery; słupki, ławki, donice i ogródki znikają na czas zawodów.",
+        "Zjazd z placu na Kościuszki to dorysowany łącznik przez zieleniec i chodnik, około 36 m.",
+        "Teren po Ryfamie jest w stanie po wyburzeniu fabryki, pod boksy. W rzeczywistości planowane są tam mieszkania i żłobek."
       ]
     }
   }

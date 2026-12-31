@@ -2,7 +2,7 @@
 import type { Around } from '../life/surroundings.ts';
 import * as THREE from 'three';
 import { pitLane } from '../../sim/pit/lane.ts';
-import { mod, sample, type Track } from '../../sim/track.ts';
+import { halfAt, mod, sample, type Track } from '../../sim/track.ts';
 import { laneHeights } from '../pit/where.ts';
 import { aid, buildCity, clock, hasSurroundings, loadGround, reveal, type Ground } from './city/world.js';
 import type { Kerbs } from './kerbs.ts';
@@ -87,7 +87,7 @@ export function buildVenue(
     path,
     // znaki stoją przy bandzie: na ulicach jest tuż za krawędzią jezdni, a na torze stałym za szerokim poboczem
     clear: path.cfg.clear.map(([s, side, radius]) => {
-      const p = path.at(s, side * (verge ? verge[side > 0 ? 1 : 0][path.idx(s)[0]]! + 3 : track.halfWidth + 5));
+      const p = path.at(s, side * (verge ? verge[side > 0 ? 1 : 0][path.idx(s)[0]]! + 3 : halfAt(track, s) + 5));
       return [p.x, p.z, radius] as const;
     }),
     guide: (x, z) => {

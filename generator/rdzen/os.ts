@@ -51,7 +51,10 @@ export function sciany(budynki: ReadonlyArray<{ readonly id: string; readonly ob
         const [ua, ub] = [a, b].map((q) => (q[0] - p[0]) * tx + (q[1] - p[1]) * tz) as [number, number];
         const [va, vb] = [a, b].map((q) => (q[0] - p[0]) * nx + (q[1] - p[1]) * nz) as [number, number];
         if (Math.min(ua, ub) > wzdluz || Math.max(ua, ub) < -wzdluz) continue;
-        const na = (u: number): number => (Math.abs(ub - ua) < 1e-9 ? Math.min(va, vb) : va + ((vb - va) * (clamp(u, Math.min(ua, ub), Math.max(ua, ub)) - ua)) / (ub - ua));
+        const na = (u: number): number =>
+          Math.abs(ub - ua) < 1e-9
+            ? Math.min(va, vb)
+            : va + ((vb - va) * (clamp(u, Math.min(ua, ub), Math.max(ua, ub)) - ua)) / (ub - ua);
         const v = Math.min(na(-wzdluz), na(wzdluz));
         const w = Math.max(na(-wzdluz), na(wzdluz));
         if (w <= 0) continue;
@@ -83,7 +86,10 @@ const strefa = (d: number, m: { readonly dlugosc: number; readonly przejscie?: n
   gladko((m.dlugosc / 2 + (m.przejscie ?? 30) - Math.abs(d)) / Math.max(m.przejscie ?? 30, 0.1));
 
 export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): Os {
-  const [X0, Z0, L] = rowno(surowa, Math.max(64, Math.round(surowa.reduce((v, p, i) => v + odleglosc(p, surowa[(i + 1) % surowa.length]!), 0))));
+  const [X0, Z0, L] = rowno(
+    surowa,
+    Math.max(64, Math.round(surowa.reduce((v, p, i) => v + odleglosc(p, surowa[(i + 1) % surowa.length]!), 0))),
+  );
   const n = X0.length;
   const ds = L / n;
   const odpiete: string[] = [];
@@ -109,14 +115,17 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
   const R = new Float64Array(n).fill(a.wygladzenie);
   for (const [m, w] of wplyw(a.luki, 'łuk')) w.forEach((v, i) => (R[i] = R[i]! + (m.promien - R[i]!) * v));
   const wlasne = new Float64Array(n);
-  for (const [m, w] of wplyw(a.przesuniecia, 'przesunięcie osi')) w.forEach((v, i) => (wlasne[i] = wlasne[i]! + m.wBok * v));
+  for (const [m, w] of wplyw(a.przesuniecia, 'przesunięcie osi'))
+    w.forEach((v, i) => (wlasne[i] = wlasne[i]! + m.wBok * v));
   a.szykany.forEach((c, k) => {
     const s0 = gdzie(c.gdzie, `szykana ${k + 1}${c.opis ? ` (${c.opis})` : ''}`);
     if (s0 === null) return;
-    for (let i = 0; i < n; i++) wlasne[i] = wlasne[i]! + c.wBok * gladko(1 - Math.abs(roznica(i * ds, s0, L)) / (c.dlugosc / 2));
+    for (let i = 0; i < n; i++)
+      wlasne[i] = wlasne[i]! + c.wBok * gladko(1 - Math.abs(roznica(i * ds, s0, L)) / (c.dlugosc / 2));
   });
   const cel = new Float64Array(n).fill(a.szerokosc / 2);
-  for (const [m, w] of wplyw(a.szerokosci, 'szerokość')) w.forEach((v, i) => (cel[i] = cel[i]! + (m.szerokosc / 2 - cel[i]!) * v));
+  for (const [m, w] of wplyw(a.szerokosci, 'szerokość'))
+    w.forEach((v, i) => (cel[i] = cel[i]! + (m.szerokosc / 2 - cel[i]!) * v));
 
   let [X, Z] = [X0, Z0];
   for (let r = 0; r < 14; r++) {
@@ -126,7 +135,8 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
     const KS = wygladz(K, () => 3, ds);
     const ciasno = new Set<number>();
     for (let i = 0; i < n; i++)
-      if (Math.abs(KS[i]!) * a.najmniejszyPromien > 1) for (let k = -Math.round(R[i]!); k <= R[i]!; k++) ciasno.add(mod(i + k, n));
+      if (Math.abs(KS[i]!) * a.najmniejszyPromien > 1)
+        for (let k = -Math.round(R[i]!); k <= R[i]!; k++) ciasno.add(mod(i + k, n));
     if (!ciasno.size) break;
     for (const i of ciasno) R[i] = Math.min(45, R[i]! * 1.18);
     R.set(wygladz(R, () => 8, ds));
@@ -169,7 +179,10 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
       if (!czynne[i]) continue;
       // odstęp od ściany jest ważniejszy niż promień łuku, więc prostowanie słabnie
       const w = clamp(Math.abs(KS[i]!) * a.najmniejszyPromien - 0.8, 0, 1) * (r < 45 ? 0.6 : 0.2) + 0.05;
-      let [x, z] = [lerp(PX[i]!, GX[i]!, w) - TZ[i]! * pchnij[i]! * 0.8, lerp(PZ[i]!, GZ[i]!, w) + TX[i]! * pchnij[i]! * 0.8];
+      let [x, z] = [
+        lerp(PX[i]!, GX[i]!, w) - TZ[i]! * pchnij[i]! * 0.8,
+        lerp(PZ[i]!, GZ[i]!, w) + TX[i]! * pchnij[i]! * 0.8,
+      ];
       const daleko = Math.hypot(x - WX[i]!, z - WZ[i]!);
       if (daleko > 12) [x, z] = [lerp(WX[i]!, x, 12 / daleko), lerp(WZ[i]!, z, 12 / daleko)];
       [QX[i], QZ[i]] = [x, z];
@@ -204,9 +217,13 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
     wPol[i] = pol[j]!;
   }
   const { TX, TZ } = kierunki(FX, FZ, fds);
-  const miejsce = ([-1, 1] as const).map((strona) => FX.map((x, i) => s.mierz([x, FZ[i]!], TX[i]!, TZ[i]!, strona, 1.2)[0])) as [Float64Array, Float64Array];
+  const miejsce = ([-1, 1] as const).map((strona) =>
+    FX.map((x, i) => s.mierz([x, FZ[i]!], TX[i]!, TZ[i]!, strona, 1.2)[0]),
+  ) as [Float64Array, Float64Array];
   // szerokość nigdy nie wchodzi w ścianę; przejścia są łagodne, a zwężenie zaczyna się przed ciasnym miejscem
-  const wejdzie = wPol.map((v, i) => Math.min(v, Math.max(NAJWEZIEJ / 2 - 0.6, Math.min(miejsce[0][i]!, miejsce[1][i]!) - zapas)));
+  const wejdzie = wPol.map((v, i) =>
+    Math.min(v, Math.max(NAJWEZIEJ / 2 - 0.6, Math.min(miejsce[0][i]!, miejsce[1][i]!) - zapas)),
+  );
   return { n: m, ds: fds, X: FX, Z: FZ, surowe, odchylenie, pol: dolem(wejdzie, 7, fds), wolne: miejsce, odpiete };
 }
 
@@ -226,5 +243,8 @@ export function przeciecia(X: ArrayLike<number>, Z: ArrayLike<number>, ds: numbe
   return out;
 }
 
-export const domyWMetrach = (b: readonly BudynekMapy[], u: Uklad): Array<{ id: string; obrys: Pkt[]; b: BudynekMapy }> =>
+export const domyWMetrach = (
+  b: readonly BudynekMapy[],
+  u: Uklad,
+): Array<{ id: string; obrys: Pkt[]; b: BudynekMapy }> =>
   b.map((d) => ({ id: d.id, obrys: d.obrys.map((q): Pkt => u.metry(q)), b: d }));

@@ -29,7 +29,8 @@ const PRZESZKODY: Readonly<Record<string, string>> = {
   ...{ fountain: 'fontanna', monument: 'pomnik', memorial: 'pomnik', statue: 'pomnik', artwork: 'rzeźba' },
 };
 export const przeszkoda = (t: Opis): string | null =>
-  [t['barrier'], t['amenity'], t['historic'], t['tourism']].map((v) => (v ? PRZESZKODY[v] : undefined)).find(Boolean) ?? null;
+  [t['barrier'], t['amenity'], t['historic'], t['tourism']].map((v) => (v ? PRZESZKODY[v] : undefined)).find(Boolean) ??
+  null;
 
 /** Zapytanie do Overpass o wszystko, czego potrzebuje generator, w prostokącie: zachód, południe, wschód, północ. */
 export const zapytanieOverpass = ([w, s, e, n]: readonly [number, number, number, number]): string => {
@@ -37,12 +38,19 @@ export const zapytanieOverpass = ([w, s, e, n]: readonly [number, number, number
   return `[out:json][timeout:90];(way["highway"]${b};way["railway"="rail"]${b};way["building"]${b};relation["building"]${b};way["natural"~"water|wood|scrub"]${b};way["landuse"]${b};way["leisure"~"park|garden|pitch|playground"]${b};way["amenity"="parking"]${b};way["place"="square"]${b};node["natural"="tree"]${b};node["barrier"]${b};node["historic"]${b};node["amenity"="fountain"]${b};);out tags geom;`;
 };
 
-const para = (g: Element['geometry']): LonLat[] => (g ?? []).flatMap((p) => (p ? [[e7(p.lon), e7(p.lat)] as const] : []));
+const para = (g: Element['geometry']): LonLat[] =>
+  (g ?? []).flatMap((p) => (p ? [[e7(p.lon), e7(p.lat)] as const] : []));
 
 export function zOverpass(dane: unknown, warstwa: Partial<Warstwa> = {}): Mapa {
   const elementy = (dane as { elements?: readonly Element[] } | null)?.elements;
   if (!elementy) throw new Error('To nie jest odpowiedź Overpass: brakuje listy „elements”.');
-  const [drogi, budynki, obszary, drzewa, przeszkody]: [DrogaMapy[], BudynekMapy[], ObszarMapy[], LonLat[], PrzeszkodaMapy[]] = [[], [], [], [], []];
+  const [drogi, budynki, obszary, drzewa, przeszkody]: [
+    DrogaMapy[],
+    BudynekMapy[],
+    ObszarMapy[],
+    LonLat[],
+    PrzeszkodaMapy[],
+  ] = [[], [], [], [], []];
   for (const e of elementy) {
     const t = e.tags ?? {};
     if (e.type === 'node') {
@@ -84,8 +92,18 @@ interface Ksztalt {
 }
 /** GeoJSON z ulicami albo samą linią. Opisy mogą być takie jak w OpenStreetMap; linia bez opisu staje się zwykłą ulicą. */
 export function zGeoJson(dane: unknown, plik: string, dzis: string): Mapa {
-  const g = dane as { type?: string; features?: ReadonlyArray<{ geometry?: Ksztalt; properties?: Record<string, unknown> | null }> } & Partial<Ksztalt>;
-  const cechy = g.type === 'FeatureCollection' ? (g.features ?? []) : g.type === 'Feature' ? [g as { geometry?: Ksztalt }] : g.coordinates ? [{ geometry: g as Ksztalt }] : null;
+  const g = dane as {
+    type?: string;
+    features?: ReadonlyArray<{ geometry?: Ksztalt; properties?: Record<string, unknown> | null }>;
+  } & Partial<Ksztalt>;
+  const cechy =
+    g.type === 'FeatureCollection'
+      ? (g.features ?? [])
+      : g.type === 'Feature'
+        ? [g as { geometry?: Ksztalt }]
+        : g.coordinates
+          ? [{ geometry: g as Ksztalt }]
+          : null;
   if (!cechy) throw new Error('To nie jest plik GeoJSON.');
   const [drogi, budynki, obszary, drzewa]: [DrogaMapy[], BudynekMapy[], ObszarMapy[], LonLat[]] = [[], [], [], []];
   const punkty = (v: unknown): LonLat[] => (v as number[][]).map(([a, b]) => [e7(a!), e7(b!)]);
@@ -93,13 +111,31 @@ export function zGeoJson(dane: unknown, plik: string, dzis: string): Mapa {
     const { geometry } = c;
     if (!geometry) return;
     const wlasne = ('properties' in c ? (c.properties as Record<string, unknown> | null) : null) ?? {};
-    const t: Record<string, string> = Object.fromEntries(Object.entries(wlasne).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => [k, String(v)]));
-    const linie = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? (geometry.coordinates as unknown[]) : [];
+    const t: Record<string, string> = Object.fromEntries(
+      Object.entries(wlasne)
+        .filter(([, v]) => typeof v === 'string' || typeof v === 'number')
+        .map(([k, v]) => [k, String(v)]),
+    );
+    const linie =
+      geometry.type === 'LineString'
+        ? [geometry.coordinates]
+        : geometry.type === 'MultiLineString'
+          ? (geometry.coordinates as unknown[])
+          : [];
     linie.forEach((l, k) => {
-      const d = drogaZOpisu(`g${i}${k ? `-${k}` : ''}`, punkty(l), t['highway'] || t['railway'] ? t : { ...t, highway: 'residential' });
+      const d = drogaZOpisu(
+        `g${i}${k ? `-${k}` : ''}`,
+        punkty(l),
+        t['highway'] || t['railway'] ? t : { ...t, highway: 'residential' },
+      );
       if (d) drogi.push(d);
     });
-    const pola = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? (geometry.coordinates as unknown[]) : [];
+    const pola =
+      geometry.type === 'Polygon'
+        ? [geometry.coordinates]
+        : geometry.type === 'MultiPolygon'
+          ? (geometry.coordinates as unknown[])
+          : [];
     pola.forEach((p, k) => {
       const [obrys, ...otwory] = (p as unknown[]).map(punkty);
       const b = budynekZOpisu(`g${i}${k ? `-${k}` : ''}`, obrys!, t, otwory);
@@ -120,7 +156,9 @@ const wlasnyPlik = (plik: string, dzis: string): Warstwa => ({
 export function sladGpx(tekst: string): LonLat[] {
   const punkty = (znacznik: string): LonLat[] =>
     [...tekst.matchAll(new RegExp(`<${znacznik}\\b([^>]*)>`, 'g'))].flatMap(([, atrybuty]) => {
-      const [lat, lon] = ['lat', 'lon'].map((k) => Number(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`).exec(atrybuty!)?.[1] ?? NaN));
+      const [lat, lon] = ['lat', 'lon'].map((k) =>
+        Number(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`).exec(atrybuty!)?.[1] ?? NaN),
+      );
       return Number.isFinite(lat) && Number.isFinite(lon) ? [[e7(lon!), e7(lat!)] as const] : [];
     });
   const slad = punkty('trkpt');
