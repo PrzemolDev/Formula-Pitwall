@@ -384,6 +384,8 @@ export const WAY = {
   /** Tyle metrów drogi potrzebuje szybki, żeby przed hamowaniem wrócić na linię o metr. */
   back: 30,
   shortest: 60,
+  /** Na tylu metrach przed końcem odcinka auta jadą obok siebie. */
+  passing: 160,
   braking: 110,
   /** Ruch w bok (m/s) i czas na jego początek (s). */
   sideways: 2.8,

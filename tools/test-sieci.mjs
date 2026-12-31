@@ -1776,7 +1776,10 @@ suites.dziesiatka = async () => {
     await p.page.fill('#myname', ['Marta', 'Olek'][i]);
     await p.page.press('#myname', 'Enter');
   }
-  await both('nazwy w pokoju', async (p) => /Marta.*Olek/.test(await text(p, '.osoby')));
+  await both('nazwy w pokoju', async (p) => {
+    const seats = await text(p, '.osoby');
+    return seats.includes('Marta') && seats.includes('Olek');
+  });
   await choose(
     host,
     '[data-track=spielberg]',
@@ -1788,13 +1791,20 @@ suites.dziesiatka = async () => {
   await both('trening w programie', async (p) => /Trening/.test(await text(p, '.prog')));
 
   await go('practice');
-  const me = await guest.page.evaluate(() => window.pitwall.getSnapshot().me);
-  await guest.page.click('[data-program=race]');
-  await until('program gościa u gospodarza', async () => (await runner(host, me))?.program === 'race');
+  const [first, me] = await Promise.all(pair.map((p) => p.page.evaluate(() => window.pitwall.getSnapshot().me)));
+  await guest.page.click('[data-program=quali]');
+  await until('program gościa u gospodarza', async () => (await runner(host, me))?.program === 'quali');
+  await host.page.click('#ses-go');
+  // gość wyjeżdża dopiero podczas próby gospodarza: potem studzi opony i musi go przepuścić
+  await until('próba gospodarza', async () => (await runner(host, first)).stage === 'timed', 60000);
   await guest.page.click('#ses-go');
   await until('gość wyjeżdża u gospodarza', async () => (await runner(host, me)).stage !== 'garage');
-  await host.page.click('#ses-auto');
   await finish('practice', 400000);
+  check(
+    'gość robi miejsce i widzą to obie osoby',
+    aside.every((s) => s.has(`practice ${me}`)),
+    aside.map((s) => [...s].join()).join(' | '),
+  );
   await onward();
   await both('wnioski z treningu', async (p) => (await p.page.locator('#practice-study').count()) === 1);
   await guest.shot('siec-dziesiatka-trening');
@@ -1803,11 +1813,9 @@ suites.dziesiatka = async () => {
   for (const p of pair) await p.page.click('#ses-auto');
   const quali = await finish('quali', 500000);
   check('dziesięć aut jest w klasyfikacji raz', new Set(quali.rows.map((r) => r.driverId)).size === 10);
-  const [a, b] = aside.map((s) => [...s].filter((x) => x.startsWith('quali')).sort());
-  check('w kwalifikacjach auta robią miejsce u obu osób', a.length > 0 && b.length > 0, `${a} | ${b}`);
   check('przepuszczanie bez kontaktów', contacts === 0, String(contacts));
   await onward();
-  await both('odprawa z planem', async (p) => /okr/.test(await text(p, '#race-brief')));
+  await both('odprawa z planem', async (p) => /radzi inżynier/i.test(await text(p, '#race-brief')));
   await guest.shot('siec-dziesiatka-odprawa');
 
   await go('race');

@@ -262,8 +262,10 @@ async function runner(): Promise<(job: Job) => Record<string, unknown>> {
             held[i] = 0;
           }
           if (car.held) held[i]! += 1 / 60;
-          if (j.tempo !== 'auto')
-            car.tempo = j.tempo === 'mixed' ? (car.sectors.length ? 'attack' : 'normal') : (j.tempo as 'attack');
+          // „normal@prz”: tempo tylko jednego kierowcy, a reszta stawki jedzie po swojemu
+          const [tempo, only] = j.tempo.split('@');
+          if (tempo !== 'auto' && (!only || only === car.driverId))
+            car.tempo = tempo === 'mixed' ? (car.sectors.length ? 'attack' : 'normal') : (tempo as 'attack');
         }
         while (r.attempts.length > seen[i]!) {
           const a = r.attempts[seen[i]!++]!;
