@@ -46,6 +46,7 @@ import type { RaceConfig } from '../src/sim/types.ts';
 import { randomRace } from '../tools/losowy-wyscig.ts';
 import { inMotion } from '../tools/poscig.ts';
 import * as THREE from 'three';
+import { noticeOf } from './helpers.ts';
 
 const ME = 'prz';
 type Push = Partial<{ at: number; lateral: number; lateralSpeed: number; speed: number }>;
@@ -415,8 +416,8 @@ describe('co widać', () => {
     expect(messageFor(e, 'a', (id) => id, 2)!.text).toContain('Przednie skrzydło');
     expect(messageFor(e, 'b', (id) => id, 1)).toBeNull();
     const out = { ...e, kind: 'retired', reason: 'uszkodzone zawieszenie' } as const;
-    expect(messageFor(out, 'a', (id) => id, 2)!.text).toContain('Zawieszenie');
-    expect(messageFor(out, 'b', () => 'LEM', 1)!.text).toContain('LEM');
+    expect(noticeOf(race, out, 'a')).toMatch(/^Koniec wyścigu.*połamane zawieszenie/);
+    expect(noticeOf(race, out, 'b')).toMatch(/^Wypadek: .*A odpada, połamane zawieszenie/);
   });
 
   it('z modelu znikają tylko utracone kawałki po właściwej stronie i obie wersje pasują do siebie', () => {

@@ -1,8 +1,9 @@
+import { NoticeBoard } from '../src/app/notices.ts';
 import { Race } from '../src/sim/race.ts';
 import { raceConfig, steadyConfig } from '../src/sim/setup.ts';
 import type { Tempo } from '../src/sim/params.ts';
 import { sample } from '../src/sim/track.ts';
-import type { CarState, GridEntry } from '../src/sim/types.ts';
+import type { CarState, GridEntry, RaceEvent } from '../src/sim/types.ts';
 import { bodyGap } from '../tools/poscig.ts';
 
 export const KMH = 3.6;
@@ -105,3 +106,11 @@ export const crossing = (race: Race): string | null => {
         return `${a.driverId} i ${b.driverId} w ${race.time.toFixed(2)} s`;
   return null;
 };
+
+/** Baner, który to zdarzenie pokazuje graczowi me, słowami: tytuł i dopisek. */
+export function noticeOf(race: Race, e: RaceEvent, me: string): string {
+  const board = new NoticeBoard();
+  board.event(e, race, me, (id) => id.toUpperCase());
+  const n = board.current;
+  return n ? `${n.title} | ${n.note}` : '';
+}

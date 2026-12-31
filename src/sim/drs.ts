@@ -56,6 +56,10 @@ export interface DrsView {
   readonly mode: DrsMode;
   /** Pierwsze okrążenie, na którym to auto może użyć DRS. */
   readonly from: number;
+  /** Skrzydło wolno otworzyć w tej chwili, a nie dopiero za linią aktywacji. */
+  readonly now: boolean;
+  /** Tryb ręczny: gracz nacisnął już przycisk i skrzydło otworzy się w strefie. */
+  readonly armed: boolean;
 }
 
 interface Zone {
@@ -244,6 +248,8 @@ export class DrsSystem {
       open: c.open,
       mode: c.mode,
       from: c.locked + 1,
+      now: false,
+      armed: c.armed,
     };
     const say = (status: DrsStatus, reason: string, rule: RuleId | null): DrsView => ({
       ...base,
@@ -263,6 +269,6 @@ export class DrsSystem {
     if (yellow(zone)) return say('yellow', 'żółta flaga w strefie', 'DRS-07');
     if (grant?.used) return say('used', 'już użyty w tej strefie', 'DRS-05');
     if (!grant?.granted) return say('far', grant?.reason ?? 'brak pomiaru', 'DRS-03');
-    return say('ready', v.allowed ? 'naciśnij D' : 'otworzy się w strefie', v.rule);
+    return { ...say('ready', v.allowed ? 'można otworzyć' : 'otworzy się w strefie', v.rule), now: v.allowed };
   }
 }

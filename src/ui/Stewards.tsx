@@ -25,7 +25,7 @@ export function FlagBanner({ s }: { s: Snapshot }) {
   if (!s.yellowHere) return null;
   return (
     <p id="yellow" role="status">
-      <b>Żółta flaga</b> <span>zwolnij i nie wyprzedzaj</span>
+      <b>Żółta flaga</b> <span>{s.yellowHere.corner}, zakaz wyprzedzania</span>
     </p>
   );
 }

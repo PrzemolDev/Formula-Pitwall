@@ -165,7 +165,7 @@ export function Hud({ game, s, width, height }: { game: Game; s: Snapshot; width
               </div>
               <div id="dock">
                 {watching ? (
-                  <Watching game={game} s={s} />
+                  <Watching {...{ game, s, news }} />
                 ) : (
                   <Now m={nowOf(s, game.track.length)} news={news && { ...news, time: 0 }} />
                 )}

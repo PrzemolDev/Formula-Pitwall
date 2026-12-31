@@ -141,6 +141,7 @@ export function App({ game }: { game: Game }) {
   // podpowiedź o dźwięku ustępuje wszystkiemu, co dotyczy wyścigu
   const busy =
     s.message ||
+    s.notice ||
     s.card ||
     s.giveBack ||
     s.yellowHere ||

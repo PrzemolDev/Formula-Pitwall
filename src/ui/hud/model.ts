@@ -5,6 +5,7 @@
 import type { Answer, CarRow, Snapshot } from '../../app/game.ts';
 import { keyName as nameOfKey } from '../../app/keys.ts';
 import type { DamageView } from '../../app/damage-view.ts';
+import { alone } from '../../app/notices.ts';
 import type { PitLive, PitView, WheelStatus } from '../../app/pit-view.ts';
 import type { Trend } from '../../app/trend.ts';
 import type { OrderKey } from '../../net/session.ts';
@@ -202,20 +203,31 @@ const DRS_NAME: Readonly<Record<DrsStatus, string>> = {
   locked: 'zablokowany',
   outside: 'poza strefą',
   far: 'za daleko',
-  ready: 'na tej prostej',
-  open: 'otwarty',
-  used: 'użyty',
+  ready: 'przyznany',
+  open: 'aktywny',
+  used: 'już użyty',
   off: 'wyłączony',
   wet: 'mokry tor',
   yellow: 'żółta flaga',
   neutral: 'neutralizacja',
 };
 /** Stan DRS słowem. Gdy nikogo nie ma z przodu, odstęp na linii pomiaru nic nie mówi. */
-export function drsWord({ drs, drsMode }: Pick<Snapshot, 'drs' | 'drsMode'>): string {
-  const { status, gap, from } = drs;
+/** Pomiar bez zgody ma różne przyczyny i tylko jedna z nich to odległość. */
+const DRS_DENIED: Readonly<Record<string, string>> = {
+  'brak pomiaru': 'bez pomiaru',
+  'zgoda przepadła': 'przepadł',
+  'tylko na okrążeniu pomiarowym': 'na próbie',
+  'żółta flaga w strefie': 'żółta flaga',
+  'wyłączony, mokry tor': 'mokry tor',
+};
+/** Stan DRS jednym słowem. Przed strefą jest tylko przyznany, a dostępny dopiero wtedy, gdy wolno go otworzyć. */
+export function drsWord({ drs, mood }: Pick<Snapshot, 'drs' | 'mood'>): string {
+  const { status, gap, from, reason } = drs;
   if (status === 'locked') return `od ${from}. okr.`;
-  if (status === 'far' && (gap === null || gap >= 10)) return 'nikt z przodu';
-  if (status === 'ready' && drsMode === 'manual') return 'gotowy';
+  if (status === 'far') return DRS_DENIED[reason] ?? (alone(gap) ? 'nikt z przodu' : DRS_NAME.far);
+  if (status === 'ready' && drs.now) return 'dostępny';
+  if (status === 'ready' && drs.armed) return 'uzbrojony';
+  if (status === 'off' && mood.weather === 'rain') return DRS_NAME.wet;
   return DRS_NAME[status];
 }
 
@@ -522,7 +534,7 @@ export function commandsOf(s: Snapshot): CommandsModel {
       mark: orderMark(s, 'drs', s.drs.status !== 'ready'),
       text: drs,
       manual: s.drsMode === 'manual' && s.drsEnabled,
-      ready: s.drs.status === 'ready',
+      ready: s.drs.now && !s.drs.armed,
     },
   };
 }
@@ -549,7 +561,6 @@ const SHORT: Readonly<Record<string, string>> = {
   'za daleko przed zakrętem': 'za daleko',
   'czeka na miejsce': 'czeka',
   'nikt z przodu': 'nikt przed',
-  'na tej prostej': 'na prostej',
 };
 /** Tyle znaków mieści się pod nazwą polecenia na najwęższym ekranie. */
 export const SHORTEST = 11;
@@ -913,7 +924,8 @@ export function bannerOf(s: Snapshot): BannerModel | null {
   return yellowHere
     ? {
         ...{ id: 'yellow', kind: 'yellow', title: 'Żółta flaga' },
-        ...{ note: 'zwolnij i nie wyprzedzaj', brief: 'nie wyprzedzaj' },
+        note: `${yellowHere.corner}, zakaz wyprzedzania`,
+        brief: `${yellowHere.corner}, zakaz wyprzedzania`,
       }
     : null;
 }
