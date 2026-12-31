@@ -5,7 +5,7 @@ import { mod, sample, type Track } from '../sim/track.ts';
 import { puddleAt, soaked, underRoof } from '../sim/water.ts';
 import type { Driver } from '../sim/setup.ts';
 import { CameraRig, duelTarget, FOV, type CameraState, type CameraTarget, type Rect } from './camera.ts';
-import { nearestAlong, placeLabels, type LabelBox } from './labels.ts';
+import { nearestAlong, placeLabels, stillThere, type LabelBox } from './labels.ts';
 import type { Look } from '../look/look.ts';
 import { FX } from './effects.ts';
 import { Eye, toneOf } from './scene/tone.ts';
@@ -491,8 +491,10 @@ export class RaceView {
     const free = racing.map((p) =>
       p.spinning && !p.pit ? { ...p, lateral: clearOfWall(this.track, p, this.carScale) } : p,
     );
-    const poses = safetyCar && !safetyCar.parked ? [...free, safetyCar] : free;
-    const followed = poses.find((p) => p.id === followId) ?? poses[0];
+    const all = safetyCar && !safetyCar.parked ? [...free, safetyCar] : free;
+    const followed = all.find((p) => p.id === followId) ?? all[0];
+    // auto zabrane przez służby znika w całości: bolid, koło, podpis, pierścień i miejsce, którego szuka kamera
+    const poses = stillThere(all);
     if (!world || !followed) return;
     this.clock += dt;
     MOOD.uRainT.value = this.clock % 1800;
@@ -524,7 +526,7 @@ export class RaceView {
     if (this.cold) this.prepare(world, followed);
     const target = this.cameraTarget(poses, followed, dt, snap);
     let c = this.rig.update(target, this.free, this.size, dt, snap);
-    this.ring.visible = true;
+    this.ring.visible = poses.some((p) => p.id === this.playerId);
     world.animate?.(dt);
     this.ear = null;
     this.shown = 'heli';
@@ -578,7 +580,7 @@ export class RaceView {
   private seenCars(poses: readonly CarPose[]): SeenCar[] {
     const over = new Set(this.facts.order.filter((e) => e.finished).map((e) => e.id));
     return poses
-      .filter((p) => !p.cleared && p.id !== SAFETY_CAR_ID)
+      .filter((p) => p.id !== SAFETY_CAR_ID)
       .map((p) => {
         const { x, z } = this.where(p);
         const racing = !p.pit && !p.spinning && p.crash === null && !over.has(p.id);
@@ -850,7 +852,7 @@ export class RaceView {
     }
     let shot: BroadcastShot | null = null;
     if (angle === 'side') {
-      const others = poses.filter((p) => p !== followed && !p.pit && !p.cleared).map(at);
+      const others = poses.filter((p) => p !== followed && !p.pit).map(at);
       shot = this.broadcast.side(at(followed), others, this.free.w / this.size.h, dt, snap);
     } else if (angle === 'board') shot = this.onBoard(followed.id);
     if (!shot) {
@@ -1115,6 +1117,11 @@ export class RaceView {
     this.duel.x += (duel.x - x - this.duel.x) * move;
     this.duel.z += (duel.z - z - this.duel.z) * move;
     return { ...duel, x: x + this.duel.x, z: z + this.duel.z };
+  }
+
+  /** Czy na ekranie jest bryła i podpis tego auta: do zgłoszeń błędów. */
+  onScreen(id: string): { readonly bryla: boolean; readonly podpis: boolean } {
+    return { bryla: !!this.cars.get(id)?.model.g.visible, podpis: this.labels.get(id)?.tag.hidden === false };
   }
 
   /** Stan wyścigu dla paneli, flag, świateł startowych i telebimów. */
@@ -1534,7 +1541,7 @@ export class RaceView {
       const slope = pit ? pit.slope * this.lane!.garages : pose.slope;
       const yaw = Math.atan(clamp(slope, -0.6, 0.6));
       const g = car.model.g;
-      g.visible = !pose.cleared;
+      g.visible = true;
       g.rotation.x = 0;
       car.model.setFlat(pose.flat);
       car.model.setWreck(this.wreck(pose));
@@ -1558,7 +1565,7 @@ export class RaceView {
       } else {
         const { torn, tyres } = pose;
         car.model.setTyres(WHEELS.map((_, i) => (i === torn?.wheel ? null : tyres.compound)));
-        if (torn) this.lost(torn, tyres.compound, g, pose.cleared);
+        if (torn) this.lost(torn, tyres.compound, g);
       }
       g.scale.setScalar(scale);
       g.updateMatrixWorld();
@@ -1579,7 +1586,7 @@ export class RaceView {
       this.floor(car, pose, p, raceDt, snap, water);
       if (wet && water > 0.02 && raceDt > 0 && g.visible) this.splash(pose, p, g, water, spots);
       if (!this.recorded) {
-        if (!pit && !pose.cleared) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
+        if (!pit) this.wear.drive(pose.id, pose.distance, pose.lateral, water <= 0.2);
         this.slide(pose, p, g, water);
       }
       // na mokrym opona paruje, a nie dymi
@@ -1609,7 +1616,7 @@ export class RaceView {
 
   /** Ślad gumy zostawia tylko koło, które się ślizga. Na mokrym guma się nie ściera, a poza jezdnią nie ma czego znaczyć. */
   private slide(pose: CarPose, p: Spot, g: THREE.Group, water: number): void {
-    const paved = water <= 0.2 && !pose.pit && !pose.cleared;
+    const paved = water <= 0.2 && !pose.pit;
     const how = paved ? slidesOf(pose, pose.torn?.wheel ?? null, this.track.halfWidth, g.scale.x) : [];
     WHEELS.forEach((w, i) => {
       const at = how[i] ? g.localToWorld(new THREE.Vector3(w.x - 0.3, 0, w.side * w.z)) : null;
@@ -1648,8 +1655,8 @@ export class RaceView {
 
   /** Iskry spod podłogi: tylko w chwili, gdy auto naprawdę trąca asfalt, i nie w ulewie, bo woda je gasi. */
   private floor({ floor }: CarObject, pose: CarPose, p: Spot, dt: number, snap: boolean, water: number): void {
-    const { pit, cleared, speed, distance, lateral, flat, torn } = pose;
-    if (pit || cleared || water > 0.2 || FX.bits.value <= 0) return floor.rest();
+    const { pit, speed, distance, lateral, flat, torn } = pose;
+    if (pit || water > 0.2 || FX.bits.value <= 0) return floor.rest();
     const out = Math.abs(lateral) + 0.9 - this.track.halfWidth;
     const hit = floor.update(
       {
@@ -1674,12 +1681,11 @@ export class RaceView {
   }
 
   /** Auto bez koła siada na tym narożniku, a samo koło toczy się osobno, dopóki służby go nie zabiorą. */
-  private lost(torn: Torn & { readonly since: number }, compound: Compound, g: THREE.Group, cleared: boolean): void {
+  private lost(torn: Torn & { readonly since: number }, compound: Compound, g: THREE.Group): void {
     const { front, side } = WHEELS[torn.wheel]!;
     const down = smooth(0, 0.25, torn.since);
     g.rotation.x += side * 0.075 * down;
     g.rotation.z += (front ? -0.035 : 0.035) * down;
-    if (cleared) return;
     const spot = wheelSpot(this.track, torn, torn.since);
     const p = this.path.at(spot.distance, spot.lateral);
     this.loose.place(spot, p, Math.atan2(-p.tz, p.tx), this.carScale, { wheel: torn.wheel, compound });

@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|wraki|boost|kary|szkody|pogoda|zmienna|weekend|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -3527,6 +3527,61 @@ const suites = {
         );
         check(`${name}: wyścig kończy się normalnie`, Number.isFinite(await g.finishRace(500)));
         check(`${name}: panele się nie zasłaniają i nic nie jest ucięte`, !problems.length, problems.join(' || '));
+        check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
+        await g.browser.close();
+      }),
+    );
+  },
+
+  /** Auto zabrane przez służby znika z ekranu w całości: bolid, podpis, pierścień i kamera. */
+  async wraki() {
+    await Promise.all(
+      sizesOf('1366x768,390x844').map(async ([width, height]) => {
+        const name = `${width}×${height}`;
+        const g = await open({ width, height });
+        const { page } = g;
+        await small(page);
+        await trial(page, 'vsc');
+        await g.frames(2, 1 / 60);
+        const until = (ready) =>
+          page.evaluate((ready) => {
+            const p = window.pitwall;
+            const { view } = p;
+            const done = new Function('cars', `return ${ready}`);
+            p.view = null;
+            let n = 0;
+            while (!done(p.session.race.cars) && n++ < 60 * 200) p.update(1 / 60);
+            p.view = view;
+            p.snapCamera = true;
+            return n < 60 * 200;
+          }, ready);
+        const seen = (id) =>
+          page.evaluate((id) => {
+            const p = window.pitwall;
+            for (let i = 0; i < 3; i++) p.update(1 / 60);
+            p.publish();
+            return { ...p.view.onScreen(id), kamera: p.follow, pierscien: p.view.ring.visible };
+          }, id);
+        check(`${name}: rywal rozbija auto`, await until('cars.some((c) => c.out && c.speed === 0)'));
+        const id = await page.evaluate(() => window.pitwall.session.race.cars.find((c) => c.out).driverId);
+        await page.evaluate((id) => window.pitwall.watch(id), id);
+        const before = await seen(id);
+        check(`${name}: wrak widać razem z podpisem`, before.bryla && before.podpis, JSON.stringify(before));
+        await g.shot(`wraki-stoi-${width}x${height}`);
+        check(`${name}: służby zabierają auto`, await until('cars.some((c) => c.out?.cleared)'));
+        const after = await seen(id);
+        check(`${name}: znika bolid i podpis`, !after.bryla && !after.podpis, JSON.stringify(after));
+        check(`${name}: kamera wraca do mojego auta`, after.kamera === 'prz' && after.pierscien, after.kamera);
+        await g.shot(`wraki-zabrany-${width}x${height}`);
+        await page.evaluate(() => window.pitwall.setShot('full'));
+        check(`${name}: na widoku całego toru też go nie ma`, !(await seen(id)).podpis);
+        await page.evaluate(() => window.pitwall.reportBug());
+        const [w] = await page.evaluate(() => window.pitwall.caught.facts.wraki);
+        check(
+          `${name}: zgłoszenie F8 ma oś czasu wraku`,
+          w?.auto === id && w.zabrany > w.praca && w.praca >= w.decyzjaO && w.bryla === false && w.podpis === false,
+          JSON.stringify(w),
+        );
         check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
         await g.browser.close();
       }),

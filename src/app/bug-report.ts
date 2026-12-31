@@ -73,6 +73,64 @@ export class BlackBox {
   }
 }
 
+/** Oś czasu jednego rozbitego auta, w sekundach wyścigu. null: jeszcze do tego nie doszło. */
+export interface WreckTimes {
+  readonly auto: string;
+  readonly miejsce: string;
+  readonly uderzenie: number;
+  stoi: number | null;
+  wykrycie: number | null;
+  /** Co wybrała dyrekcja (local, vsc albo sc) i kiedy. */
+  decyzja: string | null;
+  decyzjaO: number | null;
+  /** Kiedy służby dostały termin zabrania auta i jaki to termin. */
+  praca: number | null;
+  termin: number | null;
+  zabrany: number | null;
+  kmh: number;
+}
+
+/** Pilnuje, co stało się z każdym rozbitym autem: od uderzenia do zabrania z toru. */
+export class WreckLog {
+  private race: Race | null = null;
+  private step = -1;
+  private readonly wrecks = new Map<string, WreckTimes>();
+
+  look(race: Race): void {
+    if (race !== this.race || race.step < this.step) this.wrecks.clear();
+    this.race = race;
+    this.step = race.step;
+    const { time, control } = race;
+    for (const c of race.cars) {
+      if (!c.out) continue;
+      let w = this.wrecks.get(c.driverId);
+      if (!w) {
+        w = {
+          ...{ auto: c.driverId, miejsce: c.out.corner, uderzenie: c.out.at, stoi: null, wykrycie: null },
+          ...{ decyzja: null, decyzjaO: null, praca: null, termin: null, zabrany: null, kmh: 0 },
+        };
+        this.wrecks.set(c.driverId, w);
+      }
+      const hazard = control?.state.hazards.find((h) => h.driverId === c.driverId);
+      w.kmh = c.speed * 3.6;
+      if (c.speed === 0) w.stoi ??= time;
+      if (hazard) w.wykrycie ??= hazard.since;
+      if (hazard?.ruling) {
+        w.decyzja = hazard.ruling.response;
+        w.decyzjaO ??= time;
+      }
+      if (hazard && hazard.clearAt !== null) {
+        w.praca ??= time;
+        w.termin = hazard.clearAt;
+      }
+      if (c.out.cleared) w.zabrany ??= time;
+    }
+  }
+  of(race: Race): readonly WreckTimes[] {
+    return race === this.race ? [...this.wrecks.values()].map((w) => ({ ...w })) : [];
+  }
+}
+
 /** Usuwa z tekstu foldery, adresy i nazwy graczy. names: nazwa gracza i to, co ma stać zamiast niej. */
 export function withoutPrivate(text: string, names: Readonly<Record<string, string>> = {}): string {
   let out = text

@@ -9,9 +9,9 @@
  * Wersja modelu jazdy. Zwiększ ją przy każdej zmianie, która może zmienić przebieg wyścigu:
  * dzięki temu stary zapis nie zostanie po cichu odtworzony na innych zasadach.
  */
-export const MODEL_VERSION = 25;
+export const MODEL_VERSION = 27;
 /** Starsze wersje, w których każdy ich wyścig jest bit w bit taki sam, więc ich zapisy i zgłoszenia nadal się odtwarzają. */
-export const SAME_MODELS: readonly number[] = [24];
+export const SAME_MODELS: readonly number[] = [];
 export const knownModel = (model: number): boolean => model === MODEL_VERSION || SAME_MODELS.includes(model);
 
 /** Krok symulacji: 60 obliczeń na sekundę, niezależnie od liczby klatek obrazu. */

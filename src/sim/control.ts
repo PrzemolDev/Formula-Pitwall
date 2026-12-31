@@ -378,6 +378,8 @@ export class RaceControl {
     const cleared = this.clear(cars, time);
     // po zwycięzcy wyścigu już się nie wznawia: reszta dojeżdża do mety bez wyprzedzania
     if (cars.some((c) => c.finishTime !== null)) {
+      // Safety Car nie zbierze już stawki, więc służby nie mają na co czekać
+      this.startWork(time);
       if (state.phase !== 'none' && cars.every((c) => c.finishTime !== null || c.out)) this.end(time);
       return cleared;
     }
@@ -525,6 +527,13 @@ export class RaceControl {
     return done;
   }
 
+  /** Służby, które czekały na zebraną stawkę, ruszają pod samą flagą. */
+  private startWork(time: number, work: number = NEUTRAL.vscWork): void {
+    const { state } = this;
+    if (!state.hazards.some((h) => h.ruling && h.clearAt === null)) return;
+    state.hazards = state.hazards.map((h) => (h.ruling ? { ...h, clearAt: h.clearAt ?? time + work } : h));
+  }
+
   private virtual(cars: readonly CarState[], time: number): void {
     const { state } = this;
     const car = this.leader(cars) ?? cars[0]!;
@@ -550,7 +559,7 @@ export class RaceControl {
         // lider zaczyna ostatnie okrążenie, a Safety Car jeszcze nie wyjechał: wystarczy VSC
         if (this.lead < this.laps) return;
         state.phase = 'vsc';
-        state.hazards = state.hazards.map((h) => ({ ...h, clearAt: h.clearAt ?? time + NEUTRAL.vscWork }));
+        this.startWork(time);
         return this.announce('vsc', leader ?? cars[0]!, { rule: 'SC-14', reason: 'za mało okrążeń do mety' });
       }
       if (sc.pit) return;
@@ -566,8 +575,7 @@ export class RaceControl {
       }
       // służby wychodzą za zebraną stawką, a na spóźnionych czekają krótko: inaczej jedno auto daleko z tyłu
       // potrafi kosztować wszystkich całe okrążenie
-      if (state.formed !== null || led > NEUTRAL.workAfter)
-        state.hazards = state.hazards.map((h) => ({ ...h, clearAt: h.clearAt ?? time + NEUTRAL.scWork }));
+      if (state.formed !== null || led > NEUTRAL.workAfter) this.startWork(time, NEUTRAL.scWork);
       if (state.formed === null) return;
       const way = mod(lane.entry - sc.distance, track.length);
       // tor będzie wolny, zanim Safety Car dojedzie do alei: czekanie jeszcze całe okrążenie nic by nie dało

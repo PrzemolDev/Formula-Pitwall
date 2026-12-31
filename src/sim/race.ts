@@ -401,9 +401,16 @@ export class Race {
     return Math.min(START.lights, Math.floor((this.step * DT) / START.lightInterval) + 1);
   }
 
-  /** Wyścig skończony i wszystkie auta stoją: nie ma już czego liczyć. */
+  /**
+   * Wyścig skończony, wszystkie auta stoją, a służby zabrały ostatni wrak: nie ma już czego liczyć. Wyniki na to nie
+   * czekają, bo są gotowe już przy phase „finished”.
+   */
   get over(): boolean {
-    return this.phase === 'finished' && this.cars.every((c) => c.speed === 0);
+    return this.phase === 'finished' && this.cars.every((c) => c.speed === 0 && !this.cleaning(c));
+  }
+  /** Rozbite auto, po które służby jeszcze idą. Jazdy gęsiego (wzorzec z 0.1.1) nikt nie nadzoruje. */
+  private cleaning({ out }: CarState): boolean {
+    return out !== null && !out.cleared && this.config.style !== 'queue';
   }
 
   /** Dane spoza stanu aut, od których zależy dalszy przebieg: ślad ruchu, oczekujące polecenia i meta. */

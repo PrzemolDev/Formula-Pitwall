@@ -216,6 +216,8 @@ Podczas neutralizacji wszyscy jadą wspólnym tempem (część wzorcowej prędko
 
 Auto, które stanęło tuż za wrakiem albo innym stojącym autem, wydostaje się samo (`sim/stuck.ts`): cofa, przesuwa się w bok i jedzie dalej.
 
+Wrak znika z toru dopiero po terminie służb (`clearAt`): 20 s pod żółtą flagą, 24 s podczas VSC, a za Safety Carem 15 s od zebrania stawki. Po mecie zwycięzcy termin dostają wszystkie wraki, a wyścig liczy się dalej, aż ostatni zostanie zabrany (`Race.over`). Wyniki na to nie czekają. Zabrane auto odpada z obrazu w jednym miejscu (`stillThere` w `src/render/labels.ts`), razem z podpisem i pierścieniem. Oś czasu każdego wraku pokazuje `npm run wraki` i zgłoszenie F8.
+
 ## Tory
 
 `src/sim/track.ts` przyjmuje dwa rodzaje danych. Monza powstaje z punktów GPS, które są wygładzane i skalowane do oficjalnej długości. Monako ma gotową nitkę co 2,5 m razem z wysokością (`monacoLine.ts`) i nie jest skalowane, bo wtedy jezdnia rozeszłaby się z budynkami. Długość nitki to 3299 m wobec oficjalnych 3337 m, a odległości na tablicach i w opisach są przeliczone.

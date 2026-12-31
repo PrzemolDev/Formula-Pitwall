@@ -107,6 +107,8 @@ export function pitForecast(race: Race, driverId: string, wing: boolean | null =
   let near: PitForecast['near'] = null;
   let around = 0;
   for (const o of race.cars) {
+    // rozbite auto nikogo już nie wyprzedzi, a po zabraniu nawet nie stoi na torze
+    if (o.out) continue;
     if (o === car || o.finishTime !== null) {
       if (o !== car) {
         best++;

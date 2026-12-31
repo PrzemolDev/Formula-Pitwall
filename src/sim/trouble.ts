@@ -114,7 +114,8 @@ export function recover(
   const { speed: v, distance: s, lateral, lateralSpeed } = me;
   const age = endTime - t.since;
   const spin = t.kind === 'spin';
-  let turning = t.turning;
+  // rozbite auto już się nie odwraca, nawet gdy uderzenie zastało je w połowie powrotu na tor
+  let turning = wrecked ? null : t.turning;
   // kierowca widzi barierę także kawałek przed sobą i zostawia do niej zapas
   const wall = Math.min(wallAt(track, s, t.side), wallAt(track, s + v * TROUBLE.wallLook, t.side)) - TROUBLE.wallGap;
   const target = t.side * Math.min(track.halfWidth + (spin ? TROUBLE.spinOut : TROUBLE.wideOut), wall);
@@ -196,7 +197,7 @@ export function recover(
       heldAt: -Infinity,
       bend: Math.abs(sample(track, track.curvature, s)),
     },
-    trouble: done ? null : { ...t, yaw, turning },
+    trouble: done && !wrecked ? null : { ...t, yaw, turning },
   };
 }
 
