@@ -2032,6 +2032,13 @@
   body:has(#tower .safety) #news {
     margin-top: 28px;
   }
+  /* przy większej stawce pod tabelą jest jeszcze przycisk całej listy */
+  body:has(#tower .whole) #news {
+    margin-top: 16px;
+  }
+  body:has(#tower .safety):has(#tower .whole) #news {
+    margin-top: 46px;
+  }
   /* komunikat o walce i napis radia bywają naraz, a tuż pod nimi jedzie moje auto ze swoim numerem */
   #news {
     gap: 4px;

@@ -2010,12 +2010,13 @@ const suites = {
       await page.locator('#menu select').nth(0).selectOption('v6');
       await page.locator('#menu select').nth(1).selectOption('full');
       await g.frames(3, 0.05);
+      // własny silnik ma najwyżej sześć najbliższych aut (FULL_VOICES), resztę słychać razem
       const chosen = await page.evaluate(() => {
         const { sound, radio } = window.pitwall;
         const saved = JSON.parse(localStorage.getItem('pitwall-dzwiek'));
         return [saved.profile, saved.talk, radio.mode, sound.mixer.profile.turbo, sound.mixer.voices.size].join();
       });
-      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,5', chosen);
+      check(`${name}: wybór silnika i rozmów działa od razu i się zapisuje`, chosen === 'v6,full,full,1,6', chosen);
       check(`${name}: menu ma siedem suwaków`, (await page.locator('#menu input[type=range]').count()) === 7);
       await g.shot(`radio-menu-${name}`);
       await page.evaluate(() => window.pitwall.toStartScreen());
