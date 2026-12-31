@@ -52,7 +52,19 @@ node --experimental-strip-types tools/obraz/ujecia.ts dist-plik/index.html tools
 - **Trybuny na podjeździe i na Reta Oposta** ustawił autor. Nie ma ich na mapie, a podczas Grand Prix stoją w tych miejscach. Ich wymiary są przybliżone.
 - **Domy** stoją według mapy do 420 m od toru. Mapa zwykle nie podaje ich wysokości, a wygląd jest własny.
 - **Kolory tarek** (zielone i żółte) są własnym wyborem.
-- **Deszcz pada wszędzie tak samo.** Wysychający tor przyjdzie dopiero z pogodą dynamiczną.
+- **Deszcz nie zostaje na jednej części toru.** W pogodzie dynamicznej front przechodzi odcinek po odcinku, ale potem pada nad całym torem. Nierówno schnie dopiero jezdnia: linia jazdy szybciej, a zagłębienia i reszta toru wolniej.
+
+## Próba przesychającego toru
+
+Samotna jazda, 20 okrążeń, start w ulewie (`drying`, ziarno 1). Pilnuje tego `tests/pogoda-tory.test.ts`.
+
+| Opony                         | Czas wyścigu |
+| ----------------------------- | ------------ |
+| W, na 7. okrążeniu M          | 1523,9 s     |
+| W, na 3. okrążeniu I, na 7. M | 1528,2 s     |
+| W do 12. okrążenia, potem M   | 1569,2 s     |
+
+W pełnym wyścigu (71 okrążeń) plan W, I, S, M jest o niecałą sekundę wolniejszy od planu W, S, M, więc oba mają sens.
 
 ## Jak odtworzyć tor z plików
 
