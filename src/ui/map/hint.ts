@@ -1,5 +1,6 @@
 /** Jedna najważniejsza informacja pod mapą. */
 import type { DrsView } from '../../sim/drs.ts';
+import { alone } from '../../app/notices.ts';
 import { mod } from '../../sim/track.ts';
 import type { Flag, ZoneShape } from './geometry.ts';
 
@@ -41,12 +42,12 @@ export function hintOf(f: HintFacts): Hint {
   if (f.inPit) return plain(f.inPit === 'stop' ? 'Postój w boksie' : 'Aleja serwisowa');
   if (!f.zones.length) return plain('DRS wyłączony');
   const { status, gap, zone, from } = f.drs;
-  if (status === 'open') return { text: 'DRS otwarty', tone: 'mint' };
+  if (status === 'open') return { text: 'DRS aktywny', tone: 'mint' };
   const measured = (text: string): string => (gap === null ? text : `${seconds(gap)} · ${text}`);
-  if (status === 'ready') return { text: measured('DRS dostępny'), tone: 'mint' };
+  if (status === 'ready') return { text: measured(f.drs.now ? 'DRS dostępny' : 'DRS przyznany'), tone: 'mint' };
   if (status === 'used') return plain('DRS użyty');
   // przy dużym odstępie liczba nic nie mówi, tak samo jak na tablicy auta
-  if (status === 'far') return plain(gap === null || gap >= 10 ? 'Nikt z przodu' : measured('za daleko na DRS'));
+  if (status === 'far') return plain(alone(gap) ? 'Nikt z przodu' : measured('za daleko na DRS'));
   if (status === 'locked' && zone !== null) return plain(measured(`DRS od ${from}. okr.`));
   const left = (z: ZoneShape): number => mod(z.detection - f.distance, f.length);
   const next = f.zones.reduce((a, b) => (left(b) < left(a) ? b : a));

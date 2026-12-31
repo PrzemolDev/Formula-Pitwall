@@ -704,6 +704,60 @@
   padding: 0 5px;
   margin-left: 4px;
 }
+/* ważny komunikat jazdy zajmuje miejsce wiadomości o walce */
+#notice {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  max-width: 100%;
+  background: var(--pan);
+  border-radius: 4px;
+  pointer-events: none;
+}
+#notice .ni {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  color: #111;
+  background: #fff;
+}
+#notice .ni svg {
+  width: 24px;
+  height: 24px;
+}
+#notice .ni .hi {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+#notice.danger .ni {
+  background: #ff5a47;
+}
+#notice.go .ni {
+  background: #63e6a4;
+}
+#notice .nt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 6px 13px 5px;
+}
+#notice b {
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+#notice .note,
+#notice small {
+  font-size: 14px;
+}
+/* skrzydło można otworzyć teraz: ramka jest gruba, więc widać ją także bez koloru */
+#c-drs.open-now {
+  outline: 4px solid #63e6a4;
+  outline-offset: -4px;
+}
 #battle {
   background: var(--pan);
   border-radius: 4px;
@@ -1173,6 +1227,20 @@
   #case .rule,
   #case button small {
     display: none;
+  }
+  #notice .ni {
+    width: 32px;
+  }
+  #notice .nt {
+    padding: 3px 10px 2px;
+    line-height: 1.25;
+  }
+  #notice b {
+    font-size: 14px;
+  }
+  #notice .note,
+  #notice small {
+    font-size: 12.5px;
   }
   #battle {
     font-size: 14px;

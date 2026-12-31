@@ -212,7 +212,7 @@ Obraz (`render/scene/wreck.ts`) tylko pokazuje stan: lekko uszkodzona część s
 
 `sim/safety-car.ts` porusza Safety Carem w tym samym kroku co resztą aut. Kierowcy widzą go na obrazie toru jak inne auto, tylko ze znakiem `official`. Po alei prowadzi go ten sam kod co bolidy (`pit/system.ts`, `escort`). Szczegóły i liczby są w `SAFETY-CAR.md`.
 
-Podczas neutralizacji wszyscy jadą wspólnym tempem (część wzorcowej prędkości w danym miejscu), DRS nie działa, a tempo wybrane przez gracza wraca po zielonej fladze. Widok bierze dane z `app/control-view.ts`.
+Podczas neutralizacji wszyscy jadą wspólnym tempem (część wzorcowej prędkości w danym miejscu), DRS nie działa, a tempo wybrane przez gracza wraca po zielonej fladze. Widok bierze dane z `app/control-view.ts`. Krótkie plansze o wypadkach, służbach, DRS i pogodzie układa `app/notices.ts` (`docs/KOMUNIKATY.md`).
 
 Auto, które stanęło tuż za wrakiem albo innym stojącym autem, wydostaje się samo (`sim/stuck.ts`): cofa, przesuwa się w bok i jedzie dalej.
 

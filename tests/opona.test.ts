@@ -1,6 +1,6 @@
 /** Pęknięta opona: poślizg, bariera, powrót do boksu i to, co widzą inni. */
 import { describe, expect, it } from 'vitest';
-import { messageFor, nextMessage } from '../src/app/messages.ts';
+import { NoticeBoard } from '../src/app/notices.ts';
 import { pack, unpack } from '../src/net/protocol.ts';
 import { BURST, CAR } from '../src/sim/params.ts';
 import { Race } from '../src/sim/race.ts';
@@ -10,7 +10,7 @@ import { getTrack } from '../src/sim/track.ts';
 import type { GridEntry } from '../src/sim/types.ts';
 import { randomRace } from '../tools/losowy-wyscig.ts';
 import { exits, slowCar } from '../tools/wyjazd.ts';
-import { bodies } from './helpers.ts';
+import { bodies, noticeOf } from './helpers.ts';
 
 const entry = (driverId: string, slot: number, more: Partial<GridEntry> = {}): GridEntry => ({
   driverId,
@@ -188,17 +188,18 @@ describe('pęknięta opona', () => {
     const race = solo();
     pop(race, 1.1);
     const burst = race.events.find((e) => e.kind === 'burst')!;
-    const code = (id: string): string => id.toUpperCase();
-    expect(messageFor(burst, 'prz', code, 1)!.text).toMatch(/Pękła opona/);
-    expect(messageFor(burst, 'lem', code, 1)!.text).toMatch(/^PRZ: pękła opona/);
-    expect(messageFor({ ...burst, kind: 'retired' }, 'lem', code, 1)!.text).toMatch(/^Wypadek! PRZ/);
-    // obrót i strata pozycji nie zasłaniają wiadomości o wypadku, ale jego skutek już tak
-    const after = (kind: 'burst' | 'spin' | 'retired', wait: number) => ({ ...burst, kind, time: burst.time + wait });
-    const shown = messageFor(burst, 'prz', code, 1);
-    const next = (e: typeof burst) => nextMessage(shown, e, messageFor(e, 'prz', code, 1))!.text;
-    expect(next(after('spin', 0.1))).toMatch(/Pękła opona/);
-    expect(next(after('spin', 5))).toMatch(/^Obrót/);
-    expect(next(after('retired', 1))).toMatch(/^Auto rozbite/);
+    expect(noticeOf(race, burst, 'prz')).toMatch(/^Pękła opona!/);
+    expect(noticeOf(race, burst, 'lem')).toMatch(/^Pękła opona: PRZ/);
+    expect(noticeOf(race, { ...burst, kind: 'retired' }, 'lem')).toMatch(/^Wypadek: .*PRZ/);
+    // własny obrót nie zasłania pękniętej opony, a rozbite auto już tak
+    const board = new NoticeBoard();
+    const next = (kind: 'burst' | 'spin' | 'retired', wait: number): string => {
+      board.event({ ...burst, kind, time: burst.time + wait }, race, 'prz', (id) => id);
+      return board.current!.title;
+    };
+    expect(next('burst', 0)).toBe('Pękła opona!');
+    expect(next('spin', 0.1)).toBe('Pękła opona!');
+    expect(next('retired', 1)).toBe('Koniec wyścigu');
   });
 });
 

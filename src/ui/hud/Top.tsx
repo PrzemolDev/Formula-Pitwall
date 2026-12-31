@@ -1,6 +1,7 @@
 /** Góra ekranu pośrodku: światła startowe, flagi, sędziowie i meta. */
 import { useEffect, useState } from 'react';
 import type { Game, Snapshot } from '../../app/game.ts';
+import { NoticeBar } from '../Notice.tsx';
 import { StewardPanel } from '../Stewards.tsx';
 import { Emblem, Icon } from './icons.tsx';
 import { bannerOf, finishOf, type BannerModel, type FinishModel } from './model.ts';
@@ -13,6 +14,7 @@ export function Top({ game, s }: { game: Game; s: Snapshot }) {
     <div id="news">
       <Lights m={{ countdown: s.phase === 'countdown', on: s.lights, go: s.sinceStart >= 0 && s.sinceStart < 1.6 }} />
       {banner && <Banner m={banner} key={banner.title} />}
+      <NoticeBar s={s} />
       <StewardPanel game={game} s={s} />
       {finish && <Finish game={game} m={finish} />}
     </div>

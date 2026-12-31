@@ -86,7 +86,7 @@ describe('polecenia', () => {
   it('odpowiedź na „czy wolno wyprzedzać” zapowiada flagę przed autem i zna przejazd przez metę', () => {
     const at = (distance: number, more: object): Snapshot =>
       ({
-        ...{ me: ME, phase: 'racing', control: null, yellow: [], yellowHere: false },
+        ...{ me: ME, phase: 'racing', control: null, yellow: [], yellowHere: null },
         rows: [{ id: ME, distance, finishTime: null, out: null, inPit: null }],
         ...more,
       }) as unknown as Snapshot;
@@ -94,7 +94,7 @@ describe('polecenia', () => {
     expect(passing(at(5000, {}), 5793)).toEqual({ quiet: false, ban: null, flagAhead: false });
     expect(passing(at(5300, { yellow }), 5793).flagAhead).toBe(true);
     expect(passing(at(2500, { yellow }), 5793).flagAhead).toBe(false);
-    expect(passing(at(100, { yellow, yellowHere: true }), 5793).ban).toMatch(/żółta flaga/);
+    expect(passing(at(100, { yellow, yellowHere: { corner: 'Ascari', who: null } }), 5793).ban).toMatch(/żółta flaga/);
   });
 
   it('nowy klawisz nie odbiera klawisza ustawionego przez gracza', () => {
