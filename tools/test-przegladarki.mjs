@@ -38,6 +38,8 @@ const PAGE = `http://127.0.0.1:${server.address().port}/`;
 /** Wszystkie kwestie radia, żeby mierzyć panele z najdłuższymi zdaniami. */
 const LINES = JSON.parse(readFileSync(new URL('../src/audio/glosy/kwestie.json', import.meta.url), 'utf8'));
 const SHOTS = process.env.SHOTS;
+/** Tyle aut ma nowa gra, dopóki gracz nie zmieni liczby w ustawieniach (DEFAULT_SETUP.cars). */
+const CARS = 10;
 /** Nazwa bolidu #24 taka, z jaką zbudowano grę: z prywatnych ustawień albo z repozytorium. */
 const OWN = new URL('../prywatne/ustawienia.json', import.meta.url);
 const RIVAL =
@@ -1062,7 +1064,7 @@ const suites = {
     );
     check(
       'runda ma wynik wszystkich, a rozbity gracz nie ma punktów',
-      rest.laps !== 0 && rest.result?.length === 5 && rest.result.find((r) => r.id === 'prz').points === 0,
+      rest.laps !== 0 && rest.result?.length === CARS && rest.result.find((r) => r.id === 'prz').points === 0,
       JSON.stringify(rest.result?.map((r) => [r.id, r.points])),
     );
     check('bez błędów w konsoli', !g.errors.length, g.errors.join('; '));
@@ -1666,8 +1668,8 @@ const suites = {
     );
     check(
       'nie przybywa aut ani podpisów',
-      // pięć aut i zawsze jeden, zwykle ukryty podpis Safety Cara
-      runs.every((r) => r.tags === 6),
+      // po jednym na auto i zawsze jeden, zwykle ukryty podpis Safety Cara
+      runs.every((r) => r.tags === CARS + 1),
     );
     // wykonujemy kilka klatek tak jak przeglądarka: druga pętla dałaby dwa wywołania na klatkę
     const loops = await page.evaluate(() => {
@@ -1738,7 +1740,7 @@ const suites = {
               lower.every((r) => /\+\d+ s/.test(r) || gap(r) - gap(whole[place - 1]) < 0.5) &&
               /Wszyscy na mecie/.test(bar) &&
               soon < 3 &&
-              whole.length === 5 &&
+              whole.length === CARS &&
               !whole.some((r) => /jedzie/.test(r)),
             `${bar}, po ${soon.toFixed(1)} s, niżej: ${lower.join(' | ') || 'nikt'}`,
           );
@@ -1757,10 +1759,10 @@ const suites = {
         const partial = await table();
         check(
           `${laps} okrążeń: tabelę można otworzyć od razu, a jadący kierowca ma napis „jedzie”`,
-          partial.length === 5 &&
+          partial.length === CARS &&
             partial.filter((r) => /jedzie/.test(r)).length === racing &&
-            /jedzie/.test(partial[4]),
-          partial[4],
+            /jedzie/.test(partial.at(-1)),
+          partial.at(-1),
         );
         await page.click('text=Obserwuj końcówkę');
         const last = (await g.state()).auta.filter((a) => a.meta === null).map((a) => a.kierowca);
@@ -1775,12 +1777,12 @@ const suites = {
           `po ${waited.toFixed(1)} s`,
         );
         check(
-          `${laps} okrążeń: pięciu na mecie, pięć różnych miejsc, każdy dokładnie ${laps} okrążeń`,
-          rows.length === 5 &&
-            places === '12345' &&
+          `${laps} okrążeń: wszyscy na mecie, każdy na innym miejscu, każdy dokładnie ${laps} okrążeń`,
+          rows.length === CARS &&
+            places === '12345678910' &&
             !rows.some((r) => /jedzie/.test(r)) &&
             final.auta.every((a) => a.meta !== null && a.czasy.length === laps) &&
-            new Set(final.auta.map((a) => a.meta)).size === 5,
+            new Set(final.auta.map((a) => a.meta)).size === CARS,
           rows.join(' | '),
         );
         await page.evaluate(() => {
@@ -3766,7 +3768,7 @@ const suites = {
     const past = JSON.parse(readFileSync(join(folder, 'historia.json'), 'utf8'));
     check(
       'raport ma stan aut, sprzęt, płynność i komunikaty',
-      facts.auta.length === 5 && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
+      facts.auta.length === CARS && !!facts.sprzet.karta && !!facts.obraz && facts.bledy.some((b) => /próba/.test(b)),
     );
     check('obraz ma widok 3D i panele', facts.obrazZPanelami === true);
     const span = (past.at(-1).krok - past[0].krok) / 60;

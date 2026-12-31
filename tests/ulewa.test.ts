@@ -129,7 +129,7 @@ describe('ulewa w sieci', () => {
     host.client.start();
     w.run(20);
     for (const p of [host, guest])
-      expect(p.session.race.cars.map((c) => c.tyres.compound)).toEqual(['W', 'W', 'W', 'W', 'W']);
+      expect(p.session.race.cars.map((c) => c.tyres.compound)).toEqual(Array(DEFAULT_SETUP.cars).fill('W'));
     guest.session.order('', 'lem', { type: 'pit', compound: 'S', lap: 1 });
     w.run(1);
     expect(guest.session.refusal).toMatch(/deszczowe W/);
