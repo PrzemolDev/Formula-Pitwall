@@ -2,6 +2,7 @@
  * Najważniejsze chwile wyścigu do listy pod powtórką. Powstają z rejestru zdarzeń i z odstępów na torze, czyli z tego,
  * co widać z trybun. Polecenia graczy i plany rywali nie są tu do niczego używane.
  */
+import { WORK } from '../../render/rescue/timeline.ts';
 import { STEPS_PER_SECOND } from '../../sim/params.ts';
 import { LIGHTS_OUT_STEP, type Race } from '../../sim/race.ts';
 import type { CarState, RaceEvent } from '../../sim/types.ts';
@@ -15,6 +16,8 @@ export type HighlightKind =
   | 'contact'
   | 'spin'
   | 'crash'
+  /** Służby zabierają rozbite auto. */
+  | 'services'
   | 'sc'
   | 'vsc'
   /** Postój: pozycja przed zjazdem i po powrocie na tor. */
@@ -124,7 +127,11 @@ export class MomentLog {
     } else if (kind === 'contact' && other && lead >= 2) this.add('contact', step, who, 4 + lead, at);
     else if (kind === 'spin') this.add('spin', step, who, 5, { lap, corner });
     else if (kind === 'retired') this.add('crash', step, who, 11, { lap, corner });
-    else if (kind === 'sc' || kind === 'vsc') this.add(kind, step, who, kind === 'sc' ? 8 : 5, { lap, corner });
+    else if (kind === 'cleared') {
+      // cała praca przy aucie i odjazd wozu
+      const more = { lap, corner, from: step - s(WORK + 1), to: step + s(TAIL) };
+      this.add('services', step, who, 6, more);
+    } else if (kind === 'sc' || kind === 'vsc') this.add(kind, step, who, kind === 'sc' ? 8 : 5, { lap, corner });
     else if (kind === 'pit-entry') this.stops.set(who, { step, place: place(who), lap });
     else if (kind === 'pit-exit') {
       const stop = this.stops.get(who);

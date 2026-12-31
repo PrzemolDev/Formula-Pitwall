@@ -76,3 +76,7 @@ export function rescueStage({ since, left, gone }: RescueClock): RescueStage {
 }
 /** Po tylu sekundach od zabrania auta przy torze nie ma już nikogo. */
 export const isOver = ({ gone }: RescueClock): boolean => gone !== null && gone >= LEAVE;
+
+/** Porządkowi są już przy aucie i wyłączyli w nim prąd, więc tylne lampy nie świecą. */
+export const isSwitchedOff = ({ left, gone }: RescueClock): boolean =>
+  gone !== null || (left !== null && left < WORK - 3);

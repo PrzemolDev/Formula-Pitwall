@@ -1,16 +1,26 @@
 /** Wóz z dźwigiem i porządkowi przy rozbitym aucie: kolejność pracy, dojazd na każdym torze i bezpieczne miejsca ludzi. */
 import { describe, expect, it } from 'vitest';
+import { Director } from '../src/app/broadcast/director.ts';
 import { Motion } from '../src/app/poses.ts';
+import { Tape } from '../src/app/replay/tape.ts';
 import { REACH, RescueSites, TRUCK_HALF, type RescuePlan } from '../src/render/rescue/plan.ts';
 import { BED, craneScene, crewScene } from '../src/render/rescue/scene.ts';
-import { ARRIVE, isOver, LEAVE, rescueStage, WORK, type RescueClock } from '../src/render/rescue/timeline.ts';
+import {
+  ARRIVE,
+  isOver,
+  LEAVE,
+  rescueStage,
+  WORK,
+  type RescueClock,
+  isSwitchedOff,
+} from '../src/render/rescue/timeline.ts';
 import { Ground } from '../src/render/trackside/ground.ts';
 import { automaticPlan, planFor, type Side, type TrackPlan } from '../src/render/trackside/places.ts';
 import { GAME } from '../src/rules/fia2025.ts';
 import { NEUTRAL } from '../src/sim/params.ts';
 import { pitLane } from '../src/sim/pit/lane.ts';
 import { Race } from '../src/sim/race.ts';
-import { stateHash } from '../src/sim/replay.ts';
+import { record, stateHash } from '../src/sim/replay.ts';
 import { DEFAULT_SETUP, setupConfig } from '../src/sim/setup.ts';
 import { getTrack, TRACKS, type Track } from '../src/sim/track.ts';
 import { buildTrackside } from '../tools/otoczenie/bez-ekranu.ts';
@@ -173,5 +183,54 @@ describe('zegar służb pochodzi z symulacji', () => {
     expect([...seen]).toEqual(['czeka', 'praca', 'po']);
     expect(cleared).not.toBeNull();
     expect(stateHash(race)).toBe(stateHash(plain));
+  }, 60_000);
+});
+
+describe('ujęcie i powtórka służb', () => {
+  it('lampy rozbitego auta gasną dopiero, gdy porządkowi są przy nim', () => {
+    const off = (left: number | null, gone: number | null = null) => isSwitchedOff({ since: 9, left, gone });
+    expect([off(null), off(WORK), off(5), off(null, 1)]).toEqual([false, false, true, true]);
+    expect(rescueStage({ since: 9, left: 8.9, gone: null }).cross).toBeGreaterThan(0.5);
+  });
+
+  it('reżyser pokazuje pracę pod neutralizacją z kamery przy wraku i sam z niej wychodzi', () => {
+    const race = new Race(setupConfig({ ...DEFAULT_SETUP, laps: 5, scenario: 'crash' }, 2));
+    const director = new Director();
+    director.reset('prz');
+    const during = new Set<string>();
+    let after = '';
+    for (let done = Infinity; race.time < done && race.phase !== 'finished';) {
+      for (let i = 0; i < 6; i++) race.advance();
+      const { follow, angle } = director.update(race, 0.1, false, () => true);
+      const wreck = race.cars.find((c) => c.out);
+      if (!wreck) continue;
+      const hazard = race.control!.state.hazards.find((h) => h.driverId === wreck.driverId);
+      if (hazard?.clearAt && hazard.clearAt - race.time < 5) during.add(`${follow === wreck.driverId} ${angle}`);
+      if (wreck.out!.cleared && done === Infinity) done = race.time + 9;
+      after = `${follow === wreck.driverId}`;
+    }
+    expect([...during]).toEqual(['true side']);
+    expect(after).toBe('false');
+  }, 60_000);
+
+  it('powtórka ma chwilę z pracą służb, a przewinięcie w obie strony pokazuje to samo', () => {
+    const race = new Race(setupConfig({ ...DEFAULT_SETUP, laps: 5, scenario: 'crash' }, 2));
+    while (race.phase !== 'finished') race.advance();
+    const tape = new Tape(record(race), 'prz');
+    while (!tape.ready) tape.prepare(2000);
+    const moment = tape.moments.find((m) => m.kind === 'services')!;
+    expect((moment.step - moment.from) / 60).toBeGreaterThan(WORK);
+    const look = (step: number) => {
+      const at = tape.load(step);
+      while (at.step < step) at.advance();
+      const motion = new Motion();
+      motion.remember(at);
+      const { rescue, cleared } = motion.poses(at, 1).find((p) => p.id === moment.who)!;
+      return JSON.stringify([rescue && rescueStage(rescue), cleared]);
+    };
+    const steps = [moment.from, moment.step - 300, moment.step - 60, moment.step + 60];
+    const forward = steps.map(look);
+    expect(new Set(forward).size).toBe(steps.length);
+    expect([...steps].reverse().map(look).reverse()).toEqual(forward);
   }, 60_000);
 });
