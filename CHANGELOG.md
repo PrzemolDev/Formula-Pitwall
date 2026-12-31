@@ -4,6 +4,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+## 0.7.5, 31 grudnia 2026
+
 ### Dodane
 
 - Plansze jak w transmisji wyścigu. U góry ekranu pojawia się krótka wiadomość o wypadku i jego miejscu, pracy służb, zabranym wraku, DRS, deszczu albo ostatnim okrążeniu i po chwili sama znika. Są w dużym i małym HUD-zie, także przy oglądaniu rywala.

@@ -46,6 +46,15 @@ PIERWSZA PRÓBA
 Obok START.cmd powstaje folder "zapisy" z przebiegiem wyścigów. Są w nim nicki graczy, więc nie publikujcie go.
 
 
+TRZY PRÓBY WERSJI 0.7.5
+1. Wypadek i służby. Scenariusz "Wypadek w połowie", 10 bolidów. Niech ktoś obejrzy rozbity bolid kamerą "Pobocze".
+   Sprawdźcie, czy u każdego wrak i jego podpis znikają w tej samej chwili, a mapa jest potem czysta.
+2. DRS w walce. Monza albo Spielberg, na sucho. Jedźcie tuż za sobą. Sprawdźcie, czy plansza "DRS dostępny" i otwarte
+   skrzydło pojawiają się wtedy, gdy się tego spodziewacie, i czy łatwo je zauważyć.
+3. Wypadek podczas oglądania rywala. Oglądajcie inny bolid, gdy zdarzy się wypadek. Sprawdźcie, czy widać planszę,
+   czy decyzja o zjeździe jest cały czas pod ręką i czy "Wróć do mnie" od razu wraca do Waszego auta.
+
+
 TRZY PRÓBY WERSJI 0.7.0
 1. Wspólny zjazd w deszczu. 10 bolidów, pogoda Dynamiczna, 10 okrążeń. Gdy zacznie padać, zjedźcie na tym samym
    okrążeniu. Sprawdźcie, czy kolejka do boksów jedzie płynnie i czy każdy wyjeżdża na swoich oponach.
