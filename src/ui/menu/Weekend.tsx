@@ -33,9 +33,13 @@ const FORMATS: Readonly<Record<WeekendFormat, readonly [name: string, note: stri
   full: ['Pełne GP', 'Q1, Q2, Q3 i wyścig'],
   sprint: ['Ze sprintem', 'sprint, pełne kwalifikacje i wyścig'],
 };
-export const formatName = (f: WeekendFormat): string => FORMATS[f][0];
+export const formatName = (f: WeekendFormat): string => (f === 'sprint' ? 'Weekend ze sprintem' : FORMATS[f][0]);
 const about = (seconds: number): string =>
   `ok. ${count(Math.max(1, Math.round(seconds / 60)), 'minuta', 'minuty', 'minut')}`;
+
+/** Czas całego weekendu z postojami między częściami kwalifikacji. */
+export const weekendTime = (setup: RaceSetup): string =>
+  about(sessionsOf(setup).reduce((sum, p) => sum + p.seconds, 0));
 
 /** Przebieg weekendu i trening. Pod spodem od razu widać program, czas i punkty. */
 export function FormatPick({ setup, change, disabled }: RulesProps) {
@@ -92,7 +96,6 @@ function describe(setup: RaceSetup): string {
 export function Programme({ setup, weekend }: { setup: RaceSetup; weekend?: WeekendInfo | null }) {
   const all = sessionsOf(setup);
   const done = weekend?.results.length ?? 0;
-  const total = all.reduce((sum, p) => sum + p.seconds, 0);
   return (
     <ol className="prog" aria-label="Program weekendu">
       {all.map((p, i) => (
@@ -108,7 +111,7 @@ export function Programme({ setup, weekend }: { setup: RaceSetup; weekend?: Week
       ))}
       <li className="sum">
         <b>Razem</b>
-        <span>{about(total)}</span>
+        <span>{weekendTime(setup)}</span>
       </li>
     </ol>
   );
@@ -386,9 +389,9 @@ export function WeekendIntro({ game, s, plan }: { game: Game; s: Snapshot; plan:
             <p>{WHAT[first!.kind]}</p>
             <p className="hint">{describe(plan)}</p>
             <p className="hint">
-              Każdą sesję zaczynasz sprawnym autem i na świeżych oponach. Kary ze sprintu albo kwalifikacji przesuwają
-              tylko pola startowe, a wypadek w sprincie nie zabiera miejsca w głównym wyścigu. Między sesjami możesz
-              wyjść z gry: weekend czeka w menu.
+              Każdą sesję zaczynasz sprawnym autem i na świeżych oponach. Kary z kwalifikacji cofają na starcie, a
+              wypadek w sprincie nie zabiera miejsca w głównym wyścigu. Między sesjami możesz wyjść z gry: weekend czeka
+              w menu.
             </p>
           </section>
         </div>

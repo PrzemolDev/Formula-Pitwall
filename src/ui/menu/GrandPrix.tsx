@@ -5,7 +5,7 @@ import type { RaceSetup } from '../../sim/setup.ts';
 import { TRACKS, trackInfo } from '../../sim/track.ts';
 import { Forecast } from './Forecast.tsx';
 import { Foot, Ic, Outline, Screen } from './parts.tsx';
-import { FormatPick } from './Weekend.tsx';
+import { FormatPick, weekendTime } from './Weekend.tsx';
 import { CarsPick, LapsPick, LayoutPick, MoodPick, MoreRules, ScenarioPick } from './Rules.tsx';
 import { going, seatsLost } from './Rooms.tsx';
 import { count, kilometres, lapsWord, minutes, placeInfo, skyText } from './words.ts';
@@ -51,9 +51,9 @@ export function GrandPrix({ game, s }: { game: Game; s: Snapshot }) {
               </li>
             </ul>
             <p className="hint">
-              {count(setup.cars - (room?.players.length ?? 1), 'bolid', 'bolidy', 'bolidów')} komputera, około{' '}
-              {minutes(setup)}. Otoczenie toru: © autorzy OpenStreetMap, Overture Maps, Copernicus, licencja ODbL.
-              Nitka: f1-circuits, MIT.
+              {count(setup.cars - (room?.players.length ?? 1), 'bolid', 'bolidy', 'bolidów')} komputera,{' '}
+              {setup.format === 'race' ? `około ${minutes(setup)}` : weekendTime(setup)}. Otoczenie toru: © autorzy
+              OpenStreetMap, Overture Maps, Copernicus, licencja ODbL. Nitka: f1-circuits, MIT.
             </p>
           </section>
           <section className="card gpo">

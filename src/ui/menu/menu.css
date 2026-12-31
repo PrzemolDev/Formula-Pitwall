@@ -2183,7 +2183,8 @@
       min-width: 1.3em;
     }
     canvas {
-      flex: none;
+      flex: 0 1 auto;
+      min-width: 0;
     }
     span {
       min-width: 0;

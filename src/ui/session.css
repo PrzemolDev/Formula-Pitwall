@@ -144,6 +144,7 @@
     color: var(--mut);
     font-size: 13px;
     font-weight: 700;
+    text-align: center;
   }
 }
 #ses-run {
@@ -342,6 +343,11 @@
   }
 }
 @media (orientation: portrait) {
+  /* przyciski widoku zajmują całą górę wąskiego ekranu */
+  #ses-table.small {
+    top: calc(2 * var(--gap, 8px) + 44px);
+    max-height: calc(100% - 3 * var(--gap, 8px) - 44px);
+  }
   #ses-run.small {
     width: calc(100% - 2 * var(--gap, 8px));
     .ses-top {
