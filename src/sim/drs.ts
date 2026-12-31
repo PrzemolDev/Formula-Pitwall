@@ -36,12 +36,14 @@ export interface DrsState {
   enabled: boolean;
   /** VSC albo Safety Car: system nie działa i nie wydaje zezwoleń. */
   neutral: boolean;
+  /** Zmienna pogoda: dyrekcja wstrzymała system, bo tor jest mokry. Bez tego pola: pogoda stała. */
+  wet?: boolean;
   cars: DrsCar[];
   /** Ostatni przejazd przez linię pomiaru każdej strefy. */
   last: Array<{ car: number; time: number } | null>;
 }
 
-export type DrsStatus = 'locked' | 'outside' | 'far' | 'ready' | 'open' | 'used' | 'off' | 'yellow' | 'neutral';
+export type DrsStatus = 'locked' | 'outside' | 'far' | 'ready' | 'open' | 'used' | 'off' | 'wet' | 'yellow' | 'neutral';
 
 export interface DrsView {
   readonly status: DrsStatus;
@@ -62,6 +64,9 @@ interface Zone {
   readonly activation: number;
   readonly end: number;
 }
+
+/** Powód blokady na mokrym torze: wraca, gdy cała linia jazdy wyschnie. */
+export const WET_TRACK = 'wyłączony, mokry tor';
 
 export class DrsSystem {
   readonly zones: readonly Zone[];
@@ -96,6 +101,14 @@ export class DrsSystem {
     };
   }
 
+  /** Czy system w ogóle działa i dlaczego nie. */
+  private get allowed(): boolean {
+    return this.state.enabled && !this.state.wet;
+  }
+  private get why(): string {
+    return this.state.enabled ? WET_TRACK : 'wyłączony przez dyrekcję';
+  }
+
   open(car: number): boolean {
     return this.state.cars[car]!.open;
   }
@@ -118,10 +131,10 @@ export class DrsSystem {
 
   /** Auto minęło linię pomiaru. Wywoływane w kolejności czasu, więc last zawsze wskazuje auto bezpośrednio z przodu. */
   detect(zone: number, car: number, time: number, lap: number, yellow: boolean): void {
-    const { last, cars, enabled, neutral } = this.state;
+    const { last, cars, neutral } = this.state;
     const before = last[zone];
     const gap = before && before.car !== car ? time - before.time : null;
-    const verdict = detectionVerdict({ gap, enabled, neutral, yellow });
+    const verdict = detectionVerdict({ gap, enabled: this.allowed, why: this.why, neutral, yellow });
     cars[car]!.grants[zone] = { granted: verdict.allowed, gap, reason: verdict.reason, used: false, lap };
     cars[car]!.armed = false;
     last[zone] = { car, time };
@@ -133,7 +146,8 @@ export class DrsSystem {
     return openingVerdict({
       lap,
       locked: this.state.cars[car]!.locked,
-      enabled: this.state.enabled,
+      enabled: this.allowed,
+      why: this.why,
       neutral: this.state.neutral,
       yellow,
       granted: !!grant?.granted && !grant.used,
@@ -151,10 +165,10 @@ export class DrsSystem {
       if (!grant) continue;
       if (k !== zone) c.grants[k] = null;
       // żółta flaga, wyłączenie systemu, obrót i meta odbierają zgodę na cały ten przejazd
-      else if (grant.granted && (stop || !this.state.enabled || this.state.neutral || yellow(k))) {
+      else if (grant.granted && (stop || !this.allowed || this.state.neutral || yellow(k))) {
         grant.granted = false;
-        grant.reason = !this.state.enabled
-          ? 'wyłączony przez dyrekcję'
+        grant.reason = !this.allowed
+          ? this.why
           : this.state.neutral
             ? 'neutralizacja'
             : stop
@@ -218,7 +232,7 @@ export class DrsSystem {
       reason,
       rule,
     });
-    if (!this.state.enabled) return say('off', 'wyłączony przez dyrekcję', 'DRS-07');
+    if (!this.allowed) return say(this.state.enabled ? 'wet' : 'off', this.why, 'DRS-07');
     if (this.state.neutral) return say('neutral', 'neutralizacja', 'DRS-02');
     if (c.open) return say('open', '', 'DRS-05');
     if (zone < 0)

@@ -39,7 +39,8 @@ function machine(): THREE.BufferGeometry {
 export class Helicopter {
   readonly group = new THREE.Group();
   private readonly path: ScenePath;
-  private readonly rain: boolean;
+  /** W deszczu śmigłowiec nie lata. */
+  rain: boolean;
   private readonly rotor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly beat = new Beat();

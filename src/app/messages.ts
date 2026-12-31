@@ -151,6 +151,10 @@ export function messageFor(
         : null;
     case 'spray':
       return mine ? say(`Dużo wody za ${other}, wychodzisz z jego śladu`) : null;
+    case 'drs-wet':
+      return say('DRS wyłączony: mokry tor', 'bad');
+    case 'drs-dry':
+      return say('DRS znowu działa: linia wyschła', 'good');
     case 'chance':
       return mine ? say(`${other}: ${CHANCE[e.reason] ?? 'jest okazja'}`, 'good') : null;
     case 'probe':

@@ -27,7 +27,8 @@ export function StatsTable({ s }: { s: Snapshot }) {
       {stats.best.map((b) => (
         <p key={b.track + b.weather}>
           Rekord: {b.name}
-          {b.weather === 'rain' && ' w ulewie'} <b>{clock(b.lap)}</b>, {when(b.at)}.
+          {b.weather === 'rain' ? ' w ulewie' : b.weather === 'dynamic' ? ' przy zmiennej pogodzie' : ''}{' '}
+          <b>{clock(b.lap)}</b>, {when(b.at)}.
         </p>
       ))}
       {!stats.races && <p className="hint">Pierwszy ukończony wyścig pojawi się tutaj.</p>}

@@ -26,7 +26,7 @@ export function arcsOf(track: Track): Arcs {
 
 function find(track: Track): Arcs {
   const { n, ds, curvature } = track;
-  const { speed } = speedProfile(track, roadTempo(track, 'normal'), track.lanes[0]);
+  const { speed } = speedProfile(track, roadTempo({ wet: track.wet }, 'normal'), track.lanes[0]);
   const side = new Int8Array(n);
   // od końca: hamowanie przed łukiem należy już do tego łuku
   for (let k = 2 * n - 1; k >= 0; k--) {

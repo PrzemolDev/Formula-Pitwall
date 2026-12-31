@@ -97,6 +97,9 @@ export class Patter {
     this.mesh.renderOrder = 11;
   }
 
+  /** Ile z przygotowanych kropel teraz pada (0..1). */
+  part = 1;
+
   /** Najwięcej kropel naraz; 0 to sucha pogoda. */
   setup(count: number, night: boolean): void {
     this.count = Math.min(MOST, count);
@@ -109,11 +112,12 @@ export class Patter {
     time: number,
     roofs: ReadonlyArray<readonly number[]>,
   ): void {
-    this.mesh.visible = this.count > 0 && FX.bits.value > 0 && dist < VISIBLE;
+    const drops = Math.round(this.count * this.part);
+    this.mesh.visible = drops > 0 && FX.bits.value > 0 && dist < VISIBLE;
     if (!this.mesh.visible) return;
     const u = this.mesh.material.uniforms;
     // im dalej kamera, tym większe pole i mniej kropel, bo i tak zlewają się w całość
-    this.mesh.geometry.instanceCount = Math.round(this.count * Math.min(1, 1.6 - dist / 75));
+    this.mesh.geometry.instanceCount = Math.round(drops * Math.min(1, 1.6 - dist / 75));
     (u['uAt']!.value as THREE.Vector3).set(at.x, at.y, at.z);
     (u['uSlope']!.value as THREE.Vector2).set(...slope);
     (u['uRoad']!.value as THREE.Vector4).set(...road);

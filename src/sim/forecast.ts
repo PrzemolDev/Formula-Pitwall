@@ -2,11 +2,11 @@
  * Prognoza opon: na ile okrążeń wystarczy ten komplet w każdym tempie. Czysta funkcja bieżącego stanu: niczego nie zmienia
  * i liczy tymi samymi wzorami co wyścig, dla auta jadącego samotnie linią wyścigową.
  */
-import { DT, TEMPO, type Tempo } from './params.ts';
+import { DT, DYNAMIC, TEMPO, type Compound, type Tempo } from './params.ts';
 import { gripProfile } from './profile.ts';
 import { queueMove } from './queue.ts';
 import { mod, sample, type Track } from './track.ts';
-import { ageTyres, tyreGrip, tyreLoad, type Tyres } from './tyres.ts';
+import { ageTyres, asphaltAt, freshTyres, onWater, surfaceGrip, tyreGrip, tyreLoad, type Tyres } from './tyres.ts';
 
 /** Kawałek okrążenia: ile trwa i jakie obciążenie daje oponom. */
 interface Piece {
@@ -33,19 +33,44 @@ interface Laps {
   readonly done: readonly Piece[];
 }
 /** Wzorce okrążeń zależą od geometrii, a nie od zużycia, więc wyścigi różnej długości mają wspólne. */
-const cache = new WeakMap<Float64Array, Readonly<Record<Tempo, Laps>>>();
+const cache = new WeakMap<Float64Array, Map<number, Readonly<Record<Tempo, Laps>>>>();
 
 function lapsOf(track: Track): Readonly<Record<Tempo, Laps>> {
-  let all = cache.get(track.x);
+  let byHold = cache.get(track.x);
+  if (!byHold) cache.set(track.x, (byHold = new Map()));
+  let all = byHold.get(track.hold);
   if (!all) {
     const laps = (tempo: Tempo): Laps => ({
       good: drive(track, tempo, GOOD * track.hold),
       weak: drive(track, tempo, WEAK * track.hold),
       done: drive(track, tempo, DONE * track.hold),
     });
-    cache.set(track.x, (all = { save: laps('save'), normal: laps('normal'), attack: laps('attack') }));
+    byHold.set(track.hold, (all = { save: laps('save'), normal: laps('normal'), attack: laps('attack') }));
   }
   return all;
+}
+
+/** Tor w ustalonych warunkach, do prognozy jednej mieszanki. over: ile razy woda zmienia jej zwykłą przyczepność. */
+type Road = Track & { readonly over?: number };
+const roads = new WeakMap<Float64Array, Map<string, Road>>();
+/**
+ * Zmienna pogoda: ten sam tor, jakby cały czas leżało na nim tyle wody co teraz. Woda jest zaokrąglona, bo wzorce okrążeń
+ * liczą się raz na każdy stopień. Przy stałej pogodzie zwraca ten sam tor.
+ */
+export function roadFor(track: Track, compound: Compound, water = track.water?.level ?? 0): Road {
+  if (!track.water) return track;
+  const w = Math.round(water * 20) / 20;
+  let known = roads.get(track.x);
+  if (!known) roads.set(track.x, (known = new Map()));
+  const key = `${compound} ${w} ${track.stretch}`;
+  let road = known.get(key);
+  if (!road) {
+    const { water: _, ...dry } = track;
+    const hold = 1 - Math.round((1 - surfaceGrip(compound, w)) / DYNAMIC.holdStep) * DYNAMIC.holdStep;
+    road = { ...dry, hold, asphalt: asphaltAt(track.asphalt, compound, w), over: onWater(compound, w) };
+    known.set(key, road);
+  }
+  return road;
 }
 
 /** Jedno samotne okrążenie linią wyścigową na oponach o stałej przyczepności, podzielone na kawałki. */
@@ -80,9 +105,10 @@ function drive(track: Track, tempo: Tempo, grip: number): Piece[] {
 
 /** Ile okrążeń (z ułamkiem) zostało do kondycji zero, gdyby od tej chwili jechać stale jednym z trzech temp. */
 export function tyreForecast(
-  track: Track,
+  on: Track,
   car: { readonly tyres: Tyres; readonly distance: number },
 ): Readonly<Record<Tempo, number>> {
+  const track = roadFor(on, car.tyres.compound);
   const laps = lapsOf(track);
   return {
     save: remaining(track, laps.save, car),
@@ -92,8 +118,10 @@ export function tyreForecast(
 }
 
 /** To samo dla jednego tempa. */
-export const lapsAt = (track: Track, car: { readonly tyres: Tyres; readonly distance: number }, tempo: Tempo): number =>
-  remaining(track, lapsOf(track)[tempo], car);
+export const lapsAt = (on: Track, car: { readonly tyres: Tyres; readonly distance: number }, tempo: Tempo): number => {
+  const track = roadFor(on, car.tyres.compound);
+  return remaining(track, lapsOf(track)[tempo], car);
+};
 
 /** Samotna jazda na jednym komplecie: ile okrążeń przetrwa i ile czasu zajmie ich dowolna część. */
 export interface Stint {
@@ -105,7 +133,8 @@ export interface Stint {
  * Z tego samego wzorca, co zasięg na ekranie, więc plan postojów i prognoza nigdy sobie nie przeczą. Liczy się raz na
  * krótkim życiu opony, a dłuższe jest równo stretch razy wolniejszym przejściem przez te same stany.
  */
-export function stintOf(track: Track, car: { readonly tyres: Tyres; readonly distance: number }, tempo: Tempo): Stint {
+export function stintOf(on: Track, car: { readonly tyres: Tyres; readonly distance: number }, tempo: Tempo): Stint {
+  const track = roadFor(on, car.tyres.compound);
   const pattern = lapsOf(track)[tempo];
   const seen: number[] = [];
   const pieces = pattern.good.length;
@@ -135,6 +164,33 @@ export function stintOf(track: Track, car: { readonly tyres: Tyres; readonly dis
   };
 }
 
+const steadies = new WeakMap<Road, { readonly lap: number; readonly life: number }>();
+/** Zwykłe tempo na rozgrzanych, nowych oponach przy stałej wodzie: czas okrążenia (s) i na ile okrążeń starczą. */
+export function steadyOn(
+  on: Track,
+  compound: Compound,
+  water: number,
+): { readonly lap: number; readonly life: number } {
+  const track = roadFor(on, compound, water);
+  let known = steadies.get(track);
+  if (!known) {
+    const laps = lapsOf(track).normal;
+    const car = { tyres: freshTyres(compound, 0, 0), distance: 0 };
+    let now = warmed(track, laps, car);
+    let lap = 0;
+    for (const [k, good] of laps.good.entries()) {
+      const grip = (tyreGrip(now) * (track.over ?? 1)) / track.hold;
+      const [a, b] = grip < WEAK ? [laps.weak[k]!, laps.done[k]!] : [good, laps.weak[k]!];
+      const part = grip < WEAK ? (WEAK - grip) / (WEAK - DONE) : (GOOD - grip) / (GOOD - WEAK);
+      const mix = (of: keyof Piece): number => a[of] + (b[of] - a[of]) * part;
+      lap += mix('time');
+      now = ageTyres(now, mix('fourth'), mix('sixth'), { speed: mix('speed'), dirty: 0 }, track, mix('time'));
+    }
+    steadies.set(track, (known = { lap, life: remaining(track, laps, car) }));
+  }
+  return known;
+}
+
 /** Te same opony po dwóch okrążeniach w tym tempie, ale bez zużycia. */
 function warmed(track: Track, { good }: Laps, { tyres, distance }: { tyres: Tyres; distance: number }): Tyres {
   const start = Math.floor((mod(distance, track.length) / track.length) * good.length);
@@ -147,8 +203,8 @@ function warmed(track: Track, { good }: Laps, { tyres, distance }: { tyres: Tyre
 }
 
 /** Ten sam tor ze zwykłym, krótkim życiem opon. */
-const shorts = new WeakMap<Track, Track>();
-function shortOf(track: Track): Track {
+const shorts = new WeakMap<Road, Road>();
+function shortOf(track: Road): Road {
   const { stretch, asphalt } = track;
   if (stretch === 1) return track;
   let short = shorts.get(track);
@@ -173,7 +229,7 @@ function remaining(track: Track, laps: Laps, car: { tyres: Tyres; distance: numb
 
 /** seen: gdy podane, zbiera przyczepność na początku każdego kawałka. */
 function lapsLeft(
-  track: Track,
+  track: Road,
   { good, weak, done }: Laps,
   car: { readonly tyres: Tyres; readonly distance: number },
   seen?: number[],
@@ -184,7 +240,7 @@ function lapsLeft(
   for (let k = 0; k < longest * good.length; k++) {
     if (tyres.wear === 0) return k / good.length;
     const at = (start + k) % good.length;
-    const grip = tyreGrip(tyres) / track.hold;
+    const grip = (tyreGrip(tyres) * (track.over ?? 1)) / track.hold;
     seen?.push(grip);
     const last = grip < WEAK;
     const a = (last ? weak : good)[at]!;

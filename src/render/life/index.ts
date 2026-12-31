@@ -29,7 +29,7 @@ export class Life {
   private readonly flags: Flags;
   private readonly helicopter: Helicopter;
   private readonly length: number;
-  private readonly rain: boolean;
+  private rain: number;
 
   /** world: narysowane otoczenie; trawa na jego ziemi też dostaje wiatr. fill: widownia z planu toru. */
   constructor(
@@ -39,7 +39,7 @@ export class Life {
     fill: Readonly<Record<string, number>> = {},
   ) {
     this.length = path.len;
-    this.rain = mood.rain;
+    this.rain = Number(mood.rain);
     this.crowd = new Crowd(path, mood.night, fill);
     this.flags = new Flags(path, mood.night);
     this.helicopter = new Helicopter(path, mood.rain);
@@ -49,6 +49,12 @@ export class Life {
       // ziemię i pobocza poznaje się po wspólnej funkcji, która liczy ich kolor
       if (m instanceof THREE.MeshStandardMaterial && m.customProgramCacheKey().includes('groundCol(')) sway(m, 'grass');
     });
+  }
+
+  /** Zmienna pogoda: wiatr rośnie z deszczem, a śmigłowiec nie lata, dopóki pada. */
+  setRain(rain: number): void {
+    this.rain = rain;
+    this.helicopter.rain = rain > 0.1;
   }
 
   update({ time, cars, facts, calm, eye, pixels, part }: LifeFrame): void {

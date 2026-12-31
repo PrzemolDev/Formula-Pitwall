@@ -50,6 +50,7 @@ Porównanie dużych serii, na przykład pięciu i dziesięciu aut albo dwóch we
 
 ```bash
 npm run seria -- --tor monza,monaco --okr 5,10 --auta 5,10 --pogoda dry,rain --ziarna 0-19 --zapis wyniki.jsonl
+npm run seria -- --pogoda dynamic --niebo natural,cycle --okr 12 --zapis pogoda.jsonl  # zmienna pogoda
 npm run seria -- --raport wyniki.jsonl,inne.jsonl      # wspólna tabela z gotowych zapisów
 ```
 

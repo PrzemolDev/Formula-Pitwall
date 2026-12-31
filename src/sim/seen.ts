@@ -23,6 +23,8 @@ export interface Seen {
   readonly pace: number;
   /** Przyczepność opon: 1 to nowa pośrednia opona we właściwej temperaturze. */
   readonly grip: number;
+  /** Najwięcej wody (0..1) na drodze, na której auto może teraz hamować. Tylko przy zmiennej pogodzie. */
+  readonly water?: number;
   readonly lane: LaneId;
   readonly mode: Mode;
   readonly rivalId: string | null;

@@ -17,6 +17,8 @@ import { FlagBanner, StewardPanel } from './Stewards.tsx';
 import { Mute, Radio, Volume } from './Sound.tsx';
 import { shortTable, SHORT_TABLE } from './hud/model.ts';
 import { TrackMap } from './TrackMap.tsx';
+import { skyText } from './menu/words.ts';
+import { nowText } from './weather.ts';
 import css from './hud-maly.css?inline';
 
 /** Ten kierowca już nie jedzie: minął metę albo rozbił auto. */
@@ -78,7 +80,7 @@ function Strip({ s, me }: { s: Snapshot; me: CarRow }) {
       <span className="where">
         <b>{s.track.name}</b>
         <small>
-          {s.mood.weather === 'rain' ? 'ulewa' : 'sucho'}
+          {s.weather ? nowText(s.weather) : skyText(s.mood.weather)}
           {s.mood.timeOfDay === 'night' && ', noc'}
         </small>
       </span>
@@ -229,6 +231,7 @@ const DRS_NAME: Readonly<Record<DrsStatus, string>> = {
   open: 'Otwarty',
   used: 'Użyty',
   off: 'Wyłączony w tym wyścigu',
+  wet: 'Wyłączony: mokry tor',
   yellow: 'Żółta flaga',
   neutral: 'Neutralizacja',
 };

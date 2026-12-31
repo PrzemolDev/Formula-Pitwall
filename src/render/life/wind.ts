@@ -11,8 +11,8 @@ const FORCE = { dry: 0.62, rain: 1 };
 /** xy: kierunek, z: siła (0 bez ruchu), w: czas (s). Ten sam obiekt dostaje każdy shader. */
 export const WIND = { uWind: { value: new THREE.Vector4(Math.cos(HEADING), Math.sin(HEADING), 0, 0) } };
 
-export function setWind(time: number, rain: boolean, level: number, calm: boolean): void {
-  const force = (rain ? FORCE.rain : FORCE.dry) * level;
+export function setWind(time: number, rain: number, level: number, calm: boolean): void {
+  const force = (FORCE.dry + (FORCE.rain - FORCE.dry) * rain) * level;
   // przy ograniczonym ruchu zostaje lekkie wygięcie i bardzo powolne kołysanie
   WIND.uWind.value.z = calm ? force * 0.35 : force;
   WIND.uWind.value.w = (calm ? time * 0.3 : time) % 3600;

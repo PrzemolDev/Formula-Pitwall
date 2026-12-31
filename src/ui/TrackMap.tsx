@@ -22,6 +22,7 @@ import {
 } from './map/geometry.ts';
 import { hintOf } from './map/hint.ts';
 import { LAYERS, readLayers, withLayer, type Layer, type Layers } from './map/layers.ts';
+import { nowText } from './weather.ts';
 
 export { outline };
 
@@ -295,6 +296,7 @@ function MiniMap({ game, s }: { game: Game; s: Snapshot }) {
           {large && <Icon name="close" />}
         </span>
         <Drawing game={game} s={s} layers={layers} large={large} flags={flags} />
+        {s.weather && <span className="sky">{nowText(s.weather)}</span>}
         <span className={`tip ${hint.tone}`}>
           {hint.tone !== 'warning' && <span>S{now + 1} · </span>}
           {hint.text}

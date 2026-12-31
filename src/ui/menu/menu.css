@@ -40,6 +40,14 @@
     margin-top: 0.45em !important;
     color: #e6e3dc;
   }
+  .hint.sky {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    svg {
+      flex: none;
+    }
+  }
   .hint {
     color: var(--mut);
     font-size: max(13px, 0.8em);
@@ -1406,6 +1414,9 @@
   }
   .H {
     --t: #f2f0ea;
+  }
+  .I {
+    --t: #3fae5a;
   }
   .W {
     --t: #3f95f0;

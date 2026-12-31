@@ -30,6 +30,7 @@ import { DrsPicker, FilmPicker } from '../RaceOptions.tsx';
 import { QualityPicker } from '../Settings.tsx';
 import { Volume } from '../Sound.tsx';
 import { inkOn, Icon } from './icons.tsx';
+import { nowText } from '../weather.ts';
 import { same } from './quiet.ts';
 
 const SECTORS = [0, 1, 2] as const;
@@ -230,7 +231,10 @@ export function Mini(p: MapProps) {
         ([a, b]) => mod(a - z.activation, L) < mod(z.end - z.activation, L) || mod(z.activation - a, L) < b - a,
       ),
   );
-  const weather = [s.mood.weather === 'rain' && 'ulewa', s.mood.timeOfDay === 'night' && 'noc'].filter(Boolean);
+  const weather = [
+    s.weather ? nowText(s.weather) : s.mood.weather === 'rain' && 'ulewa',
+    s.mood.timeOfDay === 'night' && 'noc',
+  ].filter(Boolean);
   const warning = hint.tone === 'warning';
   const order = s.pit?.order;
   return (
