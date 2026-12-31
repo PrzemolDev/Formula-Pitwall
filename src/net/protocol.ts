@@ -28,7 +28,7 @@ import { fitFormat, type SessionPlan, type WeekendInfo } from '../weekend/weeken
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
