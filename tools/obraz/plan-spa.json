@@ -10,7 +10,8 @@
         "track": "spa",
         "laps": 5,
         "timeOfDay": "day",
-        "weather": "dry"
+        "weather": "dry",
+        "cars": 10
       },
       "shots": [
         {
@@ -18,10 +19,10 @@
           "step": 60,
           "camera": {
             "follow": 1,
-            "dist": 60,
-            "tilt": 74,
+            "dist": 78,
+            "tilt": 72,
             "turn": 176,
-            "ahead": -30
+            "ahead": -42
           },
           "sharp": true
         },
@@ -83,7 +84,8 @@
         "track": "spa",
         "laps": 5,
         "timeOfDay": "day",
-        "weather": "dry"
+        "weather": "dry",
+        "cars": 10
       },
       "commands": [
         {
@@ -114,7 +116,8 @@
         "track": "spa",
         "laps": 5,
         "timeOfDay": "night",
-        "weather": "rain"
+        "weather": "rain",
+        "cars": 10
       },
       "shots": [
         {
