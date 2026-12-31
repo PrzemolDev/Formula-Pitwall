@@ -13,6 +13,8 @@ import { CHAT, DANGER, ORDER, RIVAL, type Desk, type Extra, type Valid } from '.
 /** Zysk (s), od którego sektor jest dobry, i strata, od której warto nazwać sektor. */
 const BETTER = 0.04;
 const LOSES = 0.15;
+/** Przerwa między ocenami zepsutych okrążeń w treningu, w sekundach. */
+const SPOILT_REST = 240;
 /** Zapas i brak do awansu (s), które są naprawdę małe. */
 const EDGE = 0.15;
 /** Tyle sekund auto czeka w garażu, zanim inżynier powie dlaczego. */
@@ -182,8 +184,13 @@ export class SessionTalk {
       // w długim przejeździe jedno okrążenie przechodzi w drugie, więc ocena nie ma na co czekać
       const x: Extra = { topic: 'okrazenie', wait: 8, hot: run.programme === 'race' };
       const marks = last.run;
-      if (marks?.flag) return this.settle('tr-flaga', still, x);
-      if (marks?.error) return this.settle('tr-blad', still, { ...x, reply: 'k-tr-blad' });
+      // zepsute okrążenia lubią iść seriami, a gracz widzi je w wynikach: drugi raz z rzędu nie trzeba tego mówić
+      if (marks?.flag) return this.settle('tr-flaga', still, { ...x, topic: 'kółko z flagą', rest: SPOILT_REST });
+      if (marks?.error)
+        return this.settle('tr-blad', still, {
+          ...x,
+          ...{ topic: 'kółko z błędem', rest: SPOILT_REST, reply: 'k-tr-blad' },
+        });
       if (!clean(last)) return false;
       if (what === 'best' && place === 1)
         return this.settle('tr-rekord', still, { ...x, reply: desk.next('k-tr-siedzialo', 'k-tr-dobrze') });

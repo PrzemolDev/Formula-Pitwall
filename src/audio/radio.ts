@@ -1208,7 +1208,9 @@ export class Radio {
         this.laps++;
         return this.add(id, {
           ...{ rank: ORDER, wait: 6, valid: kind === 'lap' ? () => true : still },
-          ...{ hot: true, topic: 'okrazenie' },
+          ...(kind === 'practice' && id === 'sesja-gorzej'
+            ? { hot: true, topic: 'gorzej', rest: 180 }
+            : { hot: true, topic: 'okrazenie' }),
           // obietnica poprawy ma sens tylko wtedy, gdy jest jeszcze następna próba
           ...(kind !== 'lap' && short && what !== 'slower' && { reply: this.next('k-poprawie', 'k-kw-lepiej') }),
           ...(what === 'slower' && f.detail?.run?.attempts.at(-1)?.run?.error && { reply: 'k-kw-blad' as const }),

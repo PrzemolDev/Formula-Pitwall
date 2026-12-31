@@ -468,6 +468,23 @@ describe('trening i kwalifikacje', () => {
     expect(lap([attempt(90, { set: 0 }), attempt(90.15), attempt(90.3)]).join()).not.toContain('tr-spadek');
   });
 
+  it('trening: seria zepsutych albo wolniejszych okrążeń nie daje w kółko tego samego zdania', () => {
+    const series = (reason: string, x: Partial<NonNullable<Attempt['run']>>, id: string, gap: number): number => {
+      const t = setup('full', session());
+      let said = 0;
+      for (let i = 0; i < 3; i++) {
+        t.tell('lap-done', 'prz', { reason }, session({}, { attempts: [attempt(90, x)] }));
+        said += t.run(gap).filter((l) => l === id).length;
+      }
+      return said;
+    };
+    expect(series('best|3', { error: true }, 'tr-blad', 90)).toBe(1);
+    expect(series('best|3', { flag: true }, 'tr-flaga', 90)).toBe(1);
+    expect(series('slower|3', {}, 'sesja-gorzej', 80)).toBe(1);
+    // po dłuższej przerwie to znów jest wiadomość
+    expect(series('best|3', { error: true }, 'tr-blad', 250)).toBe(3);
+  });
+
   it('ruch: sektor pochodzi z pomiaru, a nie z domysłu', () => {
     const t = setup('standard', session());
     t.tell('run-traffic', 'prz', { lead: 2 });
