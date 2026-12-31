@@ -714,7 +714,7 @@ export function planOf(s: Snapshot): PlanModel | null {
     lap: order?.lap ?? Math.max(next?.lap ?? 0, pit.earliest),
     tyres: pit.choices.map((id) => ({
       ...{ id, name: compoundName(id), note: compoundNote(id), laps: tenth(pit.fresh[id] ?? 0) },
-      slower: pit.slower && (pit.slower[id]! < 0.15 ? 'teraz najszybsze' : `teraz +${pl(pit.slower[id]!)} s na okr.`),
+      slower: pit.slower && (pit.slower[id]! < 0.15 ? 'teraz najszybsze' : `teraz +${pl(pit.slower[id]!)} s/okr.`),
     })),
     weather: s.weather && {
       now: nowText(s.weather),

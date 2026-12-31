@@ -2628,7 +2628,8 @@
         gap: 6px;
         b {
           font-size: 14.6px;
-          letter-spacing: -0.01em;
+          font-stretch: 86%;
+          letter-spacing: -0.015em;
         }
         .ty {
           width: 30px;

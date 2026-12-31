@@ -3,7 +3,7 @@
  *
  * Playwright nie jest potrzebny do gry, dlatego nie ma go w package.json. Uruchomienie:
  *   npm install --no-save playwright && npx playwright install chromium
- *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|kierowca|zgloszenie|transmisja|brak-grafiki]
+ *   npm run build:plik && node tools/test-przegladarki.mjs [ui|hud|menu|sezon|powroty|sterowanie|walka|skutki|podpisy|restarty|wyscig|zegar|dzwiek|radio|wyglad|model|monako|minimapa|boksy|opona|postoj|wypadek|boost|kary|szkody|pogoda|zmienna|kierowca|zgloszenie|transmisja|brak-grafiki]
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -3476,6 +3476,106 @@ const suites = {
         );
         check(`${name}: wyścig kończy się normalnie`, Number.isFinite(await g.finishRace(500)));
         check(`${name}: panele się nie zasłaniają i nic nie jest ucięte`, !problems.length, problems.join(' || '));
+        check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
+        await g.browser.close();
+      }),
+    );
+  },
+
+  /** Zmienna pogoda wybrana w menu: prognoza przed startem, mapa i strategia w wyścigu, zjazd po przejściówki i suchy koniec. */
+  async zmienna() {
+    await Promise.all(
+      sizesOf('1366x768,390x844,844x390').map(async ([width, height]) => {
+        const name = `${width}×${height}`;
+        const big = width >= 1100;
+        const g = await open({ width, height });
+        const { page } = g;
+        await small(page);
+        const text = async (id) => (await words(page, id)).replace(/\s+/g, ' ').trim();
+        const problems = [];
+        const look = async (where) => {
+          const r = await inspect(page);
+          for (const k of ['overlaps', 'outside', 'cut'])
+            if (r[k].length) problems.push(`${where} ${k}: ${r[k].join('; ')}`);
+          await g.shot(`zmienna-${where}-${width}x${height}`);
+        };
+        const until = (ready) =>
+          page.evaluate((ready) => {
+            const p = window.pitwall;
+            const { view } = p;
+            const done = new Function('p', 'r', 'me', 'sky', `return ${ready}`);
+            p.view = null;
+            let n = 0;
+            const { race } = p.session;
+            while (!done(p, race, race.car('prz'), race.conditions) && n++ < 60 * 900) p.update(1 / 60);
+            p.view = view;
+            p.snapCamera = true;
+            for (let i = 0; i < 2; i++) p.update(1 / 60);
+            p.publish();
+            return n < 60 * 900;
+          }, ready);
+        await tab(page, 'gp');
+        await page.click('[data-track=monza]');
+        await page.click('[data-weather=dynamic]');
+        await page.fill('#laps-number', '14');
+        await page.press('#laps-number', 'Tab');
+        await page.click('.gpo summary');
+        await page.selectOption('#pick-sky', 'cycle');
+        const told = await text('[data-forecast]');
+        check(`${name}: przed startem widać prognozę`, /deszcz|ulewa|mżawka|padać/i.test(told), told);
+        await page.click('.choose');
+        await g.shot(`zmienna-opony-${width}x${height}`);
+        await page.click('.go');
+        await page.waitForFunction(() => window.pitwall.screen === 'race' && !window.pitwall.building, null, {
+          polling: 50,
+          timeout: 90000,
+        });
+        check(`${name}: deszcz nadchodzi i woda zostaje na torze`, await until('sky.rain > 0.3 && sky.water > 0.3'));
+        await g.frames(1);
+        const now = await page.evaluate(() => {
+          const { weather, drs } = window.pitwall.getSnapshot();
+          return { ...weather, water: weather.water.length, drs: drs?.text ?? '' };
+        });
+        check(`${name}: na mokrym DRS jest wyłączony`, now.drsShut, JSON.stringify(now));
+        const map = await text(big ? '#map, #mini' : '#mini');
+        check(
+          `${name}: ekran mówi, jak pada i jaki jest tor`,
+          /mżawka|deszcz|ulewa/.test(await text('body')) && /tor (wilgotny|mokry|zalany)/.test(await text('body')),
+          map.slice(0, 80),
+        );
+        await look('deszcz');
+        if (big) {
+          await page.evaluate(() =>
+            [...document.querySelectorAll('#pit button')].find((b) => /Strategia/.test(b.textContent)).click(),
+          );
+          await g.frames(1);
+          const plan = await text('#strategy');
+          check(
+            `${name}: strategia pokazuje pogodę i przejściówki`,
+            /Pogoda/.test(plan) && /Przejściowe/.test(plan) && /Woda na torze/.test(plan),
+            plan.slice(0, 160),
+          );
+          await look('strategia');
+          await page.keyboard.press('Escape');
+        }
+        await page.evaluate(() => {
+          const p = window.pitwall;
+          p.session.race.car('prz').box ?? p.box('I', p.session.race.car('prz').lap);
+        });
+        check(
+          `${name}: mechanicy zakładają zamówione przejściówki`,
+          (await until("me.pits.length > 0 && !me.pit && me.tyres.compound === 'I'")) &&
+            (await page.evaluate(() => window.pitwall.session.race.car('prz').pits[0].compound)) === 'I',
+        );
+        check(
+          `${name}: po deszczu linia schnie i DRS wraca`,
+          await until('r.time > 500 && !sky.rain && sky.water < 0.06'),
+        );
+        await until('r.drs.state.enabled');
+        await g.frames(1);
+        check(`${name}: DRS znów działa`, !(await page.evaluate(() => window.pitwall.getSnapshot().weather.drsShut)));
+        await look('schnie');
+        check(`${name}: panele się nie nakładają`, !problems.length, problems.join(' | '));
         check(`${name}: bez błędów w konsoli`, !g.errors.length, g.errors.join('; '));
         await g.browser.close();
       }),

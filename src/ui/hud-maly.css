@@ -1815,6 +1815,14 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+#mini .sky {
+  display: block;
+  margin: 0 8px;
+  padding: 3px 0 5px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
 #mini .tip.mint {
   color: var(--drs);
 }

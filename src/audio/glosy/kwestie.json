@@ -1201,8 +1201,8 @@
   },
   "pogoda-grzeje": {
     "who": "engineer",
-    "text": "Deszczówki się przegrzewają. Na prostych szukaj wody.",
-    "seconds": 2.95
+    "text": "Opony na deszcz się przegrzewają. Na prostych szukaj wody.",
+    "seconds": 3.24
   },
   "pogoda-drs-nie": {
     "who": "engineer",

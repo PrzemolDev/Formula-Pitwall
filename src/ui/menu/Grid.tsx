@@ -149,4 +149,4 @@ const Character = ({ of }: { of: readonly [string, string] | null }) => of && <s
 const planName = (names: readonly string[]): string =>
   new Set(names).size === 1
     ? `${names[0]}${names.length > 1 ? `, ${names.length} komplety` : ''}`
-    : names.map((n, i) => (i ? n.toLowerCase() : n)).join(', potem ');
+    : names.map((n, i) => (i ? n.toLowerCase() : n)).join(names.length > 2 ? ', ' : ', potem ');

@@ -218,11 +218,14 @@ export function wetStarts(track: Track, laps: number, c: Conditions): readonly S
     main ??= { water, values };
     sets.forEach((_, k) => (times[k] = times[k]! + weight * values[0]![k]![STEPS]!));
   }
+  // nikt nie planuje przed startem zmiany na te same opony na ostatnie okrążenie: to różnica, którą robi oszczędzanie
+  const worth = (first: Compound, stops: readonly BoxOrder[]): readonly BoxOrder[] =>
+    stops.filter((s, i) => s.lap < laps - 1 || s.compound !== (stops[i - 1]?.compound ?? first));
   return sets
     .map((first, k) => ({
       first,
       time: times[k]!,
-      stops: follow(track, main!.water, main!.values, sets, k, 1, price, 0, null),
+      stops: worth(first, follow(track, main!.water, main!.values, sets, k, 1, price, 0, null)),
     }))
     .sort((a, b) => a.time - b.time);
 }

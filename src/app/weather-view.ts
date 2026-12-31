@@ -139,7 +139,10 @@ function advise(
     if (dry && !(pouring && level > LEAST))
       return compound === 'I' || compound === 'W'
         ? pouring
-          ? say('drops', `Zaczyna padać: możliwy zjazd po ${compound === 'W' ? 'deszczówki' : 'przejściówki'}`)
+          ? say(
+              'drops',
+              `Zaczyna padać: na razie slicki, potem możliwe ${compound === 'W' ? 'deszczówki' : 'przejściówki'}`,
+            )
           : say('soon', `Nadchodzi deszcz: możliwy zjazd po ${compound === 'W' ? 'deszczówki' : 'przejściówki'}`)
         : null;
     if (compound === 'W')
@@ -178,6 +181,6 @@ function advise(
   // na mocno mokrym torze woda sama chłodzi bieżnik, a gdy pada, zaraz będzie jej więcej
   const { hot } = TYRES.compounds[now];
   if (falling === 'none' && level < DRYING && car.tyres.temperature > hot + (before?.advice?.id === 'heat' ? 0 : HEAT))
-    return say('heat', 'Opony się przegrzewają: na prostych szukaj wody');
+    return say('heat', 'Opony na deszcz się grzeją: na prostych szukaj wody');
   return null;
 }
