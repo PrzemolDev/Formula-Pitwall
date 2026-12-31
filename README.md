@@ -8,11 +8,12 @@
 
 Przeglądarkowa gra strategiczna o wyścigach. Nie kręcisz kierownicą: siedzisz na murku serwisowym i decydujesz o tempie, obronie, energii, oponach i zjeździe do boksu. Kierowca sam jedzie, wyprzedza, broni się i mówi przez radio, co próbuje zrobić.
 
-> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.6.0. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
+> **Pre-alpha.** Gra jest w trakcie tworzenia i nie ma jeszcze oficjalnego wydania. Bieżąca wersja rozwojowa: 0.7.0. Zmiany opisuje [CHANGELOG.md](CHANGELOG.md).
 
 ## Co już działa
 
 - Pięć torów: Monza, Monako, Spielberg, Spa-Francorchamps i Interlagos, od jednego okrążenia do pełnego dystansu Grand Prix.
+- Weekend Grand Prix: trening, kwalifikacje Q1, Q2 i Q3, sprint i wyścig. Można go przerwać i dokończyć później.
 - Walka koło w koło z cieniem aerodynamicznym, DRS, Boostem, zderzeniami i decyzjami sędziów.
 - Opony, które się zużywają, grzeją i pękają, oraz postoje w alei serwisowej.
 - Uszkodzenia konkretnych części auta, żółta flaga, VSC i Safety Car.

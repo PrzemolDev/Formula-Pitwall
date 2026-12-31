@@ -2,7 +2,7 @@
 
 Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficjalne wydanie powstanie dopiero po ukończeniu gry. Układ według [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/).
 
-## Następna wersja
+## 0.7.0, 31 grudnia 2026
 
 ### Dodane
 
