@@ -19,6 +19,7 @@ import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
 import { BUILD } from './facade.js';
 import { landmarks } from './land.js';
+import { INTERLAGOS_META } from './interlagos.js';
 import { MONACO_META } from './monaco.js';
 import { MONZA_META } from './monza.js';
 import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, paddock, underpass } from './open.js';
@@ -32,6 +33,7 @@ import { SPIELBERG_META } from './spielberg.js';
 const TRACKS = {
   monza: { load: async () => (await import('./monza.data.js')).MONZA, meta: MONZA_META },
   monaco: { load: async () => (await import('./monaco.data.js')).MONACO, meta: MONACO_META },
+  interlagos: { load: async () => (await import('./interlagos.data.js')).INTERLAGOS, meta: INTERLAGOS_META },
   spa: { load: async () => (await import('./spa.data.js')).SPA, meta: SPA_META },
   spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
@@ -931,6 +933,15 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           b = Math.min(EXT[1][i], h + 6);
         for (const d of [-a, -(a + h) / 2, -h, -h * 0.5, 0, h * 0.5, h, (b + h) / 2, b])
           dig(P.X[i] - P.TZ[i] * d, P.Z[i] + P.TX[i] * d, P.Y[i] + P.bankH(i, d) - 0.14);
+        /* między nitkami na różnej wysokości skarpa zaczyna się jeszcze przed bandą, więc rzadka siatka terenu przebijałaby pobocze */
+        if (M.steep && verge)
+          for (const q of [0, 1])
+            for (let d = h + 7; d < verge.BD[q][i] + 1; d += 1.5) {
+              const e = q ? d : -d,
+                x = P.X[i] - P.TZ[i] * e,
+                z = P.Z[i] + P.TX[i] * e;
+              if (near(x, z, 60, true)[0] > d - 0.3) dig(x, z, surf(x, z) - 0.14);
+            }
       }
     for (let r = 0; r < 2; r++)
       for (let k = 0; k < PL.N; k++)
@@ -1294,7 +1305,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       );
     }
     /* po wewnętrznej zakrętu na zboczu ziemia ma uskok w połowie drogi między nitkami; aleja przechodzi go łagodnie */
-    if (M.snug)
+    const level = M.snug || M.flatLane;
+    if (level)
       for (let j = 0; j < 4; j++)
         for (let r = 0; r < 3; r++) {
           const y = row.map((c) => c[j][1]);
@@ -1314,7 +1326,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     /* i nie przechyla się na bok razem ze zboczem, a przy stanowiskach jest całkiem płaska */
     row.forEach((c, k) => {
       const flat = (c[1][1] + c[2][1]) / 2,
-        f = lerp(M.snug ? 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]) : 0, 0.97, boxes(k));
+        f = lerp(level ? 0.85 * smooth(4, 9, PL.D[k] - half[PL.TR[k]]) : 0, 0.97, boxes(k));
       for (const e of c) e[1] = lerp(e[1], flat, f);
     });
     {
@@ -1568,7 +1580,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
-  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb }) : []);
+  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb, fine: M.steep }) : []);
   for (const side of M.open ? [] : [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
@@ -2088,7 +2100,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   }
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
-  if (M.open) paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain });
+  if (M.open)
+    paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: path?.cfg.pitWall });
   else {
     const TE = TEAMS,
       s0 = gar.s0,
@@ -2221,7 +2234,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     const q = (l, d) => {
       const x = PL.X[k] - PL.TZ[k] * d + PL.TX[k] * l,
         z = PL.Z[k] + PL.TX[k] * d + PL.TZ[k] * l;
-      return [x, surf(x, z) + 0.1 + PL.lift[k], z];
+      return [x, M.flatLane ? P.laneY(x, z) + 0.07 : surf(x, z) + 0.1 + PL.lift[k], z];
     };
     solid.quad(q(-0.4, -laneW), q(0.4, -laneW), q(0.4, laneW), q(-0.4, laneW), '#f4f1ea');
   }

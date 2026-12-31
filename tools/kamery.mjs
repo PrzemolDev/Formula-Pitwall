@@ -263,7 +263,9 @@ const measure = async (id) => {
   await page.close();
   return [id, out];
 };
-const results = await Promise.all(ids.map(measure));
+// najwyżej dwa tory naraz: bez karty graficznej pięć budowanych jednocześnie nie mieści się w limicie czasu
+const results = [];
+for (let i = 0; i < ids.length; i += 2) results.push(...(await Promise.all(ids.slice(i, i + 2).map(measure))));
 await browser.close();
 const next = { ...CAMERAS };
 for (const [id, out] of results) {

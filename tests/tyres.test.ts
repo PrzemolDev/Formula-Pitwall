@@ -21,7 +21,7 @@ import type { CarState } from '../src/sim/types.ts';
 import { fitTyres, freshTyres, tyreFeel, tyreGrip, wearGrip } from '../src/sim/tyres.ts';
 import { randomRace } from '../tools/losowy-wyscig.ts';
 
-const TRACKS = ['monza', 'monaco', 'spielberg', 'spa'] as const;
+const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'] as const;
 const solo = (trackId: string, laps: number, tempo: Tempo = 'normal', tyres: Compound = 'M', seed = 0): Race =>
   new Race({ trackId, laps, seed, grid: [{ driverId: 'prz', slot: 0, pace: 1, tempo, tyres }] });
 const laps = (race: Race): number => race.cars[0]!.distance / race.track.length;

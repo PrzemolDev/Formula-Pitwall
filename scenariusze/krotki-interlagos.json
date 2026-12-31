@@ -1,0 +1,14 @@
+{
+  "id": "krotki-interlagos",
+  "version": 1,
+  "about": "Zwykły wyścig z gry na Interlagos, 3 okrążenia",
+  "track": "interlagos",
+  "laps": 3,
+  "seed": 1,
+  "expect": {
+    "finished": {
+      "eq": 5
+    }
+  },
+  "sets": ["standard"]
+}

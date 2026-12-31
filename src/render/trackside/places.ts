@@ -389,12 +389,57 @@ const SPA: TrackPlan = {
   crowd: { 'trybuna-rx': 0 },
 };
 
+/** Panele i posterunki z mapy FIA na sezon 2025. Środek toru to kilka nitek obok siebie, więc duże ekrany stoją tylko na zewnątrz. */
+const INTERLAGOS: TrackPlan = {
+  lights: list(`28L 213L 500L 833P 1237L 1574P 1917L 2119L 2308L 2444P 2600L 2943P 3209P 3544P 3679P 3878L 4023P`),
+  posts: posts(
+    `M0.9 209P, M2 361P, M3 540L, M3.1 755P, M3.3 890L, M3.9 1241P, M4 1347L, M5 1565P, M6 2006L, M7 2136L, M8 2297L,
+    M9 2454P, M14.5 2629L, M10 2749L, M11 2907P, M12 3221P, M13.5 3499P, M14 3659P, M15 3984P`,
+  ),
+  screens: [
+    { s: 340, side: -1, width: 8 },
+    { s: 640, side: -1, width: 8 },
+    { s: 1100, side: -1, width: 8 },
+    { s: 1480, side: -1, width: 8 },
+    { s: 1840, side: -1, width: 8 },
+    { s: 2360, side: -1, width: 8 },
+    { s: 3080, side: -1, width: 8 },
+    { s: 3420, side: -1, width: 8 },
+    { s: 3700, side: -1, width: 8 },
+  ],
+  cameras: list('60P 285P 470P 770P 1210P 1440P 1820P 2090P 2340L 2490P 2730L 2960P 3235P 3570P 3940P'),
+  photographers: list('255P 420P 1360P 1980L 2310L 2720L 3240P'),
+  vehicles: list('390P 720P 1420P 2160P 2480P 2990P 3330P 3820P'),
+  gates: list('600P 1190P 1660P 2220P 3100P 3450P 3700P'),
+  clocks: list('4270P 3780P'),
+  towers: [{ s: 15, side: 1 }],
+  escapes: [],
+  fences: [
+    [4170, 4285, 1],
+    [5, 240, 1],
+    [3980, 4120, 1],
+    [840, 1160, 1],
+  ],
+  tunnel: null,
+  far: [],
+  off: [],
+  fix: {
+    // po lewej biegnie aleja, a między nią i torem nie ma miejsca
+    'panel-1': { s: 28, side: 1 },
+    'panel-2': { s: 213, side: 1 },
+    'panel-16': { s: 3878, side: 1 },
+    'posterunek-M3': { side: 1 },
+    'posterunek-M3.3': { side: 1 },
+  },
+};
+
 /** Plany z map torów. Zamiast gotowego planu może stać funkcja, która bierze automatyczny i zmienia tylko to, co znamy. */
 const PLANS: Readonly<Record<string, TrackPlan | ((track: Track) => TrackPlan)>> = {
   monza: MONZA,
   monaco: MONACO,
   spielberg: SPIELBERG,
   spa: SPA,
+  interlagos: INTERLAGOS,
 };
 
 /** Najkrótsze hamowanie (m), przed którym staje jeszcze tablica 200. */

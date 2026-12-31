@@ -1,0 +1,104 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "variants": {
+    "a": null
+  },
+  "races": [
+    {
+      "setup": {
+        "track": "interlagos",
+        "laps": 5,
+        "timeOfDay": "day",
+        "weather": "dry",
+        "cars": 10
+      },
+      "shots": [
+        {
+          "id": "interlagos-przejazd-1",
+          "at": {
+            "lap": 1,
+            "s": 3200
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "interlagos-przejazd-2",
+          "at": {
+            "lap": 1,
+            "s": 3500
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "interlagos-przejazd-3",
+          "at": {
+            "lap": 1,
+            "s": 3900
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "interlagos-przejazd-4",
+          "at": {
+            "lap": 1,
+            "s": 4270
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "interlagos-przejazd-5",
+          "at": {
+            "lap": 2,
+            "s": 290
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        },
+        {
+          "id": "interlagos-przejazd-6",
+          "at": {
+            "lap": 2,
+            "s": 440
+          },
+          "drawn": 2,
+          "camera": {
+            "dist": 58,
+            "tilt": 76,
+            "turn": 172,
+            "ahead": 10
+          }
+        }
+      ]
+    }
+  ]
+}
