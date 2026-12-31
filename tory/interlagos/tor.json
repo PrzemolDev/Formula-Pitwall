@@ -1,0 +1,60 @@
+{
+  "id": "interlagos",
+  "nazwa": "Autódromo José Carlos Pace",
+  "sezon": 2025,
+  "konfiguracja": "układ Grand Prix 4,309 km używany od 2000 r., stan z Grand Prix São Paulo 2025",
+  "rodzaj": "miasto",
+  "ziarno": 7,
+  "linia": {
+    "z_gry": true,
+    "plik": "nitka.geojson"
+  },
+  "uklad": {
+    "srodek": [-46.698031, -23.700937],
+    "elipsoida": true,
+    "skala": 1.0,
+    "dlaczego_skala": "nitka zostaje w prawdziwych metrach (1:1), bez dociągania do długości oficjalnej",
+    "obszar": [-1500, -1500, 1500, 1500]
+  },
+  "zrodla": {
+    "nitka": {
+      "plik": "br-1940.geojson",
+      "wydanie": "fda4a2f74728fa033c81ba8d3b628966a4a095d2"
+    },
+    "mapa": {
+      "wydanie": "2026-12-16.0",
+      "budynki_m": 420
+    },
+    "wysokosci": {
+      "krok": 10
+    },
+    "satelita": {
+      "scena": "23/K/LP/2025/8/S2B_23KLP_20250813_0_L2A"
+    }
+  },
+  "wysokosci": {
+    "okno_m": 70,
+    "kwantyl": 40,
+    "wygladzenie_m": 45,
+    "drzewa_m": 50
+  },
+  "budynki": {
+    "zapas_m": 2.2,
+    "zasieg_m": 420,
+    "wysokosc_m": 6,
+    "schodek_m": 2.5,
+    "najwiecej": 1600
+  },
+  "trybuny": {
+    "zapas_m": 4,
+    "najmniej_m2": 90,
+    "najdalej_m": 32,
+    "dach": []
+  },
+  "drzewa": {
+    "ile": 10000,
+    "zasieg_m": 430,
+    "zapas_m": 6
+  },
+  "tory_betonowe": []
+}

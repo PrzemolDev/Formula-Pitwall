@@ -225,9 +225,10 @@ export function objectsOf(
     places.forEach((p, i) => add(kind as Kind, `${kind}-${i + 1}`, p));
   plan.gates.forEach((p, i) => add('brama', `brama-${i + 1}`, p));
   plan.clocks.forEach((p, i) => add('zegar', `zegar-${i + 1}`, p));
-  // powtarzacze świateł startowych wzdłuż pól
+  // powtarzacze świateł startowych wzdłuż pól, po stronie bez alei
+  const lightSide = lane?.side === -1 ? 1 : -1;
   for (let m = 26, k = 1; m < GRID.first + 11 * GRID.spacing + 6; m += 34, k++)
-    add('swiatla-startu', `swiatla-startu-${k}`, { s: -m, side: -1 });
+    add('swiatla-startu', `swiatla-startu-${k}`, { s: -m, side: lightSide });
 
   for (const id of [...Object.keys(plan.fix), ...plan.off])
     if (!known.has(id) && !/^(droga|siatka|limit)-/.test(id)) wrong.push(`${id}: nie ma takiego obiektu`);

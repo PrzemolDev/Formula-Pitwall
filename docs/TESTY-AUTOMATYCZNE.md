@@ -44,7 +44,7 @@ npm run luki -- --korzen <folder> --nazwa przed --zapis <plik> # te same wyścig
 npm run kolejka-sc -- --tor monza                      # kolejka za Safety Carem z dogrzewaniem i bez
 ```
 
-`karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 5 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie.
+`karta` mierzy płynność w czterech scenach: suchy dzień i nocna ulewa, z 5 i próbnie z 22 autami. Najpierw raz tak, jak widzi ją gracz, czyli z limitem odświeżania ekranu, a potem trzy razy na zmianę bez limitu, żeby poznać zapas mocy karty. `test-full` robi tylko pomiar z limitem. Raport podaje medianę, rozrzut, najwolniejszy 1% klatek i to, czy laptop był na zasilaczu. O płynności dla gracza mówi pomiar z limitem: bez limitu karta pracuje z pełną kolejką i pojedyncze klatki mogą trwać dłużej. Progów jeszcze nie ma: najpierw trzeba poznać naturalny rozrzut na laptopie. `npm run auto -- karta --track spa` mierzy wybrany tor ze startem dziesięciu aut, w suchy dzień i w nocnej ulewie.
 
 Porównanie dużych serii, na przykład pięciu i dziesięciu aut albo dwóch wersji gry, robi `npm run seria`. Każdy wyścig zapisuje osobno, więc przerwaną serię dokończy to samo polecenie:
 

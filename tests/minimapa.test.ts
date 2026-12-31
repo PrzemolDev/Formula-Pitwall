@@ -20,7 +20,7 @@ import { grid22 } from '../tools/stawka.ts';
 import { fullRace, random } from './helpers.ts';
 
 const ME = 'prz';
-const TRACKS = ['monza', 'monaco', 'spielberg', 'spa'] as const;
+const TRACKS = ['monza', 'monaco', 'spielberg', 'spa', 'interlagos'] as const;
 const race = (trackId: string, more: Partial<RaceConfig> = {}): Race =>
   new Race({ ...raceConfig(3), trackId, drs: 'on', ...more });
 const until = (r: Race, ready: () => boolean): Race => {

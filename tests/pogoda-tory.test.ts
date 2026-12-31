@@ -49,3 +49,25 @@ describe('Spa: deszcz w środku wyścigu', () => {
     expect(stay - change).toBeGreaterThan(60);
   });
 });
+
+describe('Interlagos: start w ulewie i przesychająca linia', () => {
+  const setup = { track: 'interlagos', sky: 'drying', laps: 20 } as const;
+
+  it('linia jazdy schnie szybciej niż reszta jezdni, a tor poza nią długo zostaje mokry', () => {
+    const race = alone(setup, 'W');
+    const water = race.water!;
+    expect(water.level).toBeGreaterThan(0.6);
+    while (water.level > 0.12 && race.time < 1500) race.advance();
+    expect(water.level).toBeLessThanOrEqual(0.12);
+    expect(water.side.reduce((a, b) => a + b, 0) / water.zones).toBeGreaterThan(2 * water.level);
+  });
+
+  it('przejście z deszczowych przez przejściówki na slicki jest szybsze niż późny zjazd z deszczowych', () => {
+    const change = drive(alone(setup, 'W'), [
+      [3, 'I'],
+      [7, 'M'],
+    ]);
+    const stay = drive(alone(setup, 'W'), [[12, 'M']]);
+    expect(stay - change).toBeGreaterThan(20);
+  });
+});

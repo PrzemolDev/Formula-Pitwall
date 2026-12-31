@@ -8,6 +8,7 @@
  * Układ: x na wschód, z na południe (jak w scenie 3D), s = droga wzdłuż środka jezdni od linii
  * startu, lat = przesunięcie w bok, dodatnie w prawo od kierunku jazdy.
  */
+import { INTERLAGOS_LENGTH, INTERLAGOS_X, INTERLAGOS_Z } from './interlagosLine.ts';
 import { MONACO_X, MONACO_Z } from './monacoLine.ts';
 import { WALLS } from './walls.ts';
 import { MONZA_GPS } from './monzaGps.ts';
@@ -680,7 +681,37 @@ const SPA: TrackSource = {
   ],
 };
 
-const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA];
+const INTERLAGOS: TrackSource = {
+  id: 'interlagos',
+  name: 'Interlagos',
+  line: { x: INTERLAGOS_X, z: INTERLAGOS_Z },
+  smoothing: 8,
+  officialLength: INTERLAGOS_LENGTH,
+  sectorEnds: [1178, 3115],
+  // średnia szerokość toru to około 12 m
+  halfWidth: 5.9,
+  asphalt: { wear: 0.71, heat: 0.5, rain: 1 },
+  recovery: 0.42,
+  apart: 3.15,
+  corners: [
+    { name: 'S do Senna', turns: 'LR', from: 230, to: 515 },
+    { name: 'Curva do Sol', turns: 'L', from: 520, to: 700 },
+    { name: 'Descida do Lago', turns: 'L', from: 1293, to: 1640 },
+    { name: 'Ferradura', turns: 'R', from: 1920, to: 2200 },
+    { name: 'Laranjinha', turns: 'R', from: 2270, to: 2370 },
+    { name: 'Pinheirinho', turns: 'L', from: 2400, to: 2540 },
+    { name: 'Bico de Pato', turns: 'R', from: 2660, to: 2790 },
+    { name: 'Mergulho', turns: 'L', from: 2850, to: 3040 },
+    { name: 'Junção', turns: 'L', from: 3160, to: 3300 },
+    { name: 'Arquibancadas', turns: 'L', from: 3850, to: 4060 },
+  ],
+  drs: [
+    { name: 'Reta Oposta', detection: [null, 416], activation: [null, 772] },
+    { name: 'prosta startowa', detection: [null, 3402], activation: [null, 3772] },
+  ],
+};
+
+const SOURCES: readonly TrackSource[] = [MONZA, MONACO, SPIELBERG, SPA, INTERLAGOS];
 
 /** Opis toru do menu. Nie wymaga budowania toru. */
 export interface TrackInfo {
@@ -710,6 +741,7 @@ export const TRACKS: readonly TrackInfo[] = [
   { id: MONACO.id, name: MONACO.name, length: 3337, lap: 73, laps: 78, medium: 0.82, stop: 16.2, traffic: 6 },
   { id: SPIELBERG.id, name: SPIELBERG.name, length: 4326, lap: 66, laps: 71, medium: 0.62, stop: 18.6, traffic: 1.5 },
   { id: SPA.id, name: SPA.name, length: 7004, lap: 105, laps: 44, stop: 16.2, traffic: 1.5 },
+  { id: INTERLAGOS.id, name: INTERLAGOS.name, length: 4309, lap: 73, laps: 71, stop: 22.5, traffic: 1.5 },
 ];
 export const trackInfo = (id: string): TrackInfo => TRACKS.find((t) => t.id === id) ?? TRACKS[0]!;
 

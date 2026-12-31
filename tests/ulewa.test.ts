@@ -60,7 +60,7 @@ describe('ulewa w wyścigu', () => {
     expect(opened).toBeGreaterThan(0);
   });
 
-  it.each(['monza', 'monaco', 'spielberg', 'spa'])(
+  it.each(['monza', 'monaco', 'spielberg', 'spa', 'interlagos'])(
     '%s: w ulewie okrążenie jest wyraźnie wolniejsze, ale jazda pozostaje płynna',
     (track) => {
       const lap = (change: Partial<RaceSetup>): number => {
@@ -169,7 +169,7 @@ describe('ulewa w sieci', () => {
 
 describe('obraz i dźwięk ulewy', () => {
   it('kałuże leżą przy krawędziach i zawsze w tych samych miejscach, a linia jazdy jest prawie wolna', () => {
-    for (const id of ['monza', 'monaco', 'spielberg', 'spa']) {
+    for (const id of ['monza', 'monaco', 'spielberg', 'spa', 'interlagos']) {
       const track = getTrack(id, true);
       const count = (lateral: number): number => {
         let wet = 0;

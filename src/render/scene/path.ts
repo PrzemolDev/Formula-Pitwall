@@ -10,6 +10,7 @@ import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.t
 import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
 import { MONZA_HEIGHTS } from './heights/monza.ts';
+import { INTERLAGOS_HEIGHTS } from './heights/interlagos.ts';
 import { SPA_HEIGHTS } from './heights/spa.ts';
 import { clearings } from '../trackside/objects.ts';
 import type { CrowdStand } from './seats.ts';
@@ -144,12 +145,22 @@ const SPA_STANDS: SceneConfig['stands'] = [
   [1050, 1190, -1, 9],
 ];
 
+/** Odcinki, na których słychać publiczność. Same trybuny stoją z danych mapy. */
+const INTERLAGOS_STANDS: SceneConfig['stands'] = [
+  [3850, 4290, 1, 12],
+  [0, 180, 1, 12],
+];
+
 const SETTINGS: Readonly<
   Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'stands'>>
 > = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: true, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: true, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
+  interlagos: {
+    ...{ city: false, open: true, film: true, pitIn: 3890, pitOut: 930, pitSide: -1 },
+    stands: INTERLAGOS_STANDS,
+  },
   spa: { city: false, open: true, film: true, pitIn: 6561, pitOut: 400, stands: SPA_STANDS },
 };
 
@@ -166,7 +177,11 @@ const HILLS: Readonly<Record<string, readonly [readonly number[], readonly numbe
 };
 
 /** Tory, których wysokości zbudowało narzędzie: centymetry wprost w próbkach toru. */
-const MEASURED: Readonly<Record<string, readonly number[]>> = { monza: MONZA_HEIGHTS, spa: SPA_HEIGHTS };
+const MEASURED: Readonly<Record<string, readonly number[]>> = {
+  monza: MONZA_HEIGHTS,
+  spa: SPA_HEIGHTS,
+  interlagos: INTERLAGOS_HEIGHTS,
+};
 
 /** Wysokość jezdni w punktach toru. Tor bez danych o wysokości jest płaski. */
 function heights({ id, n, ds, x, z }: Track): Float64Array {

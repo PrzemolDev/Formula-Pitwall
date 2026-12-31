@@ -332,17 +332,21 @@ export function startLights(kit: Kit): Lamp[] {
   const right = Math.min(ground.barrier(3, 1) + 0.3, ground.half + 4.7);
   const [H, side] = [7.6, 0.7];
   const dark = '#24272c';
-  for (const r of [-left, right]) {
+  // aleja tuż przy torze nie zostawia miejsca na wieżę, więc belka trzyma się wtedy tylko drugiej strony
+  const lane = ground.laneAt(3);
+  const towers = [-left, right].filter((r) => lane === null || Math.abs(lane - r) > 1.7);
+  for (const r of towers) {
     solids.truss(base, [r, 0, 0], [r, H, 0], side, dark);
     solids.box(base, [r - 0.7, r + 0.7], [0, 0.35], [-0.7, 0.7], '#8b8f95');
   }
-  solids.truss(base, [-left, H, 0], [right, H, 0], side, dark);
+  const [from, to] = [-left, right].map((r) => (towers.includes(r) ? r : Math.sign(r) * (ground.half + 0.4)));
+  solids.truss(base, [from!, H, 0], [to!, H, 0], side, dark);
   const out: Lamp[] = [];
   const face = base.tilted(0, H - 0.1, -0.65, 0.62);
   out.push(...row(kit, face, 1.15, 0.42));
   // nazwa wisi na wieżach, a nie nad jezdnią
   const name = atlas.text('PITWALL', '#17181b', '#f4f1ea', { w: 256, h: 64, size: 0.8, key: 'brama' });
-  for (const r of [-left, right]) {
+  for (const r of towers) {
     const plateAt = base.tilted(r, H + 0.55, 0, TILT);
     solids.box(plateAt, [-1.25, 1.25], [0, 0.8], [0, 0.08], STEEL);
     faces.face(plateAt, [-1.2, 1.2], [0.05, 0.75], -0.02, name);

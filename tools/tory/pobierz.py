@@ -133,10 +133,20 @@ def warstwa(wydanie, temat, rodzaj, pola, ramka):
     return cechy
 
 
+def przy_torze(tor, cechy, metry):
+    """W wielkim mieście wycinek ma dziesiątki tysięcy domów, a z toru widać tylko najbliższe."""
+    uklad = Uklad(tor.opis)
+    nitka = json.loads((tor.zrodla / "nitka.geojson").read_text("utf8"))
+    nitka = uklad.ksztalt(shapely.from_geojson(json.dumps(nitka["features"][0]["geometry"])))
+    return [c for c in cechy if uklad.ksztalt(shapely.from_geojson(json.dumps(c["geometry"]))).distance(nitka) <= metry]
+
+
 def mapa(tor, ramka, spis):
     wydanie = tor.opis["zrodla"]["mapa"]["wydanie"]
     for nazwa, (temat, rodzaj, pola) in WARSTWY.items():
         cechy = warstwa(wydanie, temat, rodzaj, pola, ramka)
+        if nazwa == "budynki" and "budynki_m" in tor.opis["zrodla"]["mapa"]:
+            cechy = przy_torze(tor, cechy, tor.opis["zrodla"]["mapa"]["budynki_m"])
         plik = tor.zrodla / f"{nazwa}.geojson"
         zapisz_cechy(plik, cechy)
         spis[plik.name] = {

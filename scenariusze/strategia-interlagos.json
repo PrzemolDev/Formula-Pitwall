@@ -1,0 +1,17 @@
+{
+  "id": "strategia-interlagos",
+  "version": 1,
+  "about": "Interlagos, 10 okrążeń ze zjazdami do boksów",
+  "track": "interlagos",
+  "laps": 10,
+  "seed": 5,
+  "expect": {
+    "finished": {
+      "eq": 5
+    },
+    "pits": {
+      "min": 1
+    }
+  },
+  "sets": ["standard"]
+}
