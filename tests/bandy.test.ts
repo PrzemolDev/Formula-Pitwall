@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { POZNAN_RAILS } from '../src/render/scene/rails/poznan.ts';
 import { clearOfWall } from '../src/render/clear-wall.ts';
 import { stopAtWall } from '../src/sim/contact.ts';
 import { CAR, DT } from '../src/sim/params.ts';
@@ -23,7 +24,10 @@ describe.each(TRACKS.map((t) => t.id))('Bandy: %s', (id) => {
         expect(wallFace(track, s, side)).toBeGreaterThan(track.halfWidth + 0.5);
         if (!openAt(track, s, side)) solid++;
       }
-    expect(solid).toBeGreaterThan((track.length / 5) * 2 * 0.8);
+    // zwykły tor jest ogrodzony prawie cały, a tam, gdzie bariery są z mapy, ma ich stać tyle, ile jest na niej
+    const map = id === 'poznan' ? POZNAN_RAILS.flat() : null;
+    const share = map ? map.filter((d) => d > 0).length / map.length - 0.03 : 0.8;
+    expect(solid).toBeGreaterThan((track.length / 5) * 2 * share);
   });
 
   it('banda pod skosem nie ma fałszywych przerw na jedno pole', () => {

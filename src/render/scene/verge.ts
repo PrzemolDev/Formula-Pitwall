@@ -83,11 +83,19 @@ export function openVerge(path: ScenePath): OpenVerge {
   /* banda stoi wszędzie poza aleją, miejscami bez pobocza i wnętrzem ciasnych łuków, gdzie zwinęłaby się w ostry klin
      tuż przy tarce */
   /** Bariera z mapy stoi tam, gdzie linia bandy nie musiała od niej odejść, żeby ominąć przeskok. */
-  const stands = (map: number, d: number): boolean => map > 0 && map - d < 0.6;
+  const stands =
+    real &&
+    real.map((map, q) => {
+      const own = Array.from(map, (d, i) => d > 0 && d - BD[q as 0 | 1][i]! < 0.6);
+      // odstęp do 15 m między dwiema barierami to brama albo przeskok, a nie otwarte pobocze: tam banda biegnie dalej
+      const near = (i: number, o: number): number => {
+        for (let k = 1; k * ds <= 15; k++) if (own[mod(i + k * o, N)]) return k;
+        return Infinity;
+      };
+      return own.map((yes, i) => yes || (near(i, -1) + near(i, 1)) * ds <= 15);
+    });
   const room = (i: number, side: number): boolean =>
-    (!real || stands(real[side > 0 ? 1 : 0]![i]!, BD[side > 0 ? 1 : 0][i]!)) &&
-    !(side === (cfg.pitSide ?? 1) && isPit(i)) &&
-    reach(side)[i]! >= 13;
+    (!stands || stands[side > 0 ? 1 : 0]![i]!) && !(side === (cfg.pitSide ?? 1) && isPit(i)) && reach(side)[i]! >= 13;
   const tight = (i: number, side: number): boolean => {
     let most = 0;
     for (let k = -9; k <= 9; k++) most = Math.max(most, K[mod(i + k, N)]! * side * BD[side > 0 ? 1 : 0][i]!);

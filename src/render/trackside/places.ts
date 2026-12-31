@@ -446,7 +446,7 @@ const POZNAN = (track: Track): TrackPlan => ({
     ...posts(
       `1 90L, 2 300L, 3 500L, W1 716L, 4 960P, 5 1160P, 6 1420P, 7 1660P, W2 1901L, 8 2110L, W3 2279P, W4 2559L`,
     ),
-    ...posts(`9 2760P, 10 2960P, W5 3176L, 11 3400L, 12 3620L, W6 3904L`),
+    ...posts(`9 2760P, 10 2972P, W5 3176L, 11 3400L, 12 3620L, W6 3904L`),
   ],
   // wewnątrz pętli kilka nitek biegnie obok siebie, więc duże ekrany stoją tylko tam, gdzie za nimi jest las
   screens: [

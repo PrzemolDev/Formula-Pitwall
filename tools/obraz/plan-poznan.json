@@ -85,10 +85,10 @@
           },
           "drawn": 2,
           "camera": {
-            "dist": 95,
-            "tilt": 68,
-            "turn": 60,
-            "ahead": 0
+            "dist": 80,
+            "tilt": 74,
+            "turn": 265,
+            "ahead": 30
           }
         },
         {
