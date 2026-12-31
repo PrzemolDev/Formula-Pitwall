@@ -10,6 +10,7 @@ import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.t
 import { speedProfile } from '../../sim/profile.ts';
 import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
 import { MONZA_HEIGHTS } from './heights/monza.ts';
+import { SPA_HEIGHTS } from './heights/spa.ts';
 import { clearings } from '../trackside/objects.ts';
 import type { CrowdStand } from './seats.ts';
 
@@ -134,12 +135,22 @@ const SPIELBERG_STANDS: SceneConfig['stands'] = [
   [3715, 3870, -1, 8],
 ];
 
+/** Trybuny w Spa stoją z danych mapy; tu są tylko odcinki, na których słychać publiczność. */
+const SPA_STANDS: SceneConfig['stands'] = [
+  [6830, 6960, -1, 12],
+  [190, 300, -1, 10],
+  [440, 660, -1, 12],
+  [690, 860, -1, 10],
+  [1050, 1190, -1, 9],
+];
+
 const SETTINGS: Readonly<
   Record<string, Pick<SceneConfig, 'city' | 'open' | 'film' | 'slopes' | 'pitIn' | 'pitOut' | 'pitSide' | 'stands'>>
 > = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: true, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: true, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
+  spa: { city: false, open: true, film: true, pitIn: 6561, pitOut: 400, stands: SPA_STANDS },
 };
 
 /** Tor bez własnych ustawień, na przykład w trakcie budowy: zwykłe pobocza, bez trybun, a aleja tylko z danych toru. */
@@ -155,7 +166,7 @@ const HILLS: Readonly<Record<string, readonly [readonly number[], readonly numbe
 };
 
 /** Tory, których wysokości zbudowało narzędzie: centymetry wprost w próbkach toru. */
-const MEASURED: Readonly<Record<string, readonly number[]>> = { monza: MONZA_HEIGHTS };
+const MEASURED: Readonly<Record<string, readonly number[]>> = { monza: MONZA_HEIGHTS, spa: SPA_HEIGHTS };
 
 /** Wysokość jezdni w punktach toru. Tor bez danych o wysokości jest płaski. */
 function heights({ id, n, ds, x, z }: Track): Float64Array {

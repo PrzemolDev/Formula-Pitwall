@@ -69,6 +69,17 @@ Wycinki danych, z których powstaje otoczenie Monzy, leżą w `tory/monza/zrodla
 - wysokości do kontroli: Copernicus DEM GLO-30. Podmioty odpowiedzialne za program Copernicus nie ponoszą odpowiedzialności za żadne użycie tych danych,
 - kolory: Sentinel-2, scena z 31 lipca 2026. Contains modified Copernicus Sentinel data 2026.
 
+## Dane Spa-Francorchamps
+
+Wycinki leżą w `tory/spa/zrodla`, a `spis.json` podaje dla każdego źródło, datę, licencję i sumę kontrolną:
+
+- kształt toru: f1-circuits, © 2019 Tomislav Bacinger, licencja MIT, wersja z przypiętego commita. Z niego powstaje `src/sim/spaLine.ts`,
+- budynki, trybuny, drogi, woda, zieleń i zagospodarowanie: Overture Maps 2026-12-16.0, © OpenStreetMap contributors, ODbL 1.0. Wycinki i przerobione dane (`src/render/scene/city/spa.data.js`) udostępniam na tej samej licencji,
+- wysokości do budowania: EU-DEM z AWS Terrain Tiles, a do kontroli i jako dolna granica Copernicus DEM GLO-30, z tym samym zastrzeżeniem co przy Monzy,
+- kolory: Sentinel-2, scena z 11 sierpnia 2025. Contains modified Copernicus Sentinel data 2025.
+
+Do sprawdzenia kształtu posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
+
 Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry.
 
 Map FIA użyłem tylko do sprawdzenia kształtu oraz odczytania metrów stref DRS, sektorów, paneli i posterunków. Są chronione prawem autorskim i nie ma ich w grze.

@@ -20,7 +20,7 @@ import { mustStop, stopWindow, suggested } from '../src/sim/pit/advice.ts';
 import { outlook, plansFrom, startPlans } from '../src/sim/pit/plan.ts';
 import { pitForecast } from '../src/sim/pit/forecast.ts';
 import { Race } from '../src/sim/race.ts';
-import { getTrack } from '../src/sim/track.ts';
+import { getTrack, trackInfo } from '../src/sim/track.ts';
 import type { CarState } from '../src/sim/types.ts';
 import { Player } from './gracz.ts';
 
@@ -193,12 +193,11 @@ interface Outcome {
 }
 
 const CARS = 5;
-const LENGTH: Readonly<Record<string, number>> = { monza: 5793, monaco: 3337, spielberg: 4326 };
 /** Zestaw startowy numer set: plany rywali na każdym polu. Nie zależy od strategii ani od pola badanego auta. */
 function startSet(set: number, slot: number) {
   let seed = (set + FIRST) * 7919 + 17;
   const random = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const length = LENGTH[trackId]!;
+  const length = trackInfo(trackId).length;
   const boxes = [0, 1, 4, 7, 3];
   const all = startPlans(getTrack(trackId, rain, LAPS), LAPS);
   const equal = plan === 'wspolny' ? all.filter((p) => rain || p.first === 'M').slice(0, 1) : fair(all);

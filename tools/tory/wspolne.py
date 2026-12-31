@@ -14,6 +14,15 @@ KATALOG = Path(__file__).resolve().parents[2]
 STOPIEN = 111195.0
 
 
+def stopnie_wgs84(lat):
+    """Prawdziwa długość stopnia (na wschód i na północ) na elipsoidzie WGS84. Kula myli się o 0,2-0,4%."""
+    f = math.radians(lat)
+    return (
+        111412.84 * math.cos(f) - 93.5 * math.cos(3 * f) + 0.118 * math.cos(5 * f),
+        111132.92 - 559.82 * math.cos(2 * f) + 1.175 * math.cos(4 * f),
+    )
+
+
 class Tor:
     """Folder tory/<id> albo dowolny inny folder z plikiem tor.json."""
 
@@ -41,8 +50,9 @@ class Uklad:
         u = opis["uklad"]
         self.lon, self.lat = u["srodek"]
         self.skala = u.get("skala", 1.0)
-        self.ky = STOPIEN * self.skala
-        self.kx = STOPIEN * math.cos(math.radians(self.lat)) * self.skala
+        kula = (STOPIEN * math.cos(math.radians(self.lat)), STOPIEN)
+        # nowe tory mają "elipsoida": true i leżą w prawdziwych metrach; starsze zostają przy kuli, tak jak ich nitka
+        self.kx, self.ky = (k * self.skala for k in (stopnie_wgs84(self.lat) if u.get("elipsoida") else kula))
 
     def na_metry(self, punkty):
         a = np.asarray(punkty, float)

@@ -451,7 +451,7 @@ describe('wspólny wyścig', () => {
     host.raw(
       JSON.stringify({
         t: 'setup',
-        track: 'spa',
+        track: 'atlantyda',
         laps: 3,
         layout: 'close',
         drs: 'on',

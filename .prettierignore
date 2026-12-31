@@ -6,6 +6,8 @@ node_modules
 src/render/scene/city/monaco.data.js
 src/render/scene/city/spielberg.data.js
 src/render/scene/city/monza.data.js
+src/render/scene/city/spa.data.js
+src/render/scene/city/interlagos.data.js
 tory/*/zrodla
 tory/*/raport.json
 tory/*/*.data.js

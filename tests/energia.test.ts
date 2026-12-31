@@ -31,7 +31,7 @@ const straight = (race: Race): Race => until(race, () => race.car(ME).distance >
 
 describe('zapas energii', () => {
   it('zawsze mieści się między pustą a pełną baterią i wraca tylko przy hamowaniu', () => {
-    for (const trackId of ['monza', 'monaco', 'spielberg'])
+    for (const trackId of ['monza', 'monaco', 'spielberg', 'spa'])
       for (const tempo of ['save', 'attack'] as const) {
         const race = solo({ trackId }, tempo);
         const car = race.car(ME);

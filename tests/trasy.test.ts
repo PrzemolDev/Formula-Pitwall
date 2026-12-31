@@ -41,10 +41,10 @@ describe.each(TRACKS.map((t) => t.id))('trasy na torze %s', (id) => {
     for (const a of LANES)
       for (const b of LANES) {
         if (a >= b) continue;
-        // drugi łuk szykany istnieje tylko tam, gdzie jest szykana w tę stronę; na Spielbergu jest jedna, lewo-prawo
+        // drugi łuk szykany istnieje tylko tam, gdzie jest szykana w tę stronę: na Spielbergu lewo-prawo, w Spa tylko prawo-lewo
         const chicane = (lane: number): boolean =>
           Math.abs(lane) !== 4 || zones.some((z) => z.inside === -Math.sign(lane) && turnsBack(track, z));
-        if (id === 'spielberg' && !(chicane(a) && chicane(b))) continue;
+        if (['spielberg', 'spa'].includes(id) && !(chicane(a) && chicane(b))) continue;
         let apart = 0;
         for (let s = 0; s < track.length; s += 5) {
           const [va, vb] = [profileSpeed(track, profiles.get(a)!, s), profileSpeed(track, profiles.get(b)!, s)];
@@ -55,7 +55,10 @@ describe.each(TRACKS.map((t) => t.id))('trasy na torze %s', (id) => {
   });
 
   it('późny szczyt wychodzi z pojedynczego zakrętu szybciej niż auto, które wjechało po wewnętrznej', () => {
-    const single = zones.filter((z) => !turnsBack(track, z));
+    // w Spa są też łuki, w których auto prawie nie zwalnia, i Malmedy tuż za szykaną: tam późny szczyt nic nie daje,
+    // a kierowca wybiera go tylko wtedy, gdy wychodzi szybciej
+    const slow = ['La Source', 'Zakręt 9', 'Campus'];
+    const single = zones.filter((z) => !turnsBack(track, z) && (id !== 'spa' || slow.includes(z.name)));
     for (const z of single) {
       const time = (id: number): number => {
         const lane = track.lanes[id as LaneId];

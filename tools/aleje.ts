@@ -5,9 +5,16 @@
  * punkt alei zapisujemy najpierw jako „droga wzdłuż toru i przesunięcie w bok”, a potem odkładamy od nitki z gry.
  *
  *   node --experimental-strip-types tools/aleje.ts <folder z plikami tory/*.json> [id...]
+ *
+ * Nowy tor ma swoją aleję w tory/<id>/aleja.json: punkty osi szybkiego pasa w układzie toru, co około 10 m.
+ * Takie aleje dopisuje się bez ruszania pozostałych, a --sprawdz tylko porównuje je z plikiem w repozytorium:
+ *
+ *   npm run aleje -- <id...> [--sprawdz]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { scenePath } from '../src/render/scene/path.ts';
+import { PIT_DATA, type PitData } from '../src/sim/pit/data.ts';
 import { getTrack } from '../src/sim/track.ts';
 
 interface Line {
@@ -101,15 +108,86 @@ export function convert(id: string, source: Source) {
   };
 }
 
+/** Aleja opisana przez autora w tory/<id>/aleja.json, już w układzie toru z gry. */
+interface Described {
+  readonly strona: 'prawa' | 'lewa';
+  readonly garazePoStronieToru: boolean;
+  readonly limitKmh: number;
+  readonly limitOd: number;
+  readonly limitDo: number;
+  readonly start: number;
+  readonly stanowiska: readonly number[];
+  readonly punkty: ReadonlyArray<readonly [number, number]>;
+}
+const described = (id: string): URL => new URL(`../tory/${id}/aleja.json`, import.meta.url);
+
+/** Gładka krzywa przez punkty autora, w równych odstępach co około 2,5 m, z wysokością jezdni obok. */
+export function draw(id: string, source: Described): PitData {
+  const P = source.punkty;
+  const point = (i: number): readonly [number, number] => P[Math.min(P.length - 1, Math.max(0, i))]!;
+  const dense: Array<[number, number]> = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [a, b, c, d] = [point(i - 1), point(i), point(i + 1), point(i + 2)];
+    for (let k = 0; k < 20; k++) {
+      const u = k / 20;
+      const axis = (m: 0 | 1): number =>
+        0.5 *
+        (2 * b[m] +
+          (c[m] - a[m]) * u +
+          (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * u * u +
+          (3 * b[m] - a[m] - 3 * c[m] + d[m]) * u * u * u);
+      dense.push([axis(0), axis(1)]);
+    }
+  }
+  dense.push([...P.at(-1)!]);
+  const walk = [0];
+  for (let i = 1; i < dense.length; i++)
+    walk.push(walk[i - 1]! + Math.hypot(dense[i]![0] - dense[i - 1]![0], dense[i]![1] - dense[i - 1]![1]));
+  const length = walk.at(-1)!;
+  const count = Math.round(length / 2.5);
+  const { X, Y, Z } = scenePath(getTrack(id));
+  const track: Line = { x: X, z: Z };
+  const points: Array<readonly [number, number, number]> = [];
+  for (let i = 0, k = 0; i <= count; i++) {
+    const s = (i / count) * length;
+    while (k < dense.length - 2 && walk[k + 1]! < s) k++;
+    const t = (s - walk[k]!) / (walk[k + 1]! - walk[k]!);
+    const [a, b] = [dense[k]!, dense[k + 1]!];
+    const [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const near = nearest(track, x, z);
+    points.push([round(x, 2), round(z, 2), round(Y[near.i]!, 2)]);
+  }
+  const side = source.strona === 'prawa' ? 1 : -1;
+  return {
+    side,
+    garages: source.garazePoStronieToru ? (-side as -1 | 1) : side,
+    limitKmh: source.limitKmh,
+    limitFrom: source.limitOd,
+    limitTo: source.limitDo,
+    line: source.start,
+    length: round(length, 1),
+    stalls: stallsOf(source.stanowiska),
+    points,
+  };
+}
+
 if (process.argv[1]?.endsWith('aleje.ts')) {
-  const [folder, ...ids] = process.argv.slice(2);
-  if (!folder) throw new Error('Podaj folder z plikami torów.');
-  const all = Object.fromEntries(
-    (ids.length ? ids : ['monza', 'monaco', 'spielberg']).map((id) => [
-      id,
-      convert(id, JSON.parse(readFileSync(join(folder, `${id}.json`), 'utf8')) as Source),
-    ]),
-  );
+  const check = process.argv.includes('--sprawdz');
+  const [first, ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  if (!first) throw new Error('Podaj tor z plikiem tory/<id>/aleja.json albo folder z plikami torów.');
+  const all: Record<string, PitData | ReturnType<typeof convert>> = existsSync(described(first))
+    ? {
+        ...PIT_DATA,
+        ...Object.fromEntries(
+          [first, ...rest].map((id) => [id, draw(id, JSON.parse(readFileSync(described(id), 'utf8')) as Described)]),
+        ),
+      }
+    : Object.fromEntries(
+        (rest.length ? rest : ['monza', 'monaco', 'spielberg']).map((id) => [
+          id,
+          convert(id, JSON.parse(readFileSync(join(first, `${id}.json`), 'utf8')) as Source),
+        ]),
+      );
   const body = Object.entries(all)
     .map(([id, { points, stalls, ...rest }]) => {
       const fields = Object.entries(rest).map(([k, v]) => `    ${k}: ${v},`);
@@ -124,9 +202,8 @@ if (process.argv[1]?.endsWith('aleje.ts')) {
       return `  ${id}: {\n${fields.join('\n')}\n    stalls: [${stalls.join(', ')}],\n    // prettier-ignore\n    points: [\n${rows.join('\n')}\n    ],\n  },`;
     })
     .join('\n');
-  writeFileSync(
-    new URL('../src/sim/pit/data.ts', import.meta.url),
-    `/**
+  const file = new URL('../src/sim/pit/data.ts', import.meta.url);
+  const text = `/**
  * Aleje serwisowe w układzie toru z gry. Plik powstaje z danych torów skryptem tools/aleje.ts, nie edytuj go ręcznie.
  * Położenie według mapy toru FIA, nitka i wysokości: © autorzy OpenStreetMap (ODbL), AWS Terrain Tiles, Copernicus.
  */
@@ -149,6 +226,10 @@ export interface PitData {
 export const PIT_DATA: Readonly<Record<string, PitData>> = {
 ${body}
 };
-`,
-  );
+`;
+  if (!check) writeFileSync(file, text);
+  else if (readFileSync(file, 'utf8') !== text) {
+    console.error('Aleja w src/sim/pit/data.ts różni się od opisu w tory/. Uruchom npm run aleje bez --sprawdz.');
+    process.exitCode = 1;
+  } else console.log('Aleja zgodna z opisem.');
 }

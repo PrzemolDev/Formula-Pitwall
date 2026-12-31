@@ -138,6 +138,16 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
     },
     ang = (p) => Math.atan2(-p.tz, p.tx),
     laneLat = (s) => Math.abs(along(lane, lane.lateral, uOf(lane, s)));
+  /* przy ciasnym zakręcie prosto za garażami biegnie już kolejna nitka toru albo wyjazd z alei */
+  const nearLane = (p) => {
+    let d = Infinity;
+    for (let u = 0; u < lane.n; u++) d = Math.min(d, Math.hypot(lane.x[u] - p.x, lane.z[u] - p.z));
+    return d;
+  };
+  const onRoad = (p, gap) => {
+    const [d, q] = P.near(p.x, p.z, 130);
+    return d < P.HW[q] + gap || nearLane(p) < gap;
+  };
   /* domy i trybuny z mapy: ciężarówka staje tylko tam, gdzie naprawdę jest pusty plac */
   const mid = pt((pit.face.s0 + pit.face.s1) / 2, 60),
     houses = [...D.b.map((b) => ringOf(b[3])), ...D.st.map((b) => ringOf(b[1]))].filter((r) =>
@@ -147,6 +157,7 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
       const box = [];
       for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, -0.17, 0.17, 0.5]) box.push(pt(s + a * w, d + b * l));
       const c = pt(s, d);
+      if (box.some((p) => onRoad(p, 6))) return false;
       return !houses.some(
         (r) =>
           box.some((p) => inside(r, p.x, p.z)) ||
@@ -184,16 +195,18 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
       if (h === 1) {
         box(solid, front + 5, 8, 4.8, 0.12, 1.4, t.c1);
         /* stanowisko dowodzenia na murku */
-        const w = pt(s, 13.2),
+        /* przy węższym pasie między torem a aleją przysuwa się do murku, żeby daszek nie wisiał nad aleją */
+        const m = Math.min(13.2, laneLat(s) - 3.6),
+          w = pt(s, m),
           desk = (g, d, up, L, H, wd, c) => {
             const p = pt(s, d);
             g.box(p.x, w.y + up, p.z, L, H, wd, a, c);
           };
-        desk(solid, 13.2, 0, 5.4, 1.2, 1.4, '#2a2c31');
-        desk(solid, 13.2, 2.7, 6, 0.18, 2.6, t.c1);
-        desk(lit, 12.9, 1.3, 4.2, 0.7, 0.1, '#7fb8dc');
+        desk(solid, m, 0, 5.4, 1.2, 1.4, '#2a2c31');
+        desk(solid, m, 2.7, 6, 0.18, 2.6, t.c1);
+        desk(lit, m - 0.3, 1.3, 4.2, 0.7, 0.1, '#7fb8dc');
         for (const o of [-2.6, 2.6]) {
-          const c = pt(s + o, 14.1);
+          const c = pt(s + o, m + 0.9);
           solid.tube([c.x, w.y, c.z], [c.x, w.y + 2.7, c.z], 0.07, '#b9bcc0', 4);
         }
         /* oznaczenie stanowiska: linie ustawienia auta i poprzeczka przed nosem */
@@ -222,6 +235,7 @@ export function paddock({ P, D, lane, pit, surf, solid, lit, night, rain }) {
     edge = P.HW[0] + 1.6;
   for (let s = Math.ceil(pit.in); s < pit.out; s += 6) {
     if (Math.min(wallLat(s), wallLat(s + 6)) < edge) continue;
+    if ([0, 2, 4, 6].some((o) => nearLane(pt(s + o, wallLat(s + o))) < 2.6)) continue;
     const at = (q, o, h) => {
       const p = pt(q, wallLat(q) + o);
       return [p.x, p.y + h, p.z];

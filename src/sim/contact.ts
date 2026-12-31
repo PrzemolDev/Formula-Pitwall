@@ -83,7 +83,8 @@ export interface Edge {
 /**
  * Banda: auto nie wyjedzie dalej niż do niej. Zwraca prędkość uderzenia (m/s), a 0, gdy auto jej nie dotyka. Liczy się
  * prędkość prostopadła do bandy, więc banda ustawiona skosem do kierunku jazdy boli mocniej. Uderzenie zabiera część
- * prędkości i odbija. Gdzie bandy nie ma, auto samo wytraca prędkość w bok i zatrzymuje się bez uderzenia.
+ * prędkości i odbija. Prawie stojącego auta banda nie hamuje, bo zwężające się pobocze trzymałoby je w miejscu: każdy krok
+ * naprzód byłby nowym uderzeniem. Gdzie bandy nie ma, auto samo wytraca prędkość w bok i zatrzymuje się bez uderzenia.
  */
 export function stopAtWall(body: Body, { limit: far, open }: Edge): number {
   const side = body.lateral < 0 ? -1 : 1;
@@ -100,7 +101,7 @@ export function stopAtWall(body: Body, { limit: far, open }: Edge): number {
   body.lateral = side * limit;
   const closing = (far(body.distance - body.speed * DT, side) - limit) / DT;
   const hit = Math.max(0, Math.min(body.lateralSpeed * side + Math.max(closing, 0), CONTACT.hitMost));
-  body.speed = Math.max(0, body.speed - hit * CONTACT.wallLoss);
+  body.speed = Math.max(Math.min(body.speed, CONTACT.wallCrawl), body.speed - hit * CONTACT.wallLoss);
   if (hit > 0) body.lateralSpeed = -side * hit * CONTACT.wallBounce;
   return hit;
 }

@@ -9,6 +9,8 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Wyścig dziesięciu bolidów. Przed startem wybierasz 5 albo 10 aut: w szybkim wyścigu, w sezonie i w pokoju ze znajomymi. Nowe wyścigi mają domyślnie 10, a rozpoczęte sezony i zapisane powtórki zostają przy swojej liczbie. Doszło pięcioro fikcyjnych kierowców z własnymi numerami, skrótami i malowaniami: Torvik, Kalnis, Miral, Bergen i Novari.
 - Zmniejszenie stawki w pokoju nikogo nie wyrzuca po cichu. Gdy ktoś siedzi w aucie, które by zniknęło, gospodarz widzi ostrzeżenie i sam decyduje o przesadzeniu.
 - Tabela wyścigu mieści całą dziesiątkę. Na małym ekranie pokazuje lidera, Ciebie i najbliższych rywali, a jeden przycisk otwiera pełną kolejność.
+- Czwarty tor: Spa-Francorchamps w skali 1:1, z najdłuższym okrążeniem w grze (7 km) i wzniesieniami z prawdziwych danych. Aleja zaczyna się w Bus Stop i kończy za La Source, a DRS działa na Kemmel i na prostej startowej, tak jak w sezonie 2025. Tor jest w szybkim wyścigu, w pokoju, w sezonie i w powtórkach.
+- Na kartach torów w menu są flaga kraju i liczba okrążeń pełnego Grand Prix.
 - Pogoda „Dynamiczna” obok „Sucho” i „Ulewa”. Chmury, mżawka, deszcz i ulewa przychodzą i odchodzą płynnie, a czasem mimo prognozy nie spada nic. Zmiany pasują do długości wyścigu, także krótkiego. W ustawieniach możesz wybrać dużą zmienność albo powtarzalną próbę, na przykład krótki deszcz albo start w ulewie.
 - Woda na torze. Deszcz dochodzi do sektorów po kolei, w zagłębieniach woda stoi dłużej, auta wycierają suchą linię, a w tunelu w Monako jest sucho. Od wody zależą prędkość, droga hamowania, uślizgi oraz ciepło i zużycie opon. Kierowcy omijają mokre miejsca, gdy mają wolną drogę.
 - Zielone opony przejściowe „I”, najszybsze na mokrym torze bez głębokiej wody. Są w wyborze na start, w boksach, w tabeli i w podpowiedziach strategii.
@@ -19,8 +21,12 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Zmienione
 
 - Luźny start dziesięciu aut ustawia je co 24 metry, więc cała stawka mieści się na prostej startowej.
-- Model jazdy ma numer 23. Wyścig ze stałą pogodą jest taki sam jak w 0.5.2, więc jego powtórki nadal się otwierają.
+- Model jazdy ma numer 24. Powtórki i zapisy z wersji 0.5.2 i starszych nie otworzą się, a gra poda powód. Plików nie kasuje.
 - Gra przez sieć ma nową wersję wiadomości (18). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry. W pokoju nadal jest miejsce dla pięciu osób, resztę aut prowadzi komputer.
+
+### Poprawione
+
+- Auto, które po wypadnięciu z toru stanęło przy zwężającym się poboczu, wraca na tor w kilkanaście sekund. Wcześniej mogło ocierać się o barierę nawet dwie minuty.
 
 ## 0.5.2, Playtest 1, 30 grudnia 2026
 

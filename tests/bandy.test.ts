@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clearOfWall } from '../src/render/clear-wall.ts';
 import { stopAtWall } from '../src/sim/contact.ts';
-import { CAR } from '../src/sim/params.ts';
+import { CAR, DT } from '../src/sim/params.ts';
 import { Race } from '../src/sim/race.ts';
 import { DEFAULT_SETUP, setupConfig } from '../src/sim/setup.ts';
 import { getTrack, openAt, TRACKS, wallAt, wallFace } from '../src/sim/track.ts';
@@ -130,6 +130,20 @@ it('banda ustawiona skosem do kierunku jazdy boli mocniej', () => {
     );
   expect(hit(0)).toBe(3);
   expect(hit(0.1)).toBeCloseTo(9, 5);
+});
+
+it('auto, które stanęło przy zwężającej się bandzie, odjeżdża wzdłuż niej, a nie stoi', () => {
+  const edge = { limit: (s: number) => Math.max(14, 40 - 0.6 * s), open: () => false };
+  const car = { distance: 30, lateral: 22, lateralSpeed: 0, speed: 0, acceleration: 0 };
+  let steps = 0;
+  for (; car.distance < 45 && steps < 60 * 30; steps++) {
+    car.speed += 4 * DT;
+    car.lateralSpeed = 0;
+    car.distance += car.speed * DT;
+    stopAtWall(car, edge);
+    expect(car.lateral).toBeLessThanOrEqual(edge.limit(car.distance) + 1e-9);
+  }
+  expect(steps * DT).toBeLessThan(12);
 });
 
 describe('auto rozbite o rywala, a nie o bandę', () => {
