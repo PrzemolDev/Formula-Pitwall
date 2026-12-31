@@ -5,6 +5,7 @@
  */
 import type { Intent } from '../sim/battle/driver.ts';
 import type { Escort } from '../sim/control.ts';
+import type { Compound } from '../sim/params.ts';
 import type { RaceEvent } from '../sim/types.ts';
 import { PIT_MISS } from '../sim/pit/names.ts';
 import { LOCAL, type LocalLine } from '../local.ts';
@@ -63,7 +64,7 @@ export interface RadioFacts {
   readonly inPit?: boolean;
   /** Przyjęte wezwanie do boksu. */
   readonly box?: {
-    readonly compound: 'S' | 'M' | 'H' | 'W';
+    readonly compound: Compound;
     readonly lap: number;
     readonly penalty?: 'drive' | 'stop';
   } | null;
@@ -838,7 +839,7 @@ export class Radio {
         ? 'box-nastepne'
         : pit.early && pit.call === call && byName
           ? byName
-          : ({ S: 'box-s', M: 'box-m', H: 'box-h', W: 'box-w' } as const)[box.compound];
+          : ({ S: 'box-s', M: 'box-m', H: 'box-h', I: 'box-i', W: 'box-w' } as const)[box.compound];
     this.add(id, {
       ...{ rank: ORDER, wait: 8, topic: 'zjazd', valid: same },
       ...{ reply: !now ? 'k-przyjalem' : f.neutral ? 'k-dobry-moment' : 'k-zjezdzam', answered: true },

@@ -7,6 +7,7 @@ export interface DetectionFacts {
   readonly gap: number | null;
   /** Czy system działa: dyrekcja może go wyłączyć. */
   readonly enabled: boolean;
+  readonly why?: string;
   /** VSC albo Safety Car. */
   readonly neutral: boolean;
   /** Żółta flaga w tej strefie. */
@@ -17,7 +18,7 @@ export interface DetectionFacts {
 export function detectionVerdict(f: DetectionFacts): Verdict {
   return resolve([
     allow('DRS-03', 'strata poniżej 1 s'),
-    f.enabled ? allow('DRS-07') : forbid('DRS-07', 'wyłączony przez dyrekcję'),
+    f.enabled ? allow('DRS-07') : forbid('DRS-07', f.why ?? 'wyłączony przez dyrekcję'),
     f.neutral ? forbid('DRS-02', 'neutralizacja') : allow('DRS-02'),
     f.yellow ? forbid('DRS-07', 'żółta flaga w strefie') : allow('DRS-07'),
     f.gap === null ? forbid('DRS-03', 'brak auta z przodu') : allow('DRS-03'),
@@ -31,6 +32,7 @@ export interface OpeningFacts {
   /** Do końca którego okrążenia system jest dla niego zablokowany. */
   readonly locked: number;
   readonly enabled: boolean;
+  readonly why?: string;
   readonly neutral: boolean;
   readonly yellow: boolean;
   /** Zezwolenie z linii pomiaru tej strefy, jeszcze niewykorzystane. */
@@ -43,7 +45,7 @@ export interface OpeningFacts {
 export function openingVerdict(f: OpeningFacts): Verdict {
   return resolve([
     allow('DRS-05'),
-    f.enabled ? allow('DRS-07') : forbid('DRS-07', 'wyłączony przez dyrekcję'),
+    f.enabled ? allow('DRS-07') : forbid('DRS-07', f.why ?? 'wyłączony przez dyrekcję'),
     f.lap > f.locked ? allow('DRS-01') : forbid('DRS-01', `od ${f.locked + 1}. okrążenia`),
     f.neutral ? forbid('DRS-02', 'neutralizacja') : allow('DRS-02'),
     f.yellow ? forbid('DRS-07', 'żółta flaga w strefie') : allow('DRS-07'),

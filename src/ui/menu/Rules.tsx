@@ -33,7 +33,11 @@ const CARS: Readonly<Record<CarCount, readonly [name: string, note: string]>> = 
   10: ['10 bolidów', 'pełna stawka, więcej walki i ruchu w boksach'],
 };
 const TIMES: Names<'timeOfDay'> = { day: ['Dzień', 'pełne słońce'], night: ['Noc', 'przy reflektorach'] };
-const WEATHERS: Names<'weather'> = { dry: ['Sucho', 'opony S, M i H'], rain: ['Ulewa', 'opony W, bez DRS'] };
+const WEATHERS: Names<'weather'> = {
+  dry: ['Sucho', 'opony S, M i H'],
+  rain: ['Ulewa', 'opony W, bez DRS'],
+  dynamic: ['Dynamiczna', 'może się zmienić w trakcie'],
+};
 const SCENARIOS: Names<'scenario'> = {
   none: ['Zwykły wyścig', 'zdarzy się to, co wyniknie z walki'],
   crash: ['Wypadek w połowie', 'bolid komputera rozbija się i wyjeżdża Safety Car'],

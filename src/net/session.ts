@@ -92,7 +92,12 @@ export class RemoteSession {
   // ---- wiadomości serwera ----
   command(command: Command): void {
     this.race.submit(command);
-    if (command.type !== 'direction' && command.driverId === this.me && this.sent?.key === keyOf(command))
+    if (
+      command.type !== 'direction' &&
+      command.type !== 'sky' &&
+      command.driverId === this.me &&
+      this.sent?.key === keyOf(command)
+    )
       this.sent.step ??= command.step;
   }
   answer(n: number, reason: string | null): void {

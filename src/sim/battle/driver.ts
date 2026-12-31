@@ -37,7 +37,8 @@ import { around, type Seen } from '../seen.ts';
 import { sample, type Lane, type LaneId, type Track } from '../track.ts';
 import { approachSpeed, inTheWay } from '../pit/approach.ts';
 import { standsOn, stopped } from '../stuck.ts';
-import { mistBehind, puddleGrip, underWheels } from '../water.ts';
+import { bestGrip } from '../tyres.ts';
+import { canBeWet, mistBehind, puddleGrip, underWheels } from '../water.ts';
 import { KERB_USE } from '../kerbs.ts';
 import { KERBED, turnsBack } from '../routes.ts';
 import type { EventKind, GridEntry, Mode } from '../types.ts';
@@ -425,6 +426,9 @@ export class BattleDriver {
   /** Osiągi i profile dla tej przyczepności: powstają od nowa, gdy się zmieni, więc nie należą do stanu wyścigu. */
   private params!: Readonly<Record<Pace, TempoParams>>;
   private readonly profiles = new Map<string, SpeedProfile>();
+  /** Woda przed autem i przyczepność właściwych opon w takich warunkach. Wynikają z obrazu toru, więc nie należą do stanu. */
+  private wetNow = 0;
+  private holdNow = 1;
 
   constructor(track: Track, entry: GridEntry, startLateral: number) {
     this.track = track;
@@ -713,6 +717,8 @@ export class BattleDriver {
 
   think(seen: readonly Seen[], i: number, clock: Clock, heldAt: number, orders: Orders = NO_ORDERS): Move {
     const me = seen[i]!;
+    this.wetNow = this.track.wet ? 1 : (me.water ?? 0);
+    this.holdNow = me.water === undefined ? this.track.hold : bestGrip(me.water);
     this.feel(me.grip);
     this.orders = orders;
     this.now = clock.time;
@@ -734,7 +740,9 @@ export class BattleDriver {
       this.feelPressure(me, others);
       this.nerves = settle(this.nerves, this.pressure > ERROR.pressed, pace === 'attack', this.every * DT);
     }
-    if (this.track.wet && clock.step % this.every === 0) this.readWater(me, others, z);
+    // na wyschniętym torze nie ma czego szukać, chyba że auto jeszcze wraca z objazdu
+    const puddles = this.track.wet || this.wetNow > BATTLE.dodgeFrom || this.dodge.off !== 0 || this.mist > 0;
+    if (puddles && clock.step % this.every === 0) this.readWater(me, others, z);
     this.watchBrakes(me, others, z, pace);
     this.keepColumn(me, all);
     this.updateMode(me, others, z, pace, clock);
@@ -1033,7 +1041,7 @@ export class BattleDriver {
     const { track, orders } = this;
     const starts = c.phase !== 'sway';
     const v = me.speed;
-    if (track.wet) return 'ulewa';
+    if (this.wetNow > BATTLE.columnWet) return 'ulewa';
     if (orders.pit !== 0 || me.finished) return 'aleja';
     if (orders.giveTo !== null || (this.mode !== 'free' && this.mode !== 'tow')) return 'przeszkoda';
     if (v < COLUMN.slowest || this.lane !== 0 || this.escaping || this.dangers.length > 0) return 'mało miejsca';
@@ -1427,9 +1435,12 @@ export class BattleDriver {
 
   /** O ile metrów pogorszy się hamowanie na tej stronie jezdni, gdy stoi na niej woda. */
   private wetness(me: Seen, side: -1 | 1, z: ZoneAhead): number {
-    if (!this.track.wet || !this.able('rain')) return 0;
+    if (!canBeWet(this.track) || !this.able('rain')) return 0;
     const [from, to] = [me.distance + z.toBrake, me.distance + z.toTurnIn];
-    return waterOn(this.track, this.track.lanes[side], from, to, 0, me.speed) * (to - from) * BATTLE.wetBraking;
+    const lost = (lane: LaneId): number => waterOn(this.track, this.track.lanes[lane], from, to, 0, me.speed);
+    // przy zmiennej pogodzie liczy się, o ile bardziej mokro jest tam niż na zwykłej linii
+    const more = this.track.water ? Math.max(0, lost(side) - lost(0)) : lost(side);
+    return more * (to - from) * BATTLE.wetBraking;
   }
 
   /** O ile pewniejsza musi być okazja w tej sytuacji wyścigowej. */
@@ -1963,7 +1974,7 @@ export class BattleDriver {
       const missing = leadNeeded(inside) - this.predict(me, rival, side, z, pace, this.blocker(others, rival));
       if (pace === 'attack' && inside && this.settled && missing > 0) {
         // na słabszych oponach ten sam metr spóźnienia kosztuje więcej, więc kierowca ryzykuje mniej
-        const nerve = clamp(1 - (1 - this.grip / this.track.hold) * BATTLE.lateWorn, 0, 1);
+        const nerve = clamp(1 - (1 - this.grip / this.holdNow) * BATTLE.lateWorn, 0, 1);
         const wanted = missing + BATTLE.lateReserve * (1 - this.traits.precision / 2);
         // rywal jedzie obok po zewnętrznej, dokładnie tam, dokąd wyniosłoby auto po za długim opóźnieniu: kierowca bierze
         // tylko tyle, ile jeszcze zmieści się w zakręcie, a gdy to nie wystarczy, nie ryzykuje wcale
@@ -2077,8 +2088,8 @@ export class BattleDriver {
       ...this.nerves,
       fight: beside ? (close > 1 ? 1 : 0.6) : close > 1 ? 0.4 : 0,
       spray: this.mist,
-      wet: this.track.wet ? 1 : 0,
-      worn: clamp((1 - this.grip / this.track.hold) * BATTLE.lateWorn, 0, 1),
+      wet: this.wetNow,
+      worn: clamp((1 - this.grip / this.holdNow) * BATTLE.lateWorn, 0, 1),
     };
   }
 
@@ -2109,8 +2120,8 @@ export class BattleDriver {
   /** Jaka część mocnych uślizgów tyłu skończy się teraz obrotem. */
   slideRisk(): number {
     if (this.orders.neutral || this.orders.yellow) return 0;
-    const worn = clamp((1 - this.grip / this.track.hold) * BATTLE.lateWorn, 0, 1);
-    return spinShare({ ...this.nerves, wet: this.track.wet ? 1 : 0, worn }, this.traits);
+    const worn = clamp((1 - this.grip / this.holdNow) * BATTLE.lateWorn, 0, 1);
+    return spinShare({ ...this.nerves, wet: this.wetNow, worn }, this.traits);
   }
 
   /** Koniec późnego hamowania: albo prędkość mieści się w granicach panowania nad autem, albo kierowca się przeliczył. */
@@ -2749,7 +2760,7 @@ export class BattleDriver {
       if (me.scrub > 0 && sample(track, lane.curvature, at) > CORNER) top *= 1 - LOCK.paceLoss * me.scrub;
       if (hurt && hurt.fast > 0 && sample(track, lane.curvature, at) > CORNER) top *= 1 - hurt.fast * downforce(top);
       // kałuża na własnym torze w łuku: kierowca widzi ją z daleka i zwalnia przed nią, a nie w niej
-      if (track.wet && sample(track, lane.curvature, at) > CORNER) {
+      if (this.wetNow > 0 && sample(track, lane.curvature, at) > CORNER) {
         const hold = puddleGrip(underWheels(track, at, sample(track, lane.lat, at)), top);
         top *= (1 + hold) / 2;
       }

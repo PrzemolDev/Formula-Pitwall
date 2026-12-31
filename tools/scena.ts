@@ -77,7 +77,7 @@ export function stage({ track, zone: index, before, cars, config: x }: Scene): S
   };
   const race = new Race(config);
   const zone = brakingZones(race.track)[index]!;
-  const history = solo(track, config.weather ?? 'dry');
+  const history = solo(track, config.weather === 'rain' ? 'rain' : 'dry');
   const { length } = race.track;
   const at = history.findIndex((s) => s.distance >= length + zone.brake) - Math.round(before / DT);
   inMotion(

@@ -1,4 +1,8 @@
 /** Obsada i ustawienie wyścigu. Drużyny i kierowcy rywali są fikcyjni. */
+import { lockSeed } from './locks.ts';
+import { SkySource, type SkyPlan, type SkyStart } from './weather.ts';
+import { WaterState } from './water-state.ts';
+import { wetStarts } from './pit/weather-plan.ts';
 import { LOCAL } from '../local.ts';
 import type { Persona } from './battle/traits.ts';
 import type { Tempo } from './params.ts';
@@ -205,6 +209,14 @@ const firstPlan = (plans: readonly StopPlan[]): StopPlan | undefined => {
 export const startTyre = ({ track, laps, weather }: Pick<RaceSetup, 'track' | 'laps' | 'weather'>): Compound =>
   firstPlan(startPlans(getTrack(track, weather === 'rain', laps), laps))?.first ?? (weather === 'rain' ? 'W' : 'M');
 
+/** Plany od startu przy tych warunkach i tej prognozie, od najszybszego. */
+export function skyStarts(trackId: string, laps: number, sky: SkyStart): readonly StopPlan[] {
+  const road = getTrack(trackId, false, laps);
+  const start = new WaterState(road, sky.unit, sky.wind, 1, sky.rain);
+  const { rain, outlook, unit } = sky;
+  return wetStarts({ ...road, water: start }, laps, { time: 0, rain, water: start.level, outlook, unit });
+}
+
 /** Kolejność, w jakiej rywale wybierają spośród równie dobrych planów. Ziarno wyścigu ją przesuwa, więc nikt nie ma stale lepszego. */
 const PLANNERS = [...DRIVERS.map((d) => d.id).filter((id) => id !== PLAYER_ID), PLAYER_ID];
 /** O tyle sekund i taką część całego czasu plan rywala może być wolniejszy od najlepszego: dalej różnica jest mniejsza niż wpływ walki. */
@@ -221,9 +233,16 @@ function planOf(
   stops: RaceSetup['stops'],
   seed: number,
   rain: boolean,
+  sky: SkyStart | null,
 ): Pick<StopPlan, 'first' | 'stops'> | null {
   const k = PLANNERS.indexOf(id);
   if (k < 0 || stops === 'none') return null;
+  if (sky) {
+    // przy zmiennej pogodzie zjazdy rozstrzygają się w wyścigu, a przed startem tylko opony na pierwsze okrążenia
+    const plans = skyStarts(trackId, laps, sky);
+    const near = plans.filter((p) => p.time <= plans[0]!.time + PLAN_MARGIN);
+    return near[(k + ((Math.imul(seed + 1, 2654435761) >>> 0) >>> 8)) % near.length]!;
+  }
   const track = getTrack(trackId, rain, laps);
   const fair = startPlans(track, laps).filter(
     (p) =>
@@ -263,11 +282,12 @@ const grid = (
   carPace: RaceSetup['carPace'] = 'varied',
   cars = 5,
   humans: ReadonlySet<string> = SOLO,
+  sky: SkyStart | null = null,
 ): GridEntry[] =>
   roster(cars).map(({ id }, i) => {
     const own =
       withPlans && !(id === PLAYER_ID && humans.has(id)) ? plan(id, laps, trackInfo(trackId).length) : undefined;
-    const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain) : null;
+    const chosen = own ? planOf(id, trackId, laps, rivalStops, seed, rain, sky) : null;
     const rival = own && chosen ? { ...own, stops: chosen.stops } : own;
     const entry = {
       driverId: id,
@@ -351,6 +371,8 @@ export interface RaceSetup {
   /** Pora dnia i pogoda: dwa niezależne wybory, stałe przez cały wyścig. */
   readonly timeOfDay: NonNullable<RaceConfig['timeOfDay']>;
   readonly weather: NonNullable<RaceConfig['weather']>;
+  /** Przebieg zmiennej pogody: losowany albo powtarzalna próba. Przy stałej pogodzie nic nie znaczy. */
+  readonly sky: SkyPlan;
   /** Co ma się wydarzyć: zwykły wyścig albo wypadek jednego z bolidów gry w połowie dystansu. */
   readonly scenario: NonNullable<RaceConfig['scenario']>;
   /** Kierowcy równi albo z różnymi charakterami. Domyślnie równi, żeby o wyniku nie decydował wybór bolidu. */
@@ -366,7 +388,7 @@ export const CONTACT_CHOICES: ReadonlyArray<RaceSetup['contacts']> = ['full', 'l
 export const STOP_CHOICES: ReadonlyArray<RaceSetup['stops']> = ['auto', 'one', 'none'];
 export const CREW_CHOICES: readonly CrewStyle[] = ['sure', 'real'];
 export const TIME_CHOICES: ReadonlyArray<RaceSetup['timeOfDay']> = ['day', 'night'];
-export const WEATHER_CHOICES: ReadonlyArray<RaceSetup['weather']> = ['dry', 'rain'];
+export const WEATHER_CHOICES: ReadonlyArray<RaceSetup['weather']> = ['dry', 'rain', 'dynamic'];
 export const SCENARIO_CHOICES: ReadonlyArray<RaceSetup['scenario']> = ['none', 'crash'];
 export const CHARACTER_CHOICES: ReadonlyArray<RaceSetup['characters']> = ['equal', 'varied'];
 export const CAR_PACE_CHOICES: ReadonlyArray<RaceSetup['carPace']> = ['equal', 'near', 'varied'];
@@ -383,6 +405,7 @@ export const DEFAULT_SETUP: RaceSetup = {
   crew: 'sure',
   timeOfDay: 'day',
   weather: 'dry',
+  sky: 'natural',
   scenario: 'none',
   characters: 'equal',
   carPace: 'equal',
@@ -391,38 +414,41 @@ export const DEFAULT_SETUP: RaceSetup = {
 /** Same wybory, bez niczego, co przyszło razem z nimi: wspólne dla przeglądarki i serwera. */
 export const setupOf = (from: RaceSetup): RaceSetup => {
   const { track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario } = from;
-  const { characters, carPace, help } = from;
+  const { characters, carPace, help, sky } = from;
   return {
     ...{ track, laps, cars, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario },
-    ...{ characters, carPace, help },
+    ...{ characters, carPace, help, sky },
   };
 };
+
+/** Pogoda wyścigu: co widać przed startem i ziarno całego przebiegu, które zna tylko strona prowadząca wyścig. */
+export function skyFor(
+  track: string,
+  laps: number,
+  skyPlan: SkyPlan,
+  seed: number,
+): Required<Pick<RaceConfig, 'sky' | 'skyPlan' | 'skySeed'>> {
+  const skySeed = lockSeed(seed, 'pogoda');
+  return { sky: new SkySource(track, laps, skyPlan, skySeed).start, skyPlan, skySeed };
+}
 
 /**
  * seed: ziarno losów wyścigu: blokady kół i czasy pracy mechaników. Losuje je gra albo serwer raz na wyścig i trafia ono do
  * zapisu. humans: kierowcy prowadzeni przez ludzi. Wolny bolid gracza dostaje w pokoju plan tak jak każdy inny.
  */
-export const setupConfig = (
-  { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, ...rest }: RaceSetup,
-  seed = 0,
-  humans: ReadonlySet<string> = SOLO,
-): RaceConfig => ({
-  trackId: track,
-  laps,
-  timeOfDay,
-  weather,
-  scenario,
-  grid: grid(
-    ...([track, laps, layout, true, stops, seed, weather === 'rain'] as const),
-    ...([rest.characters, rest.carPace, rest.cars, humans] as const),
-  ),
-  carPace: rest.carPace,
-  help: rest.help,
-  drs,
-  contacts,
-  crew,
-  seed,
-});
+export function setupConfig(setup: RaceSetup, seed = 0, humans: ReadonlySet<string> = SOLO): RaceConfig {
+  const { track, laps, layout, drs, contacts, stops, crew, timeOfDay, weather, scenario, characters, carPace } = setup;
+  const sky = weather === 'dynamic' ? skyFor(track, laps, setup.sky, seed) : null;
+  return {
+    ...{ trackId: track, laps, timeOfDay, weather, scenario },
+    grid: grid(
+      ...([track, laps, layout, true, stops, seed, weather === 'rain'] as const),
+      ...([characters, carPace, setup.cars, humans, sky?.sky] as const),
+    ),
+    ...{ carPace, help: setup.help, drs, contacts, crew, seed },
+    ...sky,
+  };
+}
 export const raceConfig = (laps: number, layout: StartLayout = 'close', trackId = 'monza'): RaceConfig => ({
   trackId,
   laps,

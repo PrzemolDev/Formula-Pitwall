@@ -2,7 +2,9 @@
  * Wyścig: stan wszystkich aut i jeden krok obliczeń. Działa tak samo w przeglądarce i w Node.js,
  * nie zna grafiki, interfejsu ani klawiatury i nie losuje niczego.
  */
-import { puddleGrip, underWheels } from './water.ts';
+import { puddleGrip, underWheels, wetAt } from './water.ts';
+import { WaterState, WATER_EVERY, type SavedWater } from './water-state.ts';
+import { nextSky, rainNow, sameSky, skyAt, SKY_EVERY, SkySource, type SkyState } from './weather.ts';
 import { textMark } from './mark.ts';
 import { compareMoments, forbid, type Moment, type RuleId, type Verdict } from '../rules/types.ts';
 import {
@@ -56,12 +58,14 @@ import { Officials, type Announce, type Debt, type DriverFacts } from './officia
 import {
   BURST,
   CAR,
+  COMPOUNDS,
   compoundsOn,
   CONTACT,
   COOL_DOWN,
   CRASH,
   DAMAGE,
   DT,
+  DYNAMIC,
   ENERGY,
   ERROR,
   LOCK,
@@ -74,13 +78,15 @@ import {
   TEMPOS,
   TROUBLE,
   TYRES,
+  WET,
   type Compound,
+  type Tempo,
 } from './params.ts';
 import { gripProfile, speedProfile, type SpeedProfile } from './profile.ts';
 import { queueMove, type Move } from './queue.ts';
 import { around, type Seen, type Trace } from './seen.ts';
 import { Timing } from './timing.ts';
-import { getTrack, openAt, wallAt, type Track } from './track.ts';
+import { getTrack, openAt, sample, wallAt, type Track } from './track.ts';
 import { neutralSpeed } from './safety-car.ts';
 import { escapeSide, halfAcross, recover, restOf, type Trouble } from './trouble.ts';
 import { lockEffect, lockSeed, nextLock, nextLuck, nextSlip } from './locks.ts';
@@ -88,11 +94,12 @@ import { limp, slideOf, straightOn } from './burst.ts';
 import { crashFrom, crashSlide, crashVictim } from './scenario.ts';
 import { backOut } from './stuck.ts';
 import { lapsAt } from './forecast.ts';
-import { crowded, suggested } from './pit/advice.ts';
+import { crowded, mustStop, suggested } from './pit/advice.ts';
+import { priceOf, prepareWeather, wetPlan, type Conditions, type WetPlan } from './pit/weather-plan.ts';
 import { wingTime } from './pit/crew.ts';
 import { wingGain } from './pit/repair.ts';
 import { pitForecast } from './pit/forecast.ts';
-import { fitTyres, freshTyres, tyreGrip, useTyres, type TyreUse } from './tyres.ts';
+import { asphaltAt, fitTyres, freshTyres, onWater, tyreGrip, useTyres, type TyreUse } from './tyres.ts';
 import { brakingZones, zoneAhead } from './corners.ts';
 import {
   drsIn,
@@ -104,6 +111,7 @@ import {
   type Phase,
   type RaceConfig,
   type RaceEvent,
+  type RivalPlan,
 } from './types.ts';
 
 /** Krok, w którym gasną światła. Od niego liczy się czas wyścigu. */
@@ -151,6 +159,8 @@ export interface SavedRace {
   readonly finishers: number;
   readonly lastFinish: number;
   readonly drs: DrsState;
+  readonly water?: SavedWater;
+  readonly sky?: SkyState;
   readonly officials: Officials['state'];
   readonly control: ControlState | null;
 }
@@ -158,6 +168,8 @@ export interface SavedRace {
 /** Auto, które stoi i zostaje dokładnie tam, gdzie jest. */
 /** Rywal, który może odłożyć zjazd, decyduje tyle sekund przed ostatnią chwilą. */
 const DECIDE_LATE = 5;
+/** Tyle sekund przed ostatnią chwilą rywal rozstrzyga zjazd przy zmiennej pogodzie. */
+const WEATHER_DECIDE = 2;
 const parked = ({ distance, lateral, heldAt }: CarState): Move => ({
   distance,
   lateral,
@@ -178,6 +190,11 @@ export class Race {
   /** Rejestr walki: ataki, odpuszczenia, obrony i zmiany pozycji wraz z powodem i przepisem. */
   readonly events: RaceEvent[] = [];
   readonly drs: DrsSystem;
+  /** Zmienna pogoda: woda na torze i bieżący opad. Null przy stałej pogodzie. */
+  readonly water: WaterState | null;
+  sky: SkyState | null;
+  /** Zna cały przebieg pogody; ma go tylko strona prowadząca wyścig. */
+  private readonly source: SkySource | null;
   readonly officials: Officials;
   /** Dyrekcja: VSC i Safety Car. Null w jeździe gęsiego, w której nikt nie walczy i nic się nie psuje. */
   readonly control: RaceControl | null;
@@ -206,7 +223,18 @@ export class Race {
     if (ids.size !== config.grid.length || slots.size !== config.grid.length)
       throw new Error('Każdy kierowca może mieć tylko jedno auto i własne pole startowe.');
     this.config = config;
-    this.track = getTrack(config.trackId, config.weather === 'rain', config.laps);
+    const road = getTrack(config.trackId, config.weather === 'rain', config.laps);
+    const { sky } = config;
+    const dynamic = config.weather === 'dynamic';
+    if (dynamic && !sky) throw new Error('Zmienna pogoda wymaga warunków na starcie.');
+    this.water = dynamic ? new WaterState(road, sky!.unit, sky!.wind, config.grid.length, sky!.rain) : null;
+    this.sky = dynamic ? skyAt(sky!) : null;
+    this.source =
+      dynamic && config.skySeed !== undefined
+        ? new SkySource(config.trackId, config.laps, config.skyPlan ?? 'natural', config.skySeed)
+        : null;
+    this.track = this.water ? { ...road, water: this.water } : road;
+    if (this.water) prepareWeather(this.track);
     this.timing = new Timing(this.track, config.grid.length);
     const queue = config.style === 'queue';
     this.runtime = config.grid.map((entry) => {
@@ -373,7 +401,7 @@ export class Race {
       yield c.boosts;
       yield textMark(JSON.stringify(c.trouble));
       const { compound, set, fittedAt, wear, temperature } = c.tyres;
-      yield 'SMHW'.indexOf(compound);
+      yield COMPOUNDS.indexOf(compound);
       yield set;
       yield fittedAt;
       yield wear;
@@ -392,6 +420,10 @@ export class Race {
       yield textMark(JSON.stringify([c.box, c.pit, c.pits, c.burst, c.out, c.pass, c.damage, c.hits]));
     }
     yield textMark(JSON.stringify(this.drs.state));
+    if (this.water) {
+      yield* this.water.internals();
+      yield textMark(JSON.stringify(this.sky));
+    }
     yield this.officials.mark();
     yield this.control?.mark() ?? 0;
     for (const row of this.leads) yield* row;
@@ -424,6 +456,7 @@ export class Race {
       drs: JSON.parse(JSON.stringify(this.drs.state)) as DrsState,
       officials: this.officials.save(),
       control: this.control?.save() ?? null,
+      ...(this.water && this.sky && { water: this.water.save(), sky: this.sky }),
     };
   }
 
@@ -457,6 +490,11 @@ export class Race {
     race.drs.state = JSON.parse(JSON.stringify(saved.drs)) as DrsState;
     race.officials.load(saved.officials);
     if (saved.control) race.control?.load(saved.control);
+    if (race.water) {
+      if (!saved.water || !saved.sky) throw new Error('Zapis nie zawiera pogody.');
+      race.water.load(saved.water);
+      race.sky = saved.sky;
+    }
     return race;
   }
 
@@ -488,16 +526,21 @@ export class Race {
             ? (command.compound === null || this.allows(command.compound)) && Number.isInteger(command.lap)
             : command.type === 'serve'
               ? Number.isInteger(command.lap)
-              : ['defend', 'keep', 'direction', 'boost'].includes(command.type);
+              : command.type === 'sky'
+                ? this.sky !== null
+                : ['defend', 'keep', 'direction', 'boost'].includes(command.type);
     if (!known) throw new Error('Nieznane polecenie.');
     if (!Number.isInteger(command.step) || command.step < this.step)
       throw new Error('Polecenie dotyczy kroku, który już minął.');
+    // strona, która sama prowadzi pogodę, nie słucha cudzych decyzji: powtórzyłyby jej własne
+    if (command.type === 'sky' && this.source) return;
     this.pending.push(command);
   }
 
   /** Jeden krok 1/60 s. Po zatrzymaniu się wszystkich aut nic już nie robi. */
   advance(): void {
     if (this.over) return;
+    if (this.source && this.step % SKY_EVERY === 0) this.forecast();
     if (this.pending.length) this.applyCommands();
     if (this.phase === 'countdown' && this.step >= LIGHTS_OUT_STEP) this.phase = 'racing';
     if (this.phase !== 'countdown') this.move();
@@ -521,6 +564,31 @@ export class Race {
       if (a.finishPlace || b.finishPlace) return a.finishPlace ? -1 : 1;
       return b.distance - a.distance || (a.driverId < b.driverId ? -1 : 1);
     });
+  }
+
+  /** Prowadzący wyścig ogłasza pogodę na następne sekundy. Trafia do dziennika poleceń, więc powtórka ją zna. */
+  private forecast(): void {
+    const change = this.source!.changeAt(this.step, LIGHTS_OUT_STEP);
+    if (sameSky(this.sky!, change)) return;
+    const command: Command = { type: 'sky', step: this.step, driverId: this.cars[0]!.driverId, ...change };
+    this.obey(command);
+    this.log.push(command);
+  }
+
+  /** Woda na torze: deszcz, odpływ i koła aut. Potem dyrekcja sprawdza, czy DRS jest jeszcze bezpieczny. */
+  private pour(): void {
+    const { water } = this;
+    if (!water || this.step % WATER_EVERY !== 0) return;
+    const running = this.cars.filter((c) => !c.pit && !c.out);
+    water.advance(rainNow(this.sky!, this.step), running);
+    if (drsIn(this.config) === 'off') return;
+    const { state } = this.drs;
+    const { wettest } = water;
+    const wet = state.wet ? wettest > DYNAMIC.drsOn : wettest > DYNAMIC.drsOff;
+    if (wet === !!state.wet) return;
+    state.wet = wet;
+    // przed startem nikt jeszcze nie używał DRS, więc to po prostu warunki, w których wyścig rusza
+    if (this.phase === 'racing') this.say(wet ? 'drs-wet' : 'drs-dry', this.cars[0]!, wet ? 'mokry tor' : '', 'DRS-07');
   }
 
   private applyCommands(): void {
@@ -558,6 +626,9 @@ export class Race {
         return this.flush();
       case 'direction':
         this.drs.state.enabled = c.drsEnabled;
+        return;
+      case 'sky':
+        this.sky = nextSky(this.sky!, this.step, c);
         return;
       case 'drs': {
         if (c.drs !== 'press') {
@@ -697,6 +768,7 @@ export class Race {
           timeAhead(this.cars, i, this.track.length),
         );
     });
+    this.pour();
     this.front = this.control?.leader(this.cars) ?? null;
     const seen = this.look();
     this.rivals(seen);
@@ -828,6 +900,7 @@ export class Race {
       if (!entry.rival || car.burst || car.out || car.box || car.pit || car.finishTime !== null || this.pits!.late(car))
         return;
       const cheap = this.control?.cheapStop(this.pits!.entryOn(car.lap) - car.distance, this.time) ?? false;
+      if (this.water) return this.weatherStop(i, entry.rival, cheap);
       const next =
         rivalStop(this.track, this.config.laps, entry.rival, car, car.tempo) ??
         (cheap
@@ -851,6 +924,52 @@ export class Race {
       }
       this.pits!.order(car, next.compound, next.lap, this.config.laps);
     });
+  }
+
+  /** Warunki, które widzi każdy: opad, woda na linii jazdy i prognoza. */
+  get conditions(): Conditions | null {
+    const { sky, water } = this;
+    if (!sky || !water) return null;
+    const rain = rainNow(sky, this.step);
+    return { time: this.time, rain, water: water.level, outlook: sky.outlook, unit: this.config.sky!.unit };
+  }
+
+  /** Rada dla tego auta przy zmiennej pogodzie: ten sam rachunek dla rywala, inżyniera i ekranu strategii. */
+  weatherPlan(car: CarState, cheap = false): WetPlan | null {
+    const { conditions, track, config } = this;
+    if (!conditions) return null;
+    const price = cheap ? (pitForecast(this, car.driverId)?.loss ?? priceOf(track)) + 1 : priceOf(track);
+    return wetPlan(track, config.laps, car, conditions, price);
+  }
+
+  /** Najlepsze opony na wyjazd z alei po tym okrążeniu, także gdy zjazd wymusiła usterka. */
+  private bestTyres(car: CarState, lap: number, tempo: Tempo): Compound {
+    return this.weatherPlan(car)?.compound ?? suggested(this.track, this.config.laps - lap, tempo);
+  }
+
+  /**
+   * Zjazd rywala przy zmiennej pogodzie. Decyzja zapada tuż przed ostatnią chwilą, z tej samej prognozy, którą widzi
+   * gracz. Każdy ma trochę inną śmiałość, a świeży komplet trzyma dłużej, więc nikt nie wraca po kilku sekundach wahań.
+   */
+  private weatherStop(i: number, plan: RivalPlan, cheap: boolean): void {
+    const car = this.cars[i]!;
+    const pits = this.pits!;
+    const lap = Math.max(car.lap, 1);
+    if (plan.stops === undefined || lap >= this.config.laps) return;
+    const left = pits.entryOn(lap) - pits.lane.decide - car.distance;
+    if (left > car.speed * WEATHER_DECIDE) return;
+    const best = this.weatherPlan(car, cheap);
+    if (!best) return;
+    car.stops = best.stops;
+    const worn = mustStop(this.track, this.config.laps, car, car.tempo);
+    const since = lap - Math.round(car.tyres.fittedAt / this.track.length);
+    // nowe opony dostają szansę, chyba że zupełnie nie pasują
+    const settled = car.tyres.set > 0 && since < DYNAMIC.keepLaps ? DYNAMIC.keepMargin : 0;
+    const nerve = (lockSeed(this.config.seed ?? 0, `${car.driverId}/pogoda`) % 1000) / 1000;
+    const need = DYNAMIC.callMargin[0] + (DYNAMIC.callMargin[1] - DYNAMIC.callMargin[0]) * nerve + settled;
+    if (worn || best.gain > need) return pits.order(car, best.compound, lap, this.config.laps);
+    if (this.repairPays(car)) return pits.order(car, best.compound, pits.nextLap(car), this.config.laps);
+    if (car.pass && !pits.neutral) pits.serve(car, pits.nextLap(car), this.config.laps);
   }
 
   /** Osobny zjazd po nowe skrzydło: tylko gdy do mety odda więcej niż cały postój. Ten sam rachunek widzi gracz. */
@@ -1175,6 +1294,8 @@ export class Race {
     const lateralSpeed = unseen ? 0 : car.lateralSpeed;
     const finished = car.finishTime !== null;
     const { pace } = entry;
+    const { water } = this;
+    const wet = water ? this.waterAhead(car, water) : 0;
     const own: Seen = {
       driverId,
       distance,
@@ -1187,7 +1308,11 @@ export class Race {
       shown: crippled(car.damage) ? 'save' : 'normal',
       pace,
       // jazda gęsiego to wzorzec z wersji 0.1.1, sprzed opon
-      grip: this.config.style === 'queue' ? 1 : tyreGrip(car.tyres) * handling(car.damage).hold,
+      grip:
+        this.config.style === 'queue'
+          ? 1
+          : tyreGrip(car.tyres) * handling(car.damage).hold * (water ? onWater(car.tyres.compound, wet) : 1),
+      ...(water && { water: wet }),
       lane,
       mode,
       rivalId,
@@ -1204,6 +1329,26 @@ export class Race {
     return this.config.style === 'queue'
       ? own
       : { ...own, outside: fromOutside(this.track, own, car.tyres, car.damage) };
+  }
+
+  /**
+   * Najwięcej wody na drodze, na której auto może zaraz hamować. Kierowca widzi ją przed sobą, więc zwalnia przed mokrym
+   * odcinkiem, a nie dopiero w nim.
+   */
+  private waterAhead(car: CarState, water: WaterState): number {
+    const { distance, speed, lane } = car;
+    const { lat } = this.track.lanes[lane];
+    const aside = car.lateral - sample(this.track, lat, distance);
+    let most = water.at(distance, car.lateral);
+    const reach = 30 + (speed * speed) / DYNAMIC.look;
+    for (let d = 40; d < reach + 40; d += 40) {
+      const at = distance + (d < reach ? d : reach);
+      // auto wraca z odchylenia na swój tor jazdy w ciągu mniej więcej dwóch sekund
+      const left = 1 - d / (40 + speed * 2);
+      const w = water.at(at, sample(this.track, lat, at) + (left > 0 ? aside * left : 0));
+      if (w > most) most = w;
+    }
+    return most;
   }
 
   /** Obrona rywali prowadzonych przez grę: raz na sekundę i tylko wtedy, gdy przepis na nią pozwala. */
@@ -1358,7 +1503,7 @@ export class Race {
     const car = this.cars[i]!;
     car.spent = spent;
     if (spent > 0 || gained > 0) {
-      car.energy = nextStore(car.energy, { spent, gained: gained * this.track.recovery });
+      car.energy = nextStore(car.energy, { spent, gained: gained * this.recovery });
       if (car.boost > 0) car.boost = Math.max(0, car.boost - (spent * DT) / ENERGY.capacity);
     }
     const { driver } = this.runtime[i]!;
@@ -1376,18 +1521,29 @@ export class Race {
     this.updateSectors(car, before, endTime);
   }
 
+  /** Na mokrym torze hamulce są słabsze, więc do baterii wraca mniej energii. */
+  private get recovery(): number {
+    const { recovery, water } = this.track;
+    return water ? recovery * (1 + (WET.recovery - 1) * water.level) : recovery;
+  }
+
   /** Praca opon w tym kroku: blokada koła, zużycie i temperatura z tego, co auto naprawdę zrobiło. Po mecie już się nie liczy. */
   private useTyres(car: CarState, move: TyreUse & Move, time: number): void {
     const { tyres } = car;
     const free = car.locked < 0;
     const felt = handling(car.damage);
-    const wet = puddleGrip(underWheels(this.track, car.distance, car.lateral), car.speed);
+    const { compound } = tyres;
+    // przy zmiennej pogodzie woda pod kołami zmienia przyczepność i chłodzi opony, a w stałej ulewie robi to już sam tor
+    const water = this.water ? this.water.at(car.distance, car.lateral) : 0;
+    const hold = this.water ? onWater(compound, water) : 1;
+    const road = this.water ? { asphalt: asphaltAt(this.track.asphalt, compound, water) } : this.track;
+    const wet = puddleGrip(underWheels(this.track, car.distance, car.lateral), car.speed) * hold;
     const slipping = car.slipFor > 0;
     Object.assign(car, nextLock(this.track, car, move, wet), nextSlip(this.track, car, move, felt, wet));
     if (!slipping && car.slipFor > 0) this.spinOut(car, time);
     if (free && car.locked >= 0 && car.lockForce >= LOCK.mistake && car.finishTime === null) this.lockedUp(car, time);
     if (car.finishTime !== null || car.burst) return;
-    car.tyres = useTyres(tyres, move, this.track, felt.tyres);
+    car.tyres = useTyres(tyres, move, road, felt.tyres * hold);
     if (car.tyres.wear === 0 && tyres.wear > 0) return this.finishTyres(car, time);
     for (const mark of TYRES.marks) if (car.tyres.wear <= mark && tyres.wear > mark) this.worn(car, mark, time);
   }
@@ -1417,7 +1573,7 @@ export class Race {
       this.spinAway(car),
       time,
       null,
-      this.track.wet ? 'mokry tor' : 'za wcześnie gaz',
+      wetAt(this.track, car.distance, car.lateral) > DYNAMIC.words[1] ? 'mokry tor' : 'za wcześnie gaz',
     );
   }
 
@@ -1489,7 +1645,7 @@ export class Race {
     for (const car of this.cars) {
       const { out, burst, pit, lap } = car;
       if (!burst || out || pit || car.finishTime !== null || this.phase !== 'racing') continue;
-      this.callToBox(car.driverId, suggested(this.track, this.config.laps - Math.max(lap, 1), car.tempo));
+      this.callToBox(car.driverId, this.bestTyres(car, Math.max(lap, 1), car.tempo));
     }
   }
 

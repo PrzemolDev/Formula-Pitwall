@@ -96,7 +96,16 @@ const inRain: Readonly<Record<Tempo, TempoParams>> = {
   attack: withGrip(TEMPO.attack, 1, WET.hold),
 };
 /** Tempo na nowych oponach właściwych dla tego toru: podstawa każdego wzorca, z którym porównuje się auta. */
-export const roadTempo = ({ wet }: Pick<Track, 'wet'>, tempo: Tempo): TempoParams => (wet ? inRain : TEMPO)[tempo];
+export const roadTempo = ({ wet, water }: Pick<Track, 'wet' | 'water'>, tempo: Tempo): TempoParams =>
+  water && water.hold < 1 ? onHold(tempo, water.hold) : (wet ? inRain : TEMPO)[tempo];
+/** Przy zmiennej pogodzie wzorzec zmienia się w kilku stopniach, a każdy powstaje raz. */
+const holds = new Map<string, TempoParams>();
+function onHold(tempo: Tempo, hold: number): TempoParams {
+  const key = `${tempo} ${hold}`;
+  let known = holds.get(key);
+  if (!known) holds.set(key, (known = withGrip(TEMPO[tempo], 1, hold)));
+  return known;
+}
 
 /**
  * Profil dla bieżącej przyczepności, która zmienia się co krok. Powstaje z dwóch sąsiednich gotowych profili, wspólnych

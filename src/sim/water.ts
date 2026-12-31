@@ -3,7 +3,7 @@
  * traci przyczepność. Mapa zależy tylko od toru i nie zmienia się w czasie wyścigu. Same działania + - * /, bo każdy
  * komputer musi dostać te same liczby.
  */
-import { WATER } from './params.ts';
+import { DYNAMIC, WATER } from './params.ts';
 import { mod, type Track } from './track.ts';
 
 /** Szerokość pasa (m), na którym leżą kałuże, po obu stronach osi toru, i liczba pól w poprzek. */
@@ -83,12 +83,22 @@ export function puddleAt(track: Track, s: number, lateral: number): number {
   return deep < SHALLOW ? 0 : deep;
 }
 
-/** Głębsza z kałuż pod lewymi i prawymi kołami; na suchym torze zawsze zero. */
+const share = ([from, to]: readonly [number, number], w: number): number =>
+  w <= from ? 0 : w >= to ? 1 : (w - from) / (to - from);
+/** Ile wody jest na asfalcie w tym miejscu (0..1): w stałej ulewie wszędzie 1, a przy zmiennej pogodzie tyle, ile zostało. */
+export const wetAt = (track: Track, s: number, lateral: number): number =>
+  track.wet ? 1 : track.water ? track.water.at(s, lateral) : 0;
+/** Czy na tym torze w ogóle może być woda. */
+export const canBeWet = ({ wet, water }: Pick<Track, 'wet' | 'water'>): boolean => wet || water !== undefined;
+
+/** Głębsza z kałuż pod lewymi i prawymi kołami; na suchym torze zawsze zero. Kałuże stają dopiero, gdy wody jest dużo. */
 export function underWheels(track: Track, s: number, lateral: number): number {
-  if (!track.wet) return 0;
+  if (!canBeWet(track)) return 0;
+  const pools = track.water ? share(DYNAMIC.pools, track.water.at(s, lateral)) : 1;
+  if (pools === 0) return 0;
   const left = puddleAt(track, s, lateral - WHEELS);
   const right = puddleAt(track, s, lateral + WHEELS);
-  return left > right ? left : right;
+  return (left > right ? left : right) * pools;
 }
 
 /** Jaka część przyczepności zostaje w kałuży: im głębiej i szybciej, tym mniej. Powoli opona zdąży wycisnąć wodę. */
@@ -123,10 +133,11 @@ export function soaked(track: Track, distance: number): number {
  * tym rzadsza i szersza. Zależy tylko od położenia i prędkości aut, a nie od obrazu.
  */
 export function mistBehind(track: Track, at: number, speed: number, gap: number, side: number): number {
-  if (!track.wet || gap <= 0 || gap > WATER.mistReach || speed < WATER.mistSlow) return 0;
+  if (!canBeWet(track) || gap <= 0 || gap > WATER.mistReach || speed < WATER.mistSlow) return 0;
   const wide = WATER.mistWide + gap * WATER.mistSpread;
   const apart = side < 0 ? -side : side;
   const across = apart <= wide ? 1 : apart >= 2 * wide ? 0 : 2 - apart / wide;
   const fast = speed >= WATER.fast ? 1 : speed / WATER.fast;
-  return soaked(track, at) * (1 - gap / WATER.mistReach) * across * fast;
+  const lifted = track.water ? share(DYNAMIC.mist, track.water.at(at, side)) : soaked(track, at);
+  return lifted * (1 - gap / WATER.mistReach) * across * fast;
 }
