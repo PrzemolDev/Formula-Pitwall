@@ -9,6 +9,10 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 - Szósty tor, dodatkowy: prawdziwa duża pętla Toru Poznań w Przeźmierowie w skali 1:1, z 14 zakrętami, jedną strefą DRS na prostej startowej, limitem 60 km/h w alei i barierami tam, gdzie stoją naprawdę. „Grand Prix Polski” to zmyślony weekend: pełny dystans ma 75 okrążeń.
 - Za ogrodzeniem Toru Poznań widać ulicę Bukowską z jadącymi samochodami i lotnisko Ławica, z którego startują i na którym lądują samoloty. W nocy świecą reflektory, okna terminalu i lampy pasa.
 
+### Poprawione
+
+- Bolid i kamera nie podskakują już w alei serwisowej. Najmocniej było to widać na wyjeździe z boksów na Spielbergu, a słabiej w Monako, Spa i Interlagos. Gra liczyła wysokość auta w alei schodkami, a teraz jedzie ono płynnie po całej alei i równo wraca na tor.
+
 ## 0.7.5, 31 grudnia 2026
 
 ### Dodane
