@@ -93,6 +93,8 @@ export class NoticeBoard {
   private race: Race | null = null;
   /** Wynik ostatniego pomiaru, o którym gracz już wie. */
   private told = '';
+  /** Dyrekcja pozwoliła na DRS, a plansza jeszcze tego nie powiedziała. */
+  private owed = false;
   /** Automat: od kiedy skrzydło mogłoby się otworzyć. */
   private ready: number | null = null;
   /** Kiedy ostatnio mówił o początku albo końcu deszczu. */
@@ -102,6 +104,7 @@ export class NoticeBoard {
     this.held = [];
     this.seen = this.race = this.ready = null;
     this.told = '';
+    this.owed = false;
     this.weather = -Infinity;
   }
 
@@ -211,20 +214,39 @@ export class NoticeBoard {
       // stan sprzed powrotu do gry widać przy poleceniach, plansza mówi tylko o tym, co się zmienia
       this.told = now.result;
     } else {
-      if (!busy) this.drs(old, now, time, race);
+      if (!busy) this.drs(old, now, time);
       this.track(old, now, time, race, car, code, neutral);
+      this.announce(old, now, time, race, busy);
     }
-    if (busy) for (const id of ['drs', 'drs-pomiar', 'drs-zgoda']) this.drop(id);
+    if (busy) for (const id of ['drs', 'drs-pomiar']) this.drop(id);
   }
 
-  private drs(old: Seen, now: Seen, time: number, race: Race): void {
+  /**
+   * „DRS dostępny”: raz, gdy dyrekcja pozwoli go używać, czyli na początku 2. okrążenia, po restarcie i po deszczu.
+   * Dotyczy całej stawki, więc przy oglądaniu rywala brzmi tak samo, a wyniki pomiarów jej nie zasłaniają.
+   * Żółta flaga, zjazd albo ważniejsza wiadomość w tej samej chwili tylko ją odkładają.
+   */
+  private announce(old: Seen, now: Seen, time: number, race: Race, busy: boolean): void {
+    if (now.allowed !== old.allowed) this.owed = now.allowed;
+    if (busy || !now.allowed) {
+      const cut = this.held.find((h) => h.id === ALLOWED);
+      if (cut && now.allowed && time - cut.from < NOTICED) this.owed = true;
+      this.drop(ALLOWED);
+      return;
+    }
+    if (!this.owed || this.held.some((h) => h.rank > 1)) return;
+    this.owed = false;
+    const note = race.session ? 'działa na okrążeniu pomiarowym' : MEASURED;
+    this.put(ALLOWED, 2, time, { icon: 'drs', tone: 'go', title: 'DRS dostępny', note }, 4);
+  }
+
+  private drs(old: Seen, now: Seen, time: number): void {
     const { drs } = now;
     const put = (id: string, title: string, note: string, shown?: number, tone: NoticeTone = 'info'): void =>
       this.put(id, 1, time, { icon: 'drs', own: true, tone, title, note, detail: gapText(drs) }, shown);
     if (drs.open) {
       if (!old.drs.open) {
         this.drop('drs-nie');
-        this.drop('drs-zgoda');
         put('drs', 'DRS aktywny', '', OPENED, 'go');
         this.told = 'zgoda';
       }
@@ -233,20 +255,14 @@ export class NoticeBoard {
     if (old.drs.open) this.drop('drs');
     if (drs.status === 'ready' && drs.now && drs.mode === 'auto') {
       this.ready ??= time;
-      if (time - this.ready > WINDOW) put('drs', 'DRS dostępny', '', 0, 'go');
+      if (time - this.ready > WINDOW) put('drs', ZONE, WING, 0, 'go');
       return;
     }
     this.ready = null;
     // plansza o DRS znika razem ze zgodą, a nie dopiero po swoim czasie
     if (drs.status !== 'ready') this.drop('drs');
     if (drs.now && !drs.armed && !old.drs.now) {
-      this.drop('drs-zgoda');
-      put('drs', 'DRS dostępny', '', 3, 'go');
-      return;
-    }
-    if (now.allowed && !old.allowed) {
-      // jedna wiadomość naraz: o wyniku pomiaru z tej samej chwili powie następna strefa albo od razu wezwanie
-      put('drs-zgoda', 'DRS dozwolony', race.session ? 'działa na okrążeniu pomiarowym' : MEASURED, 3);
+      put('drs', ZONE, WING, 3, 'go');
       return;
     }
     if (now.result === old.result) return;
@@ -279,7 +295,7 @@ export class NoticeBoard {
       this.put('zielona', 2, time, { icon: 'flag', tone: 'go', title: 'Zielona flaga', note: 'wolno wyprzedzać' }, 2.5);
     if (now.yellow || neutral) this.drop('zielona');
     if (old.drs.status !== 'wet' && now.drs.status === 'wet') {
-      this.drop('drs-zgoda');
+      this.drop(ALLOWED);
       this.put('drs-deszcz', 1, time, { icon: 'rain', title: 'DRS wyłączony przez deszcz', note: 'tor jest mokry' }, 3);
     }
     // przy samej granicy deszcz mógłby zaczynać się i kończyć co chwilę
@@ -308,7 +324,13 @@ export class NoticeBoard {
   }
 }
 
-const MEASURED = 'o dostępności decyduje pomiar odstępu';
+const ALLOWED = 'drs-zgoda';
+/** Krócej widoczna plansza mogła komuś umknąć, więc po przerwie wraca. */
+const NOTICED = 1.5;
+const MEASURED = 'gdy do rywala jest mniej niż 1 s';
+/** Własna strefa w trybie ręcznym. „DRS dostępny” znaczy tylko zgodę dyrekcji na początku 2. okrążenia i po przerwie. */
+const ZONE = 'Strefa DRS';
+const WING = 'skrzydło gotowe';
 const gapText = ({ gap }: DrsView): string | null => (alone(gap) ? null : `odstęp na pomiarze ${seconds(gap!)}`);
 /** Czy auto gracza ściga się na torze: w alei, po mecie i w obrocie nie ma kogo zachęcać do DRS. */
 const racingOn = (race: Race, car: CarState): boolean =>

@@ -1450,7 +1450,7 @@ const suites = {
     const text = (await page.innerText('#c-defend')).replace(/\s+/g, ' ');
     check(
       'klawisz Q włącza obronę, przycisk pokazuje czas, a na ekranie jest komunikat',
-      pressed && /(jeszcze|broni) \d+ s/.test(text) && /Bronisz|Trzymasz/.test(message),
+      pressed && /(jeszcze|broni) \d+ s/.test(text) && /Bronisz|Trzymasz|na swojej linii/.test(message),
       `${waiting} / ${text} / ${message}`,
     );
     await g.shot('obrona-1366x768');
@@ -3730,15 +3730,21 @@ const suites = {
         p.setTempo('attack');
       });
       await g.frames(2, 1 / 60);
+      check(`${name}: zaczyna się 2. okrążenie`, await until("r.car('prz').lap === 2"));
+      await g.frames(3, 1 / 60);
+      const open = await banner();
+      check(`${name}: na 2. okrążeniu plansza mówi „DRS dostępny”`, /^DRS dostępny/i.test(open), open);
+      await look('drs-dostepny');
       check(
         `${name}: auto dostaje zgodę na DRS`,
-        await until("drs.status === 'ready' && !drs.now && r.car('prz').lap > 1"),
+        (await until("drs.status === 'outside' && r.car('prz').lap > 1")) &&
+          (await until("drs.status === 'ready' && !drs.now")),
       );
-      check(`${name}: przed strefą DRS nie jest jeszcze dostępny`, !/dostępny/i.test(await banner()), await banner());
+      check(`${name}: przed strefą skrzydło nie jest jeszcze gotowe`, !/gotowe/i.test(await banner()), await banner());
       check(`${name}: auto wjeżdża w strefę`, await until('drs.now'));
       const call = await banner();
-      const wanted = /^DRS dostępny$/i;
-      check(`${name}: planszę „DRS dostępny” widać na ekranie`, wanted.test(call), call);
+      const wanted = /^Strefa DRS\s+skrzydło gotowe$/i;
+      check(`${name}: planszę „Strefa DRS” widać na ekranie`, wanted.test(call), call);
       const marked = await page.evaluate(() => {
         const s = getComputedStyle(document.querySelector('#c-drs'));
         const b = getComputedStyle(document.querySelector('#c-drs'), '::before');
@@ -3755,7 +3761,7 @@ const suites = {
       await page.evaluate(() => (window.pitwall.watch('lem'), window.pitwall.publish()));
       check(
         `${name}: przy oglądaniu rywala mówi, o czyim aucie`,
-        /^Twój bolid: DRS/i.test(await banner()),
+        /^Twój bolid: Strefa DRS/i.test(await banner()),
         await banner(),
       );
       await look('ogladanie');
