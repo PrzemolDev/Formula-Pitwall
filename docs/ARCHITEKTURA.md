@@ -59,7 +59,7 @@ Wszystko w tej części tylko czyta stan wyścigu. Nie wysyła poleceń, nie uż
 
 Przewinięcie daje ten sam stan co oglądanie od startu (`tests/powtorka.test.ts`, `tests/transmisja.test.ts`). Zdarzenia sprzed miejsca, do którego przewinięto, nie są odgrywane drugi raz, a gumę i ślady na jezdni układa `src/render/recorded-marks.ts` z zapisanej drogi. `refusal()` w `src/sim/replay.ts` mówi, dlaczego zapisu nie da się obejrzeć, na przykład przez inny `MODEL_VERSION`. W trwającym wyścigu powtórki nie ma, także przez sieć: przycisk jest dopiero w wynikach.
 
-**Prezentacja i podium.** Przed startem z menu wyścig czeka na pierwszym kroku, najwyżej kilka sekund. W grze przez sieć prezentacja mieści się w odliczaniu i niczego nie wstrzymuje, więc pominięcie dotyczy tylko jednego gracza. Podium (`src/render/podium.ts`) otwiera się dopiero, gdy sędziowie zamknęli wszystkie sprawy, i jest osobną małą sceną zwalnianą po zamknięciu.
+**Prezentacja i podium.** Przed startem z menu wyścig czeka na pierwszym kroku, najwyżej kilka sekund. W grze przez sieć na pierwszym kroku trzyma wszystkich serwer (`hold` w `server/room.ts`): rusza, gdy każdy połączony gracz zgłosi `placed`, czyli obejrzał albo pominął prezentację i ma gotowy tor, najpóźniej po 20 s. Światła zapalają się więc u wszystkich naraz. Rewanż bez powrotu do pokoju nie czeka i ma tylko krótki przejazd po polach w trakcie odliczania. Podium (`src/render/podium.ts`) otwiera się dopiero, gdy sędziowie zamknęli wszystkie sprawy, i jest osobną małą sceną zwalnianą po zamknięciu.
 
 ## Jeden krok wyścigu
 

@@ -28,7 +28,7 @@ import { fitFormat, type SessionPlan, type WeekendInfo } from '../weekend/weeken
 import type { Command, Order, RaceConfig } from '../sim/types.ts';
 
 /** Zwiększ przy każdej zmianie wiadomości: stara karta przeglądarki dostanie wtedy prośbę o odświeżenie. */
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
 /** Co ile kroków serwer potwierdza, dokąd wolno liczyć (20 razy na sekundę). */
 export const TICK_EVERY = 3;
 /** Co ile kroków każdy gracz porównuje swój stan z serwerem (5 s). */
@@ -71,6 +71,8 @@ export type FromClient =
   | { readonly t: 'free'; readonly driverId: string }
   /** after: numer wyścigu, po którym ma ruszyć następny. Druga kopia tego samego polecenia już nic nie zaczyna. */
   | { readonly t: 'start'; readonly after: number }
+  /** Moja prezentacja się skończyła i tor jest gotowy: ze mną można zapalać światła. */
+  | { readonly t: 'placed'; readonly race: number }
   | { readonly t: 'lobby' }
   /** Gospodarz kończy weekend przed czasem. */
   | { readonly t: 'endWeekend' }
@@ -123,9 +125,10 @@ export type FromServer =
   | { readonly t: 'room'; readonly room: RoomState }
   /** Wygląd bolidu, wysyłany tylko po zmianie i po wejściu do pokoju, bo z obrazkami bywa duży. */
   | { readonly t: 'look'; readonly driverId: string; readonly look: Look | null }
-  | ({ readonly t: 'race' } & RaceInfo)
+  /** hold: wyścig stoi na pierwszym kroku, aż wszyscy obejrzą prezentację. Rusza razem z pierwszym potwierdzonym krokiem. */
+  | ({ readonly t: 'race'; readonly hold: boolean } & RaceInfo)
   /** Stan w toku: po powrocie do gry albo po wykryciu różnicy. n: ostatnie polecenie tego gracza przyjęte przez serwer. */
-  | ({ readonly t: 'state'; readonly saved: SavedRace; readonly n: number } & RaceInfo)
+  | ({ readonly t: 'state'; readonly saved: SavedRace; readonly n: number; readonly hold: boolean } & RaceInfo)
   | { readonly t: 'cmd'; readonly race: number; readonly command: Command }
   /** Wszystkie polecenia dla kroków przed step zostały już wysłane. */
   | { readonly t: 'tick'; readonly race: number; readonly step: number }
@@ -252,6 +255,8 @@ export function readClient(text: string): FromClient | null {
         );
       case 'start':
         return int(m.after);
+      case 'placed':
+        return int(m.race);
       case 'lobby':
       case 'endWeekend':
         return true;

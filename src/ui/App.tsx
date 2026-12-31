@@ -148,7 +148,8 @@ export function App({ game }: { game: Game }) {
     s.net?.status === 'lost' ||
     s.net?.status === 'refused';
   const race = s.screen === 'race' || s.replay !== null;
-  const hint = race && s.sound.waiting && !s.results && !s.replay && !s.intro && !s.podium && !s.panel && !busy;
+  const hint =
+    race && s.sound.waiting && !s.results && !s.replay && !s.intro && !s.held && !s.podium && !s.panel && !busy;
   if (status === 'no-graphics' || status === 'error' || s.broken)
     return <Problem noGraphics={status === 'no-graphics'} />;
   return (
@@ -182,6 +183,11 @@ export function App({ game }: { game: Game }) {
         <>
           <Hud game={game} s={s} />
           {s.intro && <Intro game={game} s={s} />}
+          {s.held && (
+            <p id="czekamy" role="status">
+              Start, gdy wszyscy będą gotowi
+            </p>
+          )}
           {s.panel && <Pause game={game} s={s} />}
         </>
       )}

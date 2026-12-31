@@ -6,6 +6,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ### Poprawione
 
+- Wyścig ze znajomymi zaczyna się tak samo jak solo: najpierw cały tor z góry, potem przejazd po polach startowych, a dopiero po nim światła. Serwer czeka, aż wszyscy obejrzą prezentację albo ją pominą i wczytają tor, najwyżej 20 sekund, więc światła zapalają się u wszystkich naraz. Tak samo zaczyna się wyścig w weekendzie Grand Prix.
 - Po zabraniu rozbitego auta nic po nim nie zostaje na torze. Wcześniej bolid znikał, ale jego podpis z numerem stał w tym miejscu do końca wyścigu, także na widoku całego toru, więc wyglądało to jak porzucony wrak. Gdy oglądasz auto, które właśnie zabrano, kamera wraca do Twojego bolidu.
 - Służby zabierają także auto rozbite w ostatnich sekundach wyścigu i już po mecie zwycięzcy. Wyniki na to nie czekają.
 - Auto uderzone drugi raz, gdy wracało na tor po obrocie, zostaje na miejscu i czeka na służby. Wcześniej potrafiło jechać dalej jako rozbite.
@@ -15,6 +16,7 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 ### Zmienione
 
 - Zgłoszenie F8 ma oś czasu każdego rozbitego auta: uderzenie, zatrzymanie, decyzję dyrekcji, początek pracy służb i zabranie.
+- Gra przez sieć ma nową wersję wiadomości (20). Wszyscy przy wspólnym wyścigu potrzebują tej samej wersji gry.
 - Model jazdy ma numer 27. Powtórki i zapisy ze starszych wersji nie otworzą się, a gra poda powód. Plików nie kasuje.
 
 ## 0.7.0, 31 grudnia 2026

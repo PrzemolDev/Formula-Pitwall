@@ -401,12 +401,14 @@ export interface Snapshot {
   /** Wybrana kamera transmisyjna i to, czy wybiera ją reżyser. */
   readonly angle: Angle;
   readonly director: boolean;
-  /** Prezentacja przed startem: część i kierowca w kadrze. live: w sieci, gdzie wyścig już odlicza. */
+  /** Prezentacja przed startem: część i kierowca w kadrze. live: rewanż przez sieć, w którym wyścig już odlicza. */
   readonly intro: {
     readonly stage: IntroStage['stage'];
     readonly driver: string | null;
     readonly live: boolean;
   } | null;
+  /** Mój obraz jest gotowy do startu, a serwer czeka jeszcze na innych graczy. */
+  readonly held: boolean;
   readonly podium: { readonly rows: readonly PodiumRow[] } | null;
   /** Klasyfikacja jest już ostateczna, więc można pokazać podium. */
   readonly canPodium: boolean;
@@ -1032,7 +1034,9 @@ export class Game {
     this.remember();
     if (fresh) this.sendDrsMode();
     // powrót do trwającego wyścigu nie zaczyna się od prezentacji
-    if (fresh && session.race.step < 60 && !session.race.session) this.introduce(true);
+    if (fresh && session.race.step < 60 && !session.race.session) this.introduce(!session.held);
+    // karta w tle nie rysuje klatek, więc sama nie doszłaby do końca prezentacji, a reszta by czekała
+    if (typeof document !== 'undefined' && document.hidden) session.place();
   }
   private setPlayer(me: string, names: Readonly<Record<string, string>>): void {
     this.me = me;
@@ -2196,12 +2200,17 @@ export class Game {
     }
     // solo czeka na tor i na gracza, a w sieci czas wyznacza serwer
     const { intro } = this;
-    const waiting = !this.net && (this.paused || this.building !== null || intro !== null);
+    const remote = this.net?.session ?? null;
+    // w sieci na prezentację czeka serwer, a zegar słucha go dalej, żeby wszyscy ruszyli w tej samej chwili
+    const waiting = this.net ? intro !== null && !intro.live : this.paused || this.building !== null || intro !== null;
     if (intro && !this.building && !this.paused) {
       intro.t += dt;
-      if (!introAt(intro.t, intro.live) || (intro.live && this.session.race.phase !== 'countdown')) this.skipIntro();
+      // spóźniony gracz nie może przegapić świateł: prezentacja kończy się, gdy serwer ruszył
+      const late = intro.live ? this.session.race.phase !== 'countdown' : remote !== null && !remote.held;
+      if (late || !introAt(intro.t, intro.live)) this.skipIntro();
     }
-    if (!waiting) this.loop.advance(seconds);
+    if (!this.intro && !this.building) remote?.place();
+    if (!waiting || this.net) this.loop.advance(seconds);
     this.calmDown();
     this.blackBox.look(this.session.race);
     this.wreckLog.look(this.session.race);
@@ -2696,6 +2705,7 @@ export class Game {
       angle: this.angle,
       director: this.directing,
       intro: this.introNow(),
+      held: !this.intro && !this.building && !!this.net?.session?.held,
       podium: this.podium,
       canPodium: this.canPodium,
       replay: this.replay && replayView(this.replay),

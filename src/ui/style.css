@@ -328,7 +328,8 @@ select {
   text-underline-offset: 3px;
   padding: 8px 0;
 }
-#soundhint {
+#soundhint,
+#czekamy {
   position: absolute;
   left: 50%;
   top: 30%;

@@ -300,7 +300,7 @@ describe('zapisy powtórek', () => {
 });
 
 describe('prezentacja', () => {
-  it('ma dwie części, a w sieci mieści się na początku odliczania', () => {
+  it('ma dwie części, a w rewanżu przez sieć mieści się na początku odliczania', () => {
     expect(introAt(0, false)?.stage).toBe('track');
     expect(introAt(INTRO.track + 1, false)?.stage).toBe('grid');
     expect(introAt(INTRO.track + INTRO.grid, false)).toBeNull();
