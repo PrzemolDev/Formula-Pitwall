@@ -179,6 +179,8 @@ export class SessionTalk {
     const { kind, go } = session;
     const x: Extra = { topic: 'okrazenie', wait: 8 };
     if (kind === 'practice') {
+      // w długim przejeździe jedno okrążenie przechodzi w drugie, więc ocena nie ma na co czekać
+      const x: Extra = { topic: 'okrazenie', wait: 8, hot: run.programme === 'race' };
       const marks = last.run;
       if (marks?.flag) return this.settle('tr-flaga', still, x);
       if (marks?.error) return this.settle('tr-blad', still, { ...x, reply: 'k-tr-blad' });
