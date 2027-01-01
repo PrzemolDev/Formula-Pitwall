@@ -18,7 +18,16 @@ export interface Warstwa {
 }
 
 export type KlasaDrogi =
-  'glowna' | 'zbiorcza' | 'lokalna' | 'osiedlowa' | 'wewnetrzna' | 'deptak' | 'chodnik' | 'schody' | 'kolej';
+  | 'glowna'
+  | 'zbiorcza'
+  | 'lokalna'
+  | 'osiedlowa'
+  | 'wewnetrzna'
+  | 'deptak'
+  | 'chodnik'
+  | 'schody'
+  | 'kolej'
+  | 'tramwaj';
 export interface DrogaMapy {
   /** Numer linii w OpenStreetMap albo numer kolejny z pliku. */
   readonly id: string;
@@ -236,7 +245,8 @@ export type Opis = Readonly<Record<string, string | undefined>>;
 /** Droga z opisu OpenStreetMap. */
 export function drogaZOpisu(id: string, linia: readonly LonLat[], t: Opis): DrogaMapy | null {
   if (t['area'] === 'yes') return null;
-  const klasa = t['highway'] ? klasaDrogi(t['highway']) : t['railway'] === 'rail' ? 'kolej' : null;
+  const szyny = t['railway'] === 'rail' ? 'kolej' : t['railway'] === 'tram' ? 'tramwaj' : null;
+  const klasa = t['highway'] ? klasaDrogi(t['highway']) : szyny;
   if (!klasa || linia.length < 2) return null;
   const rondo = t['junction'] === 'roundabout' || t['junction'] === 'circular';
   const [pasy, szerokosc] = [liczba(t['lanes']), liczba(t['width'])];

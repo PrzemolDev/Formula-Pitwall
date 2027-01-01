@@ -38,6 +38,7 @@ const ULICA: Readonly<Record<KlasaDrogi, readonly [number, string]>> = {
     chodnik: [1.6, '#f1ece2'],
     schody: [1.6, '#dccfbb'],
     kolej: [1.6, '#a59f96'],
+    tramwaj: [0.5, '#b9b2a8'],
   },
 };
 const r1 = (v: number): string => String(Math.round(v * 10) / 10);
@@ -164,6 +165,7 @@ export function planSvg(
     'lokalna',
     'zbiorcza',
     'glowna',
+    'tramwaj',
   ];
   const po = RZAD.flatMap((k) => drogi.filter(({ d }) => d.klasa === k));
   grupa(

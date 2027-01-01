@@ -35,7 +35,7 @@ export interface WorldModel {
   readonly skala: number;
   readonly uniesienie: number;
   /** Zwykły budynek, na przykład sklep: nie ma go na liście miejsc do obejrzenia. */
-  readonly zwykly?: true;
+  readonly tlo?: true;
 }
 /** Rondo: jezdnia z wlotami, wyspa z wnętrzem, pierścień, wysepki i linie. */
 export interface Roundabout {
@@ -96,6 +96,7 @@ export interface TrackWorld {
     readonly linie: ReadonlyArray<readonly [kind: string, line: Ring]>;
     readonly strzalki: readonly number[];
     readonly tory: readonly Ring[];
+    readonly tramwaje?: readonly Ring[];
     readonly przejscia: ReadonlyArray<readonly [x: number, z: number, angle: number, width: number]>;
     readonly auta: readonly number[];
     readonly latarnie: readonly number[];
@@ -105,8 +106,11 @@ export interface TrackWorld {
     readonly ronda: readonly Roundabout[];
     readonly miejsca: readonly number[];
   };
+  /** Mosty obok toru: rodzaj (0 jezdnia, 1 dla pieszych, 2 szyny) i próbki x, z, wysokość, skraj lewy i prawy (dm). */
+  readonly mosty?: ReadonlyArray<readonly [kind: number, samples: readonly number[]]>;
   readonly obiekty: readonly PitObject[];
   readonly modele: readonly WorldModel[];
+  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number }>;
   readonly fasady: ReadonlyArray<readonly [house: number, walls: readonly number[]]>;
 }
 export interface TrackPack {

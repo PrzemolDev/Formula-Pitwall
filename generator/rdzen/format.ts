@@ -154,8 +154,8 @@ export interface ModelGlb {
   readonly uniesienie: number;
   /** Budynek z mapy, który model zastępuje. */
   readonly zamiast?: string | readonly string[];
-  /** Zwykły budynek, na przykład sklep: kamera się przy nim nie odsuwa i nie ma go na liście miejsc do zwiedzania. */
-  readonly zwykly?: boolean;
+  /** false: budynek tła. Kamera się przy nim nie odsuwa i nie ma go na liście zwiedzania. */
+  readonly widok?: boolean;
   /** true: budynek jest na liście miejsc, ale kamera się przy nim nie odsuwa, bo stoi zaraz za innym. */
   readonly bezKamery?: boolean;
 }

@@ -3,6 +3,7 @@
  * leży obok jezdni, mierzy się od nitki policzonej już przez grę (buildTrack), a nie od wejściowej osi. Dzięki temu
  * edytor i gra pokazują dokładnie ten sam tor.
  */
+import { rozepnij } from './mosty.ts';
 import { buildTrack, halfAt, type Track, type TrackInfo, type TrackSource } from '../../src/sim/track.ts';
 import type { PitData } from '../../src/sim/pit/data.ts';
 import type { Walls } from '../../src/sim/walls.ts';
@@ -91,7 +92,7 @@ export function samaOs(
   const usuniete = p.domy.filter(znika);
   const mur = sciany([...domy, ...p.wyspy], p.wyspy);
   const trasa = wyznacz(p.graf, w);
-  const os = w.trasa.zamknieta && trasa.linia.length > 8 ? osToru(trasa.linia, w.asfalt, p.u, mur) : null;
+  const os = w.trasa.zamknieta && trasa.linia.length > 2 && trasa.dlugosc > 100 ? osToru(trasa.linia, w.asfalt, p.u, mur) : null;
   return { trasa, os, sciany: mur, domy, usuniete };
 }
 
@@ -242,13 +243,28 @@ function profil(
   const most = Uint8Array.from(surowe, (m) =>
     trasa.odcinki.some((o) => (o.droga?.poziom ?? 0) > 0 && m >= o.od - 8 && m <= o.do + 8) ? 1 : 0,
   );
+  // skarpa przyczółka też należy do mostu: inaczej jezdnia zaczynałaby go w dołku
+  const skarpa = (i: number, krok: 1 | -1): void => {
+    for (let j = i, d = 0; d < 30 && !most[mod(j + krok, n)]; d += ds) {
+      j = mod(j + krok, n);
+      if (H[mod(j + krok, n)]! - H[j]! < 0.12 * ds) return;
+      most[j] = 1;
+    }
+  };
+  const brzegi = Array.from(most, (v, i) => [i, v && !most[mod(i - 1, n)], v && !most[(i + 1) % n]] as const);
+  for (const [i, pierwszy, ostatni] of brzegi) {
+    if (pierwszy) skarpa(i, -1);
+    if (ostatni) skarpa(i, 1);
+  }
   let mostow = 0;
   for (let i = 0; i < n; i++) {
     if (!most[i] || most[mod(i - 1, n)]) continue;
     let k = 1;
     while (k < n && most[(i + k) % n]) k++;
-    const [a, b] = [H[mod(i - 1, n)]!, H[(i + k) % n]!];
-    for (let j = 0; j < k; j++) H[(i + j) % n] = a + ((b - a) * (j + 1)) / (k + 1);
+    // droga z mostem bywa na mapie dłuższa od samego mostu, więc jezdnia opiera się też na terenie po drodze
+    const h = Array.from({ length: k + 2 }, (_, j) => H[mod(i - 1 + j, n)]!);
+    rozepnij(h);
+    for (let q = 1; q <= k; q++) H[mod(i - 1 + q, n)] = h[q]!;
     mostow++;
   }
   const Y = wygladz(H, () => 22, ds);

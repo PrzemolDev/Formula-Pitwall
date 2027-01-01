@@ -37,7 +37,18 @@ const KERB = '#c3c0b8';
 const STEP = 0.09;
 
 export function streets(c: BuildTools, pack: TrackPack, surface: SurfaceKind): void {
-  const { jezdnie, przejscia, auta, latarnie, miejsca, rzeczy, linie, strzalki, tory } = pack.swiat.ulice;
+  const {
+    jezdnie,
+    przejscia,
+    auta,
+    latarnie,
+    miejsca,
+    rzeczy,
+    linie,
+    strzalki,
+    tory,
+    tramwaje = [],
+  } = pack.swiat.ulice;
   const { wezly, narozniki, ronda } = pack.swiat.ulice;
   const ground = new c.Geo();
   const paint = new c.Geo();
@@ -424,6 +435,23 @@ export function streets(c: BuildTools, pack: TrackPack, surface: SurfaceKind): v
       for (let u = 0.3; u < l; u += 0.9)
         ground.quad(q(u, -1.25, 0.09), q(u, 1.25, 0.09), q(u + 0.26, 1.25, 0.09), q(u + 0.26, -1.25, 0.09), '#9b958b');
       for (const e of [-0.75, 0.75]) rails.tube(q(0, e, 0.18), q(l, e, 0.18), 0.06, '#8d8078', 4);
+    }
+  }
+  // szyny tramwajowe leżą równo z jezdnią, w pasie jaśniejszej nawierzchni
+  for (const line of tramwaje) {
+    const p = points(line);
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [a, b] = [p[i]!, p[i + 1]!];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.1) continue;
+      const q = frame(a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]));
+      const along = (v: number, w: number, up: number, color: string): void =>
+        ground.quad(q(0, v - w, up), q(0, v + w, up), q(l, v + w, up), q(l, v - w, up), color);
+      along(0, 1.15, 0.045, '#8b877f');
+      for (const e of [-0.75, 0.75]) {
+        along(e, 0.11, 0.06, '#4b4845');
+        along(e, 0.045, 0.07, '#a5a19b');
+      }
     }
   }
   // asfalt i chodniki mają ziarno jak podłoże, a linie leżą nad nimi bez migotania

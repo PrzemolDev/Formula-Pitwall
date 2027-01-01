@@ -806,7 +806,31 @@ export function KrokOtoczenie(): ReactNode {
           { typ: 'liczba', pole: 'skala', etykieta: 'Skala', min: 0.01, max: 100, krok: 0.05 },
           { typ: 'liczba', pole: 'uniesienie', etykieta: 'Nad ziemią', jednostka: 'm', min: -20, max: 60, krok: 0.1 },
         ]}
-        dodatek={(q) => wybierzPlik((plik) => ustaw([...q, 'plik'], plik))}
+        dodatek={(q) => {
+          const v = odczytaj(wariant(), q) as ModelGlb;
+          return (
+            <>
+              {wybierzPlik((plik) => ustaw([...q, 'plik'], plik))}
+              <label className="znacznik">
+                <input
+                  type="checkbox"
+                  checked={v.widok !== false && !v.bezKamery}
+                  disabled={v.widok === false}
+                  onChange={(e) => ustaw([...q, 'bezKamery'], e.target.checked ? undefined : true)}
+                />
+                Kamera odsuwa się, żeby pokazać ten budynek
+              </label>
+              <label className="znacznik">
+                <input
+                  type="checkbox"
+                  checked={v.widok !== false}
+                  onChange={(e) => ustaw([...q, 'widok'], e.target.checked ? undefined : false)}
+                />
+                Jest na liście miejsc do zwiedzania
+              </label>
+            </>
+          );
+        }}
       />
       <Lista
         tytul="Trybuny przy torze"

@@ -41,6 +41,9 @@ const many = <M extends THREE.Material>(geometry: THREE.BufferGeometry, at: read
   return mesh;
 };
 
+/** Tyle metrów pod jezdnią ziemia oznacza most, a nie nasyp. */
+const BRIDGE = 4;
+
 export class Posts {
   readonly group = new THREE.Group();
   readonly places: Place[] = [];
@@ -58,9 +61,12 @@ export class Posts {
     for (const at of [...kit.of('posterunek')].sort((a, b) => a.s - b.s)) {
       this.places.push(at);
       const wall = ground.barrier(at.s, at.side);
-      const base = ground.frame(at.s, at.side * (at.away ?? wall + (ground.path.cfg.city ? 1.9 : 2.7)), {
-        up: at.up ?? 0,
-      });
+      const lateral = at.side * (at.away ?? wall + (ground.path.cfg.city ? 1.9 : 2.7));
+      // na moście posterunek wisi na pomoście przy bandzie, zamiast stać na wodzie pod spodem
+      const drop = ground.path.at(at.s).y - ground.at(at.s, lateral, 0).y;
+      const hung = at.up === undefined && drop > BRIDGE;
+      const base = ground.frame(at.s, lateral, { up: hung ? drop : (at.up ?? 0) });
+      if (hung) solids.box(base, [-1.7, 1.7], [-0.3, -0.02], [-1.7, 1.7], STEEL);
       this.hut(kit, base, at.side);
       const plate = base.tilted(0, 2.62, -0.72, 0.95);
       solids.box(plate, [-0.72, 0.72], [-0.04, 0.68], [0, 0.07], STEEL);

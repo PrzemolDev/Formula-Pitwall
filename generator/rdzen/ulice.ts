@@ -4,6 +4,7 @@
  * To obraz, nie wpływa na wyścig.
  */
 import { klatka, Kratki, mod, naOdcinek, odleglosc, przeciecie, wWielokacie, type Pkt } from './pomoc.ts';
+import { podMostem, type Rozpieta } from './mosty.ts';
 import type { DrogaMapy } from './mapa.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
 
@@ -40,6 +41,8 @@ export interface Ulice {
   /** Strzałki na pasach: x, z (dm), kierunek jazdy i suma: 1 w lewo, 2 prosto, 4 w prawo. */
   readonly strzalki: readonly number[];
   readonly tory: ReadonlyArray<readonly number[]>;
+  /** Szyny tramwajowe w jezdni; brak pola, gdy w mieście nie ma tramwajów. */
+  readonly tramwaje?: ReadonlyArray<readonly number[]>;
   /** x, z (dm), kierunek ulicy (setne radiana) i jej szerokość (dm). */
   readonly przejscia: ReadonlyArray<readonly [number, number, number, number]>;
   /** Po trzy liczby na auto: x, z (dm) i kierunek (setne radiana). */
@@ -54,7 +57,7 @@ export interface Ulice {
   readonly miejsca: readonly number[];
 }
 
-export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ulice {
+export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null, mosty: readonly Rozpieta[] = []): Ulice {
   const { track: t } = g;
   const m = p.u.metry;
   const los = (() => {
@@ -173,12 +176,13 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
   for (const { rodzaj, l } of urzadzenia) {
     if (rodzaj === 'przejscie') continue;
     if (l.length > 1) {
-      for (const r of kawalki(l, 6, (q) => daleko(q) || naTorze(q, 0.6))) linie.push([rodzaj, zapis(r)]);
+      for (const r of kawalki(l, 6, (q) => daleko(q) || naTorze(q, 0.6) || podMostem(q, mosty)))
+        linie.push([rodzaj, zapis(r)]);
       continue;
     }
     let q = l[0]!;
     if (rodzaj === 'latarnia') lampy.dodaj(q, q, { q });
-    if (daleko(q)) continue;
+    if (daleko(q) || podMostem(q, mosty)) continue;
     const o = najblizsza(q, 40);
     let [ex, ez] = [1, 0];
     if (o) {
@@ -193,9 +197,12 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
     if (naTorze(q, rodzaj === 'przystanek' ? 2.4 : 0.5) || wDomu(q)) continue;
     (rzeczy[rodzaj] ??= []).push(dm(q[0]), dm(q[1]), kat(ex, ez));
   }
-  const tory = p.mapa.drogi
-    .filter((d) => d.klasa === 'kolej' && !(d.poziom ?? 0))
-    .flatMap((d) => kawalki(d.linia.map(m), 5, (q) => daleko(q) || naTorze(q, 1.5)).map(zapis));
+  const szyny = (klasa: 'kolej' | 'tramwaj', zapas: number): number[][] =>
+    p.mapa.drogi
+      .filter((d) => d.klasa === klasa && !(d.poziom ?? 0))
+      .flatMap((d) => kawalki(d.linia.map(m), 5, (q) => daleko(q) || naTorze(q, zapas)).map(zapis));
+  const tory = szyny('kolej', 1.5);
+  const tramwaje = szyny('tramwaj', 1.2);
 
   const strzalki: number[] = [];
   const jezdnie: Array<[number, number, number[], [number, number, number, number]]> = [];
@@ -296,6 +303,7 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
   }
   return {
     ...{ jezdnie, przejscia, auta, latarnie, miejsca, rzeczy, linie, strzalki, tory },
+    ...(tramwaje.length ? { tramwaje } : {}),
     ...skrzyzowania(drogi, daleko, wRondzie, zapis),
     ronda: ronda.map(({ r, jezdnia }) => ({
       ...{ nazwa: r.nazwa, jezdnia: zapis(jezdnia), wyspa: zapis(r.wyspa.map(m)) },

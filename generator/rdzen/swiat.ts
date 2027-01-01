@@ -5,6 +5,7 @@
 import { clamp, mod, naOdcinek, odleglosc, pole, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
 import type { ObiektBoksow, StylDomu, Wariant } from './format.ts';
 import { domyslnaWysokosc, type Trawniki } from './mapa.ts';
+import { mosty, naZiemi, rozpiete, type Most } from './mosty.ts';
 import { naTekst, odczyt } from './teren.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
 import { ulice, type Ulice } from './ulice.ts';
@@ -50,7 +51,7 @@ export interface ModelSwiata {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
-  readonly zwykly?: true;
+  readonly tlo?: true;
 }
 /** Dom z dopracowaną fasadą: numer na liście domów i numery ścian od strony toru. */
 export type Fasada = readonly [dom: number, sciany: readonly number[]];
@@ -102,8 +103,12 @@ export interface Swiat {
   readonly trh?: string;
   readonly podloze: PodlozeSwiata;
   readonly ulice: Ulice;
+  /** Mosty obok toru; brak pola, gdy żadnego nie ma. */
+  readonly mosty?: readonly Most[];
   readonly obiekty: readonly ObiektSwiata[];
   readonly modele: readonly ModelSwiata[];
+  /** Miejsca bez własnego modelu, do których też prowadzi zwiedzanie. */
+  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number }>;
   readonly fasady: readonly Fasada[];
 }
 
@@ -287,7 +292,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
   const zmierzone = p.mapa.wysokosciDrzew;
   const drzewa: Pkt[] = p.mapa.drzewa.map(m).filter((q) => zmierzone || wolne(q, 10));
   const drogi = p.mapa.drogi
-    .filter((d) => d.klasa !== 'kolej' && d.klasa !== 'schody')
+    .filter((d) => d.klasa !== 'kolej' && d.klasa !== 'tramwaj' && d.klasa !== 'schody')
     .map((d) => ({ d, l: d.linia.map(m) }));
   const zajete = new Kratki<{ a: Pkt; b: Pkt; r: number }>(24);
   for (const { d, l } of drogi)
@@ -355,8 +360,13 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
   drzewa.forEach(([x, z], i) => tr.set([Math.round(x), Math.round(z)], i * 2));
 
   // mosty: tam teren zostaje pod jezdnią na swojej wysokości
-  const most = Uint8Array.from(g.surowe, (v) =>
-    g.trasa.odcinki.some((o) => (o.droga?.poziom ?? 0) > 0 && v >= o.od && v <= o.do) ? 1 : 0,
+  // mapa oznacza jako most także dojazd po nasypie, a tam jezdnia leży na ziemi
+  const nadZiemia = (i: number): boolean => {
+    const h = g.zTerenu && p.teren ? odczyt(p.teren, ...doPL1992(p.u.mapa([t.x[i]!, t.z[i]!]))) : null;
+    return h === null || g.poziom + g.wysokosci[i]! / 100 - h > 1.2;
+  };
+  const most = Uint8Array.from(g.surowe, (v, i) =>
+    g.trasa.odcinki.some((o) => (o.droga?.poziom ?? 0) > 0 && v >= o.od && v <= o.do) && nadZiemia(i) ? 1 : 0,
   );
   const deck: Array<readonly [number, number]> = [];
   for (let i = 0; i < n; i++)
@@ -368,13 +378,38 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
 
   const wOb = (r: readonly Pkt[]): boolean =>
     r.some((q) => q[0] > ob[0] && q[0] < ob[2] && q[1] > ob[1] && q[1] < ob[3]);
+  const wiszace = rozpiete(
+    p.mapa.drogi
+      .filter((d) => (d.poziom ?? 0) > 0 && d.klasa !== 'schody')
+      .map((d) => ({ klasa: d.klasa, szerokosc: d.szerokosc ?? SZEROKOSC[d.klasa] ?? 3.2, linia: d.linia.map(m) }))
+      .filter((d) => wOb(d.linia)),
+    (q) => {
+      const h = g.zTerenu && p.teren ? odczyt(p.teren, ...doPL1992(p.u.mapa(q))) : null;
+      return h === null ? null : h - g.poziom;
+    },
+  );
+  const obokToru = mosty(
+    wiszace,
+    Array.from({ length: n }, (_, i) => ({
+      q: [t.x[i]!, t.z[i]!] as Pkt,
+      r: Math.max(t.walls[0]![i]!, t.walls[1]![i]!) + 1.7,
+      h: g.wysokosci[i]! / 100,
+    })),
+    230,
+  );
   const podloze: PodlozeSwiata = {
     obszary: p.mapa.obszary
       .map((o) => [o.klasa, o.obrys.map(m)] as const)
       .filter(([, r]) => wOb(r))
       .map(([k, r]) => [k, pierscien(r)]),
     drogi: p.mapa.drogi
-      .map((d) => [d.klasa, d.szerokosc ?? SZEROKOSC[d.klasa]!, d.linia.map(m)] as const)
+      .filter((d) => d.klasa !== 'tramwaj')
+      .flatMap((d) => {
+        const linia = d.linia.map(m);
+        // tylko drogi oznaczone na mapie jako most mogą wisieć nad ziemią
+        const czesci = (d.poziom ?? 0) > 0 && wiszace.length ? naZiemi(linia, wiszace) : [linia];
+        return czesci.map((l) => [d.klasa, d.szerokosc ?? SZEROKOSC[d.klasa]!, l] as const);
+      })
       .filter(([, , r]) => wOb(r))
       .map(([k, s, r]) => [k, s, obrys(r)]),
     plac: plac && pierscien(plac),
@@ -410,7 +445,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     for (let v = s - q.dlugosc / 2; v <= s + q.dlugosc / 2; v += ds) {
       const i = Math.round(mod(v, L) / ds) % n;
       const miejsce = g.sciany.mierz([t.x[i]!, t.z[i]!], t.tx[i]!, t.tz[i]!, side, 1.4)[0];
-      if (miejsce > banda(v) + gleboko + 0.5) wolno.push(v);
+      if (!most[i] && miejsce > banda(v) + gleboko + 0.5) wolno.push(v);
       else wolno = [];
       if (wolno.length > naj.length) naj = [...wolno];
     }
@@ -484,7 +519,8 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       tr: naTekst(new Uint8Array(tr.buffer)),
       ...(wysokosci ? { trh: naTekst(wysokosci) } : {}),
       podloze,
-      ulice: ulice(g, p, plac),
+      ulice: ulice(g, p, plac, wiszace),
+      ...(obokToru.length ? { mosty: obokToru } : {}),
       obiekty,
       fasady,
     },
@@ -498,9 +534,17 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         obrot: q.obrot,
         skala: q.skala,
         uniesienie: q.uniesienie,
-        ...(q.zwykly ? { zwykly: true as const } : {}),
+        ...(q.widok === false ? { tlo: true as const } : {}),
       };
     }),
+    ...(w.otoczenie.widoki?.length
+      ? {
+          miejsca: w.otoczenie.widoki.map((q) => {
+            const [x, z] = m(q.gdzie);
+            return { nazwa: q.nazwa, x: r2(x), z: r2(z), wysoko: q.wysokosc };
+          }),
+        }
+      : {}),
   };
 }
 /** Mgiełka na zdjęciu lotniczym spłaszcza barwy: czerwona dachówka wychodzi z pomiaru różowoszara. */

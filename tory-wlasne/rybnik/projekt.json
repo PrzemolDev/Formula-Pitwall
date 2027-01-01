@@ -856,7 +856,7 @@
               50.0995896
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -869,7 +869,7 @@
               50.0888952
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -882,7 +882,7 @@
               50.1014678
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -895,7 +895,7 @@
               50.0884591
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -908,7 +908,7 @@
               50.1009526
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -921,7 +921,7 @@
               50.1017024
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -934,7 +934,7 @@
               50.1007696
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -947,7 +947,7 @@
               50.0889608
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -960,7 +960,7 @@
               50.1017419
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -973,7 +973,7 @@
               50.1006582
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -986,7 +986,7 @@
               50.0890104
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2472,7 +2472,7 @@
               50.0995896
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2485,7 +2485,7 @@
               50.0888952
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2498,7 +2498,7 @@
               50.1014678
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2511,7 +2511,7 @@
               50.0884591
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2524,7 +2524,7 @@
               50.1009526
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2537,7 +2537,7 @@
               50.1017024
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2550,7 +2550,7 @@
               50.1007696
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2563,7 +2563,7 @@
               50.0889608
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2576,7 +2576,7 @@
               50.1017419
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2589,7 +2589,7 @@
               50.1006582
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -2602,7 +2602,7 @@
               50.0890104
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3933,7 +3933,7 @@
               50.0995896
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3946,7 +3946,7 @@
               50.0888952
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3959,7 +3959,7 @@
               50.1014678
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3972,7 +3972,7 @@
               50.0884591
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3985,7 +3985,7 @@
               50.1009526
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -3998,7 +3998,7 @@
               50.1017024
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -4011,7 +4011,7 @@
               50.1007696
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -4024,7 +4024,7 @@
               50.0889608
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -4037,7 +4037,7 @@
               50.1017419
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -4050,7 +4050,7 @@
               50.1006582
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -4063,7 +4063,7 @@
               50.0890104
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5615,7 +5615,7 @@
               50.0995896
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5628,7 +5628,7 @@
               50.0888952
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5641,7 +5641,7 @@
               50.1014678
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5654,7 +5654,7 @@
               50.0884591
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5667,7 +5667,7 @@
               50.1009526
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5680,7 +5680,7 @@
               50.1017024
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5693,7 +5693,7 @@
               50.1007696
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5706,7 +5706,7 @@
               50.0889608
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5719,7 +5719,7 @@
               50.1017419
             ],
             "obrot": -0.35,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5732,7 +5732,7 @@
               50.1006582
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,
@@ -5745,7 +5745,7 @@
               50.0890104
             ],
             "obrot": -0.36,
-            "zwykly": true
+            "widok": false
           },
           {
             "skala": 1,

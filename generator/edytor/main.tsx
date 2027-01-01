@@ -30,6 +30,7 @@ import {
   wybierzWariant,
   zapiszNaDysk,
   zmien,
+  zmienWariant,
   type Krok,
 } from './stan.ts';
 import './styl.css';
@@ -79,6 +80,21 @@ const POZIOMY: Readonly<Record<Uwaga['poziom'], string>> = {
   ostrzezenie: 'Uwaga',
   info: 'Zmiana',
 };
+/** Budynki znikają tylko w grze i w tym wariancie. W danych miasta zostają, a zmiana jest widoczna na liście. */
+const usunDomy = (domy: readonly string[]): void =>
+  zmienWariant((w) => ({
+    ...w,
+    otoczenie: {
+      ...w.otoczenie,
+      budynki: [
+        ...w.otoczenie.budynki.filter((b) => !domy.includes(b.id)),
+        ...domy.map((id) => ({
+          ...(w.otoczenie.budynki.find((b) => b.id === id) ?? { id, powod: 'miejsce na boksy' }),
+          usun: true,
+        })),
+      ],
+    },
+  }));
 function Uwagi(): ReactNode {
   const { uwagi, liczy, podglad } = useStan();
   const pokaz = (u: Uwaga): void => {
@@ -101,6 +117,11 @@ function Uwagi(): ReactNode {
             <button type="button" className={u.poziom} disabled={!u.gdzie} onClick={() => pokaz(u)}>
               <b>{POZIOMY[u.poziom]}</b> {u.tekst}
             </button>
+            {u.domy && (
+              <button type="button" onClick={() => usunDomy(u.domy!)}>
+                Usuń te budynki w grze
+              </button>
+            )}
           </li>
         ))}
       </ul>

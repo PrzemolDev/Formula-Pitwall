@@ -59,7 +59,7 @@ function widoki(g: GotowyTor, w: Wariant, p: Podklad, modele: Readonly<Record<st
   const { track: t } = g;
   const miejsca = [
     ...w.otoczenie.modele
-      .filter((q) => !q.zwykly && !q.bezKamery)
+      .filter((q) => q.widok !== false && !q.bezKamery)
       .map((q) => ({ gdzie: q.gdzie, wysokosc: (wysokoscGlb(modele[q.plik]) ?? 20) * q.skala })),
     ...(w.otoczenie.widoki ?? []),
   ];
