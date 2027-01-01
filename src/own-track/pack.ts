@@ -110,7 +110,7 @@ export interface TrackWorld {
   readonly mosty?: ReadonlyArray<readonly [kind: number, samples: readonly number[]]>;
   readonly obiekty: readonly PitObject[];
   readonly modele: readonly WorldModel[];
-  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number }>;
+  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number; daleko?: number }>;
   readonly fasady: ReadonlyArray<readonly [house: number, walls: readonly number[]]>;
 }
 export interface TrackPack {

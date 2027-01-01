@@ -15,6 +15,7 @@ import { czterospad, dwuspad, krag, okienkoZLukiem, osie, SZYBA, wzdluz } from '
 import { azymut, cofniety, elewacja, foremny, gmach, kolumna, polac, portyk, sciana, szklany } from './fasady.ts';
 import { toczony, trzon, tympanon, type Dach, type Elewacja } from './fasady.ts';
 import { kamienica, type Front } from './kamienica.ts';
+import { type Okolica, stadion } from './stadion.ts';
 import { lewoskretny, type P2, type P3, type Plat, Siatka } from './glb.ts';
 
 const cel = process.argv[2]!;
@@ -2840,6 +2841,7 @@ wzgorze();
 rataje();
 posnania();
 galerie();
+stadion(JSON.parse(readFileSync(`${cel}/zrodla/stadion.json`, 'utf8')) as Okolica, zapisz);
 void cofniety;
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(modele));
 if (process.argv[4]) writeFileSync(process.argv[4], JSON.stringify(fronty));

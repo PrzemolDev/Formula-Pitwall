@@ -208,7 +208,13 @@ export interface Otoczenie {
   readonly trybuny: readonly Trybuna[];
   readonly moduly: readonly ObiektBoksow[];
   /** Miejsca, przy których kamera na chwilę się odsuwa. Własne modele przy torze są nimi same z siebie. */
-  readonly widoki?: ReadonlyArray<{ readonly nazwa: string; readonly gdzie: LonLat; readonly wysokosc: number }>;
+  readonly widoki?: ReadonlyArray<{
+    readonly nazwa: string;
+    readonly gdzie: LonLat;
+    readonly wysokosc: number;
+    /** Z ilu metrów pokazać duże miejsce daleko od toru. Bez tego kamera staje blisko, od strony toru. */
+    readonly daleko?: number;
+  }>;
   /** Posadzki placów z rysunkiem widocznym z góry. */
   readonly posadzki?: readonly Posadzka[];
   /** Odcinki, na których domy dostają gzymsy, witryny i lukarny. */

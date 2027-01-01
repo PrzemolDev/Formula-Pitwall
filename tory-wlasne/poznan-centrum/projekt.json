@@ -1665,6 +1665,30 @@
               "w35277661"
             ],
             "widok": false
+          },
+          {
+            "plik": "stadion-bulgarska.glb",
+            "nazwa": "Stadion Miejski przy Bułgarskiej",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "obrot": -1.69,
+            "skala": 1,
+            "uniesienie": 1,
+            "widok": false
+          },
+          {
+            "plik": "stadion-okolica.glb",
+            "nazwa": "Okolica stadionu",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "obrot": -1.69,
+            "skala": 1,
+            "uniesienie": 1,
+            "widok": false
           }
         ],
         "trybuny": [
@@ -1837,6 +1861,15 @@
               52.4078506
             ],
             "wysokosc": 25
+          },
+          {
+            "nazwa": "stadion przy Bułgarskiej",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "wysokosc": 56,
+            "daleko": 260
           }
         ]
       },
@@ -3878,6 +3911,30 @@
               "w427983275"
             ],
             "widok": false
+          },
+          {
+            "plik": "stadion-bulgarska.glb",
+            "nazwa": "Stadion Miejski przy Bułgarskiej",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "obrot": -1.69,
+            "skala": 1,
+            "uniesienie": 1,
+            "widok": false
+          },
+          {
+            "plik": "stadion-okolica.glb",
+            "nazwa": "Okolica stadionu",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "obrot": -1.69,
+            "skala": 1,
+            "uniesienie": 1,
+            "widok": false
           }
         ],
         "trybuny": [
@@ -4050,6 +4107,15 @@
               52.4078506
             ],
             "wysokosc": 25
+          },
+          {
+            "nazwa": "stadion przy Bułgarskiej",
+            "gdzie": [
+              16.8582251,
+              52.397733
+            ],
+            "wysokosc": 56,
+            "daleko": 260
           },
           {
             "nazwa": "osiedle Bohaterów II Wojny Światowej",

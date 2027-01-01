@@ -108,7 +108,7 @@ export interface Swiat {
   readonly obiekty: readonly ObiektSwiata[];
   readonly modele: readonly ModelSwiata[];
   /** Miejsca bez własnego modelu, do których też prowadzi zwiedzanie. */
-  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number }>;
+  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number; daleko?: number }>;
   readonly fasady: readonly Fasada[];
 }
 
@@ -541,7 +541,13 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       ? {
           miejsca: w.otoczenie.widoki.map((q) => {
             const [x, z] = m(q.gdzie);
-            return { nazwa: q.nazwa, x: r2(x), z: r2(z), wysoko: q.wysokosc };
+            return {
+              nazwa: q.nazwa,
+              x: r2(x),
+              z: r2(z),
+              wysoko: q.wysokosc,
+              ...(q.daleko ? { daleko: q.daleko } : {}),
+            };
           }),
         }
       : {}),
