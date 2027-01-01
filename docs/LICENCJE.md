@@ -123,7 +123,7 @@ Wycinki leżą w `tory-wlasne/poznan-centrum/zrodla`. Ten tor nie wchodzi do zwy
 - ulice, budynki, zieleń, tramwaje, latarnie, przystanki, ogrodzenia i inne drobne obiekty (`mapa.json`): Overture Maps, © OpenStreetMap contributors, ODbL 1.0. Wycinek i dane przerobione udostępniam na tej samej licencji,
 - wysokości terenu (`teren.json`) oraz pomiary dachów, drzew i nawierzchni (`pomiary.json`): numeryczny model terenu, model pokrycia terenu i ortofotomapa GUGiK, dane publiczne (art. 40a Prawa geodezyjnego i kartograficznego). W repozytorium są tylko pomiary, bez zdjęć lotniczych,
 - kształty dachów (`zrodla/dachy.json`): zmierzone przez `generator/narzedzia/dachy.py` z numerycznego modelu pokrycia terenu GUGiK (państwowy zasób geodezyjny i kartograficzny, dane otwarte),
-- modele budynków (`tory-wlasne/poznan-centrum/modele`): własne, zbudowane przez `generator/narzedzia/poznan.ts` z obrysów mapy i zmierzonych wysokości. Kolory i podział fasad odwzorowałem na podstawie zdjęć z Wikimedia Commons, które służyły tylko do podglądu. W modelach nie ma zdjęć, tekstur, znaków firm ani napisów. Rzeźby i pomniki to własne, umowne bryły.
+- modele budynków (`tory-wlasne/poznan-centrum/modele`): własne, zbudowane przez `generator/narzedzia/poznan.ts` z obrysów mapy i zmierzonych wysokości. Kolory i podział fasad odwzorowałem na podstawie zdjęć z Wikimedia Commons, które służyły tylko do podglądu. Wyjątkiem są południowa i północna pierzeja Starego Rynku oraz domy na południe od ulicy Woźnej: wysokości są zmierzone, a kolory i szczyty dobrane. W modelach nie ma zdjęć, tekstur, znaków firm ani napisów. Rzeźby i pomniki to własne, umowne bryły.
 
 ## Jak sprawdzona jest nitka Monzy
 

@@ -43,9 +43,12 @@ function prosciej(r: readonly P2[], tol: number): P2[] {
 interface Miejsce {
   readonly s: Siatka;
   readonly r: P2[];
+  /** Punkt odniesienia modelu w PL-1992. */
+  readonly e: number;
+  readonly n: number;
 }
 /** Zakłada model na budynku z mapy. Punkt odniesienia leży w środku prostokąta, w którym mieści się obrys. */
-function miejsce(id: string, tol = 1): Miejsce & { e: number; n: number; id: string } {
+function miejsce(id: string, tol = 1): Miejsce & { id: string } {
   const b = mapa.budynki.find((v) => v.id === id || v.id.startsWith(`${id}-`));
   if (!b) throw new Error(`Na mapie nie ma budynku ${id}.`);
   const q = b.obrys.map((p) => doPL1992(p));
@@ -841,6 +844,334 @@ function pierzeje(): void {
       },
     ],
     [-58, 45],
+  );
+  // Dla tych trzech rzędów wysokości są zmierzone, a kolory i szczyty częściowo dobrane: nie każdy dom widać na zdjęciach.
+  pierzeja(
+    'pierzeja-wschodnia-2',
+    'Pierzeja wschodnia Starego Rynku',
+    281,
+    [
+      {
+        id: W('366976812'),
+        cz: [0, 0.5],
+        tynk: '#c99a92',
+        detal: '#ecdcd2',
+        okap: 12.6,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 5.2,
+      },
+      {
+        id: W('366976812'),
+        cz: [0.5, 1],
+        tynk: '#d9cda8',
+        detal: '#efe8d6',
+        okap: 12.6,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 5.2,
+      },
+      {
+        id: W('366976792'),
+        tynk: '#a9b39a',
+        detal: '#eee9dc',
+        okap: 12.8,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 4.6,
+        oknaSzczytu: 2,
+      },
+      { id: W('366976793'), tynk: '#d8b873', detal: '#e9ddbd', okap: 12.8, osie: 2, szczyt: 'okragly', wysSzczytu: 5 },
+      {
+        id: W('366976794'),
+        tynk: '#b7746a',
+        detal: '#e9ddbd',
+        okap: 12.8,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 4.8,
+      },
+      {
+        id: W('366976795'),
+        tynk: '#cfc6ab',
+        detal: '#eee9dc',
+        okap: 13,
+        osie: 3,
+        szczyt: 'attyka',
+        wysSzczytu: 4,
+        oknaSzczytu: 3,
+      },
+      {
+        id: W('366976803'),
+        tynk: '#8fa0a6',
+        detal: '#eee9dc',
+        okap: 12.8,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 5.4,
+        oknaSzczytu: 2,
+      },
+    ],
+    [65, -60],
+  );
+  pierzeja(
+    'pierzeja-poludniowa',
+    'Pierzeja południowa Starego Rynku',
+    10,
+    [
+      {
+        id: W('129373867'),
+        tynk: '#d9c79a',
+        detal: '#eee9dc',
+        okap: 12.8,
+        osie: 3,
+        szczyt: 'naczolek',
+        wysSzczytu: 5,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('129373828'),
+        tynk: '#a9786a',
+        detal: '#e9ddbd',
+        okap: 12.6,
+        osie: 2,
+        szczyt: 'falisty',
+        wysSzczytu: 4.6,
+      },
+      {
+        id: W('129373837'),
+        tynk: '#93a58c',
+        detal: '#eee9dc',
+        okap: 12.8,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 4.4,
+      },
+      { id: W('129373807'), tynk: '#d3b06a', detal: '#e9ddbd', okap: 13.4, osie: 2, szczyt: 'falisty', wysSzczytu: 5 },
+      {
+        id: W('366981502'),
+        tynk: '#c7bca6',
+        detal: '#eee9dc',
+        okap: 15.6,
+        osie: 2,
+        pietra: [
+          [4.7, 2],
+          [8.4, 2],
+          [12.1, 1.5],
+        ],
+      },
+      {
+        id: W('366981499'),
+        tynk: '#b98a76',
+        detal: '#e9ddbd',
+        okap: 14.6,
+        osie: 3,
+        szczyt: 'naczolek',
+        wysSzczytu: 5,
+        pilastry: true,
+      },
+      {
+        id: W('129373841'),
+        tynk: '#d8cfb4',
+        detal: '#eee9dc',
+        okap: 17.2,
+        osie: 3,
+        pietra: [
+          [4.9, 2.2],
+          [8.9, 2.1],
+          [12.9, 1.8],
+        ],
+        pilastry: true,
+      },
+      {
+        id: W('129373842'),
+        cz: [0, 0.5],
+        tynk: '#9fb0ae',
+        detal: '#eee9dc',
+        okap: 13.2,
+        osie: 2,
+        szczyt: 'falisty',
+        wysSzczytu: 4.4,
+      },
+      {
+        id: W('129373842'),
+        cz: [0.5, 1],
+        tynk: '#c9b18a',
+        detal: '#eee9dc',
+        okap: 13.2,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 4.4,
+      },
+      {
+        id: W('129373860'),
+        tynk: '#c77f6a',
+        detal: '#e9ddbd',
+        okap: 13.4,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 5,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('129373818'),
+        tynk: '#c29a4f',
+        detal: '#5f7a5c',
+        okap: 13,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 5.2,
+        oknaSzczytu: 2,
+        pilastry: true,
+      },
+      {
+        id: W('129373835'),
+        tynk: '#8c6a5e',
+        detal: '#6d5148',
+        okap: 12.6,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 4.6,
+      },
+      {
+        id: W('129373844'),
+        tynk: '#e3cf86',
+        detal: '#f0ece2',
+        okap: 12.4,
+        osie: 4,
+        szczyt: 'falisty',
+        wysSzczytu: 5.4,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('129373852'),
+        tynk: '#cbbf9f',
+        detal: '#eee9dc',
+        okap: 13.2,
+        osie: 4,
+        szczyt: 'attyka',
+        wysSzczytu: 4.6,
+        oknaSzczytu: 3,
+      },
+    ],
+    [-8, -72],
+  );
+  pierzeja(
+    'pierzeja-polnocna',
+    'Pierzeja północna Starego Rynku',
+    189,
+    [
+      {
+        id: W('366976797'),
+        cz: [0, 0.5],
+        tynk: '#cdb58c',
+        detal: '#e9ddbd',
+        okap: 13.4,
+        osie: 2,
+        szczyt: 'okragly',
+        wysSzczytu: 5,
+      },
+      {
+        id: W('366976797'),
+        cz: [0.5, 1],
+        tynk: '#93a3a0',
+        detal: '#e9ddbd',
+        okap: 13.4,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 5,
+      },
+      {
+        id: W('129410808'),
+        tynk: '#a8b5bd',
+        detal: '#eee9dc',
+        okap: 12.8,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 4.4,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('366976807'),
+        tynk: '#d9cfae',
+        detal: '#eee9dc',
+        okap: 15.2,
+        osie: 6,
+        pietra: [
+          [4.7, 2],
+          [8.3, 2],
+          [11.9, 1.5],
+        ],
+      },
+      { id: W('366976798'), tynk: '#b9806c', detal: '#e9ddbd', okap: 12.8, osie: 2, szczyt: 'falisty', wysSzczytu: 5 },
+      {
+        id: W('129410834'),
+        tynk: '#8f9a7c',
+        detal: '#d9cfae',
+        okap: 13.6,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 4.8,
+      },
+      {
+        id: W('366976802'),
+        tynk: '#c49384',
+        detal: '#e9ddbd',
+        okap: 16.6,
+        osie: 3,
+        pietra: [
+          [4.8, 2.1],
+          [8.7, 2.1],
+          [12.6, 1.7],
+        ],
+      },
+      {
+        id: W('366976811'),
+        tynk: '#b49a72',
+        detal: '#e9ddbd',
+        okap: 18.4,
+        osie: 2,
+        pietra: [
+          [4.9, 2.4],
+          [9.3, 2.4],
+          [13.7, 2],
+        ],
+      },
+      {
+        id: W('366976804'),
+        tynk: '#a38a68',
+        detal: '#d8c8a4',
+        okap: 17,
+        osie: 4,
+        pietra: [
+          [4.9, 2.2],
+          [8.8, 2.1],
+          [12.7, 1.7],
+        ],
+        pilastry: true,
+      },
+      {
+        id: W('366976800'),
+        tynk: '#d6c9a0',
+        detal: '#eee9dc',
+        okap: 13.8,
+        osie: 4,
+        szczyt: 'attyka',
+        wysSzczytu: 4.4,
+        oknaSzczytu: 3,
+      },
+      {
+        id: W('366976805'),
+        tynk: '#b8a07a',
+        detal: '#e9ddbd',
+        okap: 14.6,
+        osie: 4,
+        szczyt: 'naczolek',
+        wysSzczytu: 4.6,
+        oknaSzczytu: 2,
+      },
+    ],
+    [20, 64],
   );
 }
 
@@ -1716,6 +2047,104 @@ function wzgorze(): void {
   );
 }
 
+/** Zamienia punkt makiety (metry na wschód i na południe od punktu odniesienia) na układ modelu. */
+function naDachu(m: Miejsce): (p: P2) => P2 {
+  const [e0, n0] = doPL1992([16.9335, 52.4083]);
+  return ([x, z]) => [x + e0 - m.e, n0 - z - m.n];
+}
+/** Galeria MM i Kupiec Poznański: bryły i wysokości z modelu powierzchni, podział ścian uproszczony, bez szyldów. */
+function galerie(): void {
+  const szklana =
+    (tynk: string, pas: string, szklo: string, h: number) =>
+    (p: Plat, L: number): boolean => {
+      p(0, L, -3, 0.5, 0.1, '#55595c');
+      p(0, L, 0.5, 4.6, 0.05, '#35434c');
+      p(0, L, 4.6, 5.3, 0.35, pas);
+      p(0, L, h - 0.7, h, 0.35, pas);
+      if (L < 2) return true;
+      const ile = Math.max(1, Math.round(L / 5.4));
+      osie(0, L, ile, (u, i) => {
+        const w = L / ile;
+        p(u - w / 2, u - w / 2 + 0.3, 0.5, 4.6, 0.16, tynk);
+        for (let y = 6.2; y < h - 3; y += 4) {
+          const caly = i % 4 !== 2;
+          p(u - w * (caly ? 0.44 : 0.26), u + w * (caly ? 0.44 : 0.26), y, y + 2.9, 0.07, szklo);
+          for (const k of [-0.15, 0.15]) if (caly) p(u + w * k - 0.05, u + w * k + 0.05, y, y + 2.9, 0.12, pas);
+        }
+      });
+      return true;
+    };
+  {
+    const m = miejsce('w427983275', 1);
+    const q = naDachu(m);
+    const styl = szklana('#d8d5cc', '#b9bcbb', '#4d6a7a', 12);
+    gmach(m.s, m.r, { h: 12, pole: 5, tynk: '#d8d5cc', detal: '#b9bcbb', pietra: [] }, { kolor: '#9da19f' }, styl);
+    const wyzej = (r: readonly P2[], y: readonly [number, number], tynk: string): void =>
+      m.s.budynek(r.map(q), y, tynk, '#8f9492', (p, L) => {
+        p(0, L, y[1] - 0.6, y[1], 0.3, '#b9bcbb');
+        for (let u = 1.5; u < L - 1; u += 3) p(u, u + 2.2, y[0] + 1.6, y[1] - 1.6, 0.07, '#4d6a7a');
+      });
+    wyzej(
+      [
+        [-409.4, 151],
+        [-373.7, 166],
+        [-377, 180.6],
+        [-357.5, 188],
+        [-371, 230],
+        [-380, 233.7],
+        [-402.5, 226],
+        [-421, 221],
+        [-412, 191],
+        [-414.4, 161],
+      ],
+      [11.8, 19.4],
+      '#d8d5cc',
+    );
+    wyzej(
+      [
+        [-401, 157],
+        [-374.5, 166.5],
+        [-378, 180],
+        [-404, 171],
+      ],
+      [19.4, 23.2],
+      '#c3c6c4',
+    );
+    // kopuła świetlika nad dziedzińcem
+    toczony(
+      m.s,
+      q([-388, 203]),
+      [
+        [7, 19],
+        [7, 20.6],
+        [5, 22.2],
+        [0, 23],
+      ],
+      20,
+      (k) => (k ? '#9db8c2' : '#c3c6c4'),
+    );
+    zapisz('galeria-mm', 'Galeria MM', m.s, m.e, m.n, [m.id]);
+  }
+  {
+    const m = miejsce('w35277661', 0.8);
+    const q = naDachu(m);
+    const styl = szklana('#dccfae', '#c4b48d', '#57778a', 24);
+    gmach(m.s, m.r, { h: 24, pole: 5, tynk: '#dccfae', detal: '#c4b48d', pietra: [] }, { kolor: '#9a9d9a' }, styl);
+    toczony(
+      m.s,
+      q([-76, 333]),
+      [
+        [7.4, 24],
+        [7.4, 26.6],
+        [0, 27.8],
+      ],
+      24,
+      (k) => (k ? '#9db8c2' : '#c4b48d'),
+    );
+    zapisz('kupiec-poznanski', 'Kupiec Poznański', m.s, m.e, m.n, [m.id]);
+  }
+}
+
 /**
  * Posnania: bryła i dach z modelu powierzchni (szklany bęben na rogu, łukowy świetlik nad pasażem, owalne okna w dachu,
  * wyższa część północna). Podział elewacji jest uproszczony, bez nazw i znaków sklepów.
@@ -1723,9 +2152,7 @@ function wzgorze(): void {
 function posnania(): void {
   const m = miejsce('w390832753', 1.6);
   const { s } = m;
-  const [e0, n0] = doPL1992([16.9335, 52.4083]);
-  // punkty dachu spisane w metrach od punktu odniesienia makiety: na wschód i na południe
-  const q = ([x, z]: P2): P2 => [x + e0 - m.e, n0 - z - m.n];
+  const q = naDachu(m);
   const [JASNY, GRAFIT, SZKLO, STAL, BRAZ] = ['#e3dfd5', '#4c5154', '#3f6688', '#c3cacc', '#6b564a'];
   gmach(s, m.r, { h: 15.8, pole: 6, tynk: JASNY, detal: STAL, pietra: [] }, { kolor: '#a9aca9' }, (p, L, az) => {
     // tylko od strony basenów i kina jest taras z drugim pasem szkła; wzdłuż ulic stoją pełne ściany z jasnych płyt
@@ -2025,13 +2452,13 @@ function posnania(): void {
 function rataje(): void {
   // Stary Browar: ceglane elewacje z pilastrami, jasne pasy i łukowe okna, szklane dachy
   const cegla: Elewacja = {
-    ...{ h: 20.5, pole: 6, okno: 2.6, tynk: '#9c4f3a', detal: '#c9b596', parter: 'witryny', wysParteru: 5 },
+    ...{ h: 22.4, pole: 6, okno: 2.6, tynk: '#9c4f3a', detal: '#c9b596', parter: 'witryny', wysParteru: 5 },
     pietra: [
       [7, 4],
       [13.6, 3.4],
     ],
     luki: [0, 1],
-    pilastry: [0, 19.6],
+    pilastry: [0, 21.5],
   };
   dom(
     'stary-browar-pasaz',
@@ -2039,18 +2466,69 @@ function rataje(): void {
     'w181129696',
     cegla,
     { kolor: '#8b8f90' },
-    ({ s }) => {
-      const a = wzdluz([33, -26], [-92, 54]);
-      for (let k = 0; k < 4; k++) dwuspad(s, a.prost(6 + k * 26, 27 + k * 26, -5, 5), 20.5, 4.4, '#a9c0c8', '#8b8f90');
-      const d = wzdluz([-103, 30], [-78, 14]);
+    (m) => {
+      const { s } = m;
+      const q = naDachu(m);
+      const sz = '#a9c0c8';
+      // zachodnia część jest o jedno piętro wyższa
       gmach(
         s,
-        d.prost(0, 30, 2, 44),
-        { ...cegla, h: 27, pietra: [[22, 3]], parter: undefined, wysParteru: 0 },
-        { kolor: '#7d8284', polac: [5, 4] },
+        (
+          [
+            [-648, 560],
+            [-588, 590],
+            [-600, 611],
+            [-610, 600],
+            [-628, 631],
+            [-664, 609],
+          ] as P2[]
+        ).map(q),
+        { ...cegla, h: 26.8, pietra: [[22.9, 2.6]], parter: undefined, wysParteru: 0 },
+        { kolor: '#7d8284' },
         undefined,
         16,
       );
+      // długi świetlik w kształcie soczewki nad pasażem i dwa okrągłe
+      const os: P2[] = [
+        [-592, 613],
+        [-574, 631],
+        [-556, 646],
+        [-537, 659],
+        [-518, 669],
+      ];
+      const gora = [1.5, 7, 8.5, 6.5, 1.5];
+      const brzeg = (k: number): P2[] => os.map(([x, z], i) => [x + 0.62 * k * gora[i]!, z - 0.78 * k * gora[i]!]);
+      const [l, p] = [brzeg(1), brzeg(-1)];
+      for (let i = 0; i + 1 < os.length; i++)
+        for (const [a, b] of [
+          [l, os],
+          [os, p],
+        ] as const) {
+          const w = ([x, z]: P2, y: number): P3 => {
+            const [e, n] = q([x, z]);
+            return [e, y, -n];
+          };
+          const [ya, yb] = a === l ? [23.4, 27.2] : [27.2, 23.4];
+          s.sciana([w(a[i]!, ya), w(b[i]!, yb), w(b[i + 1]!, yb), w(a[i + 1]!, ya)], i % 2 ? sz : '#98b2bc');
+        }
+      s.budynek([...l, ...[...p].reverse()].map(q), [22, 23.5], '#c9ced0', null);
+      for (const [x, z, r, h] of [
+        [-554, 641, 8, 27.6],
+        [-570, 666, 10.5, 25.8],
+      ] as const) {
+        toczony(
+          s,
+          q([x, z]),
+          [
+            [r, 22],
+            [r, h - 1.2],
+            [r * 0.82, h - 0.5],
+            [0, h],
+          ],
+          20,
+          (k) => (k < 2 ? '#c9ced0' : sz),
+        );
+      }
     },
     undefined,
     1.8,
@@ -2061,20 +2539,78 @@ function rataje(): void {
     'w199048095',
     { ...cegla, h: 18.6, pilastry: [0, 17.8] },
     { kolor: '#8b8f90' },
-    ({ s }) => {
-      gmach(
+    (m) => {
+      const { s } = m;
+      const q = naDachu(m);
+      const sz = '#a9c0c8';
+      // atrium: okrągły dach z dwoma skrzyżowanymi świetlikami i latarnią
+      const o: P2 = [-413, 765];
+      toczony(
         s,
-        foremny(-9, 44, 15, 8, 20),
-        { ...cegla, h: 25.4, pietra: [[19.8, 3.4]], parter: undefined, wysParteru: 0 },
-        { kolor: '#a9c0c8', polac: [8, 3.4] },
-        undefined,
-        14,
+        q(o),
+        [
+          [20, 18],
+          [20, 21.2],
+          [14, 23.2],
+          [0, 24.4],
+        ],
+        28,
+        (k) => (k < 2 ? '#a65a43' : '#8e9a9b'),
+      );
+      for (const kat of [62, 152]) {
+        const [c, d] = [Math.cos((kat * Math.PI) / 180), Math.sin((kat * Math.PI) / 180)];
+        const f = wzdluz(q([o[0] - c * 21, o[1] - d * 21]), q([o[0] + c * 21, o[1] + d * 21]));
+        s.budynek(f.prost(0, 42, -4, 4), [19, 23.4], '#c9ced0', null);
+        dwuspad(s, f.prost(0, 42, -4.2, 4.2), 23.4, 2.6, sz, '#c9ced0');
+      }
+      toczony(
+        s,
+        q(o),
+        [
+          [3.6, 24],
+          [3.6, 27.4],
+          [0, 29],
+        ],
+        12,
+        (k) => (k ? sz : '#9c4f3a'),
+      );
+      // baszta od strony dawnego browaru: ceglany pierścień i niższy dach w środku
+      const b: P2 = [-413, 705];
+      toczony(
+        s,
+        q(b),
+        [
+          [16.5, 0],
+          [16.5, 21.6],
+          [14.6, 21.6],
+          [14.6, 19.4],
+        ],
+        28,
+        (k) => (k === 1 ? '#c9b596' : '#9c4f3a'),
+      );
+      toczony(
+        s,
+        q(b),
+        [
+          [9, 19.4],
+          [9, 26.4],
+          [0, 27.6],
+        ],
+        12,
+        (k) => (k ? '#7d8284' : '#8e9a9b'),
       );
       gmach(
         s,
-        wzdluz([-26, -20], [3, -31]).prost(0, 30, 0, 24),
-        { ...cegla, h: 24, pietra: [[19.4, 2.8]], parter: undefined, wysParteru: 0 },
-        { kolor: '#a9c0c8', polac: [8, 3.6] },
+        (
+          [
+            [-452, 751],
+            [-435, 762],
+            [-446, 778],
+            [-461, 768],
+          ] as P2[]
+        ).map(q),
+        { ...cegla, h: 26.6, pietra: [[19.8, 3.6]], parter: undefined, wysParteru: 0 },
+        { kolor: '#7d8284', polac: [4, 2] },
         undefined,
         14,
       );
@@ -2303,6 +2839,7 @@ swietyMarcin();
 wzgorze();
 rataje();
 posnania();
+galerie();
 void cofniety;
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(modele));
 if (process.argv[4]) writeFileSync(process.argv[4], JSON.stringify(fronty));
