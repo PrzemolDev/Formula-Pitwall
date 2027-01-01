@@ -6,7 +6,7 @@ import { buildLane } from '../../src/sim/pit/lane.ts';
 import { halfAt } from '../../src/sim/track.ts';
 import type { Projekt } from './format.ts';
 import { przeciecia } from './os.ts';
-import { dlugosc, Kratki, mod, przeciecie, roznica, srodek, wWielokacie, type Pkt } from './pomoc.ts';
+import { dlugosc, Kratki, mod, odleglosc, przeciecie, roznica, srodek, wWielokacie, type Pkt } from './pomoc.ts';
 import { NiePrzejezdna, samaOs, zbudujTor, type GotowyTor, type Podklad } from './tor.ts';
 import { naTorze } from './weekend.ts';
 
@@ -127,7 +127,15 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     const m = g.surowe[Math.round(mod(s, L) / ds) % n]!;
     return g.trasa.odcinki.find((o) => m >= o.od && m <= o.do)?.droga?.poziom ?? 0;
   };
+  // dwa splecione odcinki przecinają się wiele razy, a autorowi wystarczy jedna uwaga na miejsce
+  const zgloszone: Pkt[] = [];
+  const nowe = (q: Pkt): boolean => {
+    if (zgloszone.some((w) => odleglosc(w, q) < 30)) return false;
+    zgloszone.push(q);
+    return true;
+  };
   for (const [a, b, q] of przeciecia(t.x, t.z, ds)) {
+    if (!nowe(q)) continue;
     const [pa, pb] = [wysoko(a), wysoko(b)];
     if (pa === pb)
       dodaj('przeciecie', 'blad', `Tor przecina sam siebie na jednym poziomie (${m0(a)} i ${m0(b)}).`, a, q);
@@ -145,7 +153,7 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     return d;
   }, 0.6);
   for (const o of obok)
-    if (o.dl > 8) dodaj('powtorka', 'blad', `Dwa odcinki toru zajmują to samo miejsce na długości ${m0(o.dl)}.`, o.s);
+    if (o.dl > 8 && nowe(miejsce(o.s))) dodaj('powtorka', 'blad', `Dwa odcinki toru zajmują to samo miejsce na długości ${m0(o.dl)}.`, o.s);
 
   // zakręty, szerokość i ściany
   const luk = odcinki((i) => 1 / Math.max(1e-6, Math.abs(t.curvature[i]!)), NAJCIASNIEJ);

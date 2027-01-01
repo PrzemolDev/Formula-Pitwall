@@ -175,6 +175,8 @@ export class MapaEdytora {
       if (!byl || !po) return;
       if (l) {
         if (byl.ruszyl) ustaw(l.u.sciezka, po.u.mapa(l.gdzie));
+        // przy wyznaczaniu trasy kliknięcie istniejącego punktu też jest kliknięciem: pierwszy domyka pętlę
+        else pobierzStan().narzedzie?.klik(l.u.gdzie, po.u.metry(l.u.gdzie));
         return;
       }
       if (!byl.ruszyl) this.klik(this.zEkranu(miejsce(e)));
