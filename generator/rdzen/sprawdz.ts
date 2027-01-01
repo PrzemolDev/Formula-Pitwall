@@ -2,7 +2,7 @@
  * Samodzielna kontrola toru. Każda uwaga ma miejsce na mapie, więc edytor może tam przenieść kamerę. Błąd znaczy, że toru
  * nie da się uczciwie uruchomić; ostrzeżenie, że da się, ale autor powinien o czymś wiedzieć; reszta to spis zmian.
  */
-import { buildLane } from '../../src/sim/pit/lane.ts';
+import { along, buildLane, uOf } from '../../src/sim/pit/lane.ts';
 import { halfAt } from '../../src/sim/track.ts';
 import type { Projekt } from './format.ts';
 import { przeciecia } from './os.ts';
@@ -282,6 +282,17 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
         'Za ostatnim stanowiskiem jest mało miejsca na Safety Car.',
         null,
         punkt(ostatnie),
+      );
+    // przed wjazdem aleja trzyma się krawędzi jezdni; gdy ścina zakręt w poprzek, auta nie trafiają w nią wcale
+    const wjazd = lane.entry > t.length / 2 ? lane.entry - t.length : lane.entry;
+    const odSrodka = (s: number): number => lane.side * along(lane, lane.lateral, uOf(lane, s));
+    const najblizej = Math.min(...Array.from({ length: 15 }, (_, i) => odSrodka(wjazd - 1 - i)));
+    if (odSrodka(wjazd) - najblizej > 1)
+      dodaj(
+        'wjazd-w-poprzek',
+        'blad',
+        'Wjazd do alei przecina jezdnię w zakręcie i auta go nie złapią. Przesuń wjazd przed zakręt i dodaj punkt alei zaraz za nim, na wprost.',
+        lane.entry,
       );
     // aleja nie przecina toru: poza wjazdem i wyjazdem trzyma się z dala od jezdni
     for (let u = Math.round(lane.enter) + 30; u < lane.leave - 60; u += 3) {
