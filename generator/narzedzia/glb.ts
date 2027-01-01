@@ -84,37 +84,91 @@ export class Siatka {
     if (dach) this.taras(r, y1, dach);
   }
 
+  /**
+   * Zapis do GLB. Takie same wierzchołki są wspólne, a położenia, normalne i barwy mają postać krótkich liczb całkowitych
+   * (KHR_mesh_quantization), więc plik jest około czterech razy mniejszy. Dokładność położenia: 1/65535 największego wymiaru.
+   */
   glb(nazwa: string): Uint8Array {
-    const ile = this.p.length / 3;
-    const [p, n, c] = [new Float32Array(this.p), new Float32Array(this.n), new Float32Array(this.c)];
-    const od = [0, 1, 2].map((i) => this.p.reduce((m, v, k) => (k % 3 === i ? Math.min(m, v) : m), Infinity));
-    const po = [0, 1, 2].map((i) => this.p.reduce((m, v, k) => (k % 3 === i ? Math.max(m, v) : m), -Infinity));
-    const f = (k: number): number => Math.fround(k);
+    const os = [0, 1, 2];
+    const od = os.map((i) => this.p.reduce((m, v, k) => (k % 3 === i ? Math.min(m, v) : m), Infinity));
+    const po = os.map((i) => this.p.reduce((m, v, k) => (k % 3 === i ? Math.max(m, v) : m), -Infinity));
+    const skala = Math.max(...os.map((i) => po[i]! - od[i]!), 1e-6);
+    const znane = new Map<string, number>();
+    const wierzcholki: number[][] = [];
+    const kolejnosc: number[] = [];
+    for (let i = 0; i < this.p.length; i += 3) {
+      const w = [
+        ...os.map((k) => Math.round(((this.p[i + k]! - od[k]!) / skala) * 65535)),
+        ...os.map((k) => Math.round(this.n[i + k]! * 127)),
+        ...os.map((k) => Math.round(this.c[i + k]! * 65535)),
+      ];
+      const klucz = w.join();
+      let nr = znane.get(klucz);
+      if (nr === undefined) {
+        nr = wierzcholki.length;
+        znane.set(klucz, nr);
+        wierzcholki.push(w);
+      }
+      kolejnosc.push(nr);
+    }
+    const ile = wierzcholki.length;
+    const duzo = ile > 65535;
+    // na wierzchołek 20 bajtów: położenie 3 × 2 + 2, normalna 3 × 1 + 1, barwa 3 × 2 + 2
+    const [iP, iN, iC] = [0, ile * 8, ile * 12];
+    const iK = ile * 20;
+    const dlugoscK = kolejnosc.length * (duzo ? 4 : 2);
+    const dane = iK + Math.ceil(dlugoscK / 4) * 4;
+    const widok = (byteOffset: number, byteLength: number, byteStride?: number): object => ({
+      ...{ buffer: 0, byteOffset, byteLength },
+      ...(byteStride ? { byteStride } : {}),
+    });
     const opis = {
       asset: { version: '2.0', generator: 'Formula Pitwall' },
+      extensionsUsed: ['KHR_mesh_quantization'],
+      extensionsRequired: ['KHR_mesh_quantization'],
       scene: 0,
       scenes: [{ nodes: [0] }],
-      nodes: [{ mesh: 0, name: nazwa }],
+      nodes: [{ mesh: 0, name: nazwa, translation: od, scale: [skala, skala, skala] }],
       materials: [{ pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.9 } }],
-      meshes: [{ name: nazwa, primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, material: 0 }] }],
-      accessors: [0, 1, 2].map((bufferView) => ({
-        ...{ bufferView, componentType: 5126, count: ile, type: 'VEC3' },
-        ...(bufferView === 0 ? { min: od.map(f), max: po.map(f) } : {}),
-      })),
-      bufferViews: [0, 1, 2].map((i) => ({ buffer: 0, byteOffset: i * p.byteLength, byteLength: p.byteLength })),
-      buffers: [{ byteLength: p.byteLength * 3 }],
+      meshes: [
+        { name: nazwa, primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, indices: 3, material: 0 }] },
+      ],
+      accessors: [
+        {
+          ...{ bufferView: 0, componentType: 5123, normalized: true, count: ile, type: 'VEC3', min: [0, 0, 0] },
+          max: os.map((i) => Math.round(((po[i]! - od[i]!) / skala) * 65535)),
+        },
+        { bufferView: 1, componentType: 5120, normalized: true, count: ile, type: 'VEC3' },
+        { bufferView: 2, componentType: 5123, normalized: true, count: ile, type: 'VEC3' },
+        { bufferView: 3, componentType: duzo ? 5125 : 5123, count: kolejnosc.length, type: 'SCALAR' },
+      ],
+      bufferViews: [widok(iP, ile * 8, 8), widok(iN, ile * 4, 4), widok(iC, ile * 8, 8), widok(iK, dlugoscK)],
+      buffers: [{ byteLength: dane }],
     };
-    let tekst = JSON.stringify(opis);
-    while (tekst.length % 4) tekst += ' ';
-    const json = new TextEncoder().encode(tekst);
-    const dane = p.byteLength * 3;
+    const koduj = (o: object): Uint8Array => {
+      const b = new TextEncoder().encode(JSON.stringify(o));
+      const z = new Uint8Array(Math.ceil(b.length / 4) * 4).fill(0x20);
+      z.set(b);
+      return z;
+    };
+    const json = koduj(opis);
     const wynik = new Uint8Array(12 + 8 + json.length + 8 + dane);
     const w = new DataView(wynik.buffer);
     [0x46546c67, 2, wynik.length, json.length, 0x4e4f534a].forEach((v, i) => w.setUint32(i * 4, v, true));
     wynik.set(json, 20);
     w.setUint32(20 + json.length, dane, true);
     w.setUint32(24 + json.length, 0x004e4942, true);
-    [p, n, c].forEach((a, i) => wynik.set(new Uint8Array(a.buffer), 28 + json.length + i * p.byteLength));
+    const start = 28 + json.length;
+    wierzcholki.forEach((q, i) => {
+      for (const k of os) {
+        w.setUint16(start + iP + i * 8 + k * 2, q[k]!, true);
+        w.setInt8(start + iN + i * 4 + k, q[3 + k]!);
+        w.setUint16(start + iC + i * 8 + k * 2, q[6 + k]!, true);
+      }
+    });
+    kolejnosc.forEach((q, i) =>
+      duzo ? w.setUint32(start + iK + i * 4, q, true) : w.setUint16(start + iK + i * 2, q, true),
+    );
     return wynik;
   }
 }

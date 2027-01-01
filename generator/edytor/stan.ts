@@ -1,7 +1,7 @@
 /** Stan edytora: projekt z historią zmian, wybrany krok i to, co policzył wątek roboczy. */
 import { useSyncExternalStore } from 'react';
 import { kopiaWariantu, zapiszProjekt, type Projekt, type Wariant } from '../rdzen/format.ts';
-import { PUSTA_MAPA, wczytajMape, zPomiarami, type Mapa } from '../rdzen/mapa.ts';
+import { PUSTA_MAPA, wczytajMape, zDachami, zPomiarami, type Mapa } from '../rdzen/mapa.ts';
 import type { Pkt } from '../rdzen/pomoc.ts';
 import { zRondami } from '../rdzen/ronda.ts';
 import type { Uwaga } from '../rdzen/sprawdz.ts';
@@ -213,15 +213,16 @@ export const zapisz = (adres: string, d: BodyInit, metoda = 'PUT'): Promise<unkn
 
 export async function otworz(id: string): Promise<void> {
   zmien({ ...PUSTY, praca: 'Wczytuję projekt…' });
-  const [projekt, mapa, pomiary, ronda, teren] = await Promise.all([
+  const [projekt, mapa, pomiary, dachy, ronda, teren] = await Promise.all([
     api<Projekt>(`projekt/${id}`),
     albo(`zrodla/${id}/mapa.json`),
     albo(`zrodla/${id}/pomiary.json`),
+    albo(`zrodla/${id}/dachy.json`),
     albo(`zrodla/${id}/ronda.json`),
     albo(`zrodla/${id}/teren.json`),
   ]);
   const m = mapa ? wczytajMape(mapa) : PUSTA_MAPA;
-  const pelna = zRondami(pomiary ? zPomiarami(m, pomiary) : m, ronda);
+  const pelna = zRondami(zDachami(pomiary ? zPomiarami(m, pomiary) : m, dachy), ronda);
   zmien({
     ...{ projekt, klucz: projekt.glowny, zapisany: zapiszProjekt(projekt), mapa: pelna },
     po: podklad(projekt, { mapa: pelna, teren: null }),
@@ -229,7 +230,7 @@ export async function otworz(id: string): Promise<void> {
     praca: null,
   });
   history.replaceState(null, '', `?projekt=${id}`);
-  await zlec({ typ: 'dane', odniesienie: projekt.odniesienie, mapa, pomiary, ronda, teren }, 'dane');
+  await zlec({ typ: 'dane', odniesienie: projekt.odniesienie, mapa, pomiary, dachy, ronda, teren }, 'dane');
   przelicz(true);
 }
 export async function zapiszNaDysk(): Promise<void> {

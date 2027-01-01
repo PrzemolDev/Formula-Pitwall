@@ -65,6 +65,8 @@ const SURFACES = [
   [160, 119, 106],
   [150, 133, 109],
 ] as const;
+/** Trawa, sucha trawa i ziemia: na brukowanym placu to korony drzew i ich cień. */
+const PAVED_OVER: ReadonlySet<number> = new Set([0, 1, 6]);
 /** Zmierzona nawierzchnia w punkcie: numer z SURFACES albo null poza pomiarem. */
 export type SurfaceKind = (x: number, z: number) => number | null;
 /** Zmierzone nawierzchnie, oczko 1 m. Bez nich same trawniki, oczko 2 m. */
@@ -78,7 +80,34 @@ async function lawns(w: TrackWorld): Promise<{ image: HTMLCanvasElement; kind: S
   const c = document.createElement('canvas');
   c.width = t.w;
   c.height = t.h;
-  const x = c.getContext('2d')!;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  const [[ex, ez], [sx, sz]] = [t.wschod, t.poludnie];
+  const det = ex * sz - ez * sx;
+  // korona drzewa na brukowanym placu wygląda z góry jak trawnik: zieleń zostaje tam tylko tam, gdzie zna ją mapa
+  if (s) {
+    for (const [name, color] of [
+      ['plac', '#fff'],
+      ['zielen', '#000'],
+    ] as const)
+      for (const [kind, r] of w.podloze.obszary) {
+        if (kind !== name) continue;
+        let [a, b] = [-t.rog[0] * 10, -t.rog[1] * 10];
+        x.beginPath();
+        for (let i = 0; i < r.length; i += 2) {
+          a += r[i]!;
+          b += r[i + 1]!;
+          x.lineTo((a * sz - b * sx) / det / 10, (ex * b - ez * a) / det / 10);
+        }
+        x.fillStyle = color;
+        x.fill();
+      }
+    const paved = x.getImageData(0, 0, t.w, t.h).data;
+    for (let i = 0; i < t.w * t.h; i++) {
+      const move = i & 1 ? 0 : 4;
+      if (paved[i * 4]! > 128 && PAVED_OVER.has((bits[i >> 1]! >> move) & 15))
+        bits[i >> 1] = (bits[i >> 1]! & ~(15 << move)) | (4 << move);
+    }
+  }
   const image = x.createImageData(t.w, t.h);
   for (let i = 0; i < t.w * t.h; i++) {
     if (s) image.data.set([...SURFACES[(bits[i >> 1]! >> (i & 1 ? 0 : 4)) & 15]!, 255], i * 4);
@@ -88,8 +117,6 @@ async function lawns(w: TrackWorld): Promise<{ image: HTMLCanvasElement; kind: S
     }
   }
   x.putImageData(image, 0, 0);
-  const [[ex, ez], [sx, sz]] = [t.wschod, t.poludnie];
-  const det = ex * sz - ez * sx;
   const kind: SurfaceKind = (px, pz) => {
     const [dx, dz] = [px - t.rog[0], pz - t.rog[1]];
     const [a, b] = [Math.floor((dx * sz - dz * sx) / det), Math.floor((ex * dz - ez * dx) / det)];

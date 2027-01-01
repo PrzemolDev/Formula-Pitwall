@@ -3,7 +3,7 @@
  * zdjęć lotniczych: podłoże rysuje się w przeglądarce z tych samych linii mapy, z których powstał tor.
  */
 import { clamp, mod, naOdcinek, odleglosc, pole, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
-import type { ObiektBoksow, Wariant } from './format.ts';
+import type { ObiektBoksow, StylDomu, Wariant } from './format.ts';
 import { domyslnaWysokosc, type Trawniki } from './mapa.ts';
 import { naTekst, odczyt } from './teren.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
@@ -74,8 +74,13 @@ export interface Swiat {
       dach: string,
       obrys: Obrys,
       otwory?: readonly Obrys[],
-      /** Zmierzona kalenica: punkt, kierunek i spadek; 0: dach zmierzony i płaski. */
-      kalenica?: readonly number[] | 0,
+      /**
+       * Zmierzona kalenica: punkt, kierunek i spadek; 0: dach zmierzony i płaski. Lista list: wszystkie połacie, każda
+       * z rogami x, z i wysokością nad ziemią w decymetrach (pierwszy róg, potem przyrosty).
+       */
+      kalenica?: readonly number[] | ReadonlyArray<readonly number[]> | 0 | null,
+      /** Ściana: rodzaj domu (numer dla shadera) i barwa. */
+      sciana?: readonly [number, string],
     ]
   >;
   readonly st: ReadonlyArray<readonly [number, Obrys, number, string, (readonly [number, number])?]>;
@@ -125,6 +130,34 @@ const DACHY = {
   spadzisty: ['9a5b46', '8c5242', '7c6358', '6d6764', 'a0674c'],
   plaski: ['8f8e8a', '9d9b95', '84858a', 'a5a29a'],
 };
+/** Ściany: numer rodzaju domu dla shadera i barwy tynku, płyt, blachy i cegły spotykane w polskich miastach. */
+const SCIANY: Record<StylDomu, readonly [number, readonly string[]]> = {
+  kamienica: [1, 'cabc9b bca889 cfc8b8 b6bcae c5b09f b4b1ab c2bcaf abb5b9 c6b28b b19283 d6d2c9 bbaf99'.split(' ')],
+  blok: [2, 'd1cec5 ced0ce cfc4ad c8ced1 cdc0b5 d7d4cd'.split(' ')],
+  dom: [3, 'd6d2c8 cbc2a6 c3c0b7 c5b498 bcc0b7 dbd7ce bfad96'.split(' ')],
+  hala: [4, 'a8abaa 999da0 b0aca2 858a8d babab5 a2a49f'.split(' ')],
+  cegla: [5, '8f5140 86493b 9b5b45 7d463a'.split(' ')],
+};
+const PROSTE =
+  'garage garages industrial warehouse shed service roof carport shelter farm_auxiliary greenhouse parking';
+const MALE = 'house detached semidetached_house outbuilding presbytery';
+/** Jaki to dom: najpierw rodzaj z mapy, potem wielkość rzutu, wysokość i dach. */
+export function stylDomu(
+  rodzaj: string | undefined,
+  pole: number,
+  wys: number,
+  skosny: boolean,
+  los: number,
+): StylDomu {
+  if (rodzaj && PROSTE.split(' ').includes(rodzaj)) return 'hala';
+  if (rodzaj === 'supermarket' || wys < 3.6 || (pole > 1300 && wys < 9)) return 'hala';
+  if (rodzaj === 'hospital' || rodzaj === 'chapel') return 'cegla';
+  if (rodzaj && MALE.split(' ').includes(rodzaj)) return 'dom';
+  if (wys > 17 || (rodzaj === 'apartments' && !skosny && wys > 9.5) || (!skosny && wys > 12 && pole > 420))
+    return 'blok';
+  if (pole < 190 && wys < 9.5) return 'dom';
+  return skosny && los > 0.86 ? 'cegla' : 'kamienica';
+}
 /** Obrót na mapie (stopnie od północy, zgodnie z zegarem) jako kierunek w metrach gry. */
 const kierunek = (stopnie: number): number => ((stopnie - 90) * Math.PI) / 180;
 
@@ -183,18 +216,28 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     // wieża kościoła albo blok widać z daleka, więc wysokie domy zostają w szerszym pasie
     if (daleko > w.otoczenie.pas + (wys > 25 ? 220 : wys > 14 ? 60 : 0)) continue;
     const barwy = DACHY[d.b.dach === 'spadzisty' ? 'spadzisty' : 'plaski'];
-    const dach = zmiana?.kolor?.replace('#', '') ?? d.b.barwaDachu ?? barwy[Math.floor(zNapisu(d.id) * barwy.length)]!;
+    const zmierzona = d.b.barwaDachu && ozyw(d.b.barwaDachu);
+    const dach = zmiana?.kolor?.replace('#', '') ?? zmierzona ?? barwy[Math.floor(zNapisu(d.id) * barwy.length)]!;
     const r = pierscien(d.obrys);
     if (r.length < 6) continue;
     const h = Math.round(wys * 10) / 10;
     const otwory = (d.b.otwory ?? []).map((o) => pierscien(o.map(m)));
     const kal = d.b.kalenica;
-    if (d.b.barwaDachu) {
+    const los = zNapisu(`${d.id} ściana`);
+    const styl = zmiana?.styl ?? stylDomu(d.b.rodzaj, Math.abs(pole(d.obrys)), wys, d.b.dach === 'spadzisty', los);
+    const [nr, tynki] = SCIANY[styl];
+    const sciana = [
+      nr,
+      zmiana?.sciana?.replace('#', '') ?? tynki[Math.floor(((los * 7.3) % 1) * tynki.length)]!,
+    ] as const;
+    const polacie = zmiana?.wysokosc ? null : dachDomu(p, d.b.polacie, d.obrys, odToru);
+    if (polacie) b.push([h, 0, dach, r, [], polacie, sciana]);
+    else if (d.b.barwaDachu) {
       const [kx, kz] = kal ? m(kal.gdzie) : [0, 0];
       const a = kierunek(kal?.obrot ?? 0);
       const [ux, uz] = [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4];
-      b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0]);
-    } else b.push(otwory.length ? [h, 0, dach, r, otwory] : [h, 0, dach, r]);
+      b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0, sciana]);
+    } else b.push([h, 0, dach, r, otwory, null, sciana]);
     if (szczegoly.length && daleko < 34) {
       const sciany: number[] = [];
       const o = d.obrys;
@@ -439,6 +482,47 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     }),
   };
 }
+/** Mgiełka na zdjęciu lotniczym spłaszcza barwy: czerwona dachówka wychodzi z pomiaru różowoszara. */
+function ozyw(hex: string): string {
+  const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const szary = (c[0]! + c[1]! + c[2]!) / 3;
+  const czerwony = c[0]! > c[2]! + 8;
+  const o = c.map((v) => clamp(Math.round(szary + (v - szary) * (czerwony ? 2.1 : 1.3)), 0, 255));
+  // ta sama mgiełka jest niebieskawa, a prawdziwa dachówka i blacha w tym odcieniu są ceglaste
+  if (czerwony) o[2] = Math.min(o[2]!, Math.round(o[1]! * 0.84));
+  return o.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+/**
+ * Połacie dachu w metrach gry, nad średnim poziomem ziemi pod domem. Obrys z modelu 3D różni się od mapy do metra, więc
+ * dom, który podszedłby bliżej toru niż na mapie, zostaje przy zwykłym dachu.
+ */
+function dachDomu(
+  p: Podklad,
+  polacie: ReadonlyArray<readonly number[]> | undefined,
+  obrys: readonly Pkt[],
+  odToru: (q: Pkt) => number,
+): number[][] | null {
+  if (!polacie || !p.teren) return null;
+  const poziomy = obrys.map((q) => odczyt(p.teren!, ...doPL1992(p.u.mapa(q)))).filter((v) => v !== null);
+  if (!poziomy.length) return null;
+  const ziemia = poziomy.reduce((s, v) => s + v, 0) / poziomy.length;
+  const granica = Math.min(...obrys.map(odToru));
+  const out: number[][] = [];
+  for (const r of polacie) {
+    let [x, z, y] = [0, 0, 0];
+    const w: number[] = [];
+    for (let i = 0; i < r.length; i += 3) {
+      const q = p.u.metry(zPL1992(r[i]!, r[i + 1]!));
+      if (granica < 14 && odToru(q) < granica - 0.25) return null;
+      const [a, c, h] = [Math.round(q[0] * 10), Math.round(q[1] * 10), Math.round((r[i + 2]! - ziemia) * 10)];
+      w.push(a - x, c - z, h - y);
+      [x, z, y] = [a, c, h];
+    }
+    out.push(w);
+  }
+  return out;
+}
+
 function trawniki(t: Trawniki, m: (q: LonLat) => Pkt): NonNullable<PodlozeSwiata['trawa']> {
   const { e0, n0, krok, w, h, dane } = t;
   const a = m(zPL1992(e0, n0));

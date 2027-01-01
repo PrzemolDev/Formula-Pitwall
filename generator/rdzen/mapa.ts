@@ -54,6 +54,8 @@ export interface BudynekMapy {
   /** Zmierzone z góry: barwa dachu i kalenica z kierunkiem (stopnie od północy) i spadkiem (m na m). */
   readonly barwaDachu?: string;
   readonly kalenica?: { readonly gdzie: LonLat; readonly obrot: number; readonly spad: number };
+  /** Zmierzone połacie dachu: rogi jako wschód, północ (PL-1992) i wysokość nad poziomem morza (m), po kolei. */
+  readonly polacie?: ReadonlyArray<readonly number[]>;
 }
 export type KlasaObszaru = 'zielen' | 'las' | 'plac' | 'parking' | 'woda' | 'kolej' | 'zabudowa';
 export interface ObszarMapy {
@@ -150,6 +152,11 @@ export interface Pomiary {
   readonly trawa?: Trawniki;
   readonly nawierzchnia?: Nawierzchnia;
 }
+/**
+ * Budynki narysowane przez ludzi w OpenStreetMap. Pozostałe rozpoznał program na zdjęciach i myli dom z namiotem albo
+ * straganem, dlatego bez nazwy, rodzaju i zmierzonej wysokości nie trafiają do miasta.
+ */
+const ZNANY = /^[wr]\d/;
 /** Mapa z domami i drzewami poprawionymi pomiarem. Pomiar jest ważniejszy niż wysokość wpisana na mapie. */
 export function zPomiarami(mapa: Mapa, dane: unknown): Mapa {
   const p = dane as Pomiary | null;
@@ -157,16 +164,18 @@ export function zPomiarami(mapa: Mapa, dane: unknown): Mapa {
   return {
     ...mapa,
     warstwy: [...mapa.warstwy, p.warstwa],
-    budynki: mapa.budynki.map((b) => {
-      const q = p.domy[b.id];
-      if (!q) return b;
-      const kalenica =
-        q.kalenica && q.spad ? { kalenica: { gdzie: q.kalenica, obrot: q.obrot ?? 0, spad: q.spad } } : {};
-      return {
-        ...{ ...b, wysokosc: q.wysokosc, pewnosc: 'potwierdzone' as const, barwaDachu: q.dach },
-        ...{ dach: q.spad ? ('spadzisty' as const) : ('plaski' as const), ...kalenica },
-      };
-    }),
+    budynki: mapa.budynki
+      .filter((b) => p.domy[b.id] || b.nazwa || b.rodzaj || ZNANY.test(b.id))
+      .map((b) => {
+        const q = p.domy[b.id];
+        if (!q) return b;
+        const kalenica =
+          q.kalenica && q.spad ? { kalenica: { gdzie: q.kalenica, obrot: q.obrot ?? 0, spad: q.spad } } : {};
+        return {
+          ...{ ...b, wysokosc: q.wysokosc, pewnosc: 'potwierdzone' as const, barwaDachu: q.dach },
+          ...{ dach: q.spad ? ('spadzisty' as const) : ('plaski' as const), ...kalenica },
+        };
+      }),
     ...(p.trawa ? { trawa: p.trawa } : {}),
     ...(p.nawierzchnia ? { nawierzchnia: p.nawierzchnia } : {}),
     ...(p.drzewa.length
@@ -175,6 +184,32 @@ export function zPomiarami(mapa: Mapa, dane: unknown): Mapa {
           wysokosciDrzew: p.drzewa.map(([, , h]) => h),
         }
       : {}),
+  };
+}
+
+/** Kształt dachów z państwowych modeli 3D budynków (LoD2): rogi połaci w decymetrach od punktu (e0, n0, z0). */
+export interface Dachy {
+  readonly format: 'formula-pitwall/dachy';
+  readonly wersja: 1;
+  readonly warstwa: Warstwa;
+  readonly e0: number;
+  readonly n0: number;
+  readonly z0: number;
+  readonly domy: Readonly<Record<string, ReadonlyArray<readonly number[]>>>;
+}
+/** Dodaje domom prawdziwe połacie. Bez pliku z dachami mapa zostaje bez zmian. */
+export function zDachami(mapa: Mapa, dane: unknown): Mapa {
+  if (!dane) return mapa;
+  const p = dane as Dachy;
+  if (p.format !== 'formula-pitwall/dachy' || p.wersja !== 1) throw new Error('To nie są dachy do mapy.');
+  const od = [p.e0, p.n0, p.z0];
+  return {
+    ...mapa,
+    warstwy: [...mapa.warstwy, p.warstwa],
+    budynki: mapa.budynki.map((b) => {
+      const q = p.domy[b.id];
+      return q ? { ...b, dach: 'spadzisty' as const, polacie: q.map((r) => r.map((v, i) => od[i % 3]! + v / 10)) } : b;
+    }),
   };
 }
 

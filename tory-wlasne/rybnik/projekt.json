@@ -374,7 +374,74 @@
       },
       "otoczenie": {
         "pas": 420,
-        "budynki": [],
+        "budynki": [
+          {
+            "id": "w232439893",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232444454",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440843",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441734",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440306",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232439308",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441735",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w1256632572",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w266324606",
+            "styl": "kamienica",
+            "sciana": "cfd8bd",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324629",
+            "styl": "kamienica",
+            "sciana": "d9b862",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324637",
+            "styl": "kamienica",
+            "sciana": "c9d8cf",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          }
+        ],
         "modele": [
           {
             "plik": "bazylika.glb",
@@ -535,6 +602,375 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": null,
+            "plik": "fontanna-rynek.glb",
+            "nazwa": "Fontanna ze świętym Janem Nepomucenem",
+            "gdzie": [
+              18.5420846,
+              50.0958073
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w244470836",
+              "w244470832",
+              "w244470829",
+              "w266288982"
+            ],
+            "plik": "rynek-pierzeja.glb",
+            "nazwa": "Północna pierzeja Rynku",
+            "gdzie": [
+              18.5420864,
+              50.0960592
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260500463",
+            "plik": "dawna-kasa.glb",
+            "nazwa": "Dawna Komunalna Kasa Oszczędności",
+            "gdzie": [
+              18.5440505,
+              50.0934993
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232432979",
+            "plik": "wieza-cisnien.glb",
+            "nazwa": "Wieża ciśnień szpitala",
+            "gdzie": [
+              18.5448341,
+              50.1027545
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232431039",
+            "plik": "szpital.glb",
+            "nazwa": "Szpital psychiatryczny, gmach administracji",
+            "gdzie": [
+              18.5465111,
+              50.1043939
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w211674049",
+            "plik": "market-zolty.glb",
+            "nazwa": "Market przy rondzie Wileńskim",
+            "gdzie": [
+              18.5354266,
+              50.0995896
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746571",
+            "plik": "market-niebieski.glb",
+            "nazwa": "Market przy Reymonta",
+            "gdzie": [
+              18.5347649,
+              50.0888952
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w255447105",
+            "plik": "market-granatowy.glb",
+            "nazwa": "Market przy Cegielnianej",
+            "gdzie": [
+              18.5448881,
+              50.1014678
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889681",
+            "plik": "market-czerwony.glb",
+            "nazwa": "Market przy 3 Maja",
+            "gdzie": [
+              18.5448713,
+              50.0884591
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919870",
+            "plik": "restauracja.glb",
+            "nazwa": "Restauracja przy rondzie",
+            "gdzie": [
+              18.5342315,
+              50.1009526
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506236",
+            "plik": "sklep-stacji-polnoc.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5456981,
+              50.1017024
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919438",
+            "plik": "sklep-stacji-rondo.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5348884,
+              50.1007696
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746548",
+            "plik": "sklep-stacji-poludnie.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5330958,
+              50.0889608
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506235",
+            "plik": "wiata-stacji-polnoc.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5458755,
+              50.1017419
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w317691187",
+            "plik": "wiata-stacji-rondo.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5347141,
+              50.1006582
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746603",
+            "plik": "wiata-stacji-poludnie.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5327409,
+              50.0890104
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209673796",
+            "plik": "remiza.glb",
+            "nazwa": "Remiza straży pożarnej",
+            "gdzie": [
+              18.534518,
+              50.0962873
+            ],
+            "obrot": -0.36
           }
         ],
         "trybuny": [
@@ -997,7 +1433,74 @@
       },
       "otoczenie": {
         "pas": 420,
-        "budynki": [],
+        "budynki": [
+          {
+            "id": "w232439893",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232444454",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440843",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441734",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440306",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232439308",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441735",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w1256632572",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w266324606",
+            "styl": "kamienica",
+            "sciana": "cfd8bd",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324629",
+            "styl": "kamienica",
+            "sciana": "d9b862",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324637",
+            "styl": "kamienica",
+            "sciana": "c9d8cf",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          }
+        ],
         "modele": [
           {
             "plik": "bazylika.glb",
@@ -1158,6 +1661,375 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": null,
+            "plik": "fontanna-rynek.glb",
+            "nazwa": "Fontanna ze świętym Janem Nepomucenem",
+            "gdzie": [
+              18.5420846,
+              50.0958073
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w244470836",
+              "w244470832",
+              "w244470829",
+              "w266288982"
+            ],
+            "plik": "rynek-pierzeja.glb",
+            "nazwa": "Północna pierzeja Rynku",
+            "gdzie": [
+              18.5420864,
+              50.0960592
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260500463",
+            "plik": "dawna-kasa.glb",
+            "nazwa": "Dawna Komunalna Kasa Oszczędności",
+            "gdzie": [
+              18.5440505,
+              50.0934993
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232432979",
+            "plik": "wieza-cisnien.glb",
+            "nazwa": "Wieża ciśnień szpitala",
+            "gdzie": [
+              18.5448341,
+              50.1027545
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232431039",
+            "plik": "szpital.glb",
+            "nazwa": "Szpital psychiatryczny, gmach administracji",
+            "gdzie": [
+              18.5465111,
+              50.1043939
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w211674049",
+            "plik": "market-zolty.glb",
+            "nazwa": "Market przy rondzie Wileńskim",
+            "gdzie": [
+              18.5354266,
+              50.0995896
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746571",
+            "plik": "market-niebieski.glb",
+            "nazwa": "Market przy Reymonta",
+            "gdzie": [
+              18.5347649,
+              50.0888952
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w255447105",
+            "plik": "market-granatowy.glb",
+            "nazwa": "Market przy Cegielnianej",
+            "gdzie": [
+              18.5448881,
+              50.1014678
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889681",
+            "plik": "market-czerwony.glb",
+            "nazwa": "Market przy 3 Maja",
+            "gdzie": [
+              18.5448713,
+              50.0884591
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919870",
+            "plik": "restauracja.glb",
+            "nazwa": "Restauracja przy rondzie",
+            "gdzie": [
+              18.5342315,
+              50.1009526
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506236",
+            "plik": "sklep-stacji-polnoc.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5456981,
+              50.1017024
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919438",
+            "plik": "sklep-stacji-rondo.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5348884,
+              50.1007696
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746548",
+            "plik": "sklep-stacji-poludnie.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5330958,
+              50.0889608
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506235",
+            "plik": "wiata-stacji-polnoc.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5458755,
+              50.1017419
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w317691187",
+            "plik": "wiata-stacji-rondo.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5347141,
+              50.1006582
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746603",
+            "plik": "wiata-stacji-poludnie.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5327409,
+              50.0890104
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209673796",
+            "plik": "remiza.glb",
+            "nazwa": "Remiza straży pożarnej",
+            "gdzie": [
+              18.534518,
+              50.0962873
+            ],
+            "obrot": -0.36
           }
         ],
         "trybuny": [
@@ -1465,7 +2337,74 @@
       "boksy": null,
       "otoczenie": {
         "pas": 420,
-        "budynki": [],
+        "budynki": [
+          {
+            "id": "w232439893",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232444454",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440843",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441734",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440306",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232439308",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441735",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w1256632572",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w266324606",
+            "styl": "kamienica",
+            "sciana": "cfd8bd",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324629",
+            "styl": "kamienica",
+            "sciana": "d9b862",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324637",
+            "styl": "kamienica",
+            "sciana": "c9d8cf",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          }
+        ],
         "modele": [
           {
             "plik": "bazylika.glb",
@@ -1626,6 +2565,375 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": null,
+            "plik": "fontanna-rynek.glb",
+            "nazwa": "Fontanna ze świętym Janem Nepomucenem",
+            "gdzie": [
+              18.5420846,
+              50.0958073
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w244470836",
+              "w244470832",
+              "w244470829",
+              "w266288982"
+            ],
+            "plik": "rynek-pierzeja.glb",
+            "nazwa": "Północna pierzeja Rynku",
+            "gdzie": [
+              18.5420864,
+              50.0960592
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260500463",
+            "plik": "dawna-kasa.glb",
+            "nazwa": "Dawna Komunalna Kasa Oszczędności",
+            "gdzie": [
+              18.5440505,
+              50.0934993
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232432979",
+            "plik": "wieza-cisnien.glb",
+            "nazwa": "Wieża ciśnień szpitala",
+            "gdzie": [
+              18.5448341,
+              50.1027545
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232431039",
+            "plik": "szpital.glb",
+            "nazwa": "Szpital psychiatryczny, gmach administracji",
+            "gdzie": [
+              18.5465111,
+              50.1043939
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w211674049",
+            "plik": "market-zolty.glb",
+            "nazwa": "Market przy rondzie Wileńskim",
+            "gdzie": [
+              18.5354266,
+              50.0995896
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746571",
+            "plik": "market-niebieski.glb",
+            "nazwa": "Market przy Reymonta",
+            "gdzie": [
+              18.5347649,
+              50.0888952
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w255447105",
+            "plik": "market-granatowy.glb",
+            "nazwa": "Market przy Cegielnianej",
+            "gdzie": [
+              18.5448881,
+              50.1014678
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889681",
+            "plik": "market-czerwony.glb",
+            "nazwa": "Market przy 3 Maja",
+            "gdzie": [
+              18.5448713,
+              50.0884591
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919870",
+            "plik": "restauracja.glb",
+            "nazwa": "Restauracja przy rondzie",
+            "gdzie": [
+              18.5342315,
+              50.1009526
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506236",
+            "plik": "sklep-stacji-polnoc.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5456981,
+              50.1017024
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919438",
+            "plik": "sklep-stacji-rondo.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5348884,
+              50.1007696
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746548",
+            "plik": "sklep-stacji-poludnie.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5330958,
+              50.0889608
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506235",
+            "plik": "wiata-stacji-polnoc.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5458755,
+              50.1017419
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w317691187",
+            "plik": "wiata-stacji-rondo.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5347141,
+              50.1006582
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746603",
+            "plik": "wiata-stacji-poludnie.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5327409,
+              50.0890104
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209673796",
+            "plik": "remiza.glb",
+            "nazwa": "Remiza straży pożarnej",
+            "gdzie": [
+              18.534518,
+              50.0962873
+            ],
+            "obrot": -0.36
           }
         ],
         "trybuny": [
@@ -2154,7 +3462,74 @@
       },
       "otoczenie": {
         "pas": 420,
-        "budynki": [],
+        "budynki": [
+          {
+            "id": "w232439893",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232444454",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440843",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441734",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232440306",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232439308",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w232441735",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w1256632572",
+            "styl": "cegla",
+            "sciana": "8a4c3c",
+            "powod": "ceglane pawilony szpitala, widoczne na zdjęciach"
+          },
+          {
+            "id": "w266324606",
+            "styl": "kamienica",
+            "sciana": "cfd8bd",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324629",
+            "styl": "kamienica",
+            "sciana": "d9b862",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          },
+          {
+            "id": "w266324637",
+            "styl": "kamienica",
+            "sciana": "c9d8cf",
+            "powod": "barwa fasady na zdjęciach wschodniej pierzei Rynku"
+          }
+        ],
         "modele": [
           {
             "plik": "bazylika.glb",
@@ -2315,6 +3690,375 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": null,
+            "plik": "fontanna-rynek.glb",
+            "nazwa": "Fontanna ze świętym Janem Nepomucenem",
+            "gdzie": [
+              18.5420846,
+              50.0958073
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w244470836",
+              "w244470832",
+              "w244470829",
+              "w266288982"
+            ],
+            "plik": "rynek-pierzeja.glb",
+            "nazwa": "Północna pierzeja Rynku",
+            "gdzie": [
+              18.5420864,
+              50.0960592
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260500463",
+            "plik": "dawna-kasa.glb",
+            "nazwa": "Dawna Komunalna Kasa Oszczędności",
+            "gdzie": [
+              18.5440505,
+              50.0934993
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232432979",
+            "plik": "wieza-cisnien.glb",
+            "nazwa": "Wieża ciśnień szpitala",
+            "gdzie": [
+              18.5448341,
+              50.1027545
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w232431039",
+            "plik": "szpital.glb",
+            "nazwa": "Szpital psychiatryczny, gmach administracji",
+            "gdzie": [
+              18.5465111,
+              50.1043939
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w211674049",
+            "plik": "market-zolty.glb",
+            "nazwa": "Market przy rondzie Wileńskim",
+            "gdzie": [
+              18.5354266,
+              50.0995896
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746571",
+            "plik": "market-niebieski.glb",
+            "nazwa": "Market przy Reymonta",
+            "gdzie": [
+              18.5347649,
+              50.0888952
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w255447105",
+            "plik": "market-granatowy.glb",
+            "nazwa": "Market przy Cegielnianej",
+            "gdzie": [
+              18.5448881,
+              50.1014678
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889681",
+            "plik": "market-czerwony.glb",
+            "nazwa": "Market przy 3 Maja",
+            "gdzie": [
+              18.5448713,
+              50.0884591
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919870",
+            "plik": "restauracja.glb",
+            "nazwa": "Restauracja przy rondzie",
+            "gdzie": [
+              18.5342315,
+              50.1009526
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506236",
+            "plik": "sklep-stacji-polnoc.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5456981,
+              50.1017024
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w219919438",
+            "plik": "sklep-stacji-rondo.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5348884,
+              50.1007696
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746548",
+            "plik": "sklep-stacji-poludnie.glb",
+            "nazwa": "Sklep stacji paliw",
+            "gdzie": [
+              18.5330958,
+              50.0889608
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w508506235",
+            "plik": "wiata-stacji-polnoc.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5458755,
+              50.1017419
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w317691187",
+            "plik": "wiata-stacji-rondo.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5347141,
+              50.1006582
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w105746603",
+            "plik": "wiata-stacji-poludnie.glb",
+            "nazwa": "Wiata stacji paliw",
+            "gdzie": [
+              18.5327409,
+              50.0890104
+            ],
+            "obrot": -0.36
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w209673796",
+            "plik": "remiza.glb",
+            "nazwa": "Remiza straży pożarnej",
+            "gdzie": [
+              18.534518,
+              50.0962873
+            ],
+            "obrot": -0.36
           }
         ],
         "trybuny": [

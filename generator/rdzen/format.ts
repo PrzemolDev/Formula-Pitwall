@@ -162,11 +162,16 @@ export interface Trybuna {
   readonly dlugosc: number;
   readonly rzedy: number;
 }
+export type StylDomu = 'kamienica' | 'blok' | 'dom' | 'hala' | 'cegla';
 export interface ZmianaBudynku {
   readonly id: string;
   readonly usun?: boolean;
   readonly wysokosc?: number;
+  /** Barwa dachu. */
   readonly kolor?: string;
+  /** Barwa ściany i rodzaj domu; bez nich generator dobiera je sam z rodzaju i wielkości budynku. */
+  readonly sciana?: string;
+  readonly styl?: StylDomu;
   readonly powod: string;
 }
 export interface Otoczenie {
