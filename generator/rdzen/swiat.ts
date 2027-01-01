@@ -50,6 +50,7 @@ export interface ModelSwiata {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
+  readonly zwykly?: true;
 }
 /** Dom z dopracowaną fasadą: numer na liście domów i numery ścian od strony toru. */
 export type Fasada = readonly [dom: number, sciany: readonly number[]];
@@ -497,6 +498,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         obrot: q.obrot,
         skala: q.skala,
         uniesienie: q.uniesienie,
+        ...(q.zwykly ? { zwykly: true as const } : {}),
       };
     }),
   };

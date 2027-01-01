@@ -34,9 +34,12 @@ export interface WorldModel {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
+  /** Zwykły budynek, na przykład sklep: nie ma go na liście miejsc do obejrzenia. */
+  readonly zwykly?: true;
 }
 /** Rondo: jezdnia z wlotami, wyspa z wnętrzem, pierścień, wysepki i linie. */
 export interface Roundabout {
+  readonly nazwa?: string;
   readonly jezdnia: Ring;
   readonly wyspa: Ring;
   readonly pierscien: readonly [kind: string, Ring] | null;

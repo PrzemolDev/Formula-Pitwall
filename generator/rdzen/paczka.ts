@@ -58,7 +58,9 @@ export function zrobPaczke(
 function widoki(g: GotowyTor, w: Wariant, p: Podklad, modele: Readonly<Record<string, string>>): Sight[] {
   const { track: t } = g;
   const miejsca = [
-    ...w.otoczenie.modele.map((q) => ({ gdzie: q.gdzie, wysokosc: (wysokoscGlb(modele[q.plik]) ?? 20) * q.skala })),
+    ...w.otoczenie.modele
+      .filter((q) => !q.zwykly && !q.bezKamery)
+      .map((q) => ({ gdzie: q.gdzie, wysokosc: (wysokoscGlb(modele[q.plik]) ?? 20) * q.skala })),
     ...(w.otoczenie.widoki ?? []),
   ];
   return miejsca.flatMap(({ gdzie, wysokosc }) => {
@@ -85,14 +87,47 @@ function widoki(g: GotowyTor, w: Wariant, p: Podklad, modele: Readonly<Record<st
     ];
   });
 }
-/** Najwyższy punkt modelu z nagłówka pliku GLB (zapis base64). */
-function wysokoscGlb(tekst: string | undefined): number | null {
+interface WezelGlb {
+  readonly mesh?: number;
+  readonly children?: readonly number[];
+  readonly translation?: readonly number[];
+  readonly scale?: readonly number[];
+  readonly matrix?: readonly number[];
+}
+interface OpisGlb {
+  readonly scene?: number;
+  readonly scenes?: ReadonlyArray<{ readonly nodes?: readonly number[] }>;
+  readonly nodes?: readonly WezelGlb[];
+  readonly meshes?: ReadonlyArray<{
+    readonly primitives: ReadonlyArray<{ readonly attributes: Readonly<Record<string, number>> }>;
+  }>;
+  readonly accessors?: ReadonlyArray<{
+    readonly max?: readonly number[];
+    readonly normalized?: boolean;
+    readonly componentType: number;
+  }>;
+}
+/** Dzielnik liczb całkowitych, w których zapisane są punkty pomniejszonego modelu. */
+const ZAKRES: Readonly<Record<number, number>> = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+/** Najwyższy punkt modelu z nagłówka pliku GLB (zapis base64), w metrach po skali węzłów. Obrotów węzłów nie liczy. */
+export function wysokoscGlb(tekst: string | undefined): number | null {
   if (!tekst) return null;
   const poczatek = atob(tekst.slice(0, 28));
   const ile = [0, 1, 2, 3].reduce((s, i) => s + poczatek.charCodeAt(12 + i) * 256 ** i, 0);
-  const opis = JSON.parse(atob(tekst.slice(0, Math.ceil((20 + ile) / 3) * 4)).slice(20, 20 + ile)) as {
-    accessors?: ReadonlyArray<{ max?: readonly number[] }>;
+  const opis = JSON.parse(atob(tekst.slice(0, Math.ceil((20 + ile) / 3) * 4)).slice(20, 20 + ile)) as OpisGlb;
+  let szczyt = -Infinity;
+  const wezel = (k: number, skala: number, dol: number): void => {
+    const w = opis.nodes?.[k];
+    if (!w) return;
+    const s = skala * (w.matrix?.[5] ?? w.scale?.[1] ?? 1);
+    const d = dol + skala * (w.matrix?.[13] ?? w.translation?.[1] ?? 0);
+    for (const { attributes } of opis.meshes?.[w.mesh ?? -1]?.primitives ?? []) {
+      const a = opis.accessors?.[attributes['POSITION'] ?? -1];
+      if (a?.max?.length !== 3) continue;
+      szczyt = Math.max(szczyt, d + (s * a.max[1]!) / (a.normalized ? (ZAKRES[a.componentType] ?? 1) : 1));
+    }
+    for (const c of w.children ?? []) wezel(c, s, d);
   };
-  const szczyty = (opis.accessors ?? []).flatMap((a) => (a.max?.length === 3 ? [a.max[1]!] : []));
-  return szczyty.length ? Math.max(...szczyty) : null;
+  for (const k of opis.scenes?.[opis.scene ?? 0]?.nodes ?? []) wezel(k, 1, 0);
+  return Number.isFinite(szczyt) ? szczyt : null;
 }
