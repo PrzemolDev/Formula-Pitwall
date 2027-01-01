@@ -453,7 +453,9 @@ export function buildTrack(src: TrackSource, wet = false): Track {
   );
   // tor obrony: do początku skrętu przy krawędzi, a w zakręcie i za nim tak szeroko jak zwykły tor po tej stronie
   const guard = (side: -1 | 1): Float64Array => {
-    const inner = new Float64Array(n).map((_, i) => -side * (half ? Math.min(LANE_OVERLAP, half[i]! - 1.5 - LANE_GAP) : overlap));
+    const inner = new Float64Array(n).map(
+      (_, i) => -side * (half ? Math.min(LANE_OVERLAP, half[i]! - 1.5 - LANE_GAP) : overlap),
+    );
     for (const [from, to] of guardedStretches(line, ds, ranges, side, !!ready)) {
       for (let i = from; i <= to; i++) {
         const k = mod(i, n);

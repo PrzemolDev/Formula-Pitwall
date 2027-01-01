@@ -86,7 +86,10 @@ export const relative = (track: Track, distance: number): number => {
   return s > track.length / 2 ? s - track.length : s;
 };
 
-type Shape = Pick<Track, 'x' | 'z' | 'tx' | 'tz' | 'n' | 'ds' | 'length' | 'curvature' | 'halfWidth' | 'halves' | 'hold'>;
+type Shape = Pick<
+  Track,
+  'x' | 'z' | 'tx' | 'tz' | 'n' | 'ds' | 'length' | 'curvature' | 'halfWidth' | 'halves' | 'hold'
+>;
 
 /** Najbliższe miejsce na torze: szuka w zakresie próbek i zwraca drogę oraz przesunięcie w bok. */
 function project(track: Shape, px: number, pz: number, from: number, to: number): { s: number; side: number } {
