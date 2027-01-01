@@ -69,6 +69,7 @@ export function KrokProjekt(): ReactNode {
             zmiana={(miejsce) => zmienProjekt({ ...p, miejsce }, 'miejsce')}
           />
           <Wybor
+            szeroki
             etykieta="Rodzaj toru"
             wartosc={p.rodzaj}
             opcje={[
@@ -873,12 +874,9 @@ const srodekObrysu = (o: readonly LonLat[]): [number, number] => {
 };
 
 // ---------- 6. test ----------
-interface OknoGry extends Window {
-  podglad?: {
-    kamera(k: string): void;
-    pauza(): boolean;
-    miejsce(s: number): void;
-  };
+/** Sterowanie próbą w ramce: ten sam obiekt wystawia generator/uruchom.tsx. */
+interface OknoGry {
+  podglad?: { kamera(k: string): void; pauza(): boolean; miejsce(s: number): void };
 }
 export const oknoGry = (): OknoGry['podglad'] =>
   (document.querySelector<HTMLIFrameElement>('#gra3d')?.contentWindow as OknoGry | null | undefined)?.podglad;

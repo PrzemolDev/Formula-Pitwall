@@ -47,7 +47,7 @@ export let mapaEdytora: MapaEdytora | null = null;
 
 function Mapa(): ReactNode {
   const el = useRef<HTMLCanvasElement>(null);
-  const { projekt, po } = useStan();
+  const { projekt, po, podglad } = useStan();
   useEffect(() => {
     const m = new MapaEdytora(el.current!);
     mapaEdytora = m;
@@ -56,9 +56,14 @@ function Mapa(): ReactNode {
     return () => m.zamknij();
   }, []);
   const id = projekt?.id;
+  // kadr ustawia się na miasto, a potem raz na gotowy tor
+  const policzony = !!podglad;
+  const ustawiony = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (po) mapaEdytora?.calosc();
-  }, [id, po]);
+    if (!po || ustawiony.current === id) return;
+    mapaEdytora?.calosc();
+    if (policzony) ustawiony.current = id;
+  }, [id, po, policzony]);
   return (
     <canvas
       ref={el}

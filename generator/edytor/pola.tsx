@@ -60,9 +60,10 @@ export function Wybor<T extends string>(p: {
   wartosc: T;
   opcje: ReadonlyArray<readonly [T, string]>;
   zmiana: (v: T) => void;
+  szeroki?: boolean;
 }): ReactNode {
   return (
-    <label className="pole">
+    <label className={p.szeroki ? 'pole szerokie' : 'pole'}>
       <span>{p.etykieta}</span>
       <select value={p.wartosc} onChange={(e) => p.zmiana(e.target.value as T)}>
         {p.opcje.map(([v, t]) => (

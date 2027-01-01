@@ -12,6 +12,17 @@ import '../src/ui/style.css';
 import '../src/ui/menu/menu.css';
 import './uruchom.css';
 
+declare global {
+  interface Window {
+    /** Sterowanie próbą z edytora, w którym gra działa w ramce. */
+    podglad?: {
+      kamera(k: string): void;
+      pauza(): boolean;
+      miejsce(s: number): void;
+    };
+  }
+}
+
 export interface Proba {
   readonly auta: 5 | 10;
   readonly okrazenia: number;
@@ -192,6 +203,64 @@ class Zwiedzanie {
   }
 }
 
+/** Dwa ujęcia, których nie ma w zwykłej grze: tuż za bolidem i przelot nad całym torem. */
+class Ujecie {
+  private readonly game: Game;
+  private readonly L: number;
+  private co: 'za' | 'przelot' | null = null;
+  private s = 0;
+  private przed = 0;
+  private readonly oko = new THREE.Vector3();
+  private readonly cel = new THREE.Vector3();
+  private swieze = true;
+  constructor(game: Game, pack: TrackPack) {
+    this.game = game;
+    this.L = getTrack(pack.id as Parameters<typeof getTrack>[0]).length;
+  }
+  wlacz(co: 'za' | 'przelot' | null): void {
+    this.co = co;
+    this.swieze = true;
+    this.przed = performance.now();
+    const v = (this.game as unknown as { view: (Widok & Auta) | null }).view;
+    if (!v) return;
+    delete (v as Partial<Widok>).applyCamera;
+    if (!co) return;
+    this.game.skipIntro();
+    this.game.setAngle('heli');
+    v.applyCamera = () => this.kadr(v);
+  }
+  private kadr(v: Widok & Auta): void {
+    const teraz = performance.now();
+    const dt = Math.min(0.1, (teraz - this.przed) / 1000);
+    this.przed = teraz;
+    const punkt = (s: number, wBok: number, wGore: number): THREE.Vector3 => {
+      const p = v.path.at(s, wBok);
+      return new THREE.Vector3(p.x, p.y + wGore, p.z);
+    };
+    let [oko, cel, fov] = [punkt(this.s, 0, 34), punkt(this.s + 95, 0, 2), 58];
+    if (this.co === 'przelot') this.s = (this.s + 62 * dt) % this.L;
+    else {
+      const auto = v.cars.get((this.game as unknown as { follow: string }).follow) ?? [...v.cars.values()][0];
+      if (!auto) return;
+      const g = auto.model.g;
+      [oko, cel, fov] = [
+        g.localToWorld(new THREE.Vector3(-8.2, 2.9, 0)),
+        g.localToWorld(new THREE.Vector3(9, 0.4, 0)),
+        60,
+      ];
+    }
+    // kamera lekko się spóźnia, więc nie powtarza drgań auta
+    const k = this.swieze ? 1 : 1 - Math.exp(-(this.co === 'za' ? 14 : 3) * dt);
+    this.swieze = false;
+    this.oko.lerp(oko, k);
+    this.cel.lerp(cel, k);
+    v.aimAt(this.oko, this.cel, fov, 0.3, { distance: this.s, lateral: 0, id: 'x' });
+  }
+}
+interface Auta {
+  readonly cars: ReadonlyMap<string, { readonly model: { readonly g: THREE.Object3D } }>;
+}
+
 /** Budynki z własnymi modelami, boksy i start: do nich przenosi lista miejsc. */
 const miejsca = (pack: TrackPack): Miejsce[] => {
   const t = getTrack(pack.id as Parameters<typeof getTrack>[0]);
@@ -299,15 +368,41 @@ export function uruchom(root: HTMLElement, pack: TrackPack, p: Proba, powrot?: (
     },
     true,
   );
+  const ujecie = new Ujecie(game, pack);
+  const kamera = (k: string): void => {
+    z.przelacz(false);
+    ujecie.wlacz(k === 'za' || k === 'przelot' ? k : null);
+    const angle = ANGLES.find((a) => a === k) as Angle | undefined;
+    if (angle) game.setAngle(angle);
+  };
+  // zatrzymanie próby zostawia ruchomą kamerę, więc można obejść miejsce, na które się patrzy
+  let stoi = false;
+  const krok = game.update.bind(game);
+  game.update = (dt) => krok(stoi ? 0 : dt);
+  window.podglad = {
+    kamera,
+    pauza: () => (stoi = !stoi),
+    miejsce: (s) => {
+      ujecie.wlacz(null);
+      z.pokazTor(s);
+      // w edytorze przyciski ujęć są obok, więc menu nie zasłania miejsca
+      document.body.classList.add('bez-menu');
+    },
+  };
+  if (p.jedz !== false) document.body.classList.add('wczytuje');
   // widok gry powstaje dopiero, gdy strona pokaże płótno
   setTimeout(() => {
     game.prepare(setup);
     if (p.jedz === false) return;
     game.start(setup);
-    const angle = ANGLES.find((a) => a === p.kamera) as Angle | undefined;
-    if (angle) game.setAngle(angle);
+    // ujęcie da się ustawić dopiero, gdy miasto jest wczytane
+    const czekaj = (): void => {
+      if (game.getSnapshot().building || !(game as unknown as { view: unknown }).view)
+        return void setTimeout(czekaj, 150);
+      document.body.classList.remove('wczytuje');
+      if (p.kamera) kamera(p.kamera);
+    };
+    czekaj();
   }, 200);
   return game;
 }
-/** Do użycia przez edytor, w którym gra działa w ramce. */
-export const pokazTor = (s: number): void => zwiedza?.pokazTor(s);

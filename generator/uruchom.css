@@ -59,3 +59,18 @@
   visibility: visible !important;
   cursor: grab;
 }
+
+/* dopóki miasto się buduje, zamiast menu gry widać, na co się czeka */
+body.wczytuje::after {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  background: #131416;
+  color: #fff;
+  content: 'Buduję miasto i stawiam bolidy…';
+  font:
+    600 20px 'Archivo Variable',
+    sans-serif;
+  place-items: center;
+}
