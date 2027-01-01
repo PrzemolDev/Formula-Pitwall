@@ -87,7 +87,7 @@ import { gripProfile, speedProfile, type SpeedProfile } from './profile.ts';
 import { queueMove, type Move } from './queue.ts';
 import { around, type Seen, type Trace } from './seen.ts';
 import { Timing } from './timing.ts';
-import { getTrack, openAt, sample, wallAt, type Track } from './track.ts';
+import { getTrack, halfAt, openAt, sample, wallAt, type Track } from './track.ts';
 import { neutralSpeed } from './safety-car.ts';
 import { escapeSide, halfAcross, recover, restOf, type Trouble } from './trouble.ts';
 import { lockEffect, lockSeed, nextLock, nextLuck, nextSlip } from './locks.ts';
@@ -1826,7 +1826,7 @@ export class Race {
     const { trouble } = car;
     if (trouble?.kind !== 'spin' || trouble.rest) return;
     const side = car.lateral < 0 ? -1 : 1;
-    const room = Math.max(0, wallAt(this.track, car.distance, side) - this.track.halfWidth);
+    const room = Math.max(0, wallAt(this.track, car.distance, side) - halfAt(this.track, car.distance));
     car.lateralSpeed = -side * Math.min(CRASH.bounce, CRASH.bounceFrom + CRASH.bounceRoom * room);
     car.trouble = { ...trouble, rest: restOf(trouble.yaw, car.speed) };
   }

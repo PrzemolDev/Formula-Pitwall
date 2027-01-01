@@ -9,6 +9,11 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "generator": "node --experimental-strip-types --disable-warning=ExperimentalWarning generator/start.ts",
+    "generator:cli": "node --experimental-strip-types --disable-warning=ExperimentalWarning generator/cli.ts",
+    "generator:proby": "node --experimental-strip-types --disable-warning=ExperimentalWarning generator/proby.ts",
+    "generator:folder": "node --experimental-strip-types --disable-warning=ExperimentalWarning generator/zbuduj-folder.ts",
+    "makieta": "node --experimental-strip-types --disable-warning=ExperimentalWarning generator/zbuduj-makiete.ts",
     "czysty-tor": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/czysty-tor.mjs",
     "otoczenie": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/otoczenie/lista.ts",
     "kamery": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/kamery.mjs",

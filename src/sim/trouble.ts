@@ -8,7 +8,7 @@ import { BURST, CAR, CRASH, DT, TROUBLE } from './params.ts';
 import { brakeLimit, profileSpeed, resistance, type SpeedProfile } from './profile.ts';
 import type { Move } from './queue.ts';
 import { around, type Seen } from './seen.ts';
-import { sample, wallAt, type Track } from './track.ts';
+import { halfAt, sample, wallAt, type Track } from './track.ts';
 
 export interface Trouble {
   readonly kind: 'wide' | 'spin';
@@ -118,7 +118,7 @@ export function recover(
   let turning = wrecked ? null : t.turning;
   // kierowca widzi barierę także kawałek przed sobą i zostawia do niej zapas
   const wall = Math.min(wallAt(track, s, t.side), wallAt(track, s + v * TROUBLE.wallLook, t.side)) - TROUBLE.wallGap;
-  const target = t.side * Math.min(track.halfWidth + (spin ? TROUBLE.spinOut : TROUBLE.wideOut), wall);
+  const target = t.side * Math.min(halfAt(track, s) + (spin ? TROUBLE.spinOut : TROUBLE.wideOut), wall);
 
   // 1. w bok: najpierw wynosi z siłą zależną od błędu, a przed celem kierowca już hamuje ten ruch
   const far = target - lateral;
@@ -143,7 +143,7 @@ export function recover(
     // na wąskiej ulicy, gdy już ustawia się wzdłuż bandy, sunie tuż przy niej, żeby zostawić miejsce innym
     const near = lateral < 0 ? -1 : 1;
     const limit = wallAt(track, s, near) - halfAcross(t.yaw) + halfAcross(0) - CRASH.beside;
-    if (limit < track.halfWidth && v < t.rest.speed * CRASH.along && lateral * near < limit)
+    if (limit < halfAt(track, s) && v < t.rest.speed * CRASH.along && lateral * near < limit)
       rate = lateralSpeed + clamp(near * CRASH.drift - lateralSpeed, -CRASH.pull * DT, CRASH.pull * DT);
   }
 

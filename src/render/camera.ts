@@ -1,5 +1,5 @@
 /** Kamera z helikoptera: ujęcie bolidu i całego toru. Czysta matematyka, bez three.js, więc da się ją testować. */
-import type { ScenePath } from './scene/path.ts';
+import type { ScenePath, Sight } from './scene/path.ts';
 
 export type Shot = 'own' | 'full';
 
@@ -46,6 +46,10 @@ export interface CameraTarget {
   readonly s: number;
   /** Ile razy dalej odsunąć kamerę, żeby zmieścić także rywala; 1 = zwykły widok. */
   readonly stretch?: number;
+  /** O ile mocniej pochylić kamerę w stronę horyzontu (rad), żeby pokazać wysoki budynek. */
+  readonly lean?: number;
+  /** Miejsce, w którego stronę kamera ma się lekko obrócić, i siła tego obrotu od 0 do 1. */
+  readonly glance?: { readonly x: number; readonly z: number; readonly weight: number };
 }
 
 /** Od jakiej odległości (m) kamera zaczyna obejmować także rywala. */
@@ -76,6 +80,38 @@ export function duelTarget(
   };
 }
 
+/** Na tylu metrach przed budynkiem i za nim kamera odsuwa się i wraca. */
+const SIGHT_RAMP = 140;
+/** Największy obrót kamery w stronę budynku (rad): kierunek jazdy ma zostać czytelny. */
+const SIGHT_TURN = 0.62;
+/**
+ * Cel kamery przy znanym budynku: odsuwa się, pochyla i lekko obraca w jego stronę. Ustawienie gracza zostaje, bo to
+ * tylko mnożnik jego przybliżenia, więc za budynkiem obraz wraca dokładnie do niego.
+ */
+export function sightTarget(target: CameraTarget, sights: readonly Sight[], length: number): CameraTarget {
+  let best: { weight: number; sight: Sight } | null = null;
+  for (const sight of sights) {
+    const half = ((((sight.to - sight.from) % length) + length) % length) / 2;
+    const off = Math.abs(((((target.s - sight.from - half + length / 2) % length) + length) % length) - length / 2);
+    const t = clamp(1 - (off - half) / SIGHT_RAMP, 0, 1);
+    const weight = t * t * (3 - 2 * t);
+    if (weight > (best?.weight ?? 0)) best = { weight, sight };
+  }
+  if (!best) return target;
+  const { weight, sight } = best;
+  const [dx, dz] = [sight.x - target.x, sight.z - target.z];
+  const away = Math.hypot(dx, dz) || 1;
+  const shift = (Math.min(20, away * 0.25) * weight) / away;
+  return {
+    ...target,
+    x: target.x + dx * shift,
+    z: target.z + dz * shift,
+    stretch: Math.max(target.stretch ?? 1, 1 + weight * clamp(0.8 + sight.height / 80, 1, 1.9)),
+    lean: 0.24 * weight,
+    glance: { x: sight.x, z: sight.z, weight },
+  };
+}
+
 export class CameraRig {
   shot: Shot = 'own';
   readonly state: CameraState = { x: 0, y: 0, z: 0, dist: 1500, tilt: 0.4, head: 0 };
@@ -88,6 +124,8 @@ export class CameraRig {
   private off = { x: 0, y: 0, z: 0 };
   private last = { x: 0, z: 0 };
   private stretch = 1;
+  private lean = 0;
+  private glance = 0;
   private started = false;
   private shotChanged = false;
   private sinceChange = 10;
@@ -133,6 +171,15 @@ export class CameraRig {
         Math.floor((((target.s % this.path.len) + this.path.len) % this.path.len) / this.path.ds) % this.path.N
       ]!;
     this.stretch = snap ? (target.stretch ?? 1) : this.stretch + ((target.stretch ?? 1) - this.stretch) * ease(1.6, dt);
+    this.lean = snap ? (target.lean ?? 0) : this.lean + ((target.lean ?? 0) - this.lean) * ease(1.6, dt);
+    const { glance } = target;
+    let turn = 0;
+    if (glance) {
+      // budynek ma się znaleźć w górze kadru; gdy zostaje za plecami, obrót sam wygasa
+      const off = angle(Math.atan2(glance.z - target.z, glance.x - target.x) - direction - OWN.turn);
+      turn = clamp(off, -SIGHT_TURN, SIGHT_TURN) * clamp((Math.PI - Math.abs(off)) / 0.9, 0, 1) * glance.weight;
+    }
+    this.glance = snap ? turn : this.glance + (turn - this.glance) * ease(1.6, dt);
     let want: CameraState;
     if (this.shot === 'own') {
       const upright = view.w < view.h;
@@ -144,8 +191,8 @@ export class CameraRig {
         y: target.y ?? 0,
         z: target.z + Math.sin(direction) * OWN.lookAhead,
         dist: ((OWN.dist * narrow * screen.h) / Math.max(view.h, screen.h * 0.6)) * this.zoom.own * stretch,
-        tilt: OWN.tilt * clamp(1.25 - this.zoom.own * 0.09, 0.62, 1),
-        head: direction + OWN.turn,
+        tilt: OWN.tilt * clamp(1.25 - this.zoom.own * 0.09, 0.62, 1) + this.lean,
+        head: direction + OWN.turn + this.glance,
       };
     } else {
       const fit = this.fit(view, screen);

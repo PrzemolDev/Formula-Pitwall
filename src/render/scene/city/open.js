@@ -7,8 +7,16 @@ import { lerp, mod, smooth } from './core.js';
 import { ringOf } from './path.js';
 
 /* ---------- aleja ---------- */
+/* Umowna odległość osi alei leżącej poza torem: liczy się tylko różnica między nią a garażami. */
+export const FAR = 20;
 /* Boksy toru stałego wynikają z alei, którą jadą auta, więc garaże, mur i stanowiska stoją dokładnie przy niej. */
-export function openPit(lane) {
+export function openPit(lane, far = false) {
+  /* aleja poza torem, na przykład za rzędem domów: garaże mierzy się metrami alei i odległością od jej osi */
+  if (far)
+    return {
+      ...{ far, side: lane.side, in: lane.s[0], out: lane.s[lane.n - 1], stalls: lane.stalls },
+      face: { d: FAR + PIT.garages, s0: lane.stalls[0] - 7, s1: lane.stalls.at(-1) + 7, lane: FAR },
+    };
   const at = lane.stalls.map((u) => along(lane, lane.s, u)),
     gap = (at.at(-1) - at[0]) / (at.length - 1),
     mid = Math.abs(along(lane, lane.lateral, lane.stalls[5]));
@@ -38,6 +46,8 @@ export function lanePath(P, lane, surf) {
     TX[k] = lane.tx[u];
     TZ[k] = lane.tz[u];
     [D[k], TR[k]] = P.near(X[k], Z[k], 130);
+    /* stanowiska na osobnym placu mogą stać dalej od toru, niż sięga zwykłe szukanie */
+    if (TR[k] < 0) [D[k], TR[k]] = P.near(X[k], Z[k], Math.max(300, P.len ?? 0));
     S[k] = lane.s[u];
     LAT[k] = lane.lateral[u];
     Y[k] = surf(X[k], Z[k]);
@@ -67,7 +77,8 @@ export function lanePath(P, lane, surf) {
 /* ---------- bandy ---------- */
 /* Ściana w miejscu bandy z symulacji: na prostych mur z reklamami, przed zakrętem pas osłony i trzy rzędy opon. */
 /* fine: krótsze odcinki. Na zewnątrz ciasnego łuku długi odcinek ścinałby go do środka, a na skarpie stałby za nisko. */
-export function openBarriers({ P, verge, corn, solid, ads, kerb, fine = false }) {
+/* fence: siatka nad bandą na ulicach; deep(i, q): ile miejsca jest za bandą, zanim zacznie się dom. */
+export function openBarriers({ P, verge, corn, solid, ads, kerb, fine = false, fence = null, deep = null }) {
   const { N, ds } = P,
     rails = [],
     st = fine ? 1 : 3,
@@ -90,7 +101,9 @@ export function openBarriers({ P, verge, corn, solid, ads, kerb, fine = false })
         k = (i / 3) | 0,
         u0 = (a.s / adLen) % 1,
         u1 = u0 + (step * ds) / adLen,
-        corner = corn(i) > 0.3 || P.BR[i] > 0.3,
+        room = deep ? Math.min(deep(i, q), deep(j, q)) : 9,
+        /* na wąskiej ulicy opony się nie mieszczą, więc zostaje sam mur */
+        corner = (corn(i) > 0.3 || P.BR[i] > 0.3) && room > 0.8,
         band = k % 4 < 2 ? kerb[0] : '#f0ede6';
       (corner ? solid : ads).quad(
         v(a, 0, -0.3),
@@ -101,18 +114,23 @@ export function openBarriers({ P, verge, corn, solid, ads, kerb, fine = false })
         side > 0 ? [-u0, 0, -u1, 0, -u1, 1, -u0, 1] : [u0, 0, u1, 0, u1, 1, u0, 1],
       );
       const rows = corner ? [0.5, 1.3, 2.1, 2.9] : [1];
+      const thick = Math.min(0.5, Math.max(0.12, room - 0.1) / rows.at(-1));
       let from = 0;
       rows.forEach((to, r) => {
         const color = !corner ? wall[k % 2] : r === 0 ? band : (r + k) % 2 ? '#33353a' : '#232528';
-        solid.quad(v(a, from * 0.5, H), v(b, from * 0.5, H), v(b, to * 0.5, H), v(a, to * 0.5, H), color);
+        solid.quad(v(a, from * thick, H), v(b, from * thick, H), v(b, to * thick, H), v(a, to * thick, H), color);
         from = to;
       });
-      const t = from * 0.5;
+      const t = from * thick;
+      if (fence)
+        fence.quad(v(a, t, H), v(b, t, H), v(b, t, H + 2.4), v(a, t, H + 2.4), '#fff', [
+          ...[(i * ds) / 1.6, 0, ((i + step) * ds) / 1.6, 0, ((i + step) * ds) / 1.6, 1.5, (i * ds) / 1.6, 1.5],
+        ]);
       solid.quad(v(b, t, -0.6), v(a, t, -0.6), v(a, t, H), v(b, t, H), corner ? '#1d1f22' : '#a7aaae');
       rails.push({
         front: [v(a, 0, 0), v(b, 0, 0)],
         back: [v(a, t, 0), v(b, t, 0)],
-        ...{ height: H, corner, net: false },
+        ...{ height: H, corner, net: !!fence },
       });
     }
   return rails;

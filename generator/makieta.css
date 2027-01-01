@@ -1,0 +1,180 @@
+#mapa {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  background: #efece6;
+  color: #17181b;
+  font:
+    500 14px/1.45 'Archivo Variable',
+    system-ui,
+    sans-serif;
+}
+#mapa .plan {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+#mapa .rama {
+  position: absolute;
+  inset: 0;
+}
+#mapa [hidden] {
+  display: none;
+}
+#mapa .plan svg {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#mapa .widoki {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  border: 1px solid #17181b;
+  background: #fff;
+}
+#mapa .widoki button {
+  padding: 9px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mapa .widoki button[aria-pressed='true'] {
+  background: #17181b;
+  color: #f7f5ef;
+}
+#mapa aside {
+  padding: 22px;
+  overflow: auto;
+  border-left: 1px solid #cfcac0;
+  background: #fbfaf7;
+}
+#mapa h1 {
+  margin: 0;
+  font-size: 28px;
+  font-stretch: 112%;
+  line-height: 1.1;
+}
+#mapa .miejsce {
+  margin: 4px 0 16px;
+  color: #5a5d63;
+}
+#mapa .wariant {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid #d8d3c9;
+  border-left: 6px solid var(--kolor);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#mapa .wariant[aria-pressed='true'] {
+  background: #17181b;
+  color: #f7f5ef;
+}
+#mapa .wariant span {
+  display: block;
+  margin: 3px 0 8px;
+  opacity: 0.8;
+}
+#mapa dl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0 10px;
+  margin: 0;
+  font-size: 13px;
+}
+#mapa dt {
+  opacity: 0.7;
+}
+#mapa dd {
+  margin: 0;
+  font-weight: 700;
+}
+#mapa .ustawienia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+#mapa label {
+  font-size: 13px;
+}
+#mapa select {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid #cfcac0;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+#mapa .jedz {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  background: #e0332b;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#mapa button:focus-visible,
+#mapa select:focus-visible {
+  outline: 3px solid #2f6fdb;
+  outline-offset: 2px;
+}
+#mapa .warstwy {
+  margin: 14px 0;
+}
+#mapa .warstwy label {
+  display: block;
+  padding: 2px 0;
+}
+#mapa .legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+#mapa .legenda i {
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  margin-right: 5px;
+  background: #f9e4a5;
+}
+#mapa .legenda .usuniete {
+  border: 1px dashed #e0332b;
+  background: #fbdfdd;
+}
+#mapa .legenda .lacznik {
+  background: #f7c491;
+}
+#mapa ul.zmiany {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+#mapa .pomoc,
+#mapa .zrodla {
+  margin: 8px 0 0;
+  color: #5a5d63;
+  font-size: 12.5px;
+}

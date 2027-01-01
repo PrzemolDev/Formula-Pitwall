@@ -35,7 +35,7 @@ import { brakeLimit, gripProfile, lateralLimit, profileSpeed, withGrip, type Spe
 import type { Move } from '../queue.ts';
 import { pitLane } from '../pit/lane.ts';
 import { around, type Seen } from '../seen.ts';
-import { sample, type Lane, type LaneId, type Track } from '../track.ts';
+import { halfAt, sample, type Lane, type LaneId, type Track } from '../track.ts';
 import { approachSpeed, inTheWay } from '../pit/approach.ts';
 import { standsOn, stopped } from '../stuck.ts';
 import { bestGrip } from '../tyres.ts';
@@ -939,7 +939,7 @@ export class BattleDriver {
     const share = 1 + this.traits.rain / 2;
     // przed hamowaniem widoczność jest ważniejsza niż cień aerodynamiczny
     const need = share * (z.toBrake < me.speed * BATTLE.mistNear ? 1 : BATTLE.mistFar);
-    const edge = track.halfWidth - EDGE_ROOM;
+    const edge = halfAt(track, me.distance) - EDGE_ROOM;
     const found = dodge(track, lane, me.distance, me.speed, this.dodge, this.now, edge, free, (off) => fog(off) * need);
     if (found.to !== this.dodge) {
       const out = fog(this.dodge.off) - fog(found.to.off);
@@ -1051,7 +1051,7 @@ export class BattleDriver {
     if (v < COLUMN.slowest || this.lane !== 0 || this.escaping || this.dangers.length > 0) return 'mało miejsca';
     // cała droga aż do powrotu na tor jazdy: prosta, bez wjazdu i wyjazdu z alei
     const time = starts ? seriesTime(plan) : c.until - this.now + COLUMN.back;
-    const edge = track.halfWidth - EDGE_ROOM;
+    const edge = halfAt(track, me.distance) - EDGE_ROOM;
     const { lat } = track.lanes[0];
     // przed serią liczy, że auto jeszcze się rozpędzi
     if (this.straightFor(me) < time * (starts ? COLUMN.faster : 1) + COLUMN.beforeZone) return 'zakręt';
@@ -1108,7 +1108,7 @@ export class BattleDriver {
     // pod żółtą flagą i podczas neutralizacji wolno tylko uniknąć zderzenia, którego hamulec już nie powstrzyma
     const barred = (yellow || giveTo !== null || neutral !== null) && need < most;
     if (escape?.over || (!escape && (need < HAZARD.escapeFrom * most || barred))) return;
-    const edge = this.track.halfWidth - EDGE_ROOM;
+    const edge = halfAt(this.track, me.distance) - EDGE_ROOM;
     const sides: readonly (-1 | 1)[] = escape ? [escape.side] : [z.zone.inside, -z.zone.inside as -1 | 1];
     let best: ReturnType<typeof way> = null;
     for (const side of sides) {
@@ -1290,7 +1290,7 @@ export class BattleDriver {
    */
   private sweeping(me: Seen): boolean {
     const across = me.lateralSpeed;
-    const room = this.track.halfWidth - EDGE_ROOM - me.lateral * sign(across);
+    const room = halfAt(this.track, me.distance) - EDGE_ROOM - me.lateral * sign(across);
     return across * across > 2 * BATTLE.sweepStop * Math.max(room, 0);
   }
 
@@ -2073,7 +2073,7 @@ export class BattleDriver {
       lead: -rival.gap,
       inside,
       speedRatio: ratio,
-      withinTrack: Math.abs(me.lateral) <= this.track.halfWidth - CAR.width / 2,
+      withinTrack: Math.abs(me.lateral) <= halfAt(this.track, me.distance) - CAR.width / 2,
       settled: this.settled ?? true,
       abreast,
       beingLapped: this.laps(rival.car, me),
@@ -2256,14 +2256,15 @@ export class BattleDriver {
 
   /** Czy między rywalem a krawędzią toru zmieści się auto. */
   private hasRoom(rival: Neighbour, side: -1 | 1, z: ZoneAhead): boolean {
-    const { lanes, halfWidth } = this.track;
-    const edge = halfWidth - EDGE_ROOM;
-    const next = sample(this.track, lanes[rival.car.lane].lat, rival.car.distance + rival.car.speed);
+    const { lanes } = this.track;
+    const edgeAt = (s: number): number => halfAt(this.track, s) - EDGE_ROOM;
+    const ahead = rival.car.distance + rival.car.speed;
+    const next = sample(this.track, lanes[rival.car.lane].lat, ahead);
     // rywal ustąpi miejsca dopiero wtedy, gdy ktoś będzie obok, więc miejsce musi być już teraz i za chwilę
     const { lane, lateral } = rival.car;
-    if (edge - lateral * side < SIDE || edge - next * side < SIDE) return false;
+    if (edgeAt(rival.car.distance) - lateral * side < SIDE || edgeAt(ahead) - next * side < SIDE) return false;
     // rywal na linii wyścigowej podjedzie przed hamowaniem do zewnętrznej krawędzi i zamknie tę stronę
-    return !central(lane) || edge - sample(this.track, lanes[lane].lat, z.zone.brake) * side >= SIDE;
+    return !central(lane) || edgeAt(z.zone.brake) - sample(this.track, lanes[lane].lat, z.zone.brake) * side >= SIDE;
   }
 
   /** Czy ktoś inny zajmuje pas po tej stronie rywala. */
@@ -2368,8 +2369,8 @@ export class BattleDriver {
   private guardLane(me: Seen, others: readonly Neighbour[], z: ZoneAhead, pace: Pace): LaneId {
     const { inside } = z.zone;
     const [tight, middle] = [(2 * inside) as LaneId, (5 * inside) as LaneId];
-    const edge = this.track.halfWidth - EDGE_ROOM;
     const at = me.distance + z.toBrake;
+    const edge = halfAt(this.track, at) - EDGE_ROOM;
     const narrow = edge + Math.abs(sample(this.track, this.track.lanes[middle].lat, at)) < SIDE;
     const behind = nearest(others, false);
     if (!behind) return narrow ? middle : tight;
@@ -2562,8 +2563,8 @@ export class BattleDriver {
     const needed = Math.max(1.8, Math.abs(offset) * 0.6);
     for (const t of [0.3, 0.6, 0.9, 1.2, 1.6, 2]) {
       const left = offset * Math.max(0, 1 - t / needed);
-      if (Math.abs(sample(this.track, lat, me.distance + me.speed * t) + left) > this.track.halfWidth - EDGE_ROOM)
-        return false;
+      const at = me.distance + me.speed * t;
+      if (Math.abs(sample(this.track, lat, at) + left) > halfAt(this.track, at) - EDGE_ROOM) return false;
     }
     return true;
   }
@@ -2601,7 +2602,7 @@ export class BattleDriver {
 
     // 1. ruch w bok: do swojego toru jazdy, ale nie bliżej sąsiada niż bezpieczny odstęp
     const kerb = KERBED.has(Math.abs(this.lane)) && !track.wet ? KERB_USE : 0;
-    const edge = track.halfWidth - EDGE_ROOM + kerb;
+    const edge = halfAt(track, s) - EDGE_ROOM + kerb;
     let low = -edge;
     let high = edge;
     // prędkość w bok sąsiada, który wyznacza daną granicę
@@ -2753,7 +2754,7 @@ export class BattleDriver {
     // 2. prędkość: profil własnego toru jazdy, a w trakcie przejścia także toru, z którego auto zjeżdża
     const tow = this.towNow;
     const less = Math.max(tow, this.longNow);
-    const off = Math.abs(me.lateral) > track.halfWidth + CAR.width / 2;
+    const off = Math.abs(me.lateral) > halfAt(track, s) + CAR.width / 2;
     // wsparcie z baterii: bez niego moc jest trochę mniejsza od typowej
     const { energy } = this.orders;
     const fighting = this.mode === 'attack' || this.guarding;

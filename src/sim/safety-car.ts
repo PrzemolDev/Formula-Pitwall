@@ -9,7 +9,7 @@ import type { PitState } from './pit/state.ts';
 import type { Traffic } from './pit/system.ts';
 import { profileSpeed, roadTempo, speedProfile, withGrip } from './profile.ts';
 import { around, SAFETY_CAR_ID, type Seen, type Trace } from './seen.ts';
-import { sample, type Track } from './track.ts';
+import { halfAt, sample, type Track } from './track.ts';
 import { canBeWet } from './water.ts';
 
 /** Zwykły obiekt, więc przechodzi przez sieć i zapis tak samo jak auta kierowców. */
@@ -103,7 +103,7 @@ export function escortMove(
 
   // w bok: linia wyścigowa, strona alei albo miejsce z dala od przeszkody
   const here = sample(track, line.lat, s);
-  const reach = track.halfWidth - edge;
+  const reach = halfAt(track, s) - edge;
   const then = s + v * 0.7;
   let target = drive.pit !== 0 ? drive.pit * reach : drive.waving ? drive.side * reach : sample(track, line.lat, then);
   const plain = target;

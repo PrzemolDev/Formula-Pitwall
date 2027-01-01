@@ -1,0 +1,1023 @@
+{
+  "format": "formula-pitwall/tor-wlasny",
+  "wersja": 1,
+  "id": "kamien",
+  "nazwa": "GP Kamienia",
+  "miejsce": "Rybnik-Kamień",
+  "rodzaj": "mieszany",
+  "odniesienie": [
+    18.6,
+    50.142
+  ],
+  "glowny": "A",
+  "warianty": {
+    "A": {
+      "nazwa": "A: ulice i las",
+      "opis": "Jodłowa, Pojdy, rondo Ukraińskie, Szewczyka przy szkole i remizie, rondo Pod Zegarem, Brzozy i powrót przez łąki i las.",
+      "trasa": {
+        "punkty": [
+          {
+            "gdzie": [
+              18.585344,
+              50.14331
+            ],
+            "droga": "lacznik",
+            "nazwa": "las: start i meta"
+          },
+          {
+            "gdzie": [
+              18.588094,
+              50.143311
+            ],
+            "droga": "lacznik",
+            "ulica": "Las"
+          },
+          {
+            "gdzie": [
+              18.589716,
+              50.142929
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.590064,
+              50.142804
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.591086,
+              50.142303
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.591573,
+              50.141666
+            ],
+            "droga": "lacznik",
+            "nazwa": "Jodłowa"
+          },
+          {
+            "gdzie": [
+              18.592335,
+              50.140116
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Jodłowa"
+          },
+          {
+            "gdzie": [
+              18.595355,
+              50.139493
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Jodłowa"
+          },
+          {
+            "gdzie": [
+              18.600456,
+              50.140594
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Jodłowa przy Pojdy"
+          },
+          {
+            "gdzie": [
+              18.601301,
+              50.13987
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Księdza Jana Pojdy"
+          },
+          {
+            "gdzie": [
+              18.602954,
+              50.13961
+            ],
+            "droga": "jezdnia",
+            "nazwa": "rondo Ukraińskie i Szewczyka",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              18.610142,
+              50.14292
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Szewczyka"
+          },
+          {
+            "gdzie": [
+              18.612101,
+              50.144201
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Szewczyka"
+          },
+          {
+            "gdzie": [
+              18.612258,
+              50.145061
+            ],
+            "droga": "jezdnia",
+            "nazwa": "rondo Pod Zegarem i Brzozy",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              18.608262,
+              50.14712
+            ],
+            "droga": "jezdnia",
+            "nazwa": "Teofila Brzozy"
+          },
+          {
+            "gdzie": [
+              18.608122,
+              50.147228
+            ],
+            "droga": "lacznik",
+            "ulica": "Łąki"
+          },
+          {
+            "gdzie": [
+              18.607907,
+              50.147257
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.607734,
+              50.147236
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.607363,
+              50.147082
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.607101,
+              50.147057
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.600403,
+              50.147033
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.599785,
+              50.147056
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.599637,
+              50.146997
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.598699,
+              50.146392
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.598097,
+              50.146311
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.597548,
+              50.146025
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.59712,
+              50.145956
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.596689,
+              50.145818
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.596531,
+              50.145866
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.595257,
+              50.146698
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.594641,
+              50.146843
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.594097,
+              50.146721
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.593869,
+              50.146635
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.592883,
+              50.145795
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.592675,
+              50.145749
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.591926,
+              50.14569
+            ],
+            "droga": "lacznik",
+            "ulica": "Las"
+          },
+          {
+            "gdzie": [
+              18.591636,
+              50.145747
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.590211,
+              50.146516
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.588452,
+              50.146989
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.588102,
+              50.147022
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.585485,
+              50.147064
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.585,
+              50.147043
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.583142,
+              50.146659
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.582721,
+              50.146456
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.581274,
+              50.145493
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.580742,
+              50.144289
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.580818,
+              50.144157
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.58141,
+              50.143554
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.581657,
+              50.143397
+            ],
+            "droga": "lacznik"
+          },
+          {
+            "gdzie": [
+              18.583246,
+              50.143305
+            ],
+            "droga": "lacznik"
+          }
+        ],
+        "zamknieta": true,
+        "wylaczone": []
+      },
+      "asfalt": {
+        "szerokosc": 10,
+        "wygladzenie": 16,
+        "najmniejszyPromien": 11,
+        "bariera": 1.4,
+        "odDomu": 0.6,
+        "szerokosci": [
+          {
+            "gdzie": [
+              18.585204,
+              50.143309
+            ],
+            "dlugosc": 500,
+            "przejscie": 60,
+            "szerokosc": 14,
+            "opis": "prosta startowa"
+          },
+          {
+            "gdzie": [
+              18.603857,
+              50.147045
+            ],
+            "dlugosc": 480,
+            "przejscie": 60,
+            "szerokosc": 12,
+            "opis": "prosta przez łąki"
+          },
+          {
+            "gdzie": [
+              18.587197,
+              50.147037
+            ],
+            "dlugosc": 1400,
+            "przejscie": 60,
+            "szerokosc": 12,
+            "opis": "las"
+          }
+        ],
+        "przesuniecia": [],
+        "luki": [],
+        "bariery": [],
+        "szykany": []
+      },
+      "weekend": {
+        "start": [
+          18.585344,
+          50.14331
+        ],
+        "sektory": null,
+        "zakrety": [],
+        "drs": null
+      },
+      "boksy": {
+        "strona": "lewa",
+        "garaze": "lewa",
+        "wjazd": [
+          18.582548,
+          50.143337
+        ],
+        "wyjazd": [
+          18.587443,
+          50.143318
+        ],
+        "przez": [],
+        "promien": 20,
+        "odToru": 15,
+        "stanowiska": 10,
+        "odstep": 15.3,
+        "srodek": [
+          18.584994,
+          50.143444
+        ],
+        "ograniczenie": 80,
+        "plac": [
+          [
+            18.583456,
+            50.143393
+          ],
+          [
+            18.586743,
+            50.143405
+          ],
+          [
+            18.58674,
+            50.143989
+          ],
+          [
+            18.583456,
+            50.143978
+          ]
+        ],
+        "obiekty": [
+          {
+            "rodzaj": "trybuna",
+            "nazwa": "Trybuna główna Las",
+            "gdzie": [
+              18.584996,
+              50.143093
+            ],
+            "obrot": 89.7,
+            "dlugosc": 150,
+            "szerokosc": 14,
+            "wysokosc": 13
+          },
+          {
+            "rodzaj": "kontrola",
+            "nazwa": "Centrum kontroli wyścigu",
+            "gdzie": [
+              18.58362,
+              50.1436
+            ],
+            "obrot": 89.7,
+            "dlugosc": 14,
+            "szerokosc": 12,
+            "wysokosc": 18
+          },
+          {
+            "rodzaj": "podium",
+            "nazwa": "Podium",
+            "gdzie": [
+              18.586334,
+              50.143601
+            ],
+            "obrot": 89.7,
+            "dlugosc": 12,
+            "szerokosc": 6,
+            "wysokosc": 5
+          },
+          {
+            "rodzaj": "vip",
+            "nazwa": "Strefa VIP",
+            "gdzie": [
+              18.584992,
+              50.143776
+            ],
+            "obrot": 89.7,
+            "dlugosc": 40,
+            "szerokosc": 12,
+            "wysokosc": 9
+          },
+          {
+            "rodzaj": "medyczny",
+            "nazwa": "Centrum medyczne",
+            "gdzie": [
+              18.586458,
+              50.143808
+            ],
+            "obrot": 89.7,
+            "dlugosc": 16,
+            "szerokosc": 10,
+            "wysokosc": 5
+          },
+          {
+            "rodzaj": "ciezarowki",
+            "nazwa": "Ciężarówki zespołów",
+            "gdzie": [
+              18.584708,
+              50.143901
+            ],
+            "obrot": 89.7,
+            "dlugosc": 120,
+            "szerokosc": 14,
+            "wysokosc": 4
+          }
+        ]
+      },
+      "otoczenie": {
+        "pas": 420,
+        "budynki": [],
+        "modele": [
+          {
+            "plik": "szkola.glb",
+            "nazwa": "Szkoła Podstawowa nr 28",
+            "gdzie": [
+              18.6035991,
+              50.1397072
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w834196070",
+              "w834195721"
+            ]
+          },
+          {
+            "plik": "boisko.glb",
+            "nazwa": "Boisko SP 28",
+            "gdzie": [
+              18.6029557,
+              50.1392816
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "przystanek.glb",
+            "nazwa": "Przystanek Kamień Szkoła",
+            "gdzie": [
+              18.6031872,
+              50.1396385
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "remiza.glb",
+            "nazwa": "OSP Kamień",
+            "gdzie": [
+              18.6083356,
+              50.1417423
+            ],
+            "obrot": -42.67,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w303229778"
+            ],
+            "sygnaly": [
+              {
+                "gdzie": [
+                  -4.838,
+                  3.293,
+                  -8.856
+                ],
+                "barwa": "#0872ff",
+                "rozmiar": 0.3,
+                "okres": 1.04,
+                "faza": 0
+              },
+              {
+                "gdzie": [
+                  -6.442,
+                  3.293,
+                  -8.856
+                ],
+                "barwa": "#0872ff",
+                "rozmiar": 0.3,
+                "okres": 1.04,
+                "faza": 0.5
+              },
+              {
+                "gdzie": [
+                  -4.941,
+                  1.255,
+                  -9.46
+                ],
+                "barwa": "#54bdff",
+                "rozmiar": 0.13,
+                "okres": 1.04,
+                "faza": 0
+              },
+              {
+                "gdzie": [
+                  -6.339,
+                  1.255,
+                  -9.46
+                ],
+                "barwa": "#54bdff",
+                "rozmiar": 0.13,
+                "okres": 1.04,
+                "faza": 0.5
+              }
+            ]
+          },
+          {
+            "plik": "remiza-napis.glb",
+            "nazwa": "Napis na remizie",
+            "gdzie": [
+              18.6083356,
+              50.1417423
+            ],
+            "obrot": -42.67,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "kosciol.glb",
+            "nazwa": "Kościół św. Brata Alberta",
+            "gdzie": [
+              18.5998729,
+              50.1382509
+            ],
+            "obrot": -0.3,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w278058065"
+            ]
+          },
+          {
+            "plik": "zegar.glb",
+            "nazwa": "Zegar na rondzie",
+            "gdzie": [
+              18.6127766,
+              50.1446057
+            ],
+            "obrot": 30,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          }
+        ],
+        "trybuny": [
+          {
+            "nazwa": "Trybuna Szewczyka",
+            "gdzie": [
+              18.611791,
+              50.143998
+            ],
+            "strona": "prawa",
+            "dlugosc": 60,
+            "rzedy": 8
+          },
+          {
+            "nazwa": "Trybuna Łąki",
+            "gdzie": [
+              18.605536,
+              50.147051
+            ],
+            "strona": "lewa",
+            "dlugosc": 80,
+            "rzedy": 10
+          }
+        ],
+        "moduly": [],
+        "szczegoly": [],
+        "puste": []
+      },
+      "uwagi": [
+        "Prosta startowa, boksy i cały powrót przez łąki i las są dorysowane według makiety autora. W terenie nie ma tam drogi.",
+        "Na rondach Ukraińskim i Pod Zegarem tor skraca łuk i jedzie lewą stroną wyspy."
+      ]
+    },
+    "B": {
+      "nazwa": "B: pętla uliczna",
+      "opis": "Szewczyka, rondo Pod Zegarem, Willowa, Arki Bożka, Robotnicza i rondo Ukraińskie.",
+      "trasa": {
+        "punkty": [
+          {
+            "gdzie": [
+              18.6081,
+              50.1418
+            ],
+            "droga": "jezdnia"
+          },
+          {
+            "gdzie": [
+              18.6142,
+              50.1437
+            ],
+            "droga": "jezdnia"
+          },
+          {
+            "gdzie": [
+              18.611,
+              50.1406
+            ],
+            "droga": "jezdnia"
+          },
+          {
+            "gdzie": [
+              18.5983,
+              50.135
+            ],
+            "droga": "jezdnia"
+          },
+          {
+            "gdzie": [
+              18.6005,
+              50.1376
+            ],
+            "droga": "jezdnia"
+          },
+          {
+            "gdzie": [
+              18.6045,
+              50.1403
+            ],
+            "droga": "jezdnia"
+          }
+        ],
+        "zamknieta": true,
+        "wylaczone": []
+      },
+      "asfalt": {
+        "szerokosc": 10,
+        "wygladzenie": 14,
+        "najmniejszyPromien": 11,
+        "bariera": 1.4,
+        "odDomu": 0.6,
+        "szerokosci": [],
+        "przesuniecia": [],
+        "luki": [],
+        "bariery": [],
+        "szykany": []
+      },
+      "weekend": {
+        "start": [
+          18.6104709,
+          50.143217
+        ],
+        "sektory": null,
+        "zakrety": [],
+        "drs": null
+      },
+      "boksy": {
+        "strona": "lewa",
+        "garaze": "lewa",
+        "wjazd": [
+          18.6086453,
+          50.1422033
+        ],
+        "wyjazd": [
+          18.611683,
+          50.1439408
+        ],
+        "przez": [
+          [
+            18.6088957,
+            50.142402
+          ],
+          [
+            18.6091583,
+            50.1428168
+          ],
+          [
+            18.6092962,
+            50.1430691
+          ],
+          [
+            18.6109954,
+            50.1441364
+          ],
+          [
+            18.6112635,
+            50.1438854
+          ]
+        ],
+        "promien": 16,
+        "odToru": 40,
+        "stanowiska": 10,
+        "odstep": 14,
+        "srodek": [
+          18.6100762,
+          50.1435576
+        ],
+        "ograniczenie": 80,
+        "plac": [
+          [
+            18.6093091,
+            50.142955
+          ],
+          [
+            18.6110449,
+            50.1440874
+          ],
+          [
+            18.6106759,
+            50.1443207
+          ],
+          [
+            18.6089656,
+            50.1432038
+          ]
+        ],
+        "obiekty": []
+      },
+      "otoczenie": {
+        "pas": 140,
+        "budynki": [
+          {
+            "id": "9fb3490e-c8ef",
+            "powod": "miejsce na boksy",
+            "usun": true
+          },
+          {
+            "id": "w834196293",
+            "usun": true,
+            "powod": "aleja serwisowa"
+          }
+        ],
+        "modele": [
+          {
+            "plik": "szkola.glb",
+            "nazwa": "Szkoła Podstawowa nr 28",
+            "gdzie": [
+              18.6035991,
+              50.1397072
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w834196070",
+              "w834195721"
+            ]
+          },
+          {
+            "plik": "boisko.glb",
+            "nazwa": "Boisko SP 28",
+            "gdzie": [
+              18.6029557,
+              50.1392816
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "przystanek.glb",
+            "nazwa": "Przystanek Kamień Szkoła",
+            "gdzie": [
+              18.6031872,
+              50.1396385
+            ],
+            "obrot": -36,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "remiza.glb",
+            "nazwa": "OSP Kamień",
+            "gdzie": [
+              18.6083356,
+              50.1417423
+            ],
+            "obrot": -42.67,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w303229778"
+            ],
+            "sygnaly": [
+              {
+                "gdzie": [
+                  -4.838,
+                  3.293,
+                  -8.856
+                ],
+                "barwa": "#0872ff",
+                "rozmiar": 0.3,
+                "okres": 1.04,
+                "faza": 0
+              },
+              {
+                "gdzie": [
+                  -6.442,
+                  3.293,
+                  -8.856
+                ],
+                "barwa": "#0872ff",
+                "rozmiar": 0.3,
+                "okres": 1.04,
+                "faza": 0.5
+              },
+              {
+                "gdzie": [
+                  -4.941,
+                  1.255,
+                  -9.46
+                ],
+                "barwa": "#54bdff",
+                "rozmiar": 0.13,
+                "okres": 1.04,
+                "faza": 0
+              },
+              {
+                "gdzie": [
+                  -6.339,
+                  1.255,
+                  -9.46
+                ],
+                "barwa": "#54bdff",
+                "rozmiar": 0.13,
+                "okres": 1.04,
+                "faza": 0.5
+              }
+            ]
+          },
+          {
+            "plik": "remiza-napis.glb",
+            "nazwa": "Napis na remizie",
+            "gdzie": [
+              18.6083356,
+              50.1417423
+            ],
+            "obrot": -42.67,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          },
+          {
+            "plik": "kosciol.glb",
+            "nazwa": "Kościół św. Brata Alberta",
+            "gdzie": [
+              18.5998729,
+              50.1382509
+            ],
+            "obrot": -0.3,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w278058065"
+            ]
+          },
+          {
+            "plik": "zegar.glb",
+            "nazwa": "Zegar na rondzie",
+            "gdzie": [
+              18.6127766,
+              50.1446057
+            ],
+            "obrot": 30,
+            "skala": 1,
+            "uniesienie": 0,
+            "widok": false
+          }
+        ],
+        "trybuny": [],
+        "moduly": [],
+        "szczegoly": [],
+        "puste": []
+      },
+      "uwagi": []
+    }
+  }
+}

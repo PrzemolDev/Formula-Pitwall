@@ -21,6 +21,7 @@
   "include": [
     "src",
     "server",
+    "generator",
     "tests",
     "tools",
     "vite.config.ts",
