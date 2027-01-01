@@ -1,6 +1,6 @@
 /** Gdzie przy torze jest wolne miejsce: jezdnia, pobocze, banda i mur alei serwisowej. Bez grafiki. */
 import { along, uOf, type PitLane } from '../../sim/pit/lane.ts';
-import type { Track } from '../../sim/track.ts';
+import { halfAt, type Track } from '../../sim/track.ts';
 import type { PathPoint, ScenePath } from '../scene/path.ts';
 import { Frame, type V3 } from './kit.ts';
 import { houseAt } from './houses.ts';
@@ -24,13 +24,14 @@ export interface Stand {
 
 export class Ground {
   readonly path: ScenePath;
+  /** Połowa szerokości jezdni na linii startu. */
   readonly half: number;
   readonly lane: PitLane | null;
   private readonly track: Track;
 
   constructor(path: ScenePath, track: Track, lane: PitLane | null) {
     this.path = path;
-    this.half = track.halfWidth;
+    this.half = halfAt(track, 0);
     this.lane = lane;
     this.track = track;
   }
@@ -56,7 +57,7 @@ export class Ground {
     if (lane === null || lane * side < 0) return wall;
     const { city, pitWall = 4.4 } = this.path.cfg;
     const between = city ? Math.abs(lane) - 4.7 : Math.min(11.6, Math.abs(lane) - pitWall);
-    if (between >= this.half + 1.1) return city ? Math.min(wall, between) : between;
+    if (between >= halfAt(this.track, s) + 1.1) return city ? Math.min(wall, between) : between;
     // przy wjeździe i wyjeździe nie ma muru: znak stoi dopiero za aleją
     return Math.abs(lane) + (city ? 4.7 : 7.4);
   }
@@ -72,7 +73,7 @@ export class Ground {
     const [from, to] = [Math.min(...across), Math.max(...across)];
     const most = Math.min(houseAt(this.track, s, side) - FROM_HOUSE, this.beforeLane(s, side));
     if (stand.away + to <= most) return { away: stand.away, scale: 1 };
-    const least = this.half + FROM_ROAD - over;
+    const least = halfAt(this.track, s) + FROM_ROAD - over;
     const scale = Math.min(1, Math.max(0, most - least) / (to - from));
     return { away: most - to * scale, scale };
   }
@@ -80,16 +81,17 @@ export class Ground {
   board({ s, side, away, inset = 0 }: Place, width: number): Stand {
     if (away !== undefined) return { away, wall: false };
     const wall = this.barrier(s, side);
-    const from = this.half + 0.9 + width / 2;
+    const half = halfAt(this.track, s);
+    const from = half + 0.9 + width / 2;
     const to = wall - width / 2 - 0.5;
-    if (to >= from) return { away: Math.min(this.half + VERGE + width / 2, to), wall: false };
+    if (to >= from) return { away: Math.min(half + VERGE + width / 2, to), wall: false };
     return { away: wall + Math.min(0.35, width / 6) - inset, wall: true };
   }
   /** Miejsce małej tabliczki na bandzie. Za szerokim poboczem byłaby za daleko, więc tam stoi na własnych nogach. */
   onBarrier({ s, side, away, inset = 0 }: Place): Stand {
     if (away !== undefined) return { away, wall: false };
     const wall = this.barrier(s, side) + 0.3;
-    const far = this.half + 7;
+    const far = halfAt(this.track, s) + 7;
     return wall <= far ? { away: wall - inset, wall: true } : { away: far, wall: false };
   }
   /**
@@ -110,7 +112,7 @@ export class Ground {
   at(s: number, lateral: number, up = 0): PathPoint {
     const p = this.path.at(s, lateral, up);
     const { GY } = this.path;
-    if (GY && Math.abs(lateral) > this.half + 1) p.y = GY(p.x, p.z) + up;
+    if (GY && Math.abs(lateral) > halfAt(this.track, s) + 1) p.y = GY(p.x, p.z) + up;
     return p;
   }
   /** Układ obiektu: f biegnie z kierunkiem jazdy, yaw obraca go w prawo (rad). */

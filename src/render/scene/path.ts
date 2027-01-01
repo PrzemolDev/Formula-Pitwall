@@ -8,7 +8,7 @@ import { TEMPO } from '../../sim/params.ts';
 import { pitLane } from '../../sim/pit/lane.ts';
 import { SPIELBERG_X, SPIELBERG_Y, SPIELBERG_Z } from '../../sim/spielbergLine.ts';
 import { speedProfile } from '../../sim/profile.ts';
-import { mod, sample, smoothLoop, type Track } from '../../sim/track.ts';
+import { halfAt, mod, sample, smoothLoop, WALL_GAP, type Track } from '../../sim/track.ts';
 import { MONZA_HEIGHTS } from './heights/monza.ts';
 import { INTERLAGOS_HEIGHTS } from './heights/interlagos.ts';
 import { POZNAN_HEIGHTS } from './heights/poznan.ts';
@@ -60,6 +60,13 @@ export interface ScenePath {
   readonly BR: Float64Array;
   /** Zasięg pobocza po lewej i prawej. */
   readonly EXT: readonly [Float64Array, Float64Array];
+  /** Połowa szerokości jezdni w każdej próbce. */
+  readonly HW: Float32Array;
+  /** Tor z generatora: bandy dokładnie tam, gdzie stoją w symulacji, a nie policzone z kształtu toru. */
+  readonly walls?: {
+    readonly BD: readonly [Float32Array, Float32Array];
+    readonly open: readonly [Uint8Array, Uint8Array];
+  };
   /** Odległość band od osi toru po lewej i prawej; wpisuje ją budowanie otoczenia. */
   BD?: readonly [Float32Array, Float32Array];
   /** Odcinki narysowanych band: na nich opierają się spoiny, opony i słupy z trackside/barriers.ts. */
@@ -82,6 +89,8 @@ export interface ScenePath {
 }
 
 interface SceneConfig {
+  /** Miejsca warte pokazania: kamera za autem odsuwa się przy nich na chwilę. */
+  readonly sights?: readonly Sight[];
   readonly theme: 'day';
   /** Ulice i ciasne pobocza: banda stoi tuż przy jezdni, więc znaki, kamery i budki są mniejsze i wiszą na niej. */
   readonly city: boolean;
@@ -100,6 +109,8 @@ interface SceneConfig {
   readonly pitSide?: 1 | -1;
   /** Odległość muru od osi alei (m), gdy aleja biegnie tuż przy torze i zwykłe 4,4 m by się nie zmieściło. */
   readonly pitWall?: number;
+  /** Bandy z symulacji i boksy według samej alei, także daleko od toru. Tak wyglądają tory z generatora. */
+  readonly measured?: boolean;
   readonly corners: ReadonlyArray<readonly [string, number]>;
   /** Obiekty, których nie mogą zasłonić drzewa ani budynki: metry od linii startu, strona i promień wolnego miejsca. */
   readonly clear: ReadonlyArray<readonly [number, 1 | -1, number]>;
@@ -159,15 +170,30 @@ const INTERLAGOS_STANDS: SceneConfig['stands'] = [
 /** Odcinek, na którym słychać publiczność: jedyne miejsca dla widzów są przy prostej startowej. */
 const POZNAN_STANDS: SceneConfig['stands'] = [[15, 150, 1, 24]];
 
-const SETTINGS: Readonly<
-  Record<
-    string,
-    Pick<
-      SceneConfig,
-      'city' | 'open' | 'film' | 'slopes' | 'mapped' | 'pitIn' | 'pitOut' | 'pitSide' | 'pitWall' | 'stands'
-    >
-  >
-> = {
+/** Znany budynek przy torze: odcinek toru, z którego go widać (od, do), jego środek i wysokość (m). */
+export interface Sight {
+  readonly from: number;
+  readonly to: number;
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+}
+export type SceneSettings = Pick<
+  SceneConfig,
+  | 'city'
+  | 'open'
+  | 'film'
+  | 'slopes'
+  | 'mapped'
+  | 'measured'
+  | 'pitIn'
+  | 'pitOut'
+  | 'pitSide'
+  | 'pitWall'
+  | 'stands'
+  | 'sights'
+>;
+const SETTINGS: Record<string, SceneSettings> = {
   monza: { city: false, open: true, film: true, pitIn: 5249, pitOut: 465, stands: MONZA_STANDS },
   monaco: { city: true, film: true, pitIn: 2930, pitOut: 228, stands: MONACO_STANDS },
   spielberg: { city: true, film: true, slopes: true, pitIn: 3662, pitOut: 453, stands: SPIELBERG_STANDS },
@@ -201,12 +227,18 @@ const HILLS: Readonly<Record<string, readonly [readonly number[], readonly numbe
 };
 
 /** Tory, których wysokości zbudowało narzędzie: centymetry wprost w próbkach toru. */
-const MEASURED: Readonly<Record<string, readonly number[]>> = {
+const MEASURED: Record<string, readonly number[]> = {
   monza: MONZA_HEIGHTS,
   spa: SPA_HEIGHTS,
   interlagos: INTERLAGOS_HEIGHTS,
   poznan: POZNAN_HEIGHTS,
 };
+
+/** Dokłada ustawienia i wysokości (cm, po jednej na próbkę) toru spoza gry. Woła to tylko generator torów. */
+export function addScene(id: string, settings: SceneSettings, heightsCm: readonly number[]): void {
+  SETTINGS[id] = settings;
+  MEASURED[id] = heightsCm;
+}
 
 /** Wysokość jezdni w punktach toru. Tor bez danych o wysokości jest płaski. */
 function heights({ id, n, ds, x, z }: Track): Float64Array {
@@ -292,7 +324,7 @@ export function scenePath(track: Track): ScenePath {
       }
       // po wewnętrznej łuku pobocze nie może sięgać za środek skrętu, bo siatka zawinęłaby się na siebie
       const inside = track.curvature[i]! * side;
-      E[i] = inside > 0 ? Math.min(d, Math.max(track.halfWidth + 1, 0.85 / inside)) : d;
+      E[i] = inside > 0 ? Math.min(d, Math.max(halfAt(track, i * ds) + 1, 0.85 / inside)) : d;
     }
     const lowest = E.map((_, i) => {
       let v = 99;
@@ -302,8 +334,22 @@ export function scenePath(track: Track): ScenePath {
     return smoothLoop(lowest, 24, ds);
   };
 
+  const settings = SETTINGS[track.id] ?? newTrack(track);
+  const walls = settings.measured && {
+    BD: track.walls.map((A) => Float32Array.from(A, (v) => v + WALL_GAP)) as unknown as readonly [
+      Float32Array,
+      Float32Array,
+    ],
+    open: track.open,
+  };
+  const EXT = [extent(-1), extent(1)] as const;
+  // pobocze sięga co najmniej za bandę, żeby nie stała na samym skraju siatki
+  if (walls) EXT.forEach((E, q) => E.forEach((v, i) => (E[i] = Math.max(v, walls.BD[q]![i]! + 1.4))));
+
   return {
     id: track.id,
+    ...(walls ? { walls } : {}),
+    HW: Float32Array.from({ length: N }, (_, i) => halfAt(track, i * ds)),
     N,
     ds,
     len,
@@ -316,7 +362,7 @@ export function scenePath(track: Track): ScenePath {
     KS,
     RL: track.lineLat,
     BR,
-    EXT: [extent(-1), extent(1)],
+    EXT,
     box,
     near,
     idx,
@@ -324,7 +370,7 @@ export function scenePath(track: Track): ScenePath {
     line: (s) => sample(track, track.lineLat, s),
     cfg: {
       theme: 'day',
-      ...(SETTINGS[track.id] ?? newTrack(track)),
+      ...settings,
       corners: track.corners.map((c) => [c.name, c.s] as const),
       clear: clearings(track),
     },

@@ -6,7 +6,7 @@
 import { lockSeed, nextLuck } from './locks.ts';
 import { CAR, CRASH } from './params.ts';
 import { around } from './seen.ts';
-import { openAt, sample, wallAt, type Track } from './track.ts';
+import { halfAt, openAt, sample, wallAt, type Track } from './track.ts';
 import type { CarState, RaceConfig } from './types.ts';
 
 /** Dwie liczby od 0 do 1 z ziarna wyścigu, osobne dla każdego pytania. */
@@ -19,7 +19,7 @@ function lucky(config: RaceConfig, about: string): readonly [number, number] {
 function barrier(track: Track, distance: number, side: -1 | 1): boolean {
   for (let d = 0; d <= CRASH.runway; d += CRASH.grid) {
     const s = distance + d;
-    if (openAt(track, s, side) || wallAt(track, s, side) > track.halfWidth + CRASH.close) return false;
+    if (openAt(track, s, side) || wallAt(track, s, side) > halfAt(track, s) + CRASH.close) return false;
   }
   return true;
 }

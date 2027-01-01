@@ -15,7 +15,7 @@ import type { PitSystem } from './pit/system.ts';
 import { roadTempo } from './profile.ts';
 import { asTraffic, escortMove, seenSafetyCar, type Obstacle, type SafetyCarState } from './safety-car.ts';
 import { around, SAFETY_CAR_ID, type Seen } from './seen.ts';
-import { mod, sample, type Track } from './track.ts';
+import { halfAt, mod, sample, type Track } from './track.ts';
 import type { CarState } from './types.ts';
 
 /**
@@ -414,7 +414,7 @@ export class RaceControl {
       if (way < Math.max(c.speed, 20) * GAME.hazard.soon) coming++;
     }
     return assess({
-      outside: Math.abs(car.lateral) - track.halfWidth,
+      outside: Math.abs(car.lateral) - halfAt(track, car.distance),
       toLine: Math.abs(car.lateral - sample(track, track.lineLat, at)),
       speed: speedAt(track, lapClock(track, roadTempo(track, 'normal')), at),
       hit: car.out!.hit,

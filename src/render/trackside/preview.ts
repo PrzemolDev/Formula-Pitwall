@@ -4,7 +4,7 @@
  * a gracz go nie widzi. Siatki powstają dopiero przy pierwszym włączeniu.
  */
 import * as THREE from 'three';
-import type { Track } from '../../sim/track.ts';
+import { halfAt, type Track } from '../../sim/track.ts';
 import { OVER_BLUR } from '../scene/motion-blur.ts';
 import { metres, type Problem } from './check.ts';
 import type { Ground } from './ground.ts';
@@ -40,7 +40,7 @@ export class Preview {
   constructor(track: Track, ground: Ground, objects: readonly TrackObject[], notes: readonly Problem[]) {
     const ring: number[] = [];
     for (const o of objects) {
-      const away = o.away ?? Math.min(ground.barrier(o.s, o.side), track.halfWidth + 9);
+      const away = o.away ?? Math.min(ground.barrier(o.s, o.side), halfAt(track, o.s) + 9);
       const p = ground.at(o.s, o.side * away);
       const own = notes.filter((n) => n.id === o.id);
       const sprite = label([o.id, own[0]?.text ?? metres(track, o.s, o.side)], own.length > 0);
@@ -48,7 +48,7 @@ export class Preview {
       this.group.add(sprite);
       const radius = CLEAR[o.kind];
       if (!radius) continue;
-      const c = ground.at(o.s, o.side * (track.halfWidth + 5), 0.15);
+      const c = ground.at(o.s, o.side * (halfAt(track, o.s) + 5), 0.15);
       for (let k = 0; k < 24; k++)
         for (const a of [k, k + 1].map((v) => (v * Math.PI) / 12))
           ring.push(c.x + Math.cos(a) * radius, c.y, c.z + Math.sin(a) * radius);

@@ -4,7 +4,7 @@
  * komputer musi dostać te same liczby.
  */
 import { DYNAMIC, WATER } from './params.ts';
-import { mod, type Track } from './track.ts';
+import { halfAt, mod, type Track } from './track.ts';
 
 /** Szerokość pasa (m), na którym leżą kałuże, po obu stronach osi toru, i liczba pól w poprzek. */
 export const WATER_WIDTH = 24;
@@ -59,9 +59,10 @@ export function waterMap(track: Track): WaterMap {
         if (q > data[at]!) data[at] = q;
       }
   };
-  const { halfWidth: half, curvature, n, ds } = track;
+  const { curvature, n, ds } = track;
   for (let s = 0; s < track.length; s += 9 + random() * 24) {
     const bend = curvature[Math.floor(s / ds) % n]!;
+    const half = halfAt(track, s);
     // woda spływa na wewnętrzną łuku, a na prostej na obie strony
     const inner = bend > 0.002 ? 1 : bend < -0.002 ? -1 : 0;
     const side = inner && random() < 0.7 ? inner : random() < 0.5 ? -1 : 1;

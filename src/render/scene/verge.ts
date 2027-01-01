@@ -30,7 +30,13 @@ export interface OpenVerge {
 }
 
 export function openVerge(path: ScenePath): OpenVerge {
-  const { N, ds, K, KS, BR, EXT, cfg } = path;
+  const { N, ds, K, KS, BR, EXT, cfg, walls } = path;
+  if (walls)
+    return {
+      BD: walls.BD,
+      standing: (i, side) => !walls.open[side > 0 ? 1 : 0][i],
+      isPit: () => false,
+    };
   const reach = (side: number): Float64Array => EXT[side > 0 ? 1 : 0];
   const isPit = (i: number): boolean => i * ds > cfg.pitIn || i * ds < cfg.pitOut;
   const barD = (i: number, side: number): number => {

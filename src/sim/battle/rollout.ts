@@ -7,7 +7,7 @@
 import { BATTLE, CAR, type TempoParams } from '../params.ts';
 import { lessDrag, limits, slipstream } from '../motion.ts';
 import { gripProfile, profileSpeed, type SpeedProfile } from '../profile.ts';
-import { sample, type Lane, type LaneId, type Track } from '../track.ts';
+import { halfAt, sample, type Lane, type LaneId, type Track } from '../track.ts';
 import { arcsOf } from './arcs.ts';
 import { outsideGrip } from './foresee.ts';
 
@@ -91,7 +91,6 @@ export function rollout(
   fine = Infinity,
 ): Outcome {
   const arcs = arcsOf(track);
-  const edge = track.halfWidth - EDGE;
   const profileOf = (a: Actor, lane: Lane): SpeedProfile => gripProfile(track, a.tempo, a.pace, a.grip, lane);
   const cars: State[] = actors.map((a) => {
     const lane = track.lanes[a.legs[0]!.lane];
@@ -143,7 +142,7 @@ export function rollout(
         for (let j = 0; j < n; j++) {
           const o = cars[j]!;
           const gap = o.x - c.x;
-          const least = Math.min(o.lat * side + SIDE, edge);
+          const least = Math.min(o.lat * side + SIDE, halfAt(track, from + c.x) - EDGE);
           if (j !== i && gap > -BESIDE && gap < PASSING && aim < least && (gap > 0 || c.lat * side > o.lat * side))
             aim = least;
         }

@@ -71,6 +71,47 @@ export function hipRoof(n, ring, top, seed) {
   });
 }
 
+/**
+ * Dach o zmierzonej kalenicy: wysokość spada równo po obu jej stronach, więc pasuje do każdego obrysu, także z oficyną.
+ * ridge: punkt na kalenicy (x, z), jej kierunek (x, z) i spadek w metrach na metr. Zwraca obrys ścian z wysokością
+ * każdego rogu i rysowanie połaci.
+ */
+export function ridgeRoof(ring, top, ground, [x0, z0, dx, dz, slope]) {
+  const off = ([x, z]) => (x - x0) * -dz + (z - z0) * dx,
+    // nawet przy błędnym pomiarze ściana ma co najmniej dwa metry
+    y = (d) => Math.max(ground + 2, top - Math.abs(d) * slope),
+    walls = [];
+  ring.forEach((a, k) => {
+    const b = ring[(k + 1) % ring.length],
+      [da, db] = [off(a), off(b)],
+      put = (x, z, d) => walls.push(Object.assign([x, z], { y: y(d), d }));
+    put(...a, da);
+    if (da * db < 0 && Math.abs(da) > 0.05 && Math.abs(db) > 0.05) {
+      const t = da / (da - db);
+      put(lerp(a[0], b[0], t), lerp(a[1], b[1], t), 0);
+    }
+  });
+  const slopes = (n, tone) => {
+    for (const side of [-1, 1]) {
+      const half = walls.filter((q) => q.d * side > -0.06);
+      if (half.length < 3) continue;
+      const l = Math.hypot(1, slope),
+        up = [(-dz * side * slope) / l, 1 / l, (dx * side * slope) / l],
+        v = n.p.length / 3;
+      for (const q of half) {
+        n.p.push(q[0], q.y + 0.04, q[1]);
+        n.n.push(...up);
+        n.c.push(tone.r, tone.g, tone.b);
+        n.r.push((q[0] - x0) * dx + (q[1] - z0) * dz, Math.abs(q.d) * l, 0, 0);
+        n.q.push(0, 0, 1, 0);
+      }
+      const flat = half.map((q) => new T.Vector2(q[0], q[1]));
+      for (const t of T.ShapeUtils.triangulateShape(flat, [])) n.i.push(v + t[0], v + t[2], v + t[1]);
+    }
+  };
+  return { walls, slopes };
+}
+
 function box(n, x, y, z, w, tall, d, a, tone) {
   const c = Math.cos(a),
     s = Math.sin(a),

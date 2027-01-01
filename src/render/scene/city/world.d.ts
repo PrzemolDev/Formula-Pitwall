@@ -5,10 +5,13 @@ import type { Around } from '../../life/surroundings.ts';
 import type * as THREE from 'three';
 import type { Flood, Mood } from '../mood.ts';
 
-export type Ground = readonly [HTMLImageElement, HTMLImageElement, HTMLImageElement];
+type Picture = HTMLImageElement | HTMLCanvasElement;
+export type Ground = readonly [Picture, Picture, Picture];
 export function loadGround(id: string): Promise<Ground>;
 /** Tory, dla których są dane otoczenia. */
 export const hasSurroundings: (id: string) => boolean;
+/** Dokłada otoczenie toru spoza gry. Woła to tylko generator torów. */
+export function addGround(id: string, load: () => Promise<object>, meta: object): void;
 
 /** Linia jazdy i siła hamowania w punktach nitki, z której zbudowane jest otoczenie. */
 export type Guide = (x: Float32Array, z: Float32Array) => { RL: Float32Array; BR: Float32Array };

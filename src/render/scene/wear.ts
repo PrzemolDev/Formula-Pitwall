@@ -81,15 +81,15 @@ export class Wear {
   readonly soil = new Float32Array(WEAR_ROWS * WEAR_CELLS);
   private readonly cars = new Map<string, Passing>();
   private path: ScenePath | null = null;
-  private halfWidth = 6;
+  private half: (s: number) => number = () => 6;
   private dirty = false;
   private wait = 0;
   /** Ile razy mapa trafiła na kartę graficzną. */
   uploads = 0;
 
-  setTrack(path: ScenePath, halfWidth: number): void {
+  setTrack(path: ScenePath, half: (s: number) => number): void {
     this.path = path;
-    this.halfWidth = halfWidth;
+    this.half = half;
     this.clear();
   }
 
@@ -148,7 +148,7 @@ export class Wear {
       for (let r = from; r <= to; r++) {
         const t = (r * row - car.distance) / Math.max(1e-6, distance - car.distance);
         const at = car.lateral + (lateral - car.lateral) * t;
-        car.soil = Math.abs(at) > this.halfWidth + 1 ? 1 : car.soil * Math.exp(-row / CLEANED);
+        car.soil = Math.abs(at) > this.half(r * row) + 1 ? 1 : car.soil * Math.exp(-row / CLEANED);
         if (dry) this.pass(r, at, 1);
         if (car.soil > 0.03) this.dirt(r, at, car.soil);
       }

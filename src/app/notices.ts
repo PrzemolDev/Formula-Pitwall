@@ -5,6 +5,7 @@
  * którego obowiązuje. Dzięki temu powrót do gry nie odtwarza starych powiadomień.
  */
 import { zoneAhead } from '../sim/corners.ts';
+import { halfAt } from '../sim/track.ts';
 import { lapsAt } from '../sim/forecast.ts';
 import { freshTyres } from '../sim/tyres.ts';
 import type { DrsView } from '../sim/drs.ts';
@@ -160,7 +161,7 @@ export class NoticeBoard {
       case 'hazard': {
         // auto za linią toru nie blokuje przejazdu, więc nie ma czego udawać
         const car = race.cars.find((c) => c.driverId === driverId);
-        const on = !!car && Math.abs(car.lateral) < race.track.halfWidth;
+        const on = !!car && Math.abs(car.lateral) < halfAt(race.track, car.distance);
         const title = on ? 'Uwaga, bolid na torze' : 'Bolid stoi przy torze';
         this.put(crash, 3, time, { title, note: `${mine ? 'Twoje auto' : who}, ${corner}` }, 3);
         return;

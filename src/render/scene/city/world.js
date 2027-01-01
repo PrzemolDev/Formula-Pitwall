@@ -7,6 +7,7 @@ import { DYNAMIC } from '../../../sim/params.ts';
 import { getTrack } from '../../../sim/track.ts';
 import { canvasTex, clamp, Geo, lerp, mod, noiseTexture, rng, smooth } from './core.js';
 import { DEMO, FX } from '../../effects.ts';
+import { tiles } from '../tiles.ts';
 import { crownGeometry, LEAF, LEAF_GLSL, leafShadow, prepareLeaves } from '../foliage.ts';
 import { mastGap, MOOD, MOOD_GLSL, shadowOf, soaked } from '../mood.ts';
 import { rowsOnSlope, standId, uniqueIds } from '../seats.ts';
@@ -26,9 +27,11 @@ import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, padd
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
 import { POZNAN_META } from './poznan.js';
-import { area, flatRoof, hipped, hipRoof, RIM } from './roofs.js';
+import { area, flatRoof, hipped, hipRoof, ridgeRoof, RIM } from './roofs.js';
 import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
+
+const noShutters = (seed) => (Math.floor(seed * 5.1) + ((seed * 5.1) % 1) * 0.44) / 5.1;
 
 /* dane otoczenia są duże, więc każdy tor wczytuje swoje dopiero wtedy, gdy ktoś go wybierze */
 const TRACKS = {
@@ -40,6 +43,11 @@ const TRACKS = {
   spielberg: { load: async () => (await import('./spielberg.data.js')).SPIELBERG, meta: SPIELBERG_META },
 };
 export const hasSurroundings = (id) => id in TRACKS;
+/* Tor spoza gry: funkcja, która zwraca dane otoczenia, i ustawienia wyglądu. Woła to tylko generator torów. */
+export const addGround = (id, load, meta) => {
+  TRACKS[id] = { load, meta };
+  delete pictures[id];
+};
 /* kolory garaży: fikcyjne zespoły z gry */
 const TEAMS = [
   '#e5402a',
@@ -62,6 +70,8 @@ export const loadGround = (id) =>
     const data = (TRACKS[id].data = await TRACKS[id].load());
     return Promise.all(
       ['gi', 'go', 'ma'].map(async (k) => {
+        // tor z generatora rysuje swoje podłoże sam, więc ma gotowe płótno, a nie zapisany obraz
+        if (typeof data[k] !== 'string') return data[k];
         const im = new Image();
         im.src = data[k];
         await im.decode();
@@ -645,6 +655,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   U.cGrass.value.set(M.desert ? (lit0 ? '#a08562' : '#c0a479') : M.grass || '#6c7a40');
   U.cFog.value.set(th.fog);
   const add = (g, m, o = {}) => {
+    // miasto toru z generatora jest większe niż otoczenie torów z gry, więc rysuje się kaflami
+    if (D.own && o.cull === false) {
+      const parts = tiles(g, 420);
+      if (parts.length > 1) {
+        g.dispose();
+        return parts.map((part) => add(part, m, { ...o, cull: true }))[0];
+      }
+    }
     const e = new T.Mesh(track(g), m);
     e.receiveShadow = o.recv !== false;
     e.castShadow = !!o.cast;
@@ -719,7 +737,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     hAt = (x, z) => (isW(x, z) ? wlv : hB(x, z));
 
   /* ---------- boksy: strona, garaże, przebieg alei ---------- */
-  const PO = M.open ? openPit(simLane) : M.pit,
+  const PO = M.open ? openPit(simLane, M.lanePits) : M.pit,
     ps = PO.side,
     pitS0 = PO.in,
     pitS1 = PO.out,
@@ -772,6 +790,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   /* punkt przy garażach: droga i odległość od osi toru, a gdy budynek nie stoi równolegle do toru, wzdłuż linii jego ściany (line) */
   const GL = PO.line,
     gp = (s, d, y = 0) => {
+      if (PO.far) {
+        const o = (d - laneD) * simLane.garages,
+          [tx, tz] = [along(simLane, simLane.tx, s), along(simLane, simLane.tz, s)],
+          x = along(simLane, simLane.x, s) - tz * o,
+          z = along(simLane, simLane.z, s) + tx * o,
+          g = surf(x, z);
+        return { x, z, y: g + y, g, tx, tz };
+      }
       if (!GL) {
         const p = P.at(s, d * ps, y);
         return { ...p, g: P.Y[p.i] };
@@ -813,7 +839,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   const isPit = (i) => !!onPit[i],
     isPitCore = (i) => {
       const s = sg(i * ds);
-      return s > gar.s0 - 45 && s < gar.s1 + 35;
+      return !PO.far && s > gar.s0 - 45 && s < gar.s1 + 35;
     },
     inLane = (x, z, m) => {
       const [d, k] = PL.near(x, z);
@@ -830,13 +856,18 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       pos = [],
       idx = [],
       co = new Float32Array((n + 1) ** 2),
-      low = (d) => 0.75 * (1 - smooth(22, 42, d)),
+      /* pobocze toru z generatora bywa wąskie, więc za jego skrajem teren wraca na swoją wysokość */
+      low = (d, i, x, z) => {
+        if (!path?.walls) return 0.75 * (1 - smooth(22, 42, d));
+        const e = EXT[(x - P.X[i]) * -P.TZ[i] + (z - P.Z[i]) * P.TX[i] > 0 ? 1 : 0][i];
+        return Math.min(0.75 * (1 - smooth(22, 42, d)), 0.75 * (1 - smooth(e - 3, e + 2, d)));
+      },
       fineC = new Uint8Array(n * n),
       SUB = 5;
     const hv = (x, z) => {
       const [d, i] = near(x, z, 60, true);
       let h = hB(x, z);
-      if (i >= 0) h -= low(d);
+      if (i >= 0) h -= low(d, i, x, z);
       if (isW(x, z)) {
         h = Math.min(h, wlv - 0.5);
       }
@@ -854,6 +885,19 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         [9, 9],
       ])
         fineC[Math.floor((z + v - ob[1]) / cs) * n + Math.floor((x + u - ob[0]) / cs)] = 1;
+    if (PO.far)
+      for (let k = 0; k < PL.N; k += 2)
+        for (const [u, v] of [
+          [-26, -26],
+          [26, -26],
+          [-26, 26],
+          [26, 26],
+          [0, 0],
+        ])
+          fineC[
+            clamp(Math.floor((PL.Z[k] + v - ob[1]) / cs), 0, n - 1) * n +
+              clamp(Math.floor((PL.X[k] + u - ob[0]) / cs), 0, n - 1)
+          ] = 1;
     const isF = (a, b) => a >= 0 && b >= 0 && a < n && b < n && fineC[b * n + a];
     const vid = new Int32Array((n + 1) ** 2).fill(-1),
       V = (a, b) => {
@@ -1335,7 +1379,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     /* odcinek alei wzdłuż garaży: 1 przy stanowiskach, 0 dalej */
     const wall = [gar.s0, (gar.s0 + gar.s1) / 2, gar.s1].map((s) => {
         const p = gp(s, apron[1]);
-        return [p, PL.near(p.x, p.z)[1]];
+        return [p, PO.far ? Math.round(s / PL.ds) : PL.near(p.x, p.z)[1]];
       }),
       [first, last] = [wall[0][1], wall[2][1]].sort((a, b) => a - b),
       boxes = (k) => 1 - smooth(5, 16, Math.max(first - k, k - last) * PL.ds);
@@ -1498,7 +1542,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       a1 = gar.s1 + 8,
       b0 = Math.round(a0 / ds),
       bn = Math.max(4, Math.round((a1 - a0) / ds));
-    if (GL) {
+    if (GL || PO.far) {
       const n = 40,
         pos = [];
       for (let k = 0; k <= n; k++)
@@ -1565,9 +1609,11 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         )
           continue;
         const h = half[i],
-          w = Math.min(KERB_WIDTH[kind], EXT[sdQ(side)][i] - h - 0.3);
+          free = (path?.walls ? BD[sdQ(side)][i] + 0.1 : EXT[sdQ(side)][i]) - h - 0.3,
+          w = Math.min(KERB_WIDTH[kind], free),
+          low = inn && M.kerb2 && (!path?.walls || free > w + 1);
         if (w < 0.4) continue;
-        kerbs.add(i, seg, side, w, inn && M.kerb2 ? 1 : 0);
+        kerbs.add(i, seg, side, w, low ? 1 : 0);
         const a = i * ds,
           b = a + seg * ds,
           c = kr[((i / seg) | 0) % 2],
@@ -1579,7 +1625,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         g.quad(q(a, h - 0.05, 0.04), q(b, h - 0.05, 0.04), q(b, h + w, 0.1), q(a, h + w, 0.1), c, [
           ...[u, 0, u + 1, 0, u + 1, 1, u, 1],
         ]);
-        if (inn && M.kerb2)
+        if (low)
           g.quad(q(a, h + w, 0.1), q(b, h + w, 0.1), q(b, h + w + 1, 0.05), q(a, h + w + 1, 0.05), M.kerb2, [
             ...[u, 0.6, u + 1, 0.6, u + 1, 1, u, 1],
           ]);
@@ -1608,7 +1654,12 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     roofs = new Geo(),
     fence = new Geo();
   /* linia bariery: punkty, które po wewnętrznej ciasnego zakrętu wypadają poza swój fragment, są pomijane */
-  const rails = (P.rails = M.open ? openBarriers({ P, verge, corn, solid, ads, kerb: M.kerb, fine: M.steep }) : []);
+  const rails = (P.rails = M.open
+    ? openBarriers({
+        ...{ P, verge, corn, solid, ads, kerb: M.kerb, fine: M.steep || M.streets },
+        ...(M.streets ? { fence, deep: (i, q) => P.lims[q](i) - BD[q][i] } : {}),
+      })
+    : []);
   for (const side of M.open ? [] : [-1, 1]) {
     const B = BD[sdQ(side)],
       E = EXT[sdQ(side)],
@@ -1762,15 +1813,16 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           const nx = (b[1] - a[1]) / L,
             nz = -(b[0] - a[0]) / L,
             v = n.p.length / 3;
-          n.p.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]);
+          /* pod spadzistym dachem każdy róg ściany kończy się na swojej wysokości */
+          const [ta, tb] = typeof y1 === 'function' ? [y1(a), y1(b)] : [y1, y1];
+          n.p.push(a[0], y0, a[1], b[0], y0, b[1], b[0], tb, b[1], a[0], ta, a[1]);
           for (let e = 0; e < 4; e++) {
             n.n.push(nx, 0, nz);
             n.c.push(wal.r, wal.g, wal.b);
             n.q.push(1, gl, 0, 0);
           }
-          const H = roof - h0,
-            E = y1 - h0;
-          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, E, H, seed, u, E, H, seed);
+          const H = (typeof roof === 'function' ? Math.min(ta, tb) : roof) - h0;
+          n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, tb - h0, H, seed, u, ta - h0, H, seed);
           n.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
           u += L;
         }
@@ -1786,7 +1838,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       return [x - P.TZ[i] * ps * back, z + P.TX[i] * ps * back];
     };
     const list = detail ? D.b : D.b.slice(0, 1500);
-    for (const [h, mh, hex, rr, holes] of list) {
+    for (const [h, mh, hex, rr, holes, ridge] of list) {
       let ring = ringOf(rr);
       if (ring.length < 3) continue;
       if (M.snug && face) ring = ring.map(behindGarages);
@@ -1804,7 +1856,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       const gy = sum / c,
         top = gy + h,
         y0 = mh ? gy + mh : lo - 2.5,
-        seed = R(),
+        /* okiennice i balkony maluje shader z ziarna domu: tory z generatora biorą tylko ziarna bez okiennic */
+        seed = M.noShutters ? noShutters(R()) : R(),
         gl = h > tall && seed < 0.75 ? 1 : 0,
         /* z kamery wyścigu widać dachy tylko przy torze, więc tylko tam są dopracowane */
         dressed = detail > 0 && !mh && near(ring[0][0], ring[0][1], 130)[0] < 130;
@@ -1813,7 +1866,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       if (l < 0.06) col.lerp(new T.Color('#6d6a66'), 0.4);
       wal.copy(pal[(seed * pal.length) | 0]).lerp(col, 0.28);
       if (gl) wal.set('#7f8f9c').lerp(pal[(seed * 3) | 0], 0.25);
-      const hip = dressed && hipped(ring, h, seed),
+      /* dach zmierzony z góry: prawdziwa kalenica, spadek i barwa połaci */
+      if (ridge && !mh && !(holes || []).length) {
+        const { walls, slopes } = ridgeRoof(ring, top, gy, ridge);
+        face_(walls, 1, y0, ({ y }) => y, gy, seed, gl);
+        slopes(n, col);
+        continue;
+      }
+      const hip = dressed && ridge !== 0 && hipped(ring, h, seed),
         rim = dressed && !hip && !(holes || []).length;
       face_(ring, 1, y0, rim ? top + RIM : top, gy, seed, gl, top);
       if (hip) {
@@ -1865,7 +1925,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     AISLE = { every: 11, width: 0.99 },
     seatC = ['#5f7fa3', '#8a8d92', '#a7503f', '#5b7a68', '#a08a5a'];
   /* trybuna w spisie: odcinek toru i strona wynikają z położenia narożników */
-  const seatsOf = (corners, triangles, roof, name) => {
+  const seatsOf = (corners, triangles, roof, name, look) => {
     const at = corners.map(({ at: [x, , z] }) => near(x, z, 240)[1]),
       n = corners.length,
       cx = corners.reduce((a, c) => a + c.at[0], 0) / n,
@@ -1880,7 +1940,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     let [fx, fz] = [0, 0];
     for (const { a, b } of rows) {
       const [dx, dz] = [b[0] - a[0], b[2] - a[2]],
-        toTrack = dz * (P.X[i] - cx) - dx * (P.Z[i] - cz) < 0 ? -1 : 1;
+        [gx, gz] = look ?? [P.X[i] - cx, P.Z[i] - cz],
+        toTrack = dz * gx - dx * gz < 0 ? -1 : 1;
       fx += dz * toTrack;
       fz -= dx * toTrack;
     }
@@ -1891,7 +1952,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       face: f > 1 ? [fx / f, fz / f] : [(P.X[i] - cx) / l, (P.Z[i] - cz) / l],
     };
   };
-  D.st.forEach(([h, rr, big, name], si) => {
+  /* look: kierunek, w który patrzą widzowie, gdy nie siedzą przodem do najbliższej nitki toru */
+  D.st.forEach(([h, rr, big, name, look], si) => {
     const ring = ringOf(rr);
     if (ring.length < 3) return;
     const inf = ring.map(([x, z]) => near(x, z, 240));
@@ -1941,7 +2003,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       const mx = ((a0 + a1) / 2) * ux - ((b0 + b1) / 2) * uz,
         mz = ((a0 + a1) / 2) * uz + ((b0 + b1) / 2) * ux,
         [, i] = near(mx, mz, 240);
-      const f = i >= 0 && (P.X[i] - mx) * -uz + (P.Z[i] - mz) * ux > 0 ? -1 : 1;
+      const f = (look ? look[0] * -uz + look[1] * ux : i >= 0 && (P.X[i] - mx) * -uz + (P.Z[i] - mz) * ux) > 0 ? -1 : 1;
       ax = ([x, z]) => [x * ux + z * uz, f > 0 ? -x * uz + z * ux - b0 : b1 - (-x * uz + z * ux)];
       ring.forEach((p, j) => {
         inf[j] = [ax(p)[1] + dm, inf[j][1]];
@@ -1971,7 +2033,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       );
     } catch (e) {}
     tr.forEach((t) => crowd.i.push(k + t[0], k + t[2], k + t[1]));
-    seats.push(seatsOf(corners, tr, big && Hh > 8, name));
+    seats.push(seatsOf(corners, tr, big && Hh > 8, name, look));
     /* ściana stoi krok przed pierwszym stopniem: w jednej płaszczyźnie migałyby na zmianę */
     const mid = ring.reduce((m, [x, z]) => [m[0] + x / ring.length, m[1] + z / ring.length], [0, 0]),
       wall = ring.map(([x, z]) => {
@@ -2128,7 +2190,33 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   }
 
   /* ---------- boksy: kolory zespołów na prawdziwym budynku albo budynek uproszczony ---------- */
-  if (M.open)
+  if (M.build) {
+    const tools = {
+      P,
+      D,
+      M,
+      T,
+      Geo,
+      solid,
+      lit,
+      roofs,
+      fence,
+      crowd,
+      add,
+      vm,
+      track,
+      inject,
+      surf,
+      hB,
+      hAt,
+      near,
+      inLane,
+      half,
+      BD,
+      PL,
+    };
+    M.build({ ...tools, lane: simLane, pit: PO, laneW, night: lit0, rain: mood.rain, detail, gp, scene: G });
+  } else if (M.open)
     paddock({ P, D, lane: simLane, pit: PO, surf, solid, lit, night: lit0, rain: mood.rain, gap: path?.cfg.pitWall });
   else {
     const TE = TEAMS,
@@ -2567,6 +2655,8 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         return g.build();
       };
     const tr = dec(D.tr, Int16Array),
+      /* wysokości z pomiaru: korona w skali 1 ma około 8 m */
+      tall = D.trh ? dec(D.trh, Uint8Array) : null,
       n = Math.min(tr.length / 2, TREES[detail]),
       CH = 6,
       ch = {},
@@ -2610,6 +2700,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         kind = u < pr ? 'palm' : R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0)) ? 'con' : 'a',
         key = kind + '_' + ((((x - ob[0]) / os) * CH * 2) | 0) + '_' + ((((z - ob[1]) / os) * CH * 2) | 0);
       (ch[key] = ch[key] || { kind, a: [] }).a.push([x, hB(x, z) - 0.3, z, 0.7 + R() * 0.75, R() * 6.3, R()]);
+      if (tall) ch[key].a.at(-1)[3] = clamp(tall[i] / 8, 0.45, 2.4);
     }
     const tm = inject(
       new T.MeshStandardMaterial({ vertexColors: true, side: pr ? T.DoubleSide : T.FrontSide }),

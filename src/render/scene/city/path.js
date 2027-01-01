@@ -43,8 +43,8 @@ export function makePath(D, M, guide, own) {
   const X = own ? own.X : un(D.x),
     Z = own ? own.Z : un(D.z),
     Y = own ? own.Y : un(D.y),
-    HW = F().fill(D.hw[0]);
-  if (D.hw[1]) dec(D.hw[1], Uint8Array).forEach((v, i) => (HW[i] = v / 20));
+    HW = own ? own.HW : F().fill(D.hw[0]);
+  if (!own && D.hw[1]) dec(D.hw[1], Uint8Array).forEach((v, i) => (HW[i] = v / 20));
   const gauss = (A, sig) => {
     const R = Math.ceil((sig * 3) / ds),
       w = [],
@@ -114,6 +114,9 @@ export function makePath(D, M, guide, own) {
 
   /* wiadukt nad własnym torem (Suzuka): górna nitka nie kształtuje terenu */
   const deck = new Uint8Array(N);
+  /* mosty toru z generatora: jezdnia nie kształtuje pod nimi terenu */
+  for (const [a, b] of D.deck || [])
+    for (let i = 0; i < N; i++) if (mod(i * ds - a, len) <= mod(b - a, len)) deck[i] = 1;
   if (D.cross)
     for (let i = 0; i < N; i++) if (Math.abs(mod(i * ds - D.cross[1] + len / 2, len) - len / 2) < 24) deck[i] = 1;
 

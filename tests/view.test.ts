@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messageFor } from '../src/app/messages.ts';
-import { CameraRig, duelTarget, projectGround, type CameraTarget } from '../src/render/camera.ts';
+import { CameraRig, duelTarget, projectGround, sightTarget, type CameraTarget } from '../src/render/camera.ts';
 import { nearestAlong, placeLabels, type LabelBox } from '../src/render/labels.ts';
 import { distanceBoards } from '../src/render/scene/boards.ts';
 import { scenePath } from '../src/render/scene/path.ts';
@@ -150,6 +150,34 @@ describe('kamera i komunikaty w czasie walki', () => {
       expect(Math.abs(a.x - b.x)).toBeLessThan(0.8);
       expect(Math.abs(a.stretch! - b.stretch!)).toBeLessThan(0.02);
     }
+  });
+
+  it('przy znanym budynku kamera odsuwa się płynnie, a potem wraca do ustawienia gracza', () => {
+    const sight = { from: 1000, to: 1100, x: 60, z: 0, height: 80 };
+    const at = (s: number): CameraTarget => sightTarget({ x: 0, z: 0, s, stretch: 1 }, [sight], 5000);
+    expect(at(700)).toEqual({ x: 0, z: 0, s: 700, stretch: 1 });
+    expect(at(1300)).toEqual({ x: 0, z: 0, s: 1300, stretch: 1 });
+    expect(at(1050).stretch).toBeGreaterThan(1.4);
+    expect(at(1050).x).toBeGreaterThan(5);
+    for (let s = 850; s < 1250; s++) expect(Math.abs(at(s).stretch! - at(s + 1).stretch!)).toBeLessThan(0.02);
+
+    const path = scenePath(getTrack('monza'));
+    const rig = new CameraRig(path);
+    const view = { x: 0, y: 0, w: 1280, h: 720 };
+    rig.zoomBy(1.6);
+    const drive = (target: CameraTarget): number => {
+      for (let i = 0; i < 600; i++) rig.update(target, view, view, 1 / 60);
+      return rig.state.dist;
+    };
+    const before = drive({ x: 0, z: 0, s: 0, stretch: 1 });
+    expect(drive({ x: 0, z: 0, s: 0, stretch: 1.6, lean: 0.16 })).toBeGreaterThan(before * 1.5);
+    expect(rig.zoom.own).toBe(1.6);
+    expect(drive({ x: 0, z: 0, s: 0, stretch: 1 })).toBeCloseTo(before, 2);
+    const head = rig.state.head;
+    drive({ x: 0, z: 0, s: 0, stretch: 1, glance: { x: 80, z: 80, weight: 1 } });
+    expect(Math.abs(rig.state.head - head)).toBeGreaterThan(0.1);
+    drive({ x: 0, z: 0, s: 0, stretch: 1 });
+    expect(rig.state.head).toBeCloseTo(head, 3);
   });
 
   it('gracz widzi tylko zdarzenia ze swoim udziałem, opisane z jego strony', () => {

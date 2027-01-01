@@ -22,7 +22,7 @@ import { zoneAhead } from './corners.ts';
 import { textMark } from './mark.ts';
 import { CAR, CONTACT, START, type Tempo } from './params.ts';
 import { around } from './seen.ts';
-import { mod, type Track } from './track.ts';
+import { halfAt, mod, type Track } from './track.ts';
 import type { CarState, EventKind } from './types.ts';
 
 export type IncidentKind = 'contact' | 'limits' | 'advantage';
@@ -336,7 +336,7 @@ export class Officials {
         entitled: mine ? mine.allowed : null,
         tooFast: (mine !== null && mine.ratio > GAME.controlledEntry) || me.trouble?.cause === 'late',
         moved: braking && time - movedAt < 1,
-        room: Math.max(0, this.track.halfWidth - side * me.lateral - CAR.width / 2),
+        room: Math.max(0, halfAt(this.track, me.distance) - side * me.lateral - CAR.width / 2),
         helpless: me.trouble !== null && me.trouble.cause !== 'late',
       };
     };
@@ -419,7 +419,7 @@ export class Officials {
   ): void {
     const { excursions, incidents, limits } = this.state;
     const car = cars[i]!;
-    const outside = !car.pit && Math.abs(car.lateral) - CAR.width / 2 > this.track.halfWidth;
+    const outside = !car.pit && Math.abs(car.lateral) - CAR.width / 2 > halfAt(this.track, car.distance);
     const known = excursions[i];
     if (outside && !known && car.finishTime === null) {
       const late = car.trouble?.cause === 'late';

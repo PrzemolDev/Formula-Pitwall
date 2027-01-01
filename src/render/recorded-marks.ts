@@ -66,7 +66,7 @@ export class RecordedMarks {
       const p = path.at(s.distance, s.lateral);
       const h = Math.atan2(p.tz, p.tx) + Math.atan(s.slope) + s.yaw;
       const [c, d] = [Math.cos(h), Math.sin(h)];
-      slidesOf(s, s.torn, halfWidth, 1).forEach((how, i) => {
+      slidesOf(s, s.torn, halfWidth(s.distance), 1).forEach((how, i) => {
         const w = WHEELS[i]!;
         const [along, out] = [w.x - BEHIND_WHEEL, w.side * w.z];
         skids.mark(
@@ -93,7 +93,8 @@ export interface Marks {
   readonly skids: Skids;
   readonly wear: Wear;
   readonly path: ScenePath;
-  readonly halfWidth: number;
+  /** Połowa szerokości jezdni w tym miejscu toru. */
+  readonly halfWidth: (s: number) => number;
   /** Czy na tym metrze toru jest na tyle sucho, że opona zostawia gumę. */
   dry(distance: number): boolean;
 }
