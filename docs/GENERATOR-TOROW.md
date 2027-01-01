@@ -40,10 +40,11 @@ npm run generator:cli -- lista
 npm run generator:cli -- sprawdz rybnik AB
 npm run generator:cli -- zbuduj rybnik AB
 npm run generator:cli -- porownaj rybnik AB
+npm run generator:proby -- rybnik A 5
 npm run makieta -- rybnik ABC
 ```
 
-`sprawdz` kończy się kodem 1, gdy tor ma błąd. `porownaj` buduje tor od nowa i sprawdza, czy wyszedł co do bajta taki sam jak w folderze `wynik`. `makieta` składa jeden plik HTML z mapą i grą w folderze `dist-makieta`.
+`sprawdz` kończy się kodem 1, gdy tor ma błąd. `porownaj` buduje tor od nowa i sprawdza, czy wyszedł co do bajta taki sam jak w folderze `wynik`. `proby` jeździ po torze pełną symulacją gry: okrążenie, start 10 aut, wyścig na sucho, w ulewie i w nocy, kwalifikacje, wspólny zjazd do boksów, Safety Car w trzech miejscach i powtórkę z tego samego ziarna. Ostatnia liczba to liczba wyścigów każdego rodzaju, a jeden wariant trwa kilka minut. `makieta` składa jeden plik HTML z mapą i grą w folderze `dist-makieta`.
 
 ## Ograniczenia
 

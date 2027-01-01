@@ -3231,7 +3231,7 @@
       ]
     },
     "R": {
-      "nazwa": "C: start na terenie po Ryfamie",
+      "nazwa": "R: start na terenie po Ryfamie",
       "opis": "Do porównania: tor A, ale prosta startowa biegnie przez teren po Ryfamie zamiast po Kościuszki.",
       "trasa": {
         "punkty": [

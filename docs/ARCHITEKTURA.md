@@ -249,6 +249,18 @@ Pełna droga od danych źródłowych do toru w grze jest w `docs/NOWY-TOR.md`. W
 5. uruchom `npm run build:plik`, potem `npm run bariery`,
 6. uruchom `npm run czysty-tor -- <id>`. Program przegląda narysowaną scenę i wypisuje wszystko, co stoi nad jezdnią, nad aleją albo przed bandą, oraz miejsca, w których auta jechałyby na innej wysokości niż nawierzchnia. Wysokość, po której auta jadą aleją, liczy `laneHeights` w `src/render/pit/where.ts`: jest wygładzona i na końcach schodzi się z torem. `tests/wysokosc-alei.test.ts` pilnuje na każdym torze, żeby nie było w niej progów, bo auto i kamera na nich podskakują.
 
+## Tory własne z generatora
+
+Edytor i generator (`generator/`, instrukcja w `docs/GENERATOR-TOROW.md`) robią tor z mapy miasta bez zmian w silniku. Składa się to z trzech części:
+
+- `generator/rdzen` liczy: z projektu (`tory-wlasne/<id>/projekt.json`) i zapisanych danych źródłowych powstaje paczka toru. To czysty kod bez przeglądarki, zegara i losowości, więc ten sam projekt daje zawsze te same bajty. Z rdzenia korzystają edytor, polecenia w oknie tekstowym i makieta.
+- `src/own-track` wczytuje paczkę do gry. `registerTrack` w `pack.ts` dopisuje nitkę, aleję, domy, ustawienia sceny i otoczenie do tych samych rejestrów, z których korzystają tory wbudowane. Wyścig, kierowcy, minimapa i boksy nie wiedzą, skąd tor pochodzi.
+- `generator/gra.html` uruchamia prawdziwą grę na takiej paczce. Importuje ją tylko ta strona i makieta, dlatego zwykła paczka dla graczy nie zawiera generatora ani danych miast.
+
+Silnik nie ma warunków dla konkretnego miasta. Nowy projekt to tylko dane, a brakująca możliwość powinna trafić do rdzenia jako ogólna.
+
+Serwer nie zna torów własnych, więc na razie działają tylko w grze dla jednej osoby. Tor, który ma trafić do menu i do gry przez sieć, trzeba dopisać do `TRACKS` i podnieść `MODEL_VERSION`.
+
 ## Bandy
 
 `src/sim/walls.ts` mówi, jak daleko od środka jezdni stoi z obu stron najbliższa banda, mur albo ściana. Plik nie jest pisany ręcznie. `tools/bariery.mjs` bierze narysowane otoczenie toru, przecina je na wysokości nadwozia i dla każdego miejsca szuka najbliższej pionowej powierzchni. Dzięki temu banda w symulacji stoi tam, gdzie ją widać. Po każdej zmianie otoczenia i po dodaniu toru trzeba uruchomić `npm run build:plik`, a potem `npm run bariery`. `npm run bariery -- --sprawdz` tylko porównuje, a `tests/bandy.test.ts` nie przepuści toru bez band.
