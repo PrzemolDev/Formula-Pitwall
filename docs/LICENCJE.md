@@ -116,6 +116,16 @@ Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry
 
 Map FIA użyłem tylko do sprawdzenia kształtu oraz odczytania metrów stref DRS, sektorów, paneli i posterunków. Są chronione prawem autorskim i nie ma ich w grze.
 
+## Dane centrum Poznania (makieta z generatora torów)
+
+Wycinki leżą w `tory-wlasne/poznan-centrum/zrodla`. Ten tor nie wchodzi do zwykłej paczki gry, otwiera go tylko generator:
+
+- ulice, budynki, zieleń, tramwaje, latarnie, przystanki, ogrodzenia i inne drobne obiekty (`mapa.json`): Overture Maps, © OpenStreetMap contributors, ODbL 1.0. Wycinek i dane przerobione udostępniam na tej samej licencji,
+- wysokości terenu (`teren.json`) oraz pomiary dachów, drzew i nawierzchni (`pomiary.json`): numeryczny model terenu, model pokrycia terenu i ortofotomapa GUGiK, dane publiczne (art. 40a Prawa geodezyjnego i kartograficznego). W repozytorium są tylko pomiary, bez zdjęć lotniczych,
+- kształty dachów (`zrodla/dachy.json`): zmierzone przez `generator/narzedzia/dachy.py` z numerycznego modelu pokrycia terenu GUGiK (państwowy zasób geodezyjny i kartograficzny, dane otwarte),
+- stadion przy Bułgarskiej (`zrodla/stadion.json` i dwa modele `stadion-*`): ulice, domy i parkingi z Overture Maps 2026-12-16.0, © OpenStreetMap contributors, ODbL 1.0. Kształt dachu to wzór dopasowany do państwowego modelu powierzchni, a podział na trawę, bruk i drzewa odczytałem ze zdjęcia lotniczego GUGiK. Samego zdjęcia nie ma w repozytorium. Model nie ma napisów, herbów ani znaków firm,
+- modele budynków (`tory-wlasne/poznan-centrum/modele`): własne, zbudowane przez `generator/narzedzia/poznan.ts` z obrysów mapy i zmierzonych wysokości. Kolory i podział fasad odwzorowałem na podstawie zdjęć z Wikimedia Commons, które służyły tylko do podglądu. Wyjątkiem są południowa i północna pierzeja Starego Rynku oraz domy na południe od ulicy Woźnej: wysokości są zmierzone, a kolory i szczyty dobrane. W modelach nie ma zdjęć, tekstur, znaków firm ani napisów. Rzeźby i pomniki to własne, umowne bryły.
+
 ## Jak sprawdzona jest nitka Monzy
 
 Kształt porównałem z niezależnym pomiarem z bazy TUMFTM racetrack-database (Politechnika w Monachium, linie z OpenStreetMap). Po nałożeniu obu nitek typowa odległość wynosi 1,5 m, w 95% miejsc do 3,0 m, a największa 3,9 m. Dane TUMFTM nie są częścią gry, posłużyły tylko do kontroli. Długość 5793 m jest zgodna z oficjalną.

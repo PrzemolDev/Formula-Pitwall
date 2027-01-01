@@ -166,3 +166,21 @@ describe('projekt GP Rybnika', () => {
     expect(tor!.track.length).toBeGreaterThan(5000);
   }, 60_000);
 });
+
+describe('projekt GP Poznania', () => {
+  it('stadion daleko od toru jest miejscem do zwiedzania i nie odsuwa kamery wyścigu', async () => {
+    const p = dysk.projekt('poznan-centrum');
+    const po = podklad(p, await dysk.dane('poznan-centrum'));
+    const modele = dysk.modele('poznan-centrum');
+    const g = zbudujTor(p, p.glowny, po);
+    const paczka = zrobPaczke(g, p.warianty[p.glowny]!, po, modele);
+    const stadion = paczka.swiat.miejsca!.find((m) => m.daleko)!;
+    const odToru = Math.min(...Array.from(g.track.x, (x, i) => Math.hypot(x - stadion.x, g.track.z[i]! - stadion.z)));
+    expect(odToru).toBeGreaterThan(3500);
+    expect(paczka.scena.sights!.some((q) => Math.hypot(q.x - stadion.x, q.z - stadion.z) < 500)).toBe(false);
+    // stadion ma 56 m wysokości, a model i jego okolica leżą dokładnie w tym miejscu
+    expect(wysokoscGlb(modele['stadion-bulgarska.glb']!)).toBeGreaterThan(50);
+    const tu = paczka.swiat.modele.filter((m) => m.plik.startsWith('stadion'));
+    expect(tu.map((m) => Math.round(Math.hypot(m.x - stadion.x, m.z - stadion.z)))).toEqual([0, 0]);
+  }, 60_000);
+});

@@ -108,7 +108,7 @@ export interface Swiat {
   readonly obiekty: readonly ObiektSwiata[];
   readonly modele: readonly ModelSwiata[];
   /** Miejsca bez własnego modelu, do których też prowadzi zwiedzanie. */
-  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number }>;
+  readonly miejsca?: ReadonlyArray<{ nazwa: string; x: number; z: number; wysoko: number; daleko?: number }>;
   readonly fasady: readonly Fasada[];
 }
 
@@ -252,7 +252,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       const [ux, uz] = [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4];
       b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0, sciana]);
     } else b.push([h, 0, dach, r, otwory, null, sciana]);
-    if (szczegoly.length && daleko < 34) {
+    if (szczegoly.length && daleko < 34 && zmiana?.fasada !== false) {
       const sciany: number[] = [];
       const o = d.obrys;
       for (let k = 0; k < o.length; k++) {
@@ -541,7 +541,13 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       ? {
           miejsca: w.otoczenie.widoki.map((q) => {
             const [x, z] = m(q.gdzie);
-            return { nazwa: q.nazwa, x: r2(x), z: r2(z), wysoko: q.wysokosc };
+            return {
+              nazwa: q.nazwa,
+              x: r2(x),
+              z: r2(z),
+              wysoko: q.wysokosc,
+              ...(q.daleko ? { daleko: q.daleko } : {}),
+            };
           }),
         }
       : {}),

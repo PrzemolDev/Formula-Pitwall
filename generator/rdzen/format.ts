@@ -176,6 +176,8 @@ export interface ZmianaBudynku {
   /** Barwa ściany i rodzaj domu; bez nich generator dobiera je sam z rodzaju i wielkości budynku. */
   readonly sciana?: string;
   readonly styl?: StylDomu;
+  /** `false`: bez doklejonych okien i gzymsów, bo dom ma front z modelu. */
+  readonly fasada?: boolean;
   readonly powod: string;
 }
 /** Plac z kostki albo płyt: barwa i wzór powtarzany od podanego środka. */
@@ -206,7 +208,13 @@ export interface Otoczenie {
   readonly trybuny: readonly Trybuna[];
   readonly moduly: readonly ObiektBoksow[];
   /** Miejsca, przy których kamera na chwilę się odsuwa. Własne modele przy torze są nimi same z siebie. */
-  readonly widoki?: ReadonlyArray<{ readonly nazwa: string; readonly gdzie: LonLat; readonly wysokosc: number }>;
+  readonly widoki?: ReadonlyArray<{
+    readonly nazwa: string;
+    readonly gdzie: LonLat;
+    readonly wysokosc: number;
+    /** Z ilu metrów pokazać duże miejsce daleko od toru. Bez tego kamera staje blisko, od strony toru. */
+    readonly daleko?: number;
+  }>;
   /** Posadzki placów z rysunkiem widocznym z góry. */
   readonly posadzki?: readonly Posadzka[];
   /** Odcinki, na których domy dostają gzymsy, witryny i lukarny. */

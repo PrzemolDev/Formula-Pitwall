@@ -58,6 +58,8 @@ interface Miejsce {
   readonly wysoko: number;
   /** Płaskie miejsce, na które patrzy się z góry: rondo, wjazd do boksów. */
   readonly zGory?: boolean;
+  /** Z ilu metrów pokazać duże miejsce daleko od toru. */
+  readonly daleko?: number;
   /** Budynek: trafia na rozwijaną listę, a nie na osobny przycisk. */
   readonly budynek?: boolean;
 }
@@ -146,13 +148,18 @@ class Zwiedzanie {
       // rondo i wjazd do boksów widać tak, jak się do nich dojeżdża
       const q = v.path.at(s - 58, 0);
       [this.x, this.y, this.z] = [q.x, q.y + 40, q.z];
+    } else if (m.daleko) {
+      // ukośnie z góry, z takiej odległości, żeby w kadrze zmieściła się cała bryła
+      const kat = Math.atan2(p.z - m.z, p.x - m.x) + 0.5;
+      [this.x, this.z] = [m.x + Math.cos(kat) * m.daleko, m.z + Math.sin(kat) * m.daleko];
+      this.y = p.y + m.daleko * 0.45;
     } else {
       const daleko = 48 + m.wysoko * 1.2;
       this.y = p.y + 10 + m.wysoko * 0.55;
       [this.x, this.z] = this.wolneMiejsce(m, Math.atan2(p.z - m.z, p.x - m.x), daleko, this.y - p.y);
     }
     this.obrot = Math.atan2(m.z - this.z, m.x - this.x);
-    this.pochyl = m.zGory ? -0.62 : -0.16;
+    this.pochyl = m.zGory ? -0.62 : m.daleko ? -0.34 : -0.16;
     this.przelacz(true);
   }
   /** Miejsce toru z niedużej wysokości: tak edytor pokazuje znaleziony błąd. */
