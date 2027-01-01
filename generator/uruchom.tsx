@@ -224,6 +224,10 @@ class Ujecie {
     const v = (this.game as unknown as { view: (Widok & Auta) | null }).view;
     if (!v) return;
     delete (v as Partial<Widok>).applyCamera;
+    // poświata tylnych świateł jest dobrana do kamery z góry, a tuż za autem zasłaniałaby cały bolid
+    const lampy = v.rearLights;
+    delete (lampy as Partial<Lampy>).end;
+    if (co === 'za') lampy.end = (px, wys, skala) => Object.getPrototypeOf(lampy).end.call(lampy, px, wys, skala * 0.3);
     if (!co) return;
     this.game.skipIntro();
     this.game.setAngle('heli');
@@ -257,7 +261,11 @@ class Ujecie {
     v.aimAt(this.oko, this.cel, fov, 0.3, { distance: this.s, lateral: 0, id: 'x' });
   }
 }
+interface Lampy {
+  end(px: number, wysokosc: number, skala: number): void;
+}
 interface Auta {
+  readonly rearLights: Lampy;
   readonly cars: ReadonlyMap<string, { readonly model: { readonly g: THREE.Object3D } }>;
 }
 
