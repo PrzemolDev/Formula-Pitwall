@@ -94,6 +94,7 @@ export function build(c: BuildTools, pack: TrackPack, models: readonly ReadyMode
   }
   for (const o of pack.swiat.obiekty) pitObject(c, o);
   bridges(c, pack);
+  sideBridges(c, pack);
   streets(c, pack, surface);
   if (c.detail > 0) facades(c, pack);
   for (const m of models) place(c, m);
@@ -376,6 +377,71 @@ function bridges(c: BuildTools, pack: TrackPack): void {
       if (top - ground < 1.2) continue;
       const w = P.BD[0]![p.i]! + P.BD[1]![p.i]!;
       solid.box(x, ground - 1, z, 1.3, top - ground + 1, w * 0.72, Math.atan2(-P.TZ[p.i]!, P.TX[p.i]!), '#aaa89f');
+    }
+  }
+}
+
+/** Mosty obok toru: druga jezdnia, tramwaj albo kładka na tej samej wysokości co przyczółki. */
+function sideBridges(c: BuildTools, pack: TrackPack): void {
+  const { solid } = c;
+  for (const [kind, v] of pack.swiat.mosty ?? []) {
+    const n = v.length / 5;
+    const row = (i: number): { x: number; z: number; y: number; over: number; l: number; r: number } => {
+      const [x, z, h, l, r] = [0, 1, 2, 3, 4].map((k) => v[i * 5 + k]! / 10) as [
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      // na nasypie droga leży na ziemi, więc nie może schować się pod terenem dopasowanym do toru
+      const y = Math.max(h, c.surf(x, z)) + 0.06;
+      return { x, z, y, over: h - c.hB(x, z), l, r };
+    };
+    const rows = Array.from({ length: n }, (_, i) => row(i));
+    const turn = rows.map((_, i) => {
+      const [a, b] = [rows[Math.max(0, i - 1)]!, rows[Math.min(n - 1, i + 1)]!];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return [-(b.z - a.z) / l, (b.x - a.x) / l] as const;
+    });
+    const at = (i: number, w: number, up: number): P3 => {
+      const [p, t] = [rows[i]!, turn[i]!];
+      return [p.x + t[0] * w, p.y + up, p.z + t[1] * w];
+    };
+    let since = 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const k = i + 1;
+      const [p, q] = [rows[i]!, rows[k]!];
+      const top = ['#4a4c50', '#a5a39e', '#77756f'][kind]!;
+      solid.quad(at(i, -p.l, 0), at(k, -q.l, 0), at(k, q.r, 0), at(i, p.r, 0), top);
+      if (kind === 2)
+        for (const w of [-0.72, 0.72])
+          solid.quad(
+            at(i, w - 0.05, 0.03),
+            at(k, w - 0.05, 0.03),
+            at(k, w + 0.05, 0.03),
+            at(i, w + 0.05, 0.03),
+            '#8d9094',
+          );
+      if (p.over < 1 && q.over < 1) continue;
+      for (const e of [-1, 1] as const) {
+        const [a, b] = [e < 0 ? -p.l : p.r, e < 0 ? -q.l : q.r];
+        solid.quad(at(i, a, -1.1), at(k, b, -1.1), at(k, b, 0), at(i, a, 0), '#9d9b94');
+        if (kind === 2) continue;
+        // balustrada: poręcz, pas pod nią i słupek
+        for (const h of [0.45, 1.05])
+          solid.quad(at(i, a, h), at(k, b, h), at(k, b, h + 0.07), at(i, a, h + 0.07), '#6f767c');
+        const post = at(i, a, 0);
+        solid.box(post[0], post[1], post[2], 0.07, 1.1, 0.07, 0, '#6f767c');
+      }
+      solid.quad(at(i, -p.l, -1.1), at(k, -q.l, -1.1), at(k, q.r, -1.1), at(i, p.r, -1.1), '#85837c');
+      since += Math.hypot(q.x - p.x, q.z - p.z);
+      if (since < 26 || p.over < 2.4) continue;
+      since = 0;
+      const [mid, t] = [at(i, (p.r - p.l) / 2, 0), turn[i]!];
+      const ground = c.hB(mid[0], mid[2]);
+      const high = p.y - 1.1 - ground + 1;
+      solid.box(mid[0], ground - 1, mid[2], 1.2, high, (p.l + p.r) * 0.72, Math.atan2(t[0], t[1]), '#aaa89f');
     }
   }
 }

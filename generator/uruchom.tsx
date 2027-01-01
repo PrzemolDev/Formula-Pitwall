@@ -155,7 +155,10 @@ const miejsca = (pack: TrackPack): Miejsce[] => {
   return [
     { nazwa: 'Linia startu', x: t.x[0]!, z: t.z[0]!, wysoko: 6 },
     ...(boksy ? [{ nazwa: 'Boksy i padok', x: boksy.x, z: boksy.z, wysoko: 26 }] : []),
-    ...pack.swiat.modele.map((m) => ({ nazwa: m.nazwa, x: m.x, z: m.z, wysoko: wysoko(m.x, m.z) })),
+    ...(pack.swiat.miejsca ?? []),
+    ...pack.swiat.modele
+      .filter((m) => !m.tlo)
+      .map((m) => ({ nazwa: m.nazwa, x: m.x, z: m.z, wysoko: wysoko(m.x, m.z) })),
   ];
 };
 
@@ -199,7 +202,7 @@ export function uruchom(root: HTMLElement, pack: TrackPack, p: Proba, powrot?: (
           ]
         : [
             przycisk('Zwiedzaj miasto', () =>
-              z.pokaz(miejsca(pack).find((m) => /bazylika/i.test(m.nazwa)) ?? miejsca(pack)[0]!),
+              z.pokaz(miejsca(pack).find((m) => /bazylika|ratusz/i.test(m.nazwa)) ?? miejsca(pack)[0]!),
             ),
             ...(powrot ? [przycisk('Mapa i warianty', powrot)] : []),
           ]),

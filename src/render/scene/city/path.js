@@ -213,7 +213,9 @@ export function makePath(D, M, guide, own) {
   [-1, 1].forEach((sd, q) => {
     if (own) {
       /* zasięg pobocza toru stałego policzyła już gra */
-      EXT.push(own.EXT[q]);
+      const BD = own.walls?.BD[q];
+      /* na moście pobocze kończy się za bandą, bo dalej ma być widać wodę i teren pod spodem */
+      EXT.push(BD ? own.EXT[q].map((v, i) => (deck[i] ? Math.min(v, BD[i] + 0.45) : v)) : own.EXT[q]);
       WAT.push(F().map((_, i) => wls[q](i)));
       MID.push(F().fill(99));
       MI.push(new Int32Array(N).fill(-1));

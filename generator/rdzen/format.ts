@@ -154,6 +154,8 @@ export interface ModelGlb {
   readonly uniesienie: number;
   /** Budynek z mapy, który model zastępuje. */
   readonly zamiast?: string | readonly string[];
+  /** false: budynek tła. Kamera się przy nim nie odsuwa i nie ma go na liście zwiedzania. */
+  readonly widok?: boolean;
 }
 export interface Trybuna {
   readonly nazwa: string;

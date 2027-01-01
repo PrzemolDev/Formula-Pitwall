@@ -108,7 +108,7 @@ export function zOverture(
         ...t,
         ...(width_rules?.[0]?.value ? { width: String(width_rules[0].value) } : {}),
         ...(subtype === 'rail'
-          ? { railway: 'rail', highway: undefined }
+          ? { railway: klasa === 'tram' ? 'tram' : 'rail', highway: undefined }
           : { highway: t['highway'] ?? (klasa === 'unknown' ? 'service' : klasa) }),
         name: name ?? t['name'],
         // Overture nie mówi wprost, co jest rondem, ale w opisach zostaje nazwa i jeden kierunek

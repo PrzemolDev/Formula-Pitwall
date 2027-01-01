@@ -32,7 +32,7 @@ export interface Kawalek {
 
 const KOSZT: Readonly<Record<DrogaMapy['klasa'], number>> = {
   ...{ glowna: 1, zbiorcza: 1, lokalna: 1, osiedlowa: 1.05, wewnetrzna: 2.5 },
-  ...{ deptak: 1, chodnik: 1.6, schody: Infinity, kolej: Infinity },
+  ...{ deptak: 1, chodnik: 1.6, schody: Infinity, kolej: Infinity, tramwaj: Infinity },
 };
 
 export class Graf {

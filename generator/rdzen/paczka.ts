@@ -58,7 +58,9 @@ export function zrobPaczke(
 function widoki(g: GotowyTor, w: Wariant, p: Podklad, modele: Readonly<Record<string, string>>): Sight[] {
   const { track: t } = g;
   const miejsca = [
-    ...w.otoczenie.modele.map((q) => ({ gdzie: q.gdzie, wysokosc: (wysokoscGlb(modele[q.plik]) ?? 20) * q.skala })),
+    ...w.otoczenie.modele
+      .filter((q) => q.widok !== false)
+      .map((q) => ({ gdzie: q.gdzie, wysokosc: (wysokoscGlb(modele[q.plik]) ?? 20) * q.skala })),
     ...(w.otoczenie.widoki ?? []),
   ];
   return miejsca.flatMap(({ gdzie, wysokosc }) => {
