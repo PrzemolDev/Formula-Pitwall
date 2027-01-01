@@ -3,7 +3,7 @@
  * zdjęć lotniczych: podłoże rysuje się w przeglądarce z tych samych linii mapy, z których powstał tor.
  */
 import { clamp, mod, naOdcinek, odleglosc, pole, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
-import type { ObiektBoksow, StylDomu, Wariant } from './format.ts';
+import type { ObiektBoksow, StylDomu, SygnalModelu, Wariant } from './format.ts';
 import { domyslnaWysokosc, type Trawniki } from './mapa.ts';
 import { mosty, naZiemi, rozpiete, type Most } from './mosty.ts';
 import { naTekst, odczyt } from './teren.ts';
@@ -51,6 +51,7 @@ export interface ModelSwiata {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
+  readonly sygnaly?: readonly SygnalModelu[];
   readonly tlo?: true;
 }
 /** Dom z dopracowaną fasadą: numer na liście domów i numery ścian od strony toru. */
@@ -347,11 +348,19 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
   let wysokosci: Uint8Array | null = null;
   if (!zmierzone) drzewa.push(...dosadzone.keys());
   if (zmierzone) {
+    // na trybunach i między budynkami boksów nie rosną drzewa
+    const budowle = (w.boksy?.obiekty ?? []).map((o) => ({ o, q: m(o.gdzie), kat: kierunek(o.obrot) }));
+    const naBudowli = ([x, z]: Pkt): boolean =>
+      budowle.some(({ o, q, kat }) => {
+        const [dx, dz] = [x - q[0], z - q[1]];
+        const [l, b] = [dx * Math.cos(kat) + dz * Math.sin(kat), dz * Math.cos(kat) - dx * Math.sin(kat)];
+        return Math.abs(l) < o.dlugosc / 2 + 4 && Math.abs(b) < o.szerokosc / 2 + 4;
+      });
     // najpierw drzewa najbliżej toru: słabszy sprzęt rysuje tylko początek listy
     const kolejno = drzewa
       .map((q, i) => ({ q, h: zmierzone[i]!, d: odToru(q) }))
       .concat([...dosadzone].map(([q, h]) => ({ q, h, d: odToru(q) })))
-      .filter((o) => o.d > 7 && o.d < 420 && !(plac && wWielokacie(o.q, plac)))
+      .filter((o) => o.d > 7 && o.d < 420 && !(plac && wWielokacie(o.q, plac)) && !naBudowli(o.q))
       .sort((a, b) => a.d - b.d);
     drzewa.splice(0, Infinity, ...kolejno.map((o) => o.q));
     wysokosci = Uint8Array.from(kolejno, (o) => o.h);
@@ -534,6 +543,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         obrot: q.obrot,
         skala: q.skala,
         uniesienie: q.uniesienie,
+        ...(q.sygnaly?.length ? { sygnaly: q.sygnaly } : {}),
         ...(q.widok === false ? { tlo: true as const } : {}),
       };
     }),

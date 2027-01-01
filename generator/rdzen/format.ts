@@ -32,6 +32,8 @@ export interface PunktTrasy {
   readonly nazwa?: string;
   /** Rondo pod prąd: tylko na wyraźne życzenie, bo zwykle trasa jedzie nim tak jak samochody. */
   readonly podPrad?: boolean;
+  /** Nazwa dorysowanej drogi do tego punktu, na przykład „Las”. Przechodzi na następne punkty tego samego łącznika. */
+  readonly ulica?: string;
 }
 
 /** Wspólne dla poprawek: miejsce na mapie i długość odcinka (m), na którym poprawka działa w całości. */
@@ -142,6 +144,17 @@ export interface ObiektBoksow {
 /** Gotowe elementy, które autor stawia przy torze sam. Zwykłe bandy, siatki i tablice hamowania generator dokłada bez nich. */
 export type RodzajModulu = 'bariera' | 'ogrodzenie' | 'tablica' | 'swiatla' | 'maszt';
 
+/** Migające światło na modelu, na przykład sygnał wozu strażackiego. Widać je tylko w nocnym wyścigu. */
+export interface SygnalModelu {
+  /** Miejsce w osiach modelu (m): x w prawo, y w górę, z do tyłu. */
+  readonly gdzie: readonly [number, number, number];
+  readonly barwa: string;
+  /** Promień lampy (m). */
+  readonly rozmiar: number;
+  /** Cały cykl (s) i przesunięcie w cyklu (0..1). Światło błyska raz na cykl. */
+  readonly okres: number;
+  readonly faza: number;
+}
 /** Własny model GLB w miejscu bryły z mapy albo obok niej. */
 export interface ModelGlb {
   readonly plik: string;
@@ -154,6 +167,7 @@ export interface ModelGlb {
   readonly uniesienie: number;
   /** Budynek z mapy, który model zastępuje. */
   readonly zamiast?: string | readonly string[];
+  readonly sygnaly?: readonly SygnalModelu[];
   /** false: budynek tła. Kamera się przy nim nie odsuwa i nie ma go na liście zwiedzania. */
   readonly widok?: boolean;
   /** true: budynek jest na liście miejsc, ale kamera się przy nim nie odsuwa, bo stoi zaraz za innym. */

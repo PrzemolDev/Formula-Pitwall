@@ -9,6 +9,7 @@ import { PIT } from '../sim/pit/params.ts';
 import type { SurfaceKind } from './ground.ts';
 import type { ReadyModel } from './models.ts';
 import type { PitObject, Ring, TrackPack } from './pack.ts';
+import { signals } from './signals.ts';
 import { streets } from './streets.ts';
 
 type P3 = readonly [number, number, number];
@@ -560,4 +561,5 @@ function place(c: BuildTools, { at, scene }: ReadyModel): void {
     } else plain.add(mesh.geometry, mesh.geometry.getAttribute('color') ? null : material.color, mesh.matrixWorld);
   });
   if (plain.p.length) c.add(plain.build(), c.vm(), { cast: true });
+  if (c.night && at.sygnaly?.length) c.scene.add(signals(at.sygnaly, scene.matrixWorld, c.hB));
 }

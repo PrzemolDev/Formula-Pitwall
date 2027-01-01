@@ -61,10 +61,17 @@ export function sprawdzTrase(p: Podklad, pr: Projekt, klucz: string): Uwaga[] {
     .filter((d) => d.klasa === 'kolej' && !d.poziom)
     .map((d) => d.linia.map((q): Pkt => p.u.metry(q)));
   const woda = p.mapa.obszary.filter((a) => a.klasa === 'woda').map((a) => a.obrys.map((q): Pkt => p.u.metry(q)));
-  const zloty = trasa.odcinki.filter((o) => o.rodzaj === 'lacznik');
+  // łącznik klikany kilkoma punktami to dla autora jedna droga, więc dostaje jeden wpis
+  const zloty: Array<{ od: number; do: number }> = [];
+  for (const o of trasa.odcinki) {
+    if (o.rodzaj !== 'lacznik' || trasa.przerwy.some((q) => q.gdzie === wezMetry(o.od, o.do)[0])) continue;
+    const poprzedni = zloty.at(-1);
+    if (poprzedni && o.od - poprzedni.do < 0.02) poprzedni.do = o.do;
+    else zloty.push({ od: o.od, do: o.do });
+  }
   for (const o of zloty) {
     const l = wezMetry(o.od, o.do);
-    if (l.length < 2 || trasa.przerwy.some((q) => q.gdzie === l[0])) continue;
+    if (l.length < 2) continue;
     dodaj('lacznik', 'info', `Dorysowany łącznik ${m0(dlugosc(l))}: tej drogi nie ma w mieście.`, l[0]!);
     for (let i = 1; i < l.length; i++) {
       const [a, b] = [l[i - 1]!, l[i]!];
@@ -315,6 +322,23 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
       const nazwy = [...zle.values()].filter(Boolean);
       const tekst = `Aleja serwisowa wchodzi w budynki: ${zle.size}${nazwy.length ? ` (${nazwy.join(', ')})` : ''}.`;
       out.push({ ...{ kod: 'aleja-dom', poziom: 'blad', tekst, s: null }, gdzie: pierwszyDom, domy: [...zle.keys()] });
+    }
+    // źle obrócona trybuna albo budynek nie może stać w poprzek toru
+    for (const o of w.boksy!.obiekty) {
+      const [x, z] = p.u.metry(o.gdzie);
+      const kat = ((o.obrot - 90) * Math.PI) / 180;
+      const [c, n] = [Math.cos(kat), Math.sin(kat)];
+      const [L, W] = [o.dlugosc / 2, o.szerokosc / 2];
+      const rogi = [-L, L].flatMap((l) => [-W, W].map((b) => [l, b] as const));
+      const obrys: Pkt[] = [];
+      for (let l = -L; l <= L; l += Math.max(1, o.dlugosc / 60)) obrys.push([l, -W], [l, 0], [l, W]);
+      for (const [l, b] of [...obrys, ...rogi]) {
+        const q: Pkt = [x + c * l - n * b, z + n * l + c * b];
+        const [s, d] = naTorze(t, q);
+        if (d > halfAt(t, s) + 1) continue;
+        dodaj('obiekt-na-torze', 'blad', `${o.nazwa}: stoi na torze. Przesuń ten obiekt albo go obróć.`, s, q);
+        break;
+      }
     }
     if (!w.boksy!.plac.length)
       dodaj('plac', 'ostrzezenie', 'Boksy nie mają placu: teren nie zostanie wyrównany.', null, punkt(pierwsze));

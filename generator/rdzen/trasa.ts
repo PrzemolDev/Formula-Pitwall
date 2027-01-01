@@ -10,6 +10,8 @@ export interface OdcinekTrasy {
   readonly do: number;
   readonly droga: DrogaMapy | null;
   readonly rodzaj: 'jezdnia' | 'deptak' | 'lacznik';
+  /** Nazwa dorysowanej drogi, jeśli autor ją nadał. */
+  readonly nazwa?: string;
 }
 export interface Przerwa {
   /** Numer punktu, do którego nie da się dojść. */
@@ -36,6 +38,7 @@ export function wyznacz(graf: Graf, { trasa }: Pick<Wariant, 'trasa'>): Trasa {
   const odcinki: OdcinekTrasy[] = [];
   const przerwy: Przerwa[] = [];
   let L = 0;
+  let dorysowana: string | undefined;
   const dodaj = ({ droga, linia: p }: Kawalek, lacznik: boolean): void => {
     const od = L;
     p.forEach((q) => {
@@ -47,7 +50,8 @@ export function wyznacz(graf: Graf, { trasa }: Pick<Wariant, 'trasa'>): Trasa {
     });
     const rodzaj =
       lacznik || !droga ? 'lacznik' : droga.klasa === 'deptak' || droga.klasa === 'chodnik' ? 'deptak' : 'jezdnia';
-    if (L > od) odcinki.push({ od, do: L, droga: lacznik ? null : droga, rodzaj });
+    const nazwa = lacznik && dorysowana ? { nazwa: dorysowana } : {};
+    if (L > od) odcinki.push({ od, do: L, droga: lacznik ? null : droga, rodzaj, ...nazwa });
   };
   const wolno = (i: number) =>
     (punkty[i]!.droga === 'deptak' || punkty[(i + 1) % n]!.droga === 'deptak' ? 'deptak' : 'jezdnia') as
@@ -62,6 +66,7 @@ export function wyznacz(graf: Graf, { trasa }: Pick<Wariant, 'trasa'>): Trasa {
     const j = (k + 1) % n;
     const p = punkty[j]!;
     const [a, b] = [miejsca[k]!, miejsca[j]!];
+    dorysowana = p.droga === 'lacznik' ? (p.ulica ?? dorysowana) : undefined;
     if (p.droga === 'lacznik') {
       dodaj({ droga: null, linia: [a, b] }, true);
       continue;
@@ -85,7 +90,9 @@ export function wyznacz(graf: Graf, { trasa }: Pick<Wariant, 'trasa'>): Trasa {
 export function ulice(t: Trasa): Array<{ nazwa: string; od: number; do: number; rodzaj: OdcinekTrasy['rodzaj'] }> {
   const out: Array<{ nazwa: string; od: number; do: number; rodzaj: OdcinekTrasy['rodzaj'] }> = [];
   for (const o of t.odcinki) {
-    const nazwa = o.droga ? (o.droga.nazwa ?? (o.droga.rondo ? 'rondo' : 'droga bez nazwy')) : 'łącznik dorysowany';
+    const nazwa = o.droga
+      ? (o.droga.nazwa ?? (o.droga.rondo ? 'rondo' : 'droga bez nazwy'))
+      : (o.nazwa ?? 'łącznik dorysowany');
     const w = out.at(-1);
     if (w && w.nazwa === nazwa && w.rodzaj === o.rodzaj) w.do = o.do;
     else out.push({ nazwa, od: o.od, do: o.do, rodzaj: o.rodzaj });
@@ -99,13 +106,22 @@ export function odwroc<T extends Wariant['trasa']>(t: T): T {
   const n = p.length;
   if (!n) return t;
   // pętla dalej zaczyna się w tym samym punkcie, a trasa otwarta w dotychczasowym ostatnim
+  let u: string | undefined;
+  const nazwy = p.map((q) => (u = q.droga === 'lacznik' ? (q.ulica ?? u) : undefined));
   const kolejne = p.map((_, i) => (t.zamknieta ? (n - i) % n : n - 1 - i));
   return {
     ...t,
     punkty: kolejne.map((k, i) => {
-      const { podPrad: _stary, droga: _dawna, ...reszta } = p[k]!;
-      const odcinek = !t.zamknieta && i === 0 ? null : p[(k + 1) % n]!;
-      return { ...reszta, droga: odcinek?.droga ?? 'jezdnia', ...(odcinek?.podPrad ? { podPrad: true } : {}) };
+      const { podPrad: _stary, droga: _dawna, ulica: _nazwa, ...reszta } = p[k]!;
+      const nr = (k + 1) % n;
+      const odcinek = !t.zamknieta && i === 0 ? null : p[nr]!;
+      const ulica = odcinek && nazwy[nr] ? { ulica: nazwy[nr] } : {};
+      return {
+        ...reszta,
+        droga: odcinek?.droga ?? 'jezdnia',
+        ...(odcinek?.podPrad ? { podPrad: true } : {}),
+        ...ulica,
+      };
     }),
   };
 }

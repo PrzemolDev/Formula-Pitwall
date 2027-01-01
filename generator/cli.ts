@@ -4,11 +4,14 @@
  *   sprawdz rybnik AB         uwagi do toru; kod wyjścia 1, gdy jest choć jeden błąd
  *   zbuduj rybnik AB          paczki dla gry, plan i raport w tory-wlasne/<projekt>/wynik
  *   porownaj rybnik AB        buduje od nowa i porównuje z plikami z folderu wynik
+ *   overture <folder> <id> <zachód,południe,wschód,północ>   mapa projektu z plików Overture Maps
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as dysk from './dysk.ts';
+import { DOBRE_ID } from './rdzen/format.ts';
+import { zOverture } from './narzedzia/overture.ts';
 import { zrobPaczke } from './rdzen/paczka.ts';
 import { planSvg } from './rdzen/plan.ts';
 import { raport } from './rdzen/raport.ts';
@@ -67,4 +70,16 @@ if (polecenie === 'lista') {
     console.log(`\n${dysk.zapisz(id, `${id}-plan.svg`, planSvg(projekt, po, pary, opcje))}`);
     console.log(dysk.zapisz(id, `${id}-raport.md`, raport(projekt, po, gotowe)));
   }
-} else koniec('Polecenia: lista, sprawdz, zbuduj, porownaj. Przykład: npm run generator:cli -- zbuduj rybnik A');
+} else if (polecenie === 'overture') {
+  const [cel = '', ramka = '', opisy] = process.argv.slice(4);
+  const r = ramka.split(',').map(Number);
+  if (!DOBRE_ID.test(cel) || r.length !== 4 || r.some((v) => !Number.isFinite(v)))
+    koniec('Użycie: overture <folder z danymi> <id projektu> <zachód,południe,wschód,północ> [opisy.json]');
+  const dzis = new Date().toISOString().slice(0, 10);
+  const mapa = zOverture(id, r as [number, number, number, number], opisy, dzis, dzis);
+  const zrodla = join(dysk.folder(cel), 'zrodla');
+  mkdirSync(zrodla, { recursive: true });
+  writeFileSync(join(zrodla, 'mapa.json'), JSON.stringify(mapa));
+  console.log(`${join(zrodla, 'mapa.json')}: ${mapa.drogi.length} dróg, ${mapa.budynki.length} budynków`);
+} else
+  koniec('Polecenia: lista, sprawdz, zbuduj, porownaj, overture. Przykład: npm run generator:cli -- zbuduj rybnik A');

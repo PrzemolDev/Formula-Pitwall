@@ -3,22 +3,24 @@
 Wynik to same liczby: wysokość okapu i kalenicy, kierunek kalenicy, barwa dachu miejsca i wysokości drzew oraz siatka trawników. Zdjęcie
 nie trafia do projektu.
 
-  python generator/narzedzia/pomiary.py mapa.json nmpt.npy zdjecie.png E0 N1 wynik.json
+  python generator/narzedzia/pomiary.py mapa.json nmpt.npy zdjecie.png E0 N1 wynik.json [nmt.npy]
 
 nmpt.npy: wysokości co 1 m, wiersz 0 na północy; zdjecie.png: ten sam prostokąt, też 1 m na piksel. E0 i N1 to lewy
-górny róg w układzie PL-1992. Potrzebne: numpy, scipy, pillow, pyproj.
+górny róg w układzie PL-1992. Przy gęstym lesie podaj też nmt.npy, czyli sam grunt w tej samej siatce: między drzewami
+nie widać ziemi, więc bez niego las wychodzi za niski. Potrzebne: numpy, scipy, pillow, pyproj.
 """
 import base64
 import gzip
 import json
 import sys
+from datetime import date
 
 import numpy as np
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
 
-mapa, nmpt, zdjecie, E0, N1, wynik = sys.argv[1:]
+mapa, nmpt, zdjecie, E0, N1, wynik = sys.argv[1:7]
 E0, N1 = float(E0), float(N1)
 H = np.load(nmpt)
 Z = np.asarray(Image.open(zdjecie).convert("RGB")).astype(float)
@@ -111,8 +113,11 @@ for b, r in zip(B, obrysy):
     domy[b["id"]] = wpis
 
 # drzewa: najwyższe miejsca zielonych plam poza domami
-teren = ndimage.minimum_filter(np.nan_to_num(H, nan=999), 25)
-teren = ndimage.gaussian_filter(np.where(teren > 900, np.nanmean(H), teren), 8)
+if len(sys.argv) > 7:
+    teren = np.load(sys.argv[7])
+else:
+    teren = ndimage.minimum_filter(np.nan_to_num(H, nan=999), 25)
+    teren = ndimage.gaussian_filter(np.where(teren > 900, np.nanmean(H), teren), 8)
 nad = np.nan_to_num(H, nan=0) - teren
 zielone = (Z[..., 1] > Z[..., 0] * 1.0) & (Z[..., 1] > Z[..., 2] * 1.08)
 zielone = ndimage.uniform_filter(zielone.astype(float), 5) > 0.4
@@ -134,5 +139,17 @@ g = ndimage.uniform_filter(g.astype(float), 5)
 g = g[: S // 2 * 2, : W // 2 * 2].reshape(S // 2, 2, W // 2, 2).mean(axis=(1, 3)) > 0.5
 trawa = {"e0": E0, "n0": N1, "krok": 2, "w": W // 2, "h": S // 2}
 trawa["dane"] = base64.b64encode(gzip.compress(np.packbits(g).tobytes(), 9, mtime=0)).decode()
-json.dump({"domy": domy, "drzewa": drzewa, "trawa": trawa}, open(wynik, "w"), separators=(",", ":"), ensure_ascii=False)
+dzis = date.today().isoformat()
+opis = {
+    "nazwa": "wysokości i dachy domów, drzewa, trawniki",
+    "zrodlo": "GUGiK: numeryczny model pokrycia terenu i ortofotomapa",
+    "stan": f"aktualne w usłudze {dzis}",
+    "pobrano": dzis,
+    "licencja": "dane GUGiK, dowolne użycie (art. 40a Prawo geodezyjne i kartograficzne)",
+    "dokladnosc": "wysokości około 0,3 m, siatka 1 m; barwa dachu to mediana ze zdjęcia; kalenica dopasowana do pomiaru",
+    "pewnosc": "potwierdzone",
+}
+zapis = {"separators": (",", ":"), "ensure_ascii": False}
+naglowek = {"format": "formula-pitwall/pomiary", "wersja": 1, "warstwa": opis}
+json.dump(naglowek | {"domy": domy, "drzewa": drzewa, "trawa": trawa}, open(wynik, "w"), **zapis)
 print(len(B), "domów na mapie,", len(domy), "zmierzonych,", sum("spad" in d for d in domy.values()), "ze spadem;", len(drzewa), "drzew")

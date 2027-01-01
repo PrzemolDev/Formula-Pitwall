@@ -44,9 +44,16 @@ npm run generator:cli -- zbuduj rybnik AB
 npm run generator:cli -- porownaj rybnik AB
 npm run generator:proby -- rybnik A 5
 npm run makieta -- rybnik ABC
+npm run generator:cli -- overture <folder z danymi> <id> <zachód,południe,wschód,północ>
 ```
 
-`sprawdz` kończy się kodem 1, gdy tor ma błąd. `porownaj` buduje tor od nowa i sprawdza, czy wyszedł co do bajta taki sam jak w folderze `wynik`. `proby` jeździ po torze pełną symulacją gry: okrążenie, start 10 aut, wyścig na sucho, w ulewie i w nocy, kwalifikacje, wspólny zjazd do boksów, Safety Car w trzech miejscach i powtórkę z tego samego ziarna. Ostatnia liczba to liczba wyścigów każdego rodzaju, a jeden wariant trwa kilka minut. `makieta` składa jeden plik HTML z mapą i grą w folderze `dist-makieta`.
+`sprawdz` kończy się kodem 1, gdy tor ma błąd. `porownaj` buduje tor od nowa i sprawdza, czy wyszedł co do bajta taki sam jak w folderze `wynik`. `proby` jeździ po torze pełną symulacją gry: okrążenie, start 10 aut, wyścig na sucho, w ulewie i w nocy, kwalifikacje, wspólny zjazd do boksów, Safety Car w trzech miejscach i powtórkę z tego samego ziarna. Ostatnia liczba to liczba wyścigów każdego rodzaju, a jeden wariant trwa kilka minut. `makieta` składa jeden plik HTML z mapą i grą w folderze `dist-makieta`. `overture` zakłada mapę projektu z plików Overture Maps, gdy serwery OpenStreetMap są niedostępne.
+
+## Szczegóły, których nie widać w edytorze
+
+- **Migające światła na modelu.** Model w `projekt.json` może mieć listę `sygnaly`: miejsce w osiach modelu (x w prawo, y w górę, z do tyłu, w metrach), barwę, promień lampy, czas całego cyklu i przesunięcie od 0 do 1. Błyski widać tylko w nocnym wyścigu. Tak działają niebieskie światła wozu przy remizie w Kamieniu.
+- **Pomiary z lotu ptaka.** `generator/narzedzia/pomiary.py` i `nawierzchnia.py` zamieniają model powierzchni i zdjęcie z Geoportalu na wysokości domów, dachy, drzewa i rodzaje nawierzchni. W lesie podaj im też sam grunt (`nmt.npy`).
+- **Modele znanych miejsc** budują programy w `generator/narzedzia`, na przykład `kamien.ts`.
 
 ## Ograniczenia
 

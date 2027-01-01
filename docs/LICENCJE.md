@@ -110,6 +110,15 @@ Wycinki leżą w `tory-wlasne/rybnik/zrodla`. Rybnik nie wchodzi do zwykłej pac
 - rzeźby na rondach (`zuzlowcy.glb`, `luki-wodzislawskie.glb`): własne, uproszczone bryły na podobieństwo rzeźb stojących na stałe przy drodze publicznej (art. 33 pkt 1 Prawa autorskiego). Kształt łuków jest oszacowany z cienia na zdjęciu lotniczym,
 - modele budynków (`tory-wlasne/rybnik/modele`): własne, zbudowane przez programy z `generator/narzedzia`. Zdjęcia z internetu posłużyły tylko do obejrzenia budynków. W modelach nie ma ich fragmentów, tekstur, znaków firm ani napisów sklepów. Figura na fontannie na Rynku (`fontanna-rynek.glb`) to własna, umowna bryła.
 
+## Dane Kamienia (makieta z generatora torów)
+
+Wycinki leżą w `tory-wlasne/kamien/zrodla`. Kamień także otwiera tylko generator, a zasady są takie same jak przy Rybniku:
+
+- ulice, budynki i zieleń (`mapa.json`): Overture Maps, © OpenStreetMap contributors, ODbL 1.0. Wycinek i dane przerobione udostępniam na tej samej licencji,
+- teren (`teren.json`), wysokości domów, drzewa i nawierzchnie (`pomiary.json`) oraz oba ronda (`ronda.json`): pomiar na danych Głównego Urzędu Geodezji i Kartografii, bez opłat i bez licencji (art. 40a ust. 2 pkt 1 i art. 40c ust. 5 Prawa geodezyjnego i kartograficznego). Samych zdjęć lotniczych nie ma w repozytorium,
+- remiza OSP z dwoma wozami (`remiza.glb`): własny model właściciela projektu, zbudowany z brył przez program na podstawie obrysu GUGiK LoD1 i oglądanych zdjęć, tutaj odchudzony. Nie ma w nim cudzych modeli, zdjęć, tekstur, znaku producenta wozu ani numerów operacyjnych,
+- szkoła, boisko, przystanek, kościół, napis na remizie i zegar: własne bryły z `generator/narzedzia/kamien.ts`. Szkoła powstała z wymiarów z makiety właściciela. Zdjęcie kościoła z Wikimedia Commons posłużyło tylko do obejrzenia budynku. Wygląd zegara na rondzie jest umowny.
+
 Do sprawdzenia kształtu Spa i Interlagos posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
 
 Tor z folderu `tory/przyklad` jest w całości zmyślony i ma licencję kodu gry.

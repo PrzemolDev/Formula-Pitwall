@@ -1,4 +1,5 @@
 /** Punkty, które w danym kroku można złapać i przesunąć na mapie. */
+import { odleglosc } from '../rdzen/pomoc.ts';
 import type { LonLat } from '../rdzen/uklad.ts';
 import { wariant, type Krok, type Sciezka, type Stan } from './stan.ts';
 
@@ -16,12 +17,18 @@ export interface Uchwyt {
   readonly zasieg?: number;
 }
 
-let pamiec: { projekt: unknown; klucz: string; krok: Krok; lista: Uchwyt[] } | null = null;
+let pamiec: { projekt: unknown; podglad: unknown; klucz: string; krok: Krok; lista: Uchwyt[] } | null = null;
 export function uchwyty(s: Stan): Uchwyt[] {
   if (!s.projekt) return [];
-  if (pamiec?.projekt === s.projekt && pamiec.klucz === s.klucz && pamiec.krok === s.krok) return pamiec.lista;
+  if (
+    pamiec?.projekt === s.projekt &&
+    pamiec.podglad === s.podglad &&
+    pamiec.klucz === s.klucz &&
+    pamiec.krok === s.krok
+  )
+    return pamiec.lista;
   const lista = policz(s);
-  pamiec = { projekt: s.projekt, klucz: s.klucz, krok: s.krok, lista };
+  pamiec = { projekt: s.projekt, podglad: s.podglad, klucz: s.klucz, krok: s.krok, lista };
   return lista;
 }
 
@@ -100,7 +107,12 @@ function policz(s: Stan): Uchwyt[] {
       );
       jeden(['boksy', 'wjazd'], b.wjazd, 'W', '#17916b', 'wjazd do boksów');
       jeden(['boksy', 'wyjazd'], b.wyjazd, 'Z', '#17916b', 'wyjazd z boksów');
-      jeden(['boksy', 'srodek'], b.srodek, 'G', '#c96a2b', 'środek garaży');
+      // znak stoi tam, gdzie naprawdę wypada środek rzędu, także gdy aleję poprowadzono inną drogą
+      const a = s.podglad?.aleja;
+      const n = a?.garaze.length ?? 0;
+      const [x, z] = [0, 1].map((k) => (a?.garaze ?? []).reduce((w, g) => w + g.srodek[k]! / n, 0)) as [number, number];
+      const naAlei = a?.osie.reduce((w, q) => (odleglosc(q, [x, z]) < odleglosc(w, [x, z]) ? q : w));
+      jeden(['boksy', 'srodek'], naAlei && s.po ? s.po.u.mapa(naAlei) : b.srodek, 'G', '#c96a2b', 'środek garaży');
       zListy(['boksy', 'obiekty'], b.obiekty, '■', '#37475c', (v) => ({ opis: v.nazwa, kwadrat: true }));
     }
     jeden(['weekend', 'start'], q.start, '⚑', '#111', 'linia startu');

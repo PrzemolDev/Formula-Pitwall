@@ -25,6 +25,17 @@ export interface PitObject {
   readonly z: number;
   readonly kat: number;
 }
+/** Migające światło na modelu, na przykład sygnał wozu strażackiego. Widać je tylko w nocnym wyścigu. */
+export interface ModelSignal {
+  /** Miejsce w osiach modelu (m): x w prawo, y w górę, z do tyłu. */
+  readonly gdzie: readonly [number, number, number];
+  readonly barwa: string;
+  /** Promień lampy (m). */
+  readonly rozmiar: number;
+  /** Cały cykl (s) i przesunięcie w cyklu (0..1). Światło błyska raz na cykl. */
+  readonly okres: number;
+  readonly faza: number;
+}
 export interface WorldModel {
   readonly plik: string;
   readonly nazwa: string;
@@ -34,6 +45,7 @@ export interface WorldModel {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
+  readonly sygnaly?: readonly ModelSignal[];
   /** Zwykły budynek, na przykład sklep: nie ma go na liście miejsc do obejrzenia. */
   readonly tlo?: true;
 }

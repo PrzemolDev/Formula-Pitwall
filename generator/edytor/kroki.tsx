@@ -205,6 +205,14 @@ export function KrokTrasa(): ReactNode {
               opcje={DROGI}
               zmiana={(v) => ustaw(['trasa', 'punkty', i, 'droga'], v)}
             />
+            {punkt.droga === 'lacznik' && (
+              <Tekst
+                etykieta="Nazwa dorysowanej drogi"
+                wartosc={punkt.ulica ?? ''}
+                podpowiedz="na przykład Las"
+                zmiana={(v) => ustaw(['trasa', 'punkty', i, 'ulica'], v || undefined)}
+              />
+            )}
           </div>
           <label className="znacznik">
             <input

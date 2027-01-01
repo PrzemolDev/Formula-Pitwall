@@ -3,9 +3,10 @@
 Wynik to numer rodzaju w każdym oczku i po jednej uśrednionej barwie na rodzaj, a nie zdjęcie. Auta, korony drzew i domy
 są pomijane, a miejsca w cieniu przejmują rodzaj najbliższego miejsca w słońcu.
 
-  python generator/narzedzia/nawierzchnia.py mapa.json nmpt.npy zdjecie.png E0 N1 pomiary.json
+  python generator/narzedzia/nawierzchnia.py mapa.json nmpt.npy zdjecie.png E0 N1 pomiary.json [nmt.npy]
 
-Dane wejściowe jak w pomiary.py. Wynik dopisuje się do pliku pomiarów. Potrzebne: numpy, scipy, pillow, pyproj.
+Dane wejściowe jak w pomiary.py. Z nmt.npy (sam grunt) program rozpoznaje las: zdjęcie pokazuje tam korony albo gołe
+gałęzie, a nie ziemię, więc bruk i asfalt wychodziłyby z niczego. Wynik dopisuje się do pliku pomiarów. Potrzebne: numpy, scipy, pillow, pyproj.
 """
 import base64
 import gzip
@@ -17,7 +18,7 @@ from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
 
-mapa, nmpt, zdjecie, E0, N1, wynik = sys.argv[1:]
+mapa, nmpt, zdjecie, E0, N1, wynik = sys.argv[1:7]
 E0, N1 = float(E0), float(N1)
 H = np.load(nmpt)
 S, W = H.shape
@@ -57,6 +58,12 @@ k = k[gdzie[0], gdzie[1]]
 # w oczku zostaje rodzaj, którego jest najwięcej w kwadracie 5 na 5 m
 glosy = np.stack([ndimage.uniform_filter((k == i).astype(np.float32), 5 if i != 5 else 3) for i in range(len(RODZAJE))])
 k = glosy.argmax(0).astype(np.uint8)
+if len(sys.argv) > 7:
+    korony = ndimage.uniform_filter((h - np.load(sys.argv[7]) > 4).astype(np.float32), 41) > 0.3
+    blisko_domu = ndimage.binary_dilation(domy[::2, ::2], iterations=10)
+    blisko_domu = np.kron(blisko_domu, np.ones((2, 2), bool))[:S, :W]
+    las = korony & ~blisko_domu
+    k[las & (k >= 2)] = 1
 paleta = []
 for i in range(len(RODZAJE)):
     m = pewne & ~cien & (nad < 1.1) & (k == i)

@@ -7,6 +7,7 @@ import {
   wczytajProjekt,
   zapiszProjekt,
   type Asfalt,
+  type Boksy,
   type Projekt,
   type PunktTrasy,
 } from '../generator/rdzen/format.ts';
@@ -14,6 +15,7 @@ import { PUSTA_MAPA, type DrogaMapy, type Mapa } from '../generator/rdzen/mapa.t
 import { wysokoscGlb, zrobPaczke } from '../generator/rdzen/paczka.ts';
 import { zbudujISprawdz } from '../generator/rdzen/sprawdz.ts';
 import { podklad, zbudujTor, type GotowyTor } from '../generator/rdzen/tor.ts';
+import { odwroc, ulice, wyznacz } from '../generator/rdzen/trasa.ts';
 import { doPL1992, uklad, zPL1992, type LonLat } from '../generator/rdzen/uklad.ts';
 import { sladGpx, zGeoJson } from '../generator/rdzen/wczytaj.ts';
 
@@ -123,6 +125,33 @@ describe('generator torów', () => {
     expect(uwagi.some((v) => /Budynki usunięte w grze: 1|wchodzi w budynek/.test(v.tekst))).toBe(true);
   });
 
+  it('nie wpuszcza na tor źle obróconej trybuny', () => {
+    const p = projekt(PETLA);
+    const a = p.warianty['A']!;
+    const trybuna = { rodzaj: 'trybuna', nazwa: 'Trybuna', dlugosc: 100, szerokosc: 14, wysokosc: 12 } as const;
+    const boksy: Omit<Boksy, 'obiekty'> = {
+      ...{ strona: 'prawa', garaze: 'prawa', wjazd: q(-250, -250), wyjazd: q(250, -250), przez: [] },
+      ...{ promien: 20, odToru: 15, stanowiska: 10, odstep: 15.3, srodek: q(0, -234), ograniczenie: 80, plac: [] },
+    };
+    const z = (obrot: number): string[] => {
+      const obiekty = [{ ...trybuna, gdzie: q(150, -275), obrot }];
+      return bledy({ ...p, warianty: { A: { ...a, boksy: { ...boksy, obiekty } } } });
+    };
+    expect(z(90)).not.toContain('obiekt-na-torze');
+    expect(z(0)).toContain('obiekt-na-torze');
+  });
+
+  it('nazwa dorysowanej drogi zostaje przy niej po odwróceniu kierunku', () => {
+    const p = PETLA.map((o, i) => (i === 2 || i === 3 ? { ...o, droga: 'lacznik' as const } : o));
+    const t = { ...projekt(p).warianty['A']!.trasa, punkty: [p[0]!, p[1]!, { ...p[2]!, ulica: 'Łąki' }, p[3]!] };
+    const nazwy = (v: typeof t): string[] => ulice(wyznacz(po.graf, { trasa: v })).map((o) => o.nazwa);
+    expect(nazwy(t)).toContain('Łąki');
+    expect(nazwy(t)).not.toContain('łącznik dorysowany');
+    expect(nazwy(odwroc(t))).toContain('Łąki');
+    expect(nazwy(odwroc(t))).not.toContain('łącznik dorysowany');
+    expect(nazwy(odwroc(odwroc(t)))).toEqual(nazwy(t));
+  });
+
   it('kopia wariantu jest niezależna i dostaje wolną literę', () => {
     const { projekt: dwa, klucz } = kopiaWariantu(projekt(PETLA), 'A', 'Próba');
     expect(klucz).toBe('B');
@@ -149,7 +178,7 @@ describe('generator torów', () => {
   });
 });
 
-describe('projekt GP Rybnika', () => {
+describe('gotowe projekty: Rybnik i Kamień', () => {
   it('mierzy modele w metrach, także te ze ściśniętymi liczbami', () => {
     const model = (n: string): string => readFileSync(`${dysk.folder('rybnik')}/modele/${n}.glb`).toString('base64');
     // bazylika ma wieże 95 m, a ścieśniony zapis GLB trzyma wysokość jako liczby całkowite
@@ -157,12 +186,16 @@ describe('projekt GP Rybnika', () => {
     expect(wysokoscGlb(model('bazylika'))).toBeLessThan(110);
   });
 
-  it('główny wariant buduje się z samych plików projektu i nie ma błędów', async () => {
-    const p = dysk.projekt('rybnik');
-    const { tor, uwagi } = zbudujISprawdz(p, p.glowny, podklad(p, await dysk.dane('rybnik')));
-    expect(uwagi.filter((v) => v.poziom === 'blad')).toEqual([]);
-    expect(tor!.zTerenu).toBe(true);
-    expect(tor!.aleja).not.toBeNull();
-    expect(tor!.track.length).toBeGreaterThan(5000);
-  }, 60_000);
+  it.each(['rybnik', 'kamien'])(
+    '%s: główny wariant buduje się z samych plików i nie ma błędów',
+    async (id) => {
+      const p = dysk.projekt(id);
+      const { tor, uwagi } = zbudujISprawdz(p, p.glowny, podklad(p, await dysk.dane(id)));
+      expect(uwagi.filter((v) => v.poziom === 'blad')).toEqual([]);
+      expect(tor!.zTerenu).toBe(true);
+      expect(tor!.aleja).not.toBeNull();
+      expect(tor!.track.length).toBeGreaterThan(5000);
+    },
+    60_000,
+  );
 });
