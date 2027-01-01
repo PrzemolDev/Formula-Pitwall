@@ -49,6 +49,6 @@ npm run makieta -- rybnik ABC
 
 - Mapę z internetu edytor pobiera z OpenStreetMap, a wysokości z Geoportalu, czyli tylko dla Polski. Poza nią profil jest płaski i oznaczony jako tymczasowy.
 - Mosty i wiadukty generator rozpoznaje z mapy. Ich wysokość jest wyliczona z terenu przy przyczółkach, więc warto ją sprawdzić na zdjęciach.
-- Dwa auta obok siebie potrzebują co najmniej 7,2 m jezdni. Węższe miejsca generator zgłasza, ale ich nie poszerza kosztem domów.
+- Dwa auta obok siebie potrzebują co najmniej 7 m jezdni. Węższe miejsca generator zgłasza, ale ich nie poszerza kosztem domów.
 - Stanowiska w boksach co 14 m to najmniej, przy czym nowe projekty dostają 15,3 m.
 - Gra nie sprawdza licencji wczytanego modelu. Do repozytorium trafiają tylko modele zrobione samodzielnie albo z licencją wpisaną do `docs/LICENCJE.md`.
