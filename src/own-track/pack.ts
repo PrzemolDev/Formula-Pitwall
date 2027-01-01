@@ -9,7 +9,7 @@ import { addHouses } from '../render/scene/city/houses.js';
 import { addGround } from '../render/scene/city/world.js';
 import { addScene, type SceneSettings } from '../render/scene/path.ts';
 import { build } from './build.ts';
-import { groundPictures } from './ground.ts';
+import { groundPictures, type SurfaceKind } from './ground.ts';
 import { readModels } from './models.ts';
 
 /** Decymetry: pierwszy punkt, potem przyrosty. */
@@ -34,6 +34,15 @@ export interface WorldModel {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
+}
+/** Rondo: jezdnia z wlotami, wyspa z wnętrzem, pierścień, wysepki i linie. */
+export interface Roundabout {
+  readonly jezdnia: Ring;
+  readonly wyspa: Ring;
+  readonly pierscien: readonly [kind: string, Ring] | null;
+  readonly wnetrze: ReadonlyArray<readonly [kind: string, Ring]>;
+  readonly wysepki: ReadonlyArray<readonly [kind: string, Ring]>;
+  readonly linie: ReadonlyArray<readonly [kind: string, Ring]>;
 }
 /** Otoczenie w takim zapisie, jaki czyta scena 3D. Tu są tylko pola używane w tym folderze. */
 export interface TrackWorld {
@@ -76,6 +85,10 @@ export interface TrackWorld {
     readonly przejscia: ReadonlyArray<readonly [x: number, z: number, angle: number, width: number]>;
     readonly auta: readonly number[];
     readonly latarnie: readonly number[];
+    /** Skrzyżowania (x, z, promień w dm) i zaokrąglone narożniki jezdni. */
+    readonly wezly: readonly number[];
+    readonly narozniki: readonly Ring[];
+    readonly ronda: readonly Roundabout[];
     readonly miejsca: readonly number[];
   };
   readonly obiekty: readonly PitObject[];
@@ -100,7 +113,7 @@ export interface TrackPack {
   /** Własne modele GLB zapisane jako tekst (base64), po nazwie pliku. */
   readonly modele: Readonly<Record<string, string>>;
 }
-export const PACK_VERSION = 1;
+export const PACK_VERSION = 2;
 
 /** Wygląd wspólny dla torów z generatora: ulice, mury tuż przy jezdni i siatka nad nimi. */
 const LOOK = {
@@ -124,12 +137,15 @@ export function registerTrack(pack: TrackPack): void {
   addScene(pack.id, pack.scena, pack.wysokosci);
   addHouses(pack.id, pack.domy);
   let models: Awaited<ReturnType<typeof readModels>> = [];
+  let surface: SurfaceKind = () => null;
   addGround(
     pack.id,
     async () => {
       models = await readModels(pack);
-      return { ...pack.swiat, ...(await groundPictures(pack.swiat)) };
+      const { kind, ...pictures } = await groundPictures(pack.swiat);
+      surface = kind;
+      return { ...pack.swiat, ...pictures };
     },
-    { ...LOOK, build: (tools: Parameters<typeof build>[0]) => build(tools, pack, models) },
+    { ...LOOK, build: (tools: Parameters<typeof build>[0]) => build(tools, pack, models, surface) },
   );
 }

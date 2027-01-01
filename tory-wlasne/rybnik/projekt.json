@@ -74,11 +74,12 @@
           },
           {
             "gdzie": [
-              18.5349724,
-              50.0999174
+              18.5341565,
+              50.1000266
             ],
             "droga": "jezdnia",
-            "nazwa": "rondo Wileńskie"
+            "nazwa": "rondo Wileńskie, lewa strona wyspy",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -86,7 +87,8 @@
               50.1001517
             ],
             "droga": "jezdnia",
-            "nazwa": "Kotucza"
+            "nazwa": "Kotucza",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -155,8 +157,30 @@
         "bariera": 1.4,
         "odDomu": 0.6,
         "szerokosci": [],
-        "przesuniecia": [],
-        "luki": [],
+        "przesuniecia": [
+          {
+            "gdzie": [
+              18.5349409,
+              50.1002862
+            ],
+            "dlugosc": 14,
+            "przejscie": 26,
+            "wBok": -4,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
+        "luki": [
+          {
+            "gdzie": [
+              18.5350532,
+              50.1002417
+            ],
+            "dlugosc": 40,
+            "przejscie": 30,
+            "promien": 24,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -487,6 +511,30 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w235162663"
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "zuzlowcy.glb",
+            "nazwa": "Żużlowcy na rondzie Gliwickim",
+            "gdzie": [
+              18.5462383,
+              50.1020349
+            ],
+            "obrot": 40
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "luki-wodzislawskie.glb",
+            "nazwa": "Rzeźba na rondzie Wodzisławskim (kształt oszacowany)",
+            "gdzie": [
+              18.5326314,
+              50.0895304
+            ],
+            "obrot": 0
           }
         ],
         "trybuny": [
@@ -521,6 +569,7 @@
             "rzedy": 8
           }
         ],
+        "moduly": [],
         "szczegoly": [
           {
             "gdzie": [
@@ -648,11 +697,12 @@
           },
           {
             "gdzie": [
-              18.5349724,
-              50.0999174
+              18.5341565,
+              50.1000266
             ],
             "droga": "jezdnia",
-            "nazwa": "rondo Wileńskie"
+            "nazwa": "rondo Wileńskie, lewa strona wyspy",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -660,7 +710,8 @@
               50.1001517
             ],
             "droga": "jezdnia",
-            "nazwa": "Kotucza"
+            "nazwa": "Kotucza",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -737,8 +788,30 @@
         "bariera": 1.4,
         "odDomu": 0.6,
         "szerokosci": [],
-        "przesuniecia": [],
-        "luki": [],
+        "przesuniecia": [
+          {
+            "gdzie": [
+              18.5349409,
+              50.1002862
+            ],
+            "dlugosc": 14,
+            "przejscie": 26,
+            "wBok": -4,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
+        "luki": [
+          {
+            "gdzie": [
+              18.5350532,
+              50.1002417
+            ],
+            "dlugosc": 40,
+            "przejscie": 30,
+            "promien": 24,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -1061,6 +1134,30 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w235162663"
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "zuzlowcy.glb",
+            "nazwa": "Żużlowcy na rondzie Gliwickim",
+            "gdzie": [
+              18.5462383,
+              50.1020349
+            ],
+            "obrot": 40
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "luki-wodzislawskie.glb",
+            "nazwa": "Rzeźba na rondzie Wodzisławskim (kształt oszacowany)",
+            "gdzie": [
+              18.5326314,
+              50.0895304
+            ],
+            "obrot": 0
           }
         ],
         "trybuny": [
@@ -1095,6 +1192,7 @@
             "rzedy": 8
           }
         ],
+        "moduly": [],
         "szczegoly": [],
         "puste": [
           {
@@ -1205,11 +1303,12 @@
           },
           {
             "gdzie": [
-              18.5349724,
-              50.0999174
+              18.5341565,
+              50.1000266
             ],
             "droga": "jezdnia",
-            "nazwa": "rondo Wileńskie"
+            "nazwa": "rondo Wileńskie, lewa strona wyspy",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -1217,7 +1316,8 @@
               50.1001517
             ],
             "droga": "jezdnia",
-            "nazwa": "Kotucza"
+            "nazwa": "Kotucza",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -1326,8 +1426,30 @@
         "bariera": 1.4,
         "odDomu": 0.6,
         "szerokosci": [],
-        "przesuniecia": [],
-        "luki": [],
+        "przesuniecia": [
+          {
+            "gdzie": [
+              18.5349409,
+              50.1002862
+            ],
+            "dlugosc": 14,
+            "przejscie": 26,
+            "wBok": -4,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
+        "luki": [
+          {
+            "gdzie": [
+              18.5350532,
+              50.1002417
+            ],
+            "dlugosc": 40,
+            "przejscie": 30,
+            "promien": 24,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -1480,6 +1602,30 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w235162663"
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "zuzlowcy.glb",
+            "nazwa": "Żużlowcy na rondzie Gliwickim",
+            "gdzie": [
+              18.5462383,
+              50.1020349
+            ],
+            "obrot": 40
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "luki-wodzislawskie.glb",
+            "nazwa": "Rzeźba na rondzie Wodzisławskim (kształt oszacowany)",
+            "gdzie": [
+              18.5326314,
+              50.0895304
+            ],
+            "obrot": 0
           }
         ],
         "trybuny": [
@@ -1514,6 +1660,7 @@
             "rzedy": 8
           }
         ],
+        "moduly": [],
         "szczegoly": [
           {
             "gdzie": [
@@ -1639,11 +1786,12 @@
           },
           {
             "gdzie": [
-              18.5349724,
-              50.0999174
+              18.5341565,
+              50.1000266
             ],
             "droga": "jezdnia",
-            "nazwa": "rondo Wileńskie"
+            "nazwa": "rondo Wileńskie, lewa strona wyspy",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -1651,7 +1799,8 @@
               50.1001517
             ],
             "droga": "jezdnia",
-            "nazwa": "Kotucza"
+            "nazwa": "Kotucza",
+            "podPrad": true
           },
           {
             "gdzie": [
@@ -1776,8 +1925,30 @@
         "bariera": 1.4,
         "odDomu": 0.6,
         "szerokosci": [],
-        "przesuniecia": [],
-        "luki": [],
+        "przesuniecia": [
+          {
+            "gdzie": [
+              18.5349409,
+              50.1002862
+            ],
+            "dlugosc": 14,
+            "przejscie": 26,
+            "wBok": -4,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
+        "luki": [
+          {
+            "gdzie": [
+              18.5350532,
+              50.1002417
+            ],
+            "dlugosc": 40,
+            "przejscie": 30,
+            "promien": 24,
+            "opis": "zjazd z ronda Wileńskiego"
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -2120,6 +2291,30 @@
             "skala": 1,
             "uniesienie": 0,
             "zamiast": "w235162663"
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "zuzlowcy.glb",
+            "nazwa": "Żużlowcy na rondzie Gliwickim",
+            "gdzie": [
+              18.5462383,
+              50.1020349
+            ],
+            "obrot": 40
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0.2,
+            "zamiast": null,
+            "plik": "luki-wodzislawskie.glb",
+            "nazwa": "Rzeźba na rondzie Wodzisławskim (kształt oszacowany)",
+            "gdzie": [
+              18.5326314,
+              50.0895304
+            ],
+            "obrot": 0
           }
         ],
         "trybuny": [
@@ -2154,6 +2349,7 @@
             "rzedy": 8
           }
         ],
+        "moduly": [],
         "szczegoly": [
           {
             "gdzie": [

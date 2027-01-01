@@ -13,6 +13,7 @@ import type { BudynekMapy, Mapa } from './mapa.ts';
 import { domyWMetrach, osToru, sciany, type Os, type Sciany } from './os.ts';
 import { clamp, cm, gladko, mod, roznica, rowno, srodek, wWielokacie, wygladz, type Pkt } from './pomoc.ts';
 import { odczyt, type Siatka } from './teren.ts';
+import { zRondami } from './ronda.ts';
 import { przejazd, type Przejazd } from './przejazd.ts';
 import { ulice, wyznacz, type Trasa } from './trasa.ts';
 import { doPL1992, uklad, type Uklad } from './uklad.ts';
@@ -36,10 +37,14 @@ export interface Podklad {
   readonly mapa: Mapa;
   readonly teren: Siatka | null;
   readonly domy: ReadonlyArray<{ readonly id: string; readonly obrys: readonly Pkt[]; readonly b: BudynekMapy }>;
+  /** Wyspy rond w metrach: tor i bandy omijają je tak jak domy. */
+  readonly wyspy: ReadonlyArray<{ readonly id: string; readonly obrys: readonly Pkt[] }>;
 }
 export function podklad(p: Pick<Projekt, 'odniesienie'>, d: Dane): Podklad {
   const u = uklad(p.odniesienie);
-  return { u, graf: new Graf(d.mapa, u), mapa: d.mapa, teren: d.teren, domy: domyWMetrach(d.mapa.budynki, u) };
+  const mapa = d.mapa.ronda ? d.mapa : zRondami(d.mapa);
+  const wyspy = mapa.ronda!.map((r, i) => ({ id: `wyspa ${i}`, obrys: r.wyspa.map((q): Pkt => u.metry(q)) }));
+  return { u, graf: new Graf(mapa, u), mapa, teren: d.teren, domy: domyWMetrach(mapa.budynki, u), wyspy };
 }
 
 export interface GotowyTor {
@@ -84,7 +89,7 @@ export function samaOs(
     usun.has(d.id) || puste.some((o) => wWielokacie(srodek(d.obrys), o));
   const domy = p.domy.filter((d) => !znika(d));
   const usuniete = p.domy.filter(znika);
-  const mur = sciany(domy);
+  const mur = sciany([...domy, ...p.wyspy], p.wyspy);
   const trasa = wyznacz(p.graf, w);
   const os = w.trasa.zamknieta && trasa.linia.length > 8 ? osToru(trasa.linia, w.asfalt, p.u, mur) : null;
   return { trasa, os, sciany: mur, domy, usuniete };

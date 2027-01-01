@@ -16,6 +16,18 @@ const ROADS: Readonly<Record<string, readonly [road: string, edge: number]>> = {
   kolej: ['#7a736a', 0],
 };
 const PAVEMENT = '#b7b2a7';
+/** Barwy kawałków ronda. */
+export const ROUNDABOUT: Readonly<Record<string, string>> = {
+  ...{
+    trawa: '#515f38',
+    krzewy: '#465634',
+    zarosla: '#3f4d2e',
+    zywoplot: '#40582d',
+    kwiaty: '#8a8a3c',
+    zwir: '#a79c8c',
+  },
+  ...{ zwirKepy: '#b0a695', cegla: '#a8674f', kamien: '#c4bdae', kostka: '#a8a49b', asfaltCiemny: '#68676a' },
+};
 
 function painter(
   size: number,
@@ -53,8 +65,10 @@ const SURFACES = [
   [160, 119, 106],
   [150, 133, 109],
 ] as const;
+/** Zmierzona nawierzchnia w punkcie: numer z SURFACES albo null poza pomiarem. */
+export type SurfaceKind = (x: number, z: number) => number | null;
 /** Zmierzone nawierzchnie, oczko 1 m. Bez nich same trawniki, oczko 2 m. */
-async function lawns(w: TrackWorld): Promise<HTMLCanvasElement | null> {
+async function lawns(w: TrackWorld): Promise<{ image: HTMLCanvasElement; kind: SurfaceKind } | null> {
   const s = w.podloze.nawierzchnia;
   const t = s ?? w.podloze.trawa;
   if (!t) return null;
@@ -74,7 +88,16 @@ async function lawns(w: TrackWorld): Promise<HTMLCanvasElement | null> {
     }
   }
   x.putImageData(image, 0, 0);
-  return c;
+  const [[ex, ez], [sx, sz]] = [t.wschod, t.poludnie];
+  const det = ex * sz - ez * sx;
+  const kind: SurfaceKind = (px, pz) => {
+    const [dx, dz] = [px - t.rog[0], pz - t.rog[1]];
+    const [a, b] = [Math.floor((dx * sz - dz * sx) / det), Math.floor((ex * dz - ez * dx) / det)];
+    if (!s || a < 0 || b < 0 || a >= t.w || b >= t.h) return null;
+    const i = b * t.w + a;
+    return (bits[i >> 1]! >> (i & 1 ? 0 : 4)) & 15;
+  };
+  return { image: c, kind };
 }
 
 function picture(w: TrackWorld, size: number, box: Box, grass: HTMLCanvasElement | null): HTMLCanvasElement {
@@ -108,6 +131,17 @@ function picture(w: TrackWorld, size: number, box: Box, grass: HTMLCanvasElement
       x.lineWidth = Math.max(1, (width + (edge ? side * 2 : 0)) * k);
       x.stroke();
     }
+  for (const r of w.ulice.ronda) {
+    path(r.jezdnia);
+    x.fillStyle = '#7d7d80';
+    x.fill();
+    for (const [kind, line] of [...r.wysepki, ['trawa', r.wyspa] as const, ...r.wnetrze]) {
+      if (kind === 'linie') continue;
+      path(line);
+      x.fillStyle = ROUNDABOUT[kind] ?? '#a9a59c';
+      x.fill();
+    }
+  }
   if (w.podloze.plac) {
     path(w.podloze.plac);
     x.fillStyle = '#8b8b8e';
@@ -151,7 +185,15 @@ function mask(w: TrackWorld, size: number, box: Box): HTMLCanvasElement {
   return c;
 }
 
-export async function groundPictures(w: TrackWorld): Promise<Record<'gi' | 'go' | 'ma', HTMLCanvasElement>> {
-  const grass = await lawns(w);
-  return { gi: picture(w, 4096, w.ib, grass), go: picture(w, 1024, w.ob, grass), ma: mask(w, 1024, w.ob) };
+export async function groundPictures(
+  w: TrackWorld,
+): Promise<Record<'gi' | 'go' | 'ma', HTMLCanvasElement> & { kind: SurfaceKind }> {
+  const measured = await lawns(w);
+  const grass = measured?.image ?? null;
+  return {
+    gi: picture(w, 4096, w.ib, grass),
+    go: picture(w, 1024, w.ob, grass),
+    ma: mask(w, 1024, w.ob),
+    kind: measured?.kind ?? (() => null),
+  };
 }

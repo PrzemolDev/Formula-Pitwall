@@ -4,6 +4,7 @@
  * To obraz, nie wpływa na wyścig.
  */
 import { klatka, Kratki, mod, naOdcinek, odleglosc, przeciecie, wWielokacie, type Pkt } from './pomoc.ts';
+import type { DrogaMapy } from './mapa.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
 
 /** Dalej od toru ulice rysuje samo podłoże (m). */
@@ -12,6 +13,15 @@ const PAS = 170;
 const JEZDNIA: Readonly<Record<string, number>> = {
   ...{ glowna: 9, zbiorcza: 7.5, lokalna: 7, osiedlowa: 5.8, wewnetrzna: 4 },
 };
+/** Rondo w metrach gry, zapisane jak inne linie. */
+export interface RondoUlic {
+  readonly jezdnia: readonly number[];
+  readonly wyspa: readonly number[];
+  readonly pierscien: readonly [string, readonly number[]] | null;
+  readonly wnetrze: ReadonlyArray<readonly [string, readonly number[]]>;
+  readonly wysepki: ReadonlyArray<readonly [string, readonly number[]]>;
+  readonly linie: ReadonlyArray<readonly [string, readonly number[]]>;
+}
 export interface Ulice {
   /** Szerokość (dm), rodzaj: 0 osiedlowa, 1 z pasami w obie strony, 2 jednokierunkowa z pasami, 3 wewnętrzna; linia. */
   readonly jezdnie: ReadonlyArray<
@@ -34,6 +44,11 @@ export interface Ulice {
   /** Po trzy liczby na auto: x, z (dm) i kierunek (setne radiana). */
   readonly auta: readonly number[];
   readonly latarnie: readonly number[];
+  /** Skrzyżowania: x, z i promień (dm), w którym nie ma linii na jezdni. */
+  readonly wezly: readonly number[];
+  /** Zaokrąglone narożniki jezdni: najpierw róg, potem łuk. */
+  readonly narozniki: ReadonlyArray<readonly number[]>;
+  readonly ronda: readonly RondoUlic[];
   /** Linie miejsc na parkingach: x, z (dm) i kierunek (setne radiana), 5 m długości. */
   readonly miejsca: readonly number[];
 }
@@ -69,6 +84,10 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
       const k = q.join();
       ramiona.set(k, (ramiona.get(k) ?? 0) + (i === 0 || i === d.linia.length - 1 ? 1 : 2));
     });
+  const ronda = (p.mapa.ronda ?? [])
+    .map((r) => ({ r, jezdnia: r.jezdnia.map(m) }))
+    .filter((r) => !r.jezdnia.every(daleko));
+  const wRondzie = (q: Pkt): boolean => ronda.some((r) => wWielokacie(q, r.jezdnia));
   const wezly = new Kratki<{ q: Pkt }>(30);
   for (const { d, l } of drogi)
     if (d.klasa !== 'wewnetrzna')
@@ -200,10 +219,11 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
             const o = -w / 2 + (wTyl + i + 0.5) * pas;
             const q: Pkt = [b[0] - ux * przed - uz * o, b[1] - uz * przed + ux * o];
             const suma = (/left/.test(opis) ? 1 : 0) + (/through/.test(opis) ? 2 : 0) + (/right/.test(opis) ? 4 : 0);
-            if (suma && !daleko(q) && !naTorze(q, 2)) strzalki.push(dm(q[0]), dm(q[1]), kat(ux, uz), suma);
+            if (suma && !daleko(q) && !naTorze(q, 2) && !wRondzie(q))
+              strzalki.push(dm(q[0]), dm(q[1]), kat(ux, uz), suma);
           });
     }
-    // punkty co 2,5 m, podzielone tam, gdzie ulicę zajmuje tor
+    // punkty co 2,5 m; to, co zajmuje tor, odcina dopiero rysowanie, dokładnie wzdłuż bandy
     let teraz: Pkt[] = [];
     const koniec = (): void => {
       if (teraz.length > 2) jezdnie.push([dm(w), rodzaj, zapis(teraz), [wPrzod, wTyl, rower, bruk]]);
@@ -220,7 +240,7 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
       const ile = Math.max(1, Math.round(dl / 2.5));
       for (let k = i === 1 ? 0 : 1; k <= ile; k++) {
         const q: Pkt = [a[0] + (b[0] - a[0]) * (k / ile), a[1] + (b[1] - a[1]) * (k / ile)];
-        if (daleko(q) || naTorze(q, w / 2) || wDomu(q)) koniec();
+        if (daleko(q) || wDomu(q)) koniec();
         else teraz.push(q);
       }
       for (; auto < droga + dl; auto += 5.9 + (los() < 0.42 ? 6 + los() * 22 : 0)) {
@@ -228,7 +248,7 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
         const [e, strona] = [auto - droga, d.kierunek === 0 && los() < 0.35 ? -1 : 1];
         const o = (w / 2 + (w < 6.4 ? 0.35 : -1)) * strona;
         const q: Pkt = [a[0] + ux * e - uz * o, a[1] + uz * e + ux * o];
-        if (daleko(q) || naTorze(q, 2.5) || przyWezle(q, 11) || przyPasach(q, 7) || wDomu(q)) continue;
+        if (daleko(q) || naTorze(q, 2.5) || wRondzie(q) || przyWezle(q, 11) || przyPasach(q, 7) || wDomu(q)) continue;
         auta.push(dm(q[0]), dm(q[1]), kat(ux * strona, uz * strona));
       }
       for (; lampa < droga + dl; lampa += 31) {
@@ -236,7 +256,7 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
         const e = lampa - droga;
         const o = w / 2 + 0.9;
         const q: Pkt = [a[0] + ux * e - uz * o, a[1] + uz * e + ux * o];
-        if (daleko(q) || naTorze(q, 1.5) || przyWezle(q, 6) || wDomu(q)) continue;
+        if (daleko(q) || naTorze(q, 1.5) || wRondzie(q) || przyWezle(q, 6) || wDomu(q)) continue;
         if ([...lampy.blisko(q, 70)].some((s) => odleglosc(s.q, q) < 70)) continue;
         latarnie.push(dm(q[0]), dm(q[1]), kat(uz, -ux));
       }
@@ -273,5 +293,78 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null): Ul
         if (los() < zajete) auta.push(dm(q[0]), dm(q[1]), los() < 0.7 ? k : k + 314);
       }
   }
-  return { jezdnie, przejscia, auta, latarnie, miejsca, rzeczy, linie, strzalki, tory };
+  return {
+    ...{ jezdnie, przejscia, auta, latarnie, miejsca, rzeczy, linie, strzalki, tory },
+    ...skrzyzowania(drogi, daleko, wRondzie, zapis),
+    ronda: ronda.map(({ r, jezdnia }) => ({
+      ...{ jezdnia: zapis(jezdnia), wyspa: zapis(r.wyspa.map(m)) },
+      pierscien: r.pierscien ? ([r.pierscien.co, zapis(r.pierscien.obrys.map(m))] as const) : null,
+      wnetrze: r.wnetrze.map((k) => [k.co, zapis(k.obrys.map(m))] as const),
+      wysepki: r.wysepki.map((k) => [k.co, zapis(k.obrys.map(m))] as const),
+      linie: r.linie.map((k) => [k.co, zapis(k.linia.map(m))] as const),
+    })),
+  };
+}
+
+/** Skrzyżowania zwykłych ulic: gdzie przerwać linie i jak zaokrąglić narożniki. */
+function skrzyzowania(
+  drogi: ReadonlyArray<{ readonly d: DrogaMapy; readonly l: readonly Pkt[]; readonly w: number }>,
+  daleko: (q: Pkt) => boolean,
+  wRondzie: (q: Pkt) => boolean,
+  zapis: (r: readonly Pkt[]) => number[],
+): Pick<Ulice, 'wezly' | 'narozniki'> {
+  interface Ramie {
+    readonly u: Pkt;
+    readonly h: number;
+    readonly mala: boolean;
+  }
+  const punkty = new Map<string, { q: Pkt; ramiona: Ramie[] }>();
+  for (const { d, l, w } of drogi)
+    l.forEach((q, i) => {
+      const k = d.linia[i]!.join();
+      let o = punkty.get(k);
+      if (!o) punkty.set(k, (o = { q, ramiona: [] }));
+      for (const s of [l[i - 1], l[i + 1]]) {
+        if (!s) continue;
+        const dl = odleglosc(q, s);
+        if (dl > 0.05)
+          o.ramiona.push({
+            ...{ u: [(s[0] - q[0]) / dl, (s[1] - q[1]) / dl] as const, h: w / 2, mala: d.klasa === 'wewnetrzna' },
+          });
+      }
+    });
+  const wezly: number[] = [];
+  const narozniki: number[][] = [];
+  for (const { q, ramiona } of punkty.values()) {
+    if (ramiona.length < 3 || daleko(q)) continue;
+    const glowne = ramiona.filter((r) => !r.mala);
+    if (glowne.length > 2)
+      wezly.push(...[q[0], q[1], Math.max(...glowne.map((r) => r.h)) + 2.5].map((v) => Math.round(v * 10)));
+    if (wRondzie(q)) continue;
+    const kat = (r: Ramie): number => Math.atan2(r.u[1], r.u[0]);
+    ramiona.sort((a, b) => kat(a) - kat(b));
+    ramiona.forEach((a, i) => {
+      const b = ramiona[(i + 1) % ramiona.length]!;
+      const t = mod(kat(b) - kat(a), 2 * Math.PI);
+      if (t < 0.6 || t > 2.6) return;
+      const od = (b.h + a.h * Math.cos(t)) / Math.sin(t);
+      const rog: Pkt = [q[0] - a.u[1] * a.h + a.u[0] * od, q[1] + a.u[0] * a.h + a.u[1] * od];
+      const R = Math.min(a.mala || b.mala ? 2.5 : 5.5, 11 * Math.tan(t / 2));
+      const styk = R / Math.tan(t / 2);
+      const [sx, sz] = [a.u[0] + b.u[0], a.u[1] + b.u[1]];
+      const dl = Math.hypot(sx, sz);
+      const c: Pkt = [rog[0] + ((sx / dl) * R) / Math.sin(t / 2), rog[1] + ((sz / dl) * R) / Math.sin(t / 2)];
+      const [p0, p1] = [a, b].map((r): Pkt => [rog[0] + r.u[0] * styk - c[0], rog[1] + r.u[1] * styk - c[1]]) as [
+        Pkt,
+        Pkt,
+      ];
+      const luk = Array.from({ length: 7 }, (_, k): Pkt => {
+        const v: Pkt = [p0[0] + ((p1[0] - p0[0]) * k) / 6, p0[1] + ((p1[1] - p0[1]) * k) / 6];
+        const d = Math.hypot(...v) || 1;
+        return [c[0] + (v[0] / d) * R, c[1] + (v[1] / d) * R];
+      });
+      narozniki.push(zapis([rog, ...luk]));
+    });
+  }
+  return { wezly, narozniki };
 }

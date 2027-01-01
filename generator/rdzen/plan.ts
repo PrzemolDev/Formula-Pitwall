@@ -87,6 +87,11 @@ const obiekt = (o: ObiektBoksow, [x, z]: Pkt, opis: boolean): string => {
       vip: '#7a5ea8',
       ciezarowki: '#5f7f95',
       medyczny: '#c0392b',
+      bariera: '#cf2f2a',
+      ogrodzenie: '#8b9196',
+      tablica: '#1b1d20',
+      swiatla: '#d8322a',
+      maszt: '#e0b12f',
     },
   };
   const [w, h] = [o.szerokosc, o.dlugosc];

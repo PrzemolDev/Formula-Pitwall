@@ -5,7 +5,9 @@
  */
 import * as THREE from 'three';
 import type { BuildTools } from './build.ts';
+import { ROUNDABOUT, type SurfaceKind } from './ground.ts';
 import type { TrackPack } from './pack.ts';
+import { area, bounds, common, Cover, gridded, inRing, triangles, type Shape2, type V2 } from './surfaces.ts';
 
 type P3 = readonly [number, number, number];
 const ASPHALT = ['#77777a', '#737377', '#737377', '#858584'];
@@ -27,13 +29,27 @@ const CARS = [
 type Shape = InstanceType<BuildTools['Geo']>;
 const tri = (to: Shape, a: P3, b: P3, c: P3, color: string): void => to.quad(a, b, c, c, color);
 
-export function streets(c: BuildTools, pack: TrackPack): void {
+const GRASS = new Set([0, 1, 6]);
+/** Barwa chodnika według zmierzonej nawierzchni: asfalt, jasny asfalt, bruk, czerwona kostka. */
+const PAVED: Readonly<Record<number, string>> = { 2: '#9b9a98', 3: '#a5a39e', 4: '#aaa69c', 5: '#a9877b' };
+const KERB = '#c3c0b8';
+/** Chodnik jest wyżej niż jezdnia o tyle metrów. */
+const STEP = 0.09;
+
+export function streets(c: BuildTools, pack: TrackPack, surface: SurfaceKind): void {
   const { jezdnie, przejscia, auta, latarnie, miejsca, rzeczy, linie, strzalki, tory } = pack.swiat.ulice;
+  const { wezly, narozniki, ronda } = pack.swiat.ulice;
   const ground = new c.Geo();
   const paint = new c.Geo();
   // dalej od toru teren ma rzadszą siatkę, więc ulica leży na nim z większym zapasem
   const y = (x: number, z: number): number => c.surf(x, z) + (c.near(x, z, 70, true)[1] < 0 ? 0.22 : 0.05);
   const at = (x: number, z: number, up: number): P3 => [x, y(x, z) + up, z];
+  const fan = (to: Shape, r: Shape2, up: number, color: string): void => {
+    for (let i = 1; i + 1 < r.length; i += 2) {
+      const [p, q, s, t] = [r[0]!, r[i]!, r[i + 1]!, r[i + 2] ?? r[i + 1]!];
+      to.quad(at(p[0], p[1], up), at(q[0], q[1], up), at(s[0], s[1], up), at(t[0], t[1], up), color);
+    }
+  };
 
   const points = (line: readonly number[]): Array<[number, number]> => {
     const p: Array<[number, number]> = [];
@@ -45,42 +61,325 @@ export function streets(c: BuildTools, pack: TrackPack): void {
     }
     return p;
   };
-  for (const [dm, kind, line, [ahead, back, bikes, setts]] of jezdnie) {
-    const half = dm / 20;
-    const p = points(line);
-    const dir = p.map((_, i): [number, number] => {
-      const [a, b] = [p[Math.max(0, i - 1)]!, p[Math.min(p.length - 1, i + 1)]!];
+  const along = (p: ReadonlyArray<V2>, closed = false): V2[] =>
+    p.map((_, i) => {
+      const n = p.length;
+      const [a, b] = closed
+        ? [p[(i + n - 1) % n]!, p[(i + 1) % n]!]
+        : [p[Math.max(0, i - 1)]!, p[Math.min(n - 1, i + 1)]!];
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     });
-    const q = (i: number, w: number, up: number): P3 => at(p[i]![0] - dir[i]![1] * w, p[i]![1] + dir[i]![0] * w, up);
-    const strip = (to: typeof ground, i: number, a: number, b: number, up: number, color: string): void =>
-      to.quad(q(i, a, up), q(i, b, up), q(i + 1, b, up), q(i + 1, a, up), color);
-    for (let i = 0; i + 1 < p.length; i++) {
-      if (kind !== 3) {
-        for (const e of [-1, 1]) {
-          strip(ground, i, e * (half + 0.18), e * (half + 2.3), 0, i % 2 ? '#aaa69c' : '#a5a197');
-          strip(ground, i, e * half, e * (half + 0.18), 0.012, '#c3c0b8');
-        }
+
+  // kolejność ważności: jezdnia toru i aleja, rondo, potem ulice od największych
+  const cover = new Cover();
+  const { P, lane } = c;
+  const side = (i: number, w: number): V2 => [P.X[i]! - P.TZ[i]! * w, P.Z[i]! + P.TX[i]! * w];
+  for (let i = 0; i < P.N; i++) {
+    const k = (i + 1) % P.N;
+    if (P.deck[i] || P.deck[k]) continue;
+    const [l, r] = [P.BD[0], P.BD[1]].map((b) => [b[i]! + 0.25, b[k]! + 0.25] as const) as [V2, V2];
+    cover.add([side(i, -l[0]), side(i, r[0]), side(k, r[1]), side(k, -l[1])], 0);
+  }
+  if (lane)
+    for (let u = 0; u + 2 < lane.n; u += 2) {
+      const e = (i: number, w: number): V2 => [lane.x[i]! - lane.tz[i]! * w, lane.z[i]! + lane.tx[i]! * w];
+      const w = c.laneW + 0.5;
+      cover.add([e(u, -w), e(u, w), e(u + 2, w), e(u + 2, -w)], 0);
+    }
+  const rounds = ronda.map((r) => ({
+    ...{ edge: points(r.jezdnia), island: points(r.wyspa) },
+    ...{ ring: r.pierscien && ([r.pierscien[0], points(r.pierscien[1])] as const) },
+    inside: r.wnetrze.map(([k, l]) => [k, points(l)] as const),
+    splits: r.wysepki.map(([k, l]) => [k, points(l)] as const),
+    lines: r.linie.map(([k, l]) => [k, points(l)] as const),
+  }));
+  for (const r of rounds)
+    for (const t of triangles(r.edge)) {
+      for (const q of cover.cut(t, 1).flatMap((e) => gridded(e, 3))) fan(ground, q, 0.02, ASPHALT[1]!);
+    }
+  for (const r of rounds) for (const t of triangles(r.edge)) cover.add(t, 1);
+
+  const streets = [...jezdnie]
+    .map(([dm, kind, line, look]) => {
+      const p = points(line);
+      return { half: dm / 20, kind, p, dir: along(p), look };
+    })
+    .sort((a, b) => (a.kind === 3 ? 1 : 0) - (b.kind === 3 ? 1 : 0) || b.half - a.half);
+  type Street = (typeof streets)[number];
+  const q2 = (o: Street, i: number, w: number): V2 => [o.p[i]![0] - o.dir[i]![1] * w, o.p[i]![1] + o.dir[i]![0] * w];
+  const strip = (o: Street, i: number, a: number, b: number): Shape2 => [
+    q2(o, i, a),
+    q2(o, i, b),
+    q2(o, i + 1, b),
+    q2(o, i + 1, a),
+  ];
+  streets.forEach((o, k) => {
+    for (let i = 0; i + 1 < o.p.length; i++) cover.add(strip(o, i, -o.half, o.half), k + 2);
+  });
+  const corners = narozniki.map(points);
+  corners.forEach((r, k) => {
+    for (let i = 1; i + 1 < r.length; i++) cover.add([r[0]!, r[i]!, r[i + 1]!], streets.length + 2 + k);
+  });
+  // na skrzyżowaniach nie ma linii między pasami
+  const plain = new Cover();
+  for (let i = 0; i < wezly.length; i += 3) {
+    const [x, z, r] = [wezly[i]! / 10, wezly[i + 1]! / 10, wezly[i + 2]! / 10];
+    plain.add(
+      Array.from({ length: 10 }, (_, k) => [x + r * Math.cos(k * 0.6283), z + r * Math.sin(k * 0.6283)] as const),
+      0,
+    );
+  }
+
+  /** Krawężnik i chodnik po jednej stronie krawędzi AB jezdni; n pokazuje stronę chodnika. */
+  const pavement = (a: V2, b: V2, na: V2, nb: V2, wide: number): void => {
+    const off = (p: V2, n: V2, w: number): V2 => [p[0] + n[0] * w, p[1] + n[1] * w];
+    const mid = off([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], na, wide / 2);
+    const seen = [
+      mid,
+      off(a, na, wide * 0.3),
+      off(b, nb, wide * 0.3),
+      off(a, na, wide * 0.8),
+      off(b, nb, wide * 0.8),
+    ].map((p) => surface(...p));
+    const green = seen.filter((v) => v !== null && GRASS.has(v)).length > 2;
+    for (const r of cover.cut([a, b, off(b, nb, 0.16), off(a, na, 0.16)])) {
+      fan(ground, r, STEP, KERB);
+      // pionowe ścianki krawężnika
+      for (let i = 0; i < r.length; i++) {
+        const [p, q] = [r[i]!, r[(i + 1) % r.length]!];
+        ground.quad(at(p[0], p[1], -0.1), at(q[0], q[1], -0.1), at(q[0], q[1], STEP), at(p[0], p[1], STEP), '#aeaba3');
       }
-      strip(ground, i, -half, half, 0.02, setts ? (i % 2 ? '#a39c90' : '#9d968a') : ASPHALT[kind]!);
+    }
+    if (green) return;
+    const kinds = seen.filter((v): v is number => v !== null && !GRASS.has(v)).sort((u, v) => u - v);
+    const color = PAVED[kinds[kinds.length >> 1] ?? 4]!;
+    for (const r of cover.cut([off(a, na, 0.16), off(b, nb, 0.16), off(b, nb, wide), off(a, na, wide)]))
+      fan(ground, r, STEP, color);
+  };
+
+  streets.forEach((o, k) => {
+    const { half, kind, p, dir, look } = o;
+    const [ahead, back, bikes, setts] = look;
+    for (let i = 0; i + 1 < p.length; i++) {
+      for (const r of cover.cut(strip(o, i, -half, half), k + 2))
+        fan(ground, r, 0.02, setts ? (i % 2 ? '#a39c90' : '#9d968a') : ASPHALT[kind]!);
+      if (kind !== 3)
+        for (const e of [-1, 1]) {
+          const n = (j: number): V2 => [-dir[j]![1] * e, dir[j]![0] * e];
+          pavement(q2(o, i, half * e), q2(o, i + 1, half * e), n(i), n(i + 1), 2.3);
+        }
+      const draw = (to: Shape, a: number, b: number, up: number, color: string): void => {
+        for (const r of cover.cut(strip(o, i, a, b), k + 2).flatMap((e) => plain.cut(e))) fan(to, r, up, color);
+      };
       // czerwone pasy dla rowerów przy krawężniku, oddzielone białą linią
       const [left, right] = [bikes & 1 ? 1.5 : 0, bikes & 2 ? 1.5 : 0];
-      if (left) strip(ground, i, -half, -half + 1.4, 0.026, '#9a5a50');
-      if (right) strip(ground, i, half - 1.4, half, 0.026, '#9a5a50');
-      if (left) strip(paint, i, -half + 1.4, -half + 1.52, 0.035, PAINT);
-      if (right) strip(paint, i, half - 1.52, half - 1.4, 0.035, PAINT);
+      if (left) draw(ground, -half, -half + 1.4, 0.026, '#9a5a50');
+      if (right) draw(ground, half - 1.4, half, 0.026, '#9a5a50');
+      if (left) draw(paint, -half + 1.4, -half + 1.52, 0.035, PAINT);
+      if (right) draw(paint, half - 1.52, half - 1.4, 0.035, PAINT);
       if (kind === 0 || kind === 3 || setts) continue;
       // między pasami linia przerywana: 5 m kreski, 5 m przerwy; między kierunkami przy trzech i więcej pasach podwójna ciągła
       const lanes = ahead + back;
       const wide = (half * 2 - left - right) / lanes;
-      for (let k = 1; k < lanes; k++) {
-        const v = -half + left + k * wide;
-        if (k === back && lanes > 2) {
-          strip(paint, i, v - 0.18, v - 0.06, 0.035, PAINT);
-          strip(paint, i, v + 0.06, v + 0.18, 0.035, PAINT);
-        } else if (i % 4 < 2) strip(paint, i, v - 0.07, v + 0.07, 0.035, PAINT);
+      for (let j = 1; j < lanes; j++) {
+        const v = -half + left + j * wide;
+        if (j === back && lanes > 2) {
+          draw(paint, v - 0.18, v - 0.06, 0.035, PAINT);
+          draw(paint, v + 0.06, v + 0.18, 0.035, PAINT);
+        } else if (i % 4 < 2) draw(paint, v - 0.07, v + 0.07, 0.035, PAINT);
       }
+    }
+  });
+  corners.forEach((r, k) => {
+    for (let i = 1; i + 1 < r.length; i++) {
+      for (const e of cover.cut([r[0]!, r[i]!, r[i + 1]!], streets.length + 2 + k)) fan(ground, e, 0.02, ASPHALT[1]!);
+      // łuk krawężnika: chodnik leży po stronie przeciwnej do rogu
+      const [a, b] = [r[i]!, r[i + 1]!];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let n: V2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      if ((a[0] - r[0]![0]) * n[0] + (a[1] - r[0]![1]) * n[1] < 0) n = [-n[0], -n[1]];
+      pavement(a, b, n, n, 2.1);
+    }
+  });
+  for (const r of rounds) roundabout(r);
+
+  function roundabout(r: (typeof rounds)[number]): void {
+    const out = area(r.edge) > 0 ? 1 : -1;
+    const ends = (l: ReadonlyArray<V2>, n: number): V2 => {
+      const d = along(l, true)[n]!;
+      return [d[1] * out, -d[0] * out];
+    };
+    r.edge.forEach((a, i) => {
+      const k = (i + 1) % r.edge.length;
+      const b = r.edge[k]!;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const parts = Math.max(1, Math.round(l / 4));
+      const [na, nb] = [ends(r.edge, i), ends(r.edge, k)];
+      const mix = (u: V2, v: V2, t: number): V2 => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+      for (let j = 0; j < parts; j++) {
+        const [s, t] = [j / parts, (j + 1) / parts];
+        pavement(mix(a, b, s), mix(a, b, t), mix(na, nb, s), mix(na, nb, t), 2.3);
+      }
+    });
+    /** Płyta ponad jezdnią z krawężnikiem dookoła, bez miejsc zajętych przez tor. */
+    const slab = (ring: readonly V2[], color: string, up: number, rim: boolean, above: Cover | null): void => {
+      for (const t of triangles(ring).flatMap((e) => gridded(e, 3)))
+        for (const e of cover.cut(t, 1)) for (const q of above ? above.cut(e) : [e]) fan(ground, q, up, color);
+      if (!rim) return;
+      const sign = area(ring) > 0 ? 1 : -1;
+      const d = along(ring, true);
+      const inner = ring.map((p, i): V2 => [p[0] - d[i]![1] * sign * 0.22, p[1] + d[i]![0] * sign * 0.22]);
+      ring.forEach((a, i) => {
+        const k = (i + 1) % ring.length;
+        for (const e of cover.cut([a, ring[k]!, inner[k]!, inner[i]!], 1)) {
+          fan(ground, e, up + 0.02, KERB);
+          for (let j = 0; j < e.length; j++) {
+            const [p, q] = [e[j]!, e[(j + 1) % e.length]!];
+            ground.quad(
+              at(p[0], p[1], 0),
+              at(q[0], q[1], 0),
+              at(q[0], q[1], up + 0.02),
+              at(p[0], p[1], up + 0.02),
+              KERB,
+            );
+          }
+        }
+      });
+    };
+    const covering = (rings: ReadonlyArray<readonly V2[]>): Cover => {
+      const o = new Cover();
+      for (const q of rings) for (const t of triangles(q)) o.add(t, 0);
+      return o;
+    };
+    if (r.ring) slab(r.ring[1], ROUNDABOUT[r.ring[0]] ?? '#a8a49b', 0.06, true, covering([r.island]));
+    slab(r.island, ROUNDABOUT['trawa']!, 0.16, true, covering(r.inside.map(([, l]) => l)));
+    r.inside.forEach(([kind, l], i) => {
+      slab(l, ROUNDABOUT[kind]!, 0.16, false, covering(r.inside.slice(i + 1).map(([, q]) => q)));
+      plants(kind, l, covering(r.inside.slice(i + 1).map(([, q]) => q)));
+    });
+    for (const [kind, l] of r.splits) {
+      if (kind !== 'linie') slab(l, ROUNDABOUT[kind]!, 0.13, true, null);
+      else hatch(l);
+    }
+    const centre: V2 = [
+      r.island.reduce((s, p) => s + p[0], 0) / r.island.length,
+      r.island.reduce((s, p) => s + p[1], 0) / r.island.length,
+    ];
+    for (const [kind, l] of r.lines) marking(kind, l, centre);
+  }
+  function white(shape: Shape2): void {
+    for (const e of cover.cut(shape, 1)) fan(paint, e, 0.035, PAINT);
+  }
+  /** Pole wyłączone z ruchu: obwódka i ukośne pasy. */
+  function hatch(l: readonly V2[]): void {
+    const [x0, x1, z0, z1] = bounds(l);
+    const t = triangles(l);
+    for (let v = x0 + z0; v < x1 + z1; v += 1.25) {
+      const band: Shape2 = [
+        [v - z0, z0],
+        [v + 0.6 - z0, z0],
+        [v + 0.6 - z1, z1],
+        [v - z1, z1],
+      ];
+      for (const e of t) {
+        const q = common(e, band);
+        if (q) white(q);
+      }
+    }
+    l.forEach((a, i) => line(a, l[(i + 1) % l.length]!, 0.14));
+  }
+  function line(a: V2, b: V2, wide: number): void {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [nx, nz] = [(-(b[1] - a[1]) / d) * (wide / 2), ((b[0] - a[0]) / d) * (wide / 2)];
+    white([
+      [a[0] - nx, a[1] - nz],
+      [a[0] + nx, a[1] + nz],
+      [b[0] + nx, b[1] + nz],
+      [b[0] - nx, b[1] - nz],
+    ]);
+  }
+  function marking(kind: string, l: readonly V2[], centre: V2): void {
+    let left = 0;
+    for (let i = 0; i + 1 < l.length; i++) {
+      const [a, b] = [l[i]!, l[i + 1]!];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [ux, uz] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+      const p = (u: number, v: number): V2 => [a[0] + ux * u + uz * v, a[1] + uz * u - ux * v];
+      if (kind === 'ciagla') {
+        line(a, b, 0.14);
+        continue;
+      }
+      const every = kind === 'ustap' ? 0.78 : 2;
+      // ostrza trójkątów celują w auto, które ma ustąpić, czyli na zewnątrz ronda
+      const [o1, o2] = [p(d / 2, 1), p(d / 2, -1)];
+      const far = (q: V2): number => Math.hypot(q[0] - centre[0], q[1] - centre[1]);
+      const e = far(o1) > far(o2) ? 1 : -1;
+      let u = left;
+      for (; u + every * 0.7 < d; u += every)
+        if (kind === 'ustap') white([p(u, 0), p(u + 0.52, 0), p(u + 0.26, 0.72 * e)]);
+        else line(p(u, 0), p(u + 1, 0), 0.24);
+      left = Math.max(0, u - d);
+    }
+  }
+  function plants(kind: string, l: readonly V2[], above: Cover): void {
+    const step =
+      kind === 'krzewy'
+        ? 0.9
+        : kind === 'zwirKepy'
+          ? 1.15
+          : kind === 'kwiaty'
+            ? 0.5
+            : kind === 'zywoplot'
+              ? 0.45
+              : kind === 'zarosla'
+                ? 2.1
+                : 0;
+    if (!step) return;
+    const [x0, x1, z0, z1] = bounds(l);
+    let n = 0;
+    for (let x = x0; x < x1; x += step)
+      for (let z = z0; z < z1; z += step) {
+        n = (n * 16807 + 7919) % 2147483647;
+        const [j, k] = [(n % 1000) / 1000, ((n >> 10) % 1000) / 1000];
+        const p: V2 = [x + (j - 0.5) * step * 0.6, z + (k - 0.5) * step * 0.6];
+        if (!inRing(p, l) || above.has(p) || cover.cut(square(p, 0.4), 1).length !== 1) continue;
+        const [r, h, tones] =
+          kind === 'zarosla'
+            ? [1.2, 0.9 + 1.3 * k * k, ['#3f5a2c', '#4a6733', '#567238', '#39502a']]
+            : kind === 'krzewy'
+              ? [0.55, 0.65, ['#4f6f35', '#5d7d3c', '#45622f']]
+              : kind === 'zywoplot'
+                ? [0.42, 0.85, ['#3f5a2c', '#486733']]
+                : kind === 'kwiaty'
+                  ? [0.26, 0.35, ['#c9a13a', '#b8893a', '#6f8340', '#a5523f']]
+                  : [0.3, 0.38, ['#566b3a', '#627845']];
+        bush(
+          p,
+          (r as number) * (0.8 + j * 0.4),
+          (h as number) * (0.8 + k * 0.4),
+          (tones as string[])[n % (tones as string[]).length]!,
+        );
+      }
+  }
+  function square([x, z]: V2, r: number): Shape2 {
+    return [
+      [x - r, z - r],
+      [x + r, z - r],
+      [x + r, z + r],
+      [x - r, z + r],
+    ];
+  }
+  function bush([x, z]: V2, r: number, h: number, color: string): void {
+    const base = y(x, z) + 0.1;
+    const ringAt = (k: number, w: number, up: number): P3 => [
+      x + Math.cos(k * 1.2566 + w) * r * (up ? 0.8 : 1),
+      base + up * h,
+      z + Math.sin(k * 1.2566 + w) * r * (up ? 0.8 : 1),
+    ];
+    for (let k = 0; k < 5; k++) {
+      ground.quad(ringAt(k, x, 0), ringAt(k + 1, x, 0), ringAt(k + 1, x, 0.6), ringAt(k, x, 0.6), color);
+      tri(ground, ringAt(k, x, 0.6), ringAt(k + 1, x, 0.6), [x, base + h, z], color);
     }
   }
   const frame = (x: number, z: number, a: number): ((u: number, v: number, up: number) => P3) => {

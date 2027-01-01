@@ -3,6 +3,7 @@
  * ten plik, więc działa bez sieci i zawsze widzi to samo. Skąd wzięła się każda warstwa, mówi pole `warstwy`.
  */
 import type { Pewnosc } from './format.ts';
+import type { RondoMapy } from './ronda.ts';
 import { e7, type LonLat } from './uklad.ts';
 
 export interface Warstwa {
@@ -115,6 +116,7 @@ export interface Mapa {
   readonly nawierzchnia?: Nawierzchnia;
   readonly przeszkody: readonly PrzeszkodaMapy[];
   readonly urzadzenia?: readonly UrzadzenieMapy[];
+  readonly ronda?: readonly RondoMapy[];
 }
 export const PUSTA_MAPA: Mapa = {
   ...{ format: 'formula-pitwall/mapa', wersja: 1, warstwy: [], drogi: [], budynki: [], obszary: [] },
