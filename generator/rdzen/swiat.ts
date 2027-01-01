@@ -252,7 +252,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       const [ux, uz] = [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4];
       b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0, sciana]);
     } else b.push([h, 0, dach, r, otwory, null, sciana]);
-    if (szczegoly.length && daleko < 34) {
+    if (szczegoly.length && daleko < 34 && zmiana?.fasada !== false) {
       const sciany: number[] = [];
       const o = d.obrys;
       for (let k = 0; k < o.length; k++) {

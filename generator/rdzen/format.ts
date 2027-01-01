@@ -176,6 +176,8 @@ export interface ZmianaBudynku {
   /** Barwa ściany i rodzaj domu; bez nich generator dobiera je sam z rodzaju i wielkości budynku. */
   readonly sciana?: string;
   readonly styl?: StylDomu;
+  /** `false`: bez doklejonych okien i gzymsów, bo dom ma front z modelu. */
+  readonly fasada?: boolean;
   readonly powod: string;
 }
 /** Plac z kostki albo płyt: barwa i wzór powtarzany od podanego środka. */

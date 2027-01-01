@@ -3,17 +3,18 @@
  * powierzchni GUGiK, a barwy dachów ze zdjęcia lotniczego. Podział elewacji, kolumny i detale są uproszczone i odtworzone
  * ogólnie, bez napisów i znaków firm. Żadne zdjęcie nie trafiło do modeli ani do repozytorium.
  *
- *   node --experimental-strip-types generator/narzedzia/poznan.ts tory-wlasne/poznan-centrum [lista.json]
+ *   node --experimental-strip-types generator/narzedzia/poznan.ts tory-wlasne/poznan-centrum [lista.json] [fronty.json]
  *
- * Lista zawiera gotowe wpisy `modele` do projektu toru.
+ * Lista zawiera gotowe wpisy `modele` do projektu toru, a `fronty` barwy ścian domów, przed którymi stoją fronty kamienic.
  *
  * Układ: metry od punktu odniesienia, x na wschód i y na północ siatki PL-1992; wysokość 0 to teren w tym punkcie.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { doPL1992, zPL1992, type LonLat } from '../rdzen/uklad.ts';
-import { czterospad, dwuspad, krag, okienkoZLukiem, SZYBA, wzdluz } from './bryly.ts';
+import { czterospad, dwuspad, krag, okienkoZLukiem, osie, SZYBA, wzdluz } from './bryly.ts';
 import { azymut, cofniety, elewacja, foremny, gmach, kolumna, polac, portyk, sciana, szklany } from './fasady.ts';
 import { toczony, trzon, tympanon, type Dach, type Elewacja } from './fasady.ts';
+import { kamienica, type Front } from './kamienica.ts';
 import { lewoskretny, type P2, type P3, type Plat, Siatka } from './glb.ts';
 
 const cel = process.argv[2]!;
@@ -97,207 +98,270 @@ function dom(
 const [PIASEK, KREM, BIEL] = ['#cbbd9f', '#e6dcc0', '#eeeae0'];
 const [DACHOWKA, MIEDZ, LUPEK, BLACHA] = ['#a3553a', '#7fa995', '#4b4f55', '#8a8f92'];
 
-/** Ratusz: bryła z attyką i basztami, trzy piętra loggii od wschodu, wieża z hełmem. */
+/**
+ * Ratusz: biała bryła z attyką, trzy piętra loggii od wschodu, a nad nimi poczet królów, zegar i koziołki. Wieża jest
+ * ceglana do pierwszej galerii, wyżej tynkowana, a od drugiej galerii miedziana. Wysokości są z modelu powierzchni.
+ */
 function ratusz(): void {
   const m = miejsce('w30611684', 1.2);
   const { s } = m;
   const f = wzdluz([13, -15], [19.3, 4]);
-  const [TYNK, DETAL, OLIWKA, CIEN] = ['#dccdae', '#a98f6c', '#8f9a7c', '#4a4037'];
+  const [TYNK, DETAL, CIEN, CEGLA] = ['#e9e5da', '#c9c3b2', '#3d3a38', '#a4523c'];
+  const [PATYNA, NIEBO, ROZ, ZLOTO] = ['#5f9c86', '#9fb6c6', '#c98d7c', '#d9ad3f'];
   const bok: Elewacja = {
-    ...{ h: 17.4, pole: 3.7, okno: 1.5, tynk: TYNK, detal: DETAL, parter: 'bonie', wysParteru: 4.6 },
+    ...{ h: 19.4, pole: 3.7, okno: 1.35, tynk: TYNK, detal: DETAL, parter: 'bonie', wysParteru: 5.2 },
     pietra: [
-      [6, 3],
-      [11.2, 2.6],
+      [7.2, 2.6],
+      [12.8, 2.4],
     ],
-    pilastry: [5, 16.6],
+    pilastry: [5.6, 18.8],
   };
-  s.budynek(f.prost(0, 20, 3.4, 35.5), [-3, 17.4], TYNK, '#6f8f83', (p, L) => elewacja(p, L, bok));
-  // attyka grzebieniowa z pasem wnęk
-  s.budynek(f.prost(-0.2, 20.2, 3.2, 35.7), [17.4, 21.4], '#d5c6a6', null, (p, L) => {
-    const n = Math.round(L / 1.9);
-    for (let i = 0; i < n; i++) okienkoZLukiem(p, ((i + 0.5) * L) / n, 1.05, 18, 19.6, 0.06, '#7d8a78');
-    p(0, L, 17.4, 17.75, 0.35, DETAL);
-    p(0, L, 21, 21.4, 0.3, DETAL);
-    for (let i = 0; i < n; i++) p(((i + 0.3) * L) / n, ((i + 0.7) * L) / n, 21.4, 22.5, 0, '#d5c6a6');
-  });
-  polac(s, f.prost(0.6, 19.4, 4, 34.9), 20.2, [8, 1.6], MIEDZ);
+  s.budynek(f.prost(0, 20, 3.4, 35.5), [-3, 19.4], TYNK, '#6d6f6c', (p, L) => elewacja(p, L, bok));
+  // attyka: pas wici, gzyms i grzebień z palmet
+  const grzebien = (p: Plat, L: number): void => {
+    p(0, L, 19.3, 19.7, 0.35, DETAL);
+    for (let u = 0.3; u < L - 0.5; u += 0.7) p(u, u + 0.42, 20.2, 21.5, 0.05, '#bcb9ae');
+    p(0, L, 21.9, 22.3, 0.3, DETAL);
+    const n = Math.max(1, Math.round(L / 1.55));
+    for (let i = 0; i < n; i++) {
+      const u = ((i + 0.5) * L) / n;
+      p(u - 0.62, u + 0.62, 22.3, 22.9, 0, TYNK);
+      p(u - 0.36, u + 0.36, 22.9, 23.5, 0, TYNK);
+      p(u - 0.46, u + 0.46, 23.5, 24.1, 0, TYNK);
+    }
+  };
+  s.budynek(f.prost(-0.1, 20.1, 3.3, 35.6), [19.4, 22.3], TYNK, null, grzebien);
+  polac(s, f.prost(0.6, 19.4, 4, 34.9), 20.4, [8, 1.2], '#6a5f58');
 
   // loggia: dwa piętra po pięć łuków i trzecie z dziesięcioma, wszystko na kolumnach przed ciemnym wnętrzem
-  const W = 20 / 5;
+  const SZER = 20 / 5;
   for (const [y0, y1] of [
-    [0, 4.9],
-    [4.9, 9.8],
-    [9.8, 14.2],
+    [0, 5.4],
+    [5.4, 10.9],
+    [10.9, 15.9],
   ] as const) {
     const ile = y0 > 9 ? 10 : 5;
     const w = 20 / ile;
     s.budynek(f.prost(0.3, 19.7, 3.3, 3.5), [y0, y1], CIEN, null);
-    s.budynek(f.prost(0, 20, 0, 3.5), [y1 - 0.55, y1], TYNK, TYNK, (p, L) => p(0, L, y1 - 0.25, y1, 0.25, DETAL));
+    s.budynek(f.prost(0, 20, 0, 3.5), [y1 - 0.75, y1], y0 > 9 ? ROZ : TYNK, '#8d8a80', (p, L) => {
+      p(0, L, y1 - 0.25, y1, 0.3, TYNK);
+      if (y0 < 9 || L < 15) return;
+      for (let u = 0.35; u < L - 0.4; u += 1) p(u, u + 0.45, y1 - 0.62, y1 - 0.32, 0.04, NIEBO);
+    });
     for (let i = 0; i <= ile; i++) {
       const u = Math.min(19.7, Math.max(0.3, i * w));
-      kolumna(s, f.p(u, 0.35), y0 > 9 ? 0.2 : 0.3, y0, y1 - 0.55 - w * 0.34, '#d9cfb9');
+      kolumna(s, f.p(u, 0.35), y0 > 9 ? 0.2 : 0.34, y0, y1 - 0.75 - w * 0.34, y0 > 9 ? '#8fb0a3' : '#ded9cc');
       if (y0 > 4 && i < ile)
-        s.budynek(f.prost(i * w + 0.2, (i + 1) * w - 0.2, 0.2, 0.45), [y0, y0 + 0.95], OLIWKA, OLIWKA, (p, L) => {
-          for (let k = 0.15; k < L - 0.2; k += 0.34) p(k, k + 0.16, y0 + 0.12, y0 + 0.8, 0.03, KREM);
+        s.budynek(f.prost(i * w + 0.2, (i + 1) * w - 0.2, 0.2, 0.45), [y0, y0 + 0.95], TYNK, TYNK, (p, L) => {
+          for (let k = 0.15; k < L - 0.2; k += 0.34) p(k, k + 0.16, y0 + 0.12, y0 + 0.8, 0.03, '#a9a598');
         });
     }
     // pełne naroża nad łukami
     for (let i = 0; i < ile; i++)
       for (let k = 0; k < 6; k++) {
         const c = Math.abs((k + 0.5) / 3 - 1);
-        const wys = (1 - Math.sqrt(1 - c * c)) * w * 0.34;
+        const wys = Math.sqrt(1 - c * c) * w * 0.34;
         s.budynek(
           f.prost((i + k / 6) * w, (i + (k + 1) / 6) * w, 0.05, 0.65),
-          [y1 - 0.55 - w * 0.34 + (w * 0.34 - wys), y1 - 0.5],
-          TYNK,
+          [y1 - 0.77 - w * 0.34 + wys, y1 - 0.7],
+          y0 > 9 ? '#c4d0cd' : TYNK,
           null,
         );
-        s.budynek(f.prost((i + k / 6) * w, (i + (k + 1) / 6) * w, 0.05, 0.65), [y1 - 0.58 - wys, y1 - 0.5], TYNK, null);
       }
   }
-  // ściana nad loggią: pas malowanych postaci, zegar i koziołki, trzy baszty
-  s.budynek(f.prost(0, 20, 0, 3.5), [14.2, 21.6], '#d5c6a6', '#6f8f83', (p, L) => {
-    if (L < 15) return;
-    p(0, L, 17.5, 17.8, 0.3, DETAL);
-    const barwy = ['#8b3f35', '#3f5f7f', '#8a7435', '#4f6f4a', '#7a4a6a'];
-    for (let i = 0; i < 11; i++) {
-      const u = ((i + 0.5) * L) / 11;
-      p(u - 0.72, u + 0.72, 14.75, 17.2, 0.05, '#c9b48b');
-      p(u - 0.36, u + 0.36, 14.9, 16.3, 0.08, barwy[i % 5]!);
-      krag(p, u, 16.65, 0.26, 0.1, '#dcb99a');
-    }
-    for (let i = 0; i < 10; i++) p(i * 2 + 0.55, i * 2 + 1.45, 18.3, 20.4, 0.05, OLIWKA);
-    for (let i = 0; i < 10; i++) p(i * 2 + 0.4, i * 2 + 1.6, 21.6, 22.8, 0, '#d5c6a6');
+  // pełne filary na końcach loggii i cokół pod kolumnami
+  for (const [u0, u1] of [
+    [-0.05, 0.75],
+    [19.25, 20.05],
+  ] as const)
+    s.budynek(f.prost(u0, u1, 0.05, 3.5), [-3, 15.2], TYNK, null);
+  s.budynek(f.prost(0, 20, 0, 3.5), [-3, 0.35], '#c9c3b2', '#a9a599');
+  // złota krata balkonu i cofnięta ściana z królami w niebieskich wnękach
+  s.budynek(f.prost(0.1, 19.9, 0.1, 0.25), [15.9, 17.1], '#cfc6a4', '#3f3d38', (p, L) => {
+    for (let k = 0.2; k < L - 0.2; k += 0.5) p(k, k + 0.24, 16, 16.95, 0.03, '#a98d45');
   });
-  for (const u of [0.9, 10, 19.1]) {
-    const srodek = u === 10;
-    const [r, h] = srodek ? [2.2, 25.2] : [1.5, 24.6];
-    trzon(s, foremny(...f.p(u, 1.4), r, 8, 22.5 - 18), [srodek ? 21 : 14.2, h], '#d5c6a6', DETAL, [
-      [22.4, 1.4, srodek ? 0.7 : 0.5],
-    ]);
+  s.budynek(f.prost(0, 20, 3.1, 3.5), [15.9, 22.3], TYNK, null, (p, L) => {
+    if (L < 15) return;
+    p(0, L, 16.2, 19.3, 0.03, ROZ);
+    for (let i = 0; i < 12; i++) {
+      if (i === 5 || i === 6) continue;
+      const u = 1.9 + ((i + 0.5) * (L - 3.8)) / 12;
+      p(u - 0.53, u + 0.53, 16.3, 18.5, 0.06, NIEBO);
+      krag(p, u, 18.45, 0.53, 0.06, NIEBO);
+      p(u - 0.3, u + 0.3, 16.5, 17.9, 0.1, i % 3 === 1 ? '#8f9aa6' : '#b9553f');
+      krag(p, u, 18.15, 0.2, 0.12, '#dcb99a');
+      p(u - 0.18, u + 0.18, 18.35, 18.5, 0.13, ZLOTO);
+      p(u + 0.6, u + 0.74, 16.3, 19, 0.1, '#86a99c');
+    }
+    grzebien(p, L);
+  });
+  // trzy baszty: dwie okrągłe na rogach i środkowa, kwadratowa, z zegarem i koziołkami
+  for (const u of [1.5, 18.5]) {
+    const o = f.p(u, 4.2);
+    trzon(s, foremny(...o, 1.75, 10, 0), [15.9, 28.4], TYNK, DETAL, [[25.6, 1.5, 0.45]]);
+    for (const y of [19.4, 22.2, 24.9]) s.budynek(foremny(...o, 1.9, 10, 0), [y, y + 0.25], DETAL, DETAL);
     toczony(
       s,
-      f.p(u, 1.4),
+      o,
       [
-        [r + 0.35, h],
-        [r * 0.95, h + 1],
-        [r * 0.35, h + 2.2],
-        [r * 0.42, h + 2.8],
-        [0.12, h + 4],
-        [0.05, h + 5.6],
+        [2.05, 28.4],
+        [2, 28.9],
+        [1.75, 29.8],
+        [1.15, 30.6],
+        [0.45, 31.1],
+        [0.2, 31.9],
+        [0, 32.2],
       ],
-      8,
-      MIEDZ,
-      4,
+      12,
+      PATYNA,
     );
   }
-  s.budynek(f.prost(8.4, 11.6, -0.5, 1), [20.2, 24.4], '#cdbd9a', DETAL, (p, L) => {
-    if (L < 3) return;
-    krag(p, L / 2, 22.9, 1.15, 0.06, '#f0ead8');
-    krag(p, L / 2, 22.9, 0.95, 0.08, '#2d4a6b');
-    p(L / 2 - 0.05, L / 2 + 0.05, 22.9, 23.7, 0.1, '#e3c25a');
-    p(L / 2, L / 2 + 0.55, 22.85, 22.95, 0.1, '#e3c25a');
-    // drzwiczki koziołków
-    p(L / 2 - 0.9, L / 2 + 0.9, 20.35, 21.5, 0.06, '#3d3128');
-    for (const k of [-0.42, 0.42]) {
-      p(L / 2 + k - 0.3, L / 2 + k + 0.3, 20.75, 21.1, 0.14, '#f2efe6');
-      p(L / 2 + k * 0.45 - 0.1, L / 2 + k * 0.45 + 0.1, 21, 21.35, 0.14, '#f2efe6');
+  s.budynek(f.prost(8.5, 11.5, 2.5, 5.5), [15.9, 28.6], TYNK, null, (p, L, nr) => {
+    p(0, L, 25.5, 25.75, 0.12, DETAL);
+    okienkoZLukiem(p, L / 2, 1.1, 26, 27.5, 0.05, CIEN);
+    if (nr !== 0) return;
+    p(0.25, L - 0.25, 19.7, 22.5, 0.2, '#1f2326');
+    for (const [r, k] of [
+      [1.2, ZLOTO],
+      [1.08, '#1f2326'],
+      [0.72, ZLOTO],
+      [0.64, '#1f2326'],
+      [0.36, ZLOTO],
+    ] as const)
+      krag(p, L / 2, 21.1, r, 0.22 + (1.2 - r) * 0.02, k);
+    p(L / 2 - 0.05, L / 2 + 0.05, 21.1, 22, 0.26, ZLOTO);
+    p(L / 2, L / 2 + 0.75, 21.05, 21.15, 0.26, ZLOTO);
+    // herb króla pod zegarem
+    p(L / 2 - 0.7, L / 2 + 0.7, 17.2, 19, 0.18, ZLOTO);
+    p(L / 2 - 0.45, L / 2 + 0.45, 19, 19.45, 0.2, ZLOTO);
+    // otwarte drzwiczki i koziołki na zielonej półce
+    p(L / 2 - 0.55, L / 2 + 0.55, 23.1, 24.5, 0.05, CIEN);
+    for (const k of [-0.95, 0.55]) p(L / 2 + k, L / 2 + k + 0.4, 23.1, 24.5, 0.3, '#4a342a');
+    p(L / 2 - 0.75, L / 2 + 0.75, 22.85, 23.1, 0.7, '#3f8f6a');
+    for (const k of [-0.34, 0.34]) {
+      p(L / 2 + k - 0.2, L / 2 + k + 0.2, 23.35, 23.7, 0.5, '#f4f2ec');
+      p(L / 2 + k * 0.5 - 0.08, L / 2 + k * 0.5 + 0.08, 23.65, 24.15, 0.5, '#f4f2ec');
+      for (const q of [-0.16, 0.12]) p(L / 2 + k + q, L / 2 + k + q + 0.06, 23.1, 23.4, 0.5, '#f4f2ec');
     }
   });
+  const srodek = f.p(10, 4);
+  toczony(
+    s,
+    srodek,
+    [
+      [2.5, 28.6],
+      [2.2, 29.2],
+      [1.2, 30.2],
+      [0.95, 30.6],
+    ],
+    4,
+    PATYNA,
+    45 - 18.3,
+  );
+  for (const q of foremny(...srodek, 0.75, 4, 45 - 18.3)) kolumna(s, q, 0.13, 30.6, 32, PATYNA);
+  toczony(
+    s,
+    srodek,
+    [
+      [1.15, 32],
+      [0.95, 32.6],
+      [0.3, 33.1],
+      [0.28, 33.6],
+      [0, 34],
+    ],
+    4,
+    PATYNA,
+    45 - 18.3,
+  );
 
-  // wieża: kwadrat, dwa ośmioboczne piętra z galeriami i hełm z latarniami
+  // wieża: ceglany kwadrat, tynkowane piętro z zegarem, miedziana latarnia z łukami, kolumienki i iglica
   const w: P2 = [-1.2, 4.9];
   const o = -19.6;
-  trzon(s, foremny(...w, 7.1, 4, 45 + o), [0, 32.5], '#d8c9a8', DETAL, [
-    [24, 2.6, 1.3],
-    [28.4, 2.2, 1.2],
-  ]);
-  const balustrada = (r: number, y: number): void => {
-    s.budynek(foremny(...w, r, 8, 22.5 + o), [y, y + 1.1], '#cdbd9a', null, (p, L) => {
-      for (let k = 0.2; k < L - 0.2; k += 0.5) p(k, k + 0.22, y + 0.2, y + 0.85, 0.03, CIEN);
+  s.budynek(foremny(...w, 7.1, 4, 45 + o), [0, 32.6], CEGLA, '#8f8b82', (p, L) => {
+    for (let i = 0; i < 5; i++) {
+      const u = ((i + 0.5) * L) / 5;
+      okienkoZLukiem(p, u, 1.15, 23.5, 30.2, 0.03, '#86402f');
+      p(u - 0.16, u + 0.16, 24, 29, 0.06, CEGLA);
+    }
+    p(0, L, 31.6, 32.1, 0.15, '#8f4532');
+    p(0, L, 32.1, 32.6, 0.4, '#a7a296');
+  });
+  const galeria = (r: number, y: number, n: number, obrot: number, kamien: boolean): void => {
+    s.budynek(foremny(...w, r, n, obrot), [y, y + 1.05], kamien ? '#a7a296' : '#2d3230', null, (p, L) => {
+      if (!kamien) return;
+      for (let k = 0.2; k < L - 0.2; k += 0.5) p(k, k + 0.22, y + 0.2, y + 0.85, 0.03, '#5c5850');
     });
-    s.taras(foremny(...w, r, 8, 22.5 + o), y + 0.1, '#8a7c66');
+    s.taras(foremny(...w, r, n, obrot), y + 0.15, '#8a8478');
   };
-  balustrada(6.3, 32.5);
-  for (const k of [0, 1, 2, 3]) {
-    const a = ((45 + o + k * 90) * Math.PI) / 180;
-    toczony(
-      s,
-      [w[0] + 6.3 * Math.cos(a), w[1] + 6.3 * Math.sin(a)],
-      [
-        [0.7, 32.5],
-        [0.7, 34.6],
-        [0.35, 35.6],
-        [0.05, 37],
-      ],
-      8,
-      '#cdbd9a',
-    );
-  }
-  trzon(s, foremny(...w, 5, 8, 22.5 + o), [32.5, 41.5], '#d8c9a8', DETAL, [[34.5, 4, 1.3]]);
-  s.budynek(foremny(...w, 5.06, 8, 22.5 + o), [39.4, 41], '#d8c9a8', null, (p, L) =>
-    krag(p, L / 2, 40.2, 0.72, 0.08, '#2d4a6b'),
-  );
-  balustrada(5.5, 41.5);
-  trzon(s, foremny(...w, 4.1, 8, 22.5 + o), [41.5, 46.5], '#d8c9a8', DETAL, [[42.8, 2.2, 1]]);
+  galeria(7.1, 32.6, 4, 45 + o, true);
+  s.budynek(foremny(...w, 5.5, 8, 22.5 + o), [32.6, 41.6], TYNK, null, (p, L, nr) => {
+    p(0, L, 40.2, 40.5, 0.2, DETAL);
+    p(0, L, 41.1, 41.6, 0.4, DETAL);
+    if (nr % 2) return void okienkoZLukiem(p, L / 2, 0.8, 34, 35.4, 0.03, '#77736a');
+    p(L / 2 - 1.55, L / 2 + 1.55, 36.3, 39.4, 0.06, '#2f5a4b');
+    for (const [r, k] of [
+      [1.4, ZLOTO],
+      [1.28, '#2f5a4b'],
+      [0.8, ZLOTO],
+      [0.72, '#2f5a4b'],
+    ] as const)
+      krag(p, L / 2, 37.85, r, 0.09 + (1.4 - r) * 0.02, k);
+    p(L / 2 - 0.05, L / 2 + 0.05, 37.85, 38.9, 0.13, ZLOTO);
+    p(L / 2 - 0.75, L / 2, 37.8, 37.9, 0.13, ZLOTO);
+  });
+  galeria(5.7, 41.6, 8, 22.5 + o, false);
+  s.budynek(foremny(...w, 4.3, 8, 22.5 + o), [41.6, 50.4], PATYNA, null, (p, L, nr) => {
+    p(0, L, 45.8, 46.1, 0.2, '#4d8571');
+    p(0, L, 49.7, 50.4, 0.5, '#4d8571');
+    if (nr % 2) krag(p, L / 2, 47.7, 0.8, 0.08, ZLOTO);
+    else okienkoZLukiem(p, L / 2, 1.9, 42, 46.6, 0.04, '#26302c');
+  });
   toczony(
     s,
     w,
     [
-      [4.9, 46.5],
-      [4.6, 47.6],
-      [3.5, 49.2],
-      [2.5, 50.6],
-      [2.2, 51.4],
+      [5, 50.4],
+      [4.4, 51],
+      [2.9, 51.7],
+      [2.7, 52.3],
     ],
     8,
-    MIEDZ,
+    PATYNA,
     22.5 + o,
   );
-  for (const [r, y0, y1] of [
-    [1.9, 51.4, 54.6],
-    [1.25, 57, 59.4],
-  ] as const) {
-    for (const q of foremny(...w, r, 8, o)) kolumna(s, q, 0.16, y0, y1, MIEDZ);
-    s.taras(foremny(...w, r + 0.5, 8, 22.5 + o), y0, MIEDZ);
-  }
-  for (const [r, y] of [
-    [2.5, 54.6],
-    [1.7, 59.4],
-  ] as const)
-    toczony(
-      s,
-      w,
-      [
-        [r, y],
-        [r * 0.92, y + 0.7],
-        [r * 0.55, y + 1.7],
-        [r * 0.5, y + 2.4],
-      ],
-      8,
-      MIEDZ,
-      22.5 + o,
-    );
+  for (const q of foremny(...w, 2.1, 8, 22.5 + o)) kolumna(s, q, 0.24, 52.3, 58.8, PATYNA);
+  s.budynek(foremny(...w, 0.9, 8, o), [52.3, 58.8], '#3f6f5f', null);
   toczony(
     s,
     w,
     [
-      [0.8, 61.8],
-      [0.2, 64],
-      [0.1, 67.5],
+      [2.75, 58.8],
+      [2.6, 59.4],
+      [1.7, 60.3],
+      [0.85, 61.3],
+      [0.95, 62.4],
+      [0.55, 63.4],
+      [0.6, 65.6],
+      [0.25, 66.6],
+      [0.1, 69],
     ],
     8,
-    MIEDZ,
+    PATYNA,
+    22.5 + o,
   );
   // orzeł na szczycie
   const ptak = sciana(foremny(...w, 1, 4, o), 108);
-  s.budynek(ptak.prost(-0.6, 2, 0.6, 0.8), [68, 68.9], '#d9dfe0', '#d9dfe0');
-  s.budynek(ptak.prost(0.45, 0.95, 0.5, 0.9), [67.5, 69.6], '#d9dfe0', '#d9dfe0');
+  s.budynek(ptak.prost(-0.6, 2, 0.6, 0.8), [69.6, 70.5], '#4a4f50', '#4a4f50');
+  s.budynek(ptak.prost(0.45, 0.95, 0.5, 0.9), [69, 71.2], '#4a4f50', '#4a4f50');
 
   // schody i ganek przed loggią
   for (let k = 0; k < 4; k++)
-    s.budynek(f.prost(7.5 - k * 0.35, 12.5 + k * 0.35, -1.6 - k * 0.35, 0), [-3, 0.6 - k * 0.15], '#b9ad98', '#c4b9a5');
-  void W;
+    s.budynek(
+      f.prost(SZER * 2 - 0.5 - k * 0.35, SZER * 3 + 0.5 + k * 0.35, -1.6 - k * 0.35, 0),
+      [-3, 0.6 - k * 0.15],
+      '#b9b3a5',
+      '#c4beb0',
+    );
   zapisz('ratusz', 'Ratusz', s, m.e, m.n, [m.id]);
 }
 
@@ -427,7 +491,7 @@ function domkiBudnicze(): void {
 function waga(): void {
   const m = miejsce('w343867709', 1);
   const e: Elewacja = {
-    ...{ h: 12.6, pole: 3.4, okno: 1.3, tynk: '#e2d2ad', detal: '#a8764f', parter: 'arkady', wysParteru: 4.6 },
+    ...{ h: 12.6, pole: 3.4, okno: 1.3, tynk: '#ece7da', detal: '#cdc5b3', parter: 'arkady', wysParteru: 4.6 },
     pietra: [[6.2, 3.4]],
     luki: [0],
   };
@@ -436,7 +500,7 @@ function waga(): void {
   // korpus z wysokim dachem i ozdobnymi szczytami od zachodu i wschodu
   const g = wzdluz([-14.9, -3.9], [2.6, -8.4]);
   gmach(m.s, g.prost(0, 18, 0, 13.4), e, { kolor: DACHOWKA });
-  dwuspad(m.s, g.prost(0.4, 17.6, -0.4, 13.8), 12.6, 10.6, '#b25a38', e.tynk);
+  dwuspad(m.s, g.prost(0.4, 17.6, -0.4, 13.8), 12.6, 10.6, '#b5502f', e.tynk);
   for (const u of [0, 17.3])
     for (let k = 0; k < 6; k++) {
       const w = 7 - k * 1.15;
@@ -485,7 +549,7 @@ function rynek(): void {
     'Pałac Działyńskich',
     'w366976799',
     {
-      ...{ h: 14.6, pole: 3.1, okno: 1.25, tynk: '#c9d0b4', detal: '#f0ead8', parter: 'bonie', wysParteru: 4.4 },
+      ...{ h: 14.6, pole: 3.1, okno: 1.25, tynk: '#e6dcb8', detal: '#f0ead8', parter: 'bonie', wysParteru: 4.4 },
       pietra: [
         [5.8, 3.1],
         [10.4, 2.3],
@@ -528,7 +592,29 @@ function rynek(): void {
       id,
       { h: 8.8, pole: 3.3, tynk: '#cfcbc0', detal: '#a9a59a', pietra: [] },
       { kolor: '#8b9492' },
-      undefined,
+      ({ s, r }) => {
+        if (plik !== 'galeria-arsenal') return;
+        // północna część ma trzy szklane dachy z białymi szczytami od strony Odwachu i Ratusza
+        const f = sciana(r, 281);
+        for (let k = 0; k < 3; k++) {
+          const [u, v] = [0.3 + k * 8, 13];
+          const q = (a: number, c: number, y: number): P3 => {
+            const [e, n] = f.p(a, c);
+            return [e, y, -n];
+          };
+          for (const c of [-0.3, v]) {
+            const t = [q(u, c, 8.8), q(u + 8, c, 8.8), q(u + 4, c, 12.6)];
+            s.sciana(c < 0 ? t : [...t].reverse(), BIEL);
+          }
+          for (const [a, b] of [
+            [u, u + 4],
+            [u + 8, u + 4],
+          ] as const) {
+            const t = [q(a, -0.3, 8.8), q(b, -0.3, 12.6), q(b, v, 12.6), q(a, v, 8.8)];
+            s.sciana(a < b ? [...t].reverse() : t, '#93a9b1');
+          }
+        }
+      },
       (p, L) => {
         p(0, L, 0, 3.4, 0.03, '#2f3a42');
         p(0, L, 3.4, 3.9, 0.3, '#e0dcd0');
@@ -576,6 +662,185 @@ function rynek(): void {
         if (L > 3) okienkoZLukiem(p, L / 2, 2.2, 0, 2.6, 0.06, '#3b2c22');
       });
     },
+  );
+}
+
+/** Fronty kamienic przy Starym Rynku: kolory, szczyty i liczba okien ze zdjęć, wysokości gzymsów z modelu powierzchni. */
+interface Kamienica extends Front {
+  readonly id: string;
+  /** Który odcinek ściany, gdy jeden obrys z mapy to kilka kamienic (ułamki długości). */
+  readonly cz?: P2;
+}
+const fronty: Array<{ id: string; sciana: string }> = [];
+function pierzeja(plik: string, nazwa: string, az: number, domy: readonly Kamienica[], [x, y]: P2): void {
+  const s = new Siatka();
+  const [e0, n0] = doPL1992([16.9335, 52.4083]);
+  const [e, n] = [Math.round(e0 + x), Math.round(n0 + y)];
+  for (const d of domy) {
+    const b = mapa.budynki.find((v) => v.id === d.id);
+    if (!b) throw new Error(`Na mapie nie ma kamienicy ${d.id}.`);
+    const r = b.obrys.map((p): P2 => {
+      const q = doPL1992(p);
+      return [q[0] - e, q[1] - n];
+    });
+    // front to ściana najdalej wysunięta w stronę placu, a nie najdłuższa
+    const k = prosciej(r, 0.7);
+    const t = (az * Math.PI) / 180;
+    const sciany = k
+      .map((p, i) => [p, k[(i + 1) % k.length]!] as const)
+      .filter(
+        ([p, q]) => Math.abs(((azymut(p, q) - az + 540) % 360) - 180) < 16 && Math.hypot(q[0] - p[0], q[1] - p[1]) > 3,
+      )
+      .map(([p, q]) => ({ p, q, w: (p[0] + q[0]) * Math.sin(t) + (p[1] + q[1]) * Math.cos(t) }))
+      .sort((u, v) => v.w - u.w);
+    if (!sciany[0]) throw new Error(`Dom ${d.id} nie ma ściany od strony placu.`);
+    const { p: a0, q: b0 } = sciany[0];
+    const f = { ...wzdluz(a0, b0), L: Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) };
+    fronty.push({ id: d.id, sciana: d.tynk });
+    const [a, c] = d.cz ?? [0, 1];
+    kamienica(s, f, [f.L * a, f.L * c], 0, d);
+  }
+  zapisz(plik, nazwa, s, e, n, []);
+}
+function pierzeje(): void {
+  const W = (n: string): string => `w${n}`;
+  const [BIALY, KREMOWY] = ['#eee9dc', '#e9ddbd'];
+  const DACH = {
+    okap: 15.6,
+    pietra: [
+      [4.7, 2],
+      [8.4, 2],
+      [12.1, 1.5],
+    ],
+  } as const;
+  pierzeja(
+    'pierzeja-wschodnia',
+    'Pierzeja wschodnia Starego Rynku',
+    281,
+    [
+      {
+        id: W('366976786'),
+        tynk: '#8f2f2c',
+        detal: KREMOWY,
+        parter: KREMOWY,
+        okap: 12.2,
+        osie: 3,
+        pilastry: true,
+        szczyt: 'attyka',
+        wysSzczytu: 5,
+        oknaSzczytu: 3,
+      },
+      {
+        id: W('366976813'),
+        cz: [0, 0.41],
+        tynk: '#8592a8',
+        detal: BIALY,
+        okap: 12.4,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 4,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('366976813'),
+        cz: [0.41, 1],
+        tynk: '#b99a63',
+        detal: '#dccfb4',
+        okap: 12.2,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 6.2,
+      },
+      {
+        id: W('366976787'),
+        ...DACH,
+        okap: 14.2,
+        pietra: [
+          [4.6, 1.9],
+          [8, 1.8],
+          [11.2, 1.4],
+        ],
+        tynk: '#cfc3a2',
+        detal: KREMOWY,
+        osie: 3,
+        pilastry: true,
+      },
+      {
+        id: W('366976788'),
+        tynk: '#c08a8c',
+        detal: '#ead9cf',
+        okap: 12,
+        osie: 3,
+        szczyt: 'falisty',
+        wysSzczytu: 5,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('366976789'),
+        tynk: '#d3cb93',
+        detal: '#efe7c6',
+        parter: '#4f6a52',
+        okap: 12,
+        osie: 3,
+        szczyt: 'prosty',
+        wysSzczytu: 2.6,
+      },
+      { id: W('366976790'), ...DACH, tynk: '#d9cba3', detal: '#efe6cc', parter: '#c9bea2', osie: 3 },
+      { id: W('366976791'), tynk: '#d08e8e', detal: '#f1e4da', okap: 13, osie: 2, szczyt: 'naczolek', wysSzczytu: 5.6 },
+      {
+        id: W('107589141'),
+        tynk: '#d6caa6',
+        detal: '#efe7d2',
+        okap: 12.2,
+        osie: 3,
+        szczyt: 'okragly',
+        wysSzczytu: 5.6,
+        oknaSzczytu: 2,
+        arkady: true,
+      },
+    ],
+    [80, 0],
+  );
+  pierzeja(
+    'pierzeja-zachodnia',
+    'Pierzeja zachodnia Starego Rynku',
+    102,
+    [
+      { id: W('118031182'), ...DACH, tynk: '#b98e6c', detal: '#e2d3b6', pasy: '#a4532f', osie: 3 },
+      {
+        id: W('366976808'),
+        cz: [0, 0.3],
+        tynk: '#9aa08f',
+        detal: '#e3dfce',
+        okap: 12.6,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 4.4,
+      },
+      {
+        id: W('366976808'),
+        cz: [0.3, 0.62],
+        tynk: '#d9b45a',
+        detal: '#efe3c0',
+        okap: 12.6,
+        osie: 2,
+        szczyt: 'naczolek',
+        wysSzczytu: 4.8,
+        oknaSzczytu: 2,
+      },
+      {
+        id: W('366976808'),
+        cz: [0.62, 1],
+        tynk: '#b98c6e',
+        detal: '#7f8468',
+        okap: 12.4,
+        osie: 3,
+        pilastry: true,
+        szczyt: 'okragly',
+        wysSzczytu: 6,
+      },
+    ],
+    [-58, 45],
   );
 }
 
@@ -1451,6 +1716,312 @@ function wzgorze(): void {
   );
 }
 
+/**
+ * Posnania: bryła i dach z modelu powierzchni (szklany bęben na rogu, łukowy świetlik nad pasażem, owalne okna w dachu,
+ * wyższa część północna). Podział elewacji jest uproszczony, bez nazw i znaków sklepów.
+ */
+function posnania(): void {
+  const m = miejsce('w390832753', 1.6);
+  const { s } = m;
+  const [e0, n0] = doPL1992([16.9335, 52.4083]);
+  // punkty dachu spisane w metrach od punktu odniesienia makiety: na wschód i na południe
+  const q = ([x, z]: P2): P2 => [x + e0 - m.e, n0 - z - m.n];
+  const [JASNY, GRAFIT, SZKLO, STAL, BRAZ] = ['#e3dfd5', '#4c5154', '#3f6688', '#c3cacc', '#6b564a'];
+  gmach(s, m.r, { h: 15.8, pole: 6, tynk: JASNY, detal: STAL, pietra: [] }, { kolor: '#a9aca9' }, (p, L, az) => {
+    // tylko od strony basenów i kina jest taras z drugim pasem szkła; wzdłuż ulic stoją pełne ściany z jasnych płyt
+    if (az > 75 && az < 325) {
+      p(0, L, -3, 0.6, 0.12, GRAFIT);
+      if (L < 9) {
+        // wysunięte ciemne ryzality przy wejściach
+        p(0, L, 0.6, 15.8, 0.06, '#4a3a33');
+        for (let y = 2.4; y < 15; y += 1.8) p(0, L, y, y + 0.06, 0.09, '#3a2d28');
+        return true;
+      }
+      for (let y = 1.8, k = 0; y < 13; y += 1.2, k++) p(0, L, y, y + 0.05, 0.05, k % 2 ? '#c8bea6' : '#d4cab2');
+      for (let u = 1.6; u < L; u += 2.4) p(u, u + 0.05, 0.6, 13.2, 0.05, '#cbc1a9');
+      for (let u = 4, k = 0; u < L - 6; u += 11, k++)
+        if (k % 3 === 1)
+          for (let j = 0; j < 3; j++) {
+            p(u + j * 3, u + j * 3 + 2.5, 4.6, 9.6, 0.12, '#3f464b');
+            p(u + j * 3 + 0.12, u + j * 3 + 2.38, 4.72, 9.48, 0.16, ['#8fb2c9', '#c9a9b4', '#a9c2b0'][j]!);
+          }
+      p(0, L, 13.2, 15.8, 0.25, '#7a6a55');
+      return true;
+    }
+    // parter z witrynami, jasny kamienny pas tarasu, drugi pas szkła i brązowa blacha aż do dachu
+    p(0, L, -3, 0.4, 0.12, GRAFIT);
+    p(0, L, 0.4, 4.1, 0.05, '#33424c');
+    p(0, L, 4.1, 6.9, 0.4, JASNY);
+    p(0, L, 6.9, 9.6, 0.05, SZKLO);
+    p(0, L, 9.6, 15.8, 0.3, BRAZ);
+    p(0, L, 9.5, 9.75, 0.5, '#4a3a32');
+    p(0, L, 15.5, 15.8, 0.45, '#4a3a32');
+    if (L < 2) return true;
+    const ile = Math.max(1, Math.round(L / 6));
+    osie(0, L, ile, (u, i) => {
+      const w = L / ile;
+      const lewa = u - w / 2;
+      p(lewa, lewa + 0.22, 0.4, 4.1, 0.14, GRAFIT);
+      for (let k = 0; k < 3; k++) p(lewa + (k * w) / 3, lewa + (k * w) / 3 + 0.1, 6.9, 9.5, 0.12, STAL);
+      for (let k = 0; k < 4; k++) p(lewa + (k * w) / 4, lewa + (k * w) / 4 + 0.08, 9.75, 15.5, 0.36, '#5b483e');
+      // niektóre pola są jasne aż do góry, bez blachy
+      if (i % 7 === 3) p(lewa, u + w / 2, 9.75, 15.5, 0.4, JASNY);
+    });
+    return true;
+  });
+  const bryla = (r: readonly P2[], y: readonly [number, number], sc: string, dach: string, zebra = 0): void =>
+    s.budynek(r.map(q), y, sc, dach, (p, L) => {
+      p(0, L, y[1] - 0.5, y[1], 0.18, STAL);
+      if (zebra) for (let u = zebra / 2; u < L; u += zebra) p(u - 0.08, u + 0.08, y[0], y[1], 0.14, STAL);
+    });
+  // bęben na rogu przy rondzie: szkło w poziomych pasach
+  const beben = (r: number): P2[] =>
+    Array.from({ length: 36 }, (_, i): P2 => {
+      const a = (i / 36) * 2 * Math.PI;
+      const k = r / (Math.abs(Math.cos(a)) ** 2.6 + Math.abs(Math.sin(a)) ** 2.6) ** (1 / 2.6);
+      const [x, z] = [Math.cos(a) * k * 1.13, Math.sin(a) * k * 0.97];
+      return [1354 + x * 0.98 - z * 0.14, 1196 + z * 0.98 + x * -0.1];
+    });
+  s.budynek(beben(20.4).map(q), [-3, 21.2], '#2f5b8c', '#8f9492', (p, L, nr) => {
+    // dwa górne rzędy szyb są mleczne, a pozostałe granatowe z lekkimi różnicami odcienia
+    for (let k = 0; k < 9; k++) {
+      const [a, b] = [1.2 + k * 2.15, 1.2 + (k + 1) * 2.15];
+      const szyba =
+        k > 6 ? ['#a8c1c0', '#b6cbc8'][(k + nr) % 2]! : ['#2c5788', '#34639a', '#284d78'][(k * 2 + nr) % 3]!;
+      p(0, L, a, b, 0.03, szyba);
+      p(0, L, a - 0.05, a + 0.05, 0.1, '#1f2a33');
+    }
+    for (const u of [0, L / 2]) p(u, u + 0.09, 0, 20.6, 0.1, '#1f2a33');
+    p(0, L, 20.5, 21.3, 0.7, '#3f332d');
+  });
+  // szklany daszek na odciągach nad wejściem od strony ronda
+  const luk1 = beben(23.8).slice(19, 30);
+  const luk0 = beben(20.3).slice(19, 30);
+  for (let i = 0; i + 1 < luk1.length; i++)
+    s.budynek([luk1[i]!, luk1[i + 1]!, luk0[i + 1]!, luk0[i]!].map(q), [4.9, 5.3], '#c9d2c6', '#b9cbc6');
+  // wyższa część północna i rząd brył wzdłuż ulicy
+  bryla(
+    [
+      [1433, 1145],
+      [1472, 1161.5],
+      [1457, 1217.5],
+      [1432, 1207],
+      [1417.5, 1178],
+    ],
+    [-3, 22.6],
+    BRAZ,
+    '#9da19f',
+    5,
+  );
+  for (const [x, z] of [
+    [1450, 1168],
+    [1441, 1186],
+    [1453, 1196],
+  ] as const)
+    bryla(
+      [
+        [x - 6, z - 4],
+        [x + 6, z - 1],
+        [x + 5, z + 5],
+        [x - 7, z + 2],
+      ],
+      [22.6, 25],
+      '#a7abaa',
+      '#8c9190',
+    );
+  bryla(
+    [
+      [1471.5, 1184],
+      [1514, 1203],
+      [1508, 1221.5],
+      [1465.5, 1205],
+    ],
+    [14, 20.9],
+    JASNY,
+    '#9ba09e',
+    6,
+  );
+  bryla(
+    [
+      [1516.5, 1203],
+      [1560, 1221],
+      [1553, 1241.5],
+      [1510, 1223],
+    ],
+    [14, 20.9],
+    JASNY,
+    '#9ba09e',
+    6,
+  );
+  bryla(
+    [
+      [1560, 1221.5],
+      [1596, 1235],
+      [1557, 1269],
+      [1543.5, 1263],
+    ],
+    [14, 20.9],
+    JASNY,
+    '#9ba09e',
+    6,
+  );
+  // wejście w zachodniej ścianie i mniejsze nadbudówki
+  bryla(
+    [
+      [1368, 1350.5],
+      [1392.5, 1349],
+      [1395, 1370.5],
+      [1375, 1374.5],
+    ],
+    [-3, 22.6],
+    '#2f5b8c',
+    '#8c9190',
+    2.2,
+  );
+  bryla(
+    [
+      [1361.5, 1297.5],
+      [1377, 1295.5],
+      [1378, 1311],
+      [1362.5, 1313],
+    ],
+    [14, 20.6],
+    JASNY,
+    '#9ba09e',
+    4,
+  );
+  bryla(
+    [
+      [1428, 1343.5],
+      [1462.5, 1329],
+      [1478, 1328],
+      [1482, 1347.5],
+      [1455, 1361],
+      [1433, 1362],
+    ],
+    [14, 22.2],
+    '#b9bdbb',
+    '#8f9492',
+    5,
+  );
+  // świetlik pasażu: wysokie szklane sklepienie na łuku przez cały budynek
+  const os: P2[] = [
+    [1368.5, 1219],
+    [1381, 1262],
+    [1391.5, 1300],
+    [1399, 1340],
+    [1409, 1378],
+    [1423, 1411],
+    [1443, 1437],
+    [1469, 1455],
+    [1499, 1466.5],
+    [1522, 1473],
+    [1550, 1484],
+  ];
+  const luk = os.flatMap((a, i): P2[] => {
+    const b = os[i + 1];
+    return b ? [0, 1 / 3, 2 / 3].map((t): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) : [a];
+  });
+  sklepienie(luk, 9.2, 15.7, 6.8);
+  sklepienie(
+    [
+      [1391, 1235],
+      [1410, 1243],
+      [1429, 1251],
+    ],
+    3.6,
+    15.7,
+    2.4,
+  );
+  sklepienie(
+    [
+      [1436, 1255],
+      [1462, 1266],
+      [1488, 1277],
+    ],
+    3.6,
+    15.7,
+    2.2,
+  );
+  sklepienie(
+    [
+      [1496, 1281],
+      [1506, 1285],
+      [1510.5, 1296],
+      [1508, 1308],
+      [1504, 1319],
+    ],
+    4,
+    15.7,
+    2.2,
+  );
+  sklepienie(
+    [
+      [1499, 1327],
+      [1497, 1342],
+      [1495, 1374],
+    ],
+    4,
+    15.7,
+    2.8,
+  );
+  sklepienie(
+    [
+      [1493, 1382],
+      [1495, 1400],
+      [1499, 1416],
+      [1505, 1432],
+    ],
+    4,
+    15.7,
+    2.8,
+  );
+  for (const [x, z, a, b, k] of [
+    [1402, 1191, 11.5, 6, -0.2],
+    [1405.5, 1208, 13.5, 6, 0.08],
+    [1405, 1227, 14, 7, 0.42],
+  ] as const)
+    s.budynek(
+      Array.from({ length: 20 }, (_, i): P2 => {
+        const t = (i / 20) * 2 * Math.PI;
+        const [u, v] = [Math.cos(t) * a, Math.sin(t) * b];
+        return q([x + u * Math.cos(k) - v * Math.sin(k), z + u * Math.sin(k) + v * Math.cos(k)]);
+      }),
+      [14, 18.6],
+      STAL,
+      '#7f9dab',
+    );
+  zapisz('posnania', 'Posnania', s, m.e, m.n, [m.id], 0);
+
+  function sklepienie(linia: readonly P2[], pol: number, y: number, h: number): void {
+    const n = linia.map((_, i): P2 => {
+      const [a, b] = [linia[Math.max(0, i - 1)]!, linia[Math.min(linia.length - 1, i + 1)]!];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    });
+    const luki = linia.map((p, i) =>
+      Array.from({ length: 9 }, (_, j): P3 => {
+        const t = Math.PI * (j / 8);
+        const c = Math.cos(t) * pol;
+        const [e, no] = q([p[0] + n[i]![0] * c, p[1] + n[i]![1] * c]);
+        return [e, y + Math.sin(t) * h, -no];
+      }),
+    );
+    for (let i = 0; i + 1 < luki.length; i++)
+      for (let j = 0; j < 8; j++) {
+        const [a, b] = [luki[i]!, luki[i + 1]!];
+        s.sciana([a[j]!, a[j + 1]!, b[j + 1]!, b[j]!], (i + j) % 2 ? '#7593a1' : '#86a3b0');
+      }
+    for (const [k, na] of [
+      [0, 1],
+      [luki.length - 1, -1],
+    ] as const) {
+      const w = luki[k]!;
+      s.sciana(na > 0 ? [...w].reverse() : w, SZKLO);
+    }
+  }
+}
+
 function rataje(): void {
   // Stary Browar: ceglane elewacje z pilastrami, jasne pasy i łukowe okna, szklane dachy
   const cegla: Elewacja = {
@@ -1726,10 +2297,12 @@ function rataje(): void {
 }
 
 rynek();
+pierzeje();
 wolnosci();
 swietyMarcin();
 wzgorze();
 rataje();
+posnania();
 void cofniety;
-void azymut;
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(modele));
+if (process.argv[4]) writeFileSync(process.argv[4], JSON.stringify(fronty));

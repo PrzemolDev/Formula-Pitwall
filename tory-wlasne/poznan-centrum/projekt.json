@@ -117,7 +117,7 @@
           },
           {
             "gdzie": [
-              16.9344408,
+              16.9344335,
               52.4081562
             ],
             "droga": "lacznik",
@@ -126,8 +126,8 @@
           },
           {
             "gdzie": [
-              16.9345952,
-              52.4085337
+              16.9345143,
+              52.4084168
             ],
             "droga": "lacznik",
             "nazwa": "Stary Rynek przed Ratuszem",
@@ -135,8 +135,8 @@
           },
           {
             "gdzie": [
-              16.9346099,
-              52.4086415
+              16.9345526,
+              52.4084797
             ],
             "droga": "lacznik",
             "nazwa": "",
@@ -144,7 +144,61 @@
           },
           {
             "gdzie": [
-              16.9346614,
+              16.934582,
+              52.4085606
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346011,
+              52.4085831
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346011,
+              52.4086154
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346099,
+              52.4086478
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346275,
+              52.4086784
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346555,
+              52.4087071
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346893,
               52.4087314
             ],
             "droga": "lacznik",
@@ -153,20 +207,65 @@
           },
           {
             "gdzie": [
-              16.934779,
-              52.4087691
+              16.9347319,
+              52.4087521
             ],
             "droga": "lacznik",
-            "nazwa": "wjazd w Wielką",
+            "nazwa": "",
             "podPrad": true
           },
           {
             "gdzie": [
-              16.9349701,
-              52.4087781
+              16.934779,
+              52.4087673
             ],
             "droga": "lacznik",
             "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9348025,
+              52.4087745
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9348613,
+              52.4087835
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9349201,
+              52.4087871
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9349804,
+              52.4087844
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9351465,
+              52.4087583
+            ],
+            "droga": "lacznik",
+            "nazwa": "Wielka",
             "podPrad": true
           },
           {
@@ -386,9 +485,40 @@
         "najmniejszyPromien": 11,
         "bariera": 1.4,
         "odDomu": 0.6,
-        "szerokosci": [],
+        "szerokosci": [
+          {
+            "gdzie": [
+              16.9345658,
+              52.4085337
+            ],
+            "dlugosc": 44,
+            "przejscie": 45,
+            "opis": "zwężenie przed Ratuszem",
+            "szerokosc": 6.6
+          },
+          {
+            "gdzie": [
+              16.9348966,
+              52.4087808
+            ],
+            "dlugosc": 12,
+            "przejscie": 10,
+            "opis": "wlot w Wielką",
+            "szerokosc": 5.4
+          }
+        ],
         "przesuniecia": [],
-        "luki": [],
+        "luki": [
+          {
+            "gdzie": [
+              16.934779,
+              52.4087673
+            ],
+            "dlugosc": 52,
+            "opis": "wlot w Wielką",
+            "promien": 4
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -566,6 +696,76 @@
             "id": "w421808943",
             "usun": true,
             "powod": "pawilon na placu Wolności w miejscu boksów"
+          },
+          {
+            "id": "w366976786",
+            "sciana": "#8f2f2c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976813",
+            "sciana": "#b99a63",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976787",
+            "sciana": "#cfc3a2",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976788",
+            "sciana": "#c08a8c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976789",
+            "sciana": "#d3cb93",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976790",
+            "sciana": "#d9cba3",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976791",
+            "sciana": "#d08e8e",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w107589141",
+            "sciana": "#d6caa6",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w118031182",
+            "sciana": "#b98e6c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976808",
+            "sciana": "#b98c6e",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
           }
         ],
         "modele": [
@@ -745,6 +945,29 @@
             "zamiast": [
               "cf9e68a6-c76a"
             ],
+            "widok": false
+          },
+          {
+            "plik": "pierzeja-wschodnia.glb",
+            "nazwa": "Pierzeja wschodnia Starego Rynku",
+            "gdzie": [
+              16.9346768,
+              52.4083223
+            ],
+            "obrot": -1.63,
+            "skala": 1,
+            "uniesienie": 0
+          },
+          {
+            "plik": "pierzeja-zachodnia.glb",
+            "nazwa": "Pierzeja zachodnia Starego Rynku",
+            "gdzie": [
+              16.9326299,
+              52.4086912
+            ],
+            "obrot": -1.63,
+            "skala": 1,
+            "uniesienie": 0,
             "widok": false
           },
           {
@@ -1239,6 +1462,60 @@
           }
         ],
         "puste": [],
+        "posadzki": [
+          {
+            "nazwa": "Stary Rynek",
+            "obrys": [
+              [
+                16.9327356,
+                52.408983
+              ],
+              [
+                16.9348525,
+                52.4087673
+              ],
+              [
+                16.9345879,
+                52.4080663
+              ],
+              [
+                16.9343526,
+                52.4074912
+              ],
+              [
+                16.9323827,
+                52.4077248
+              ],
+              [
+                16.9325298,
+                52.4083
+              ]
+            ],
+            "kolor": "#a19b91"
+          },
+          {
+            "nazwa": "Chodniki wokół domów na Rynku",
+            "obrys": [
+              [
+                16.9329708,
+                52.4086954
+              ],
+              [
+                16.9342938,
+                52.4086235
+              ],
+              [
+                16.934088,
+                52.4078866
+              ],
+              [
+                16.932912,
+                52.4079944
+              ]
+            ],
+            "kolor": "#8f897f"
+          }
+        ],
         "widoki": [
           {
             "nazwa": "Stary Rynek",
@@ -1371,7 +1648,7 @@
           },
           {
             "gdzie": [
-              16.9344408,
+              16.9344335,
               52.4081562
             ],
             "droga": "lacznik",
@@ -1380,8 +1657,8 @@
           },
           {
             "gdzie": [
-              16.9345952,
-              52.4085337
+              16.9345143,
+              52.4084168
             ],
             "droga": "lacznik",
             "nazwa": "Stary Rynek przed Ratuszem",
@@ -1389,8 +1666,8 @@
           },
           {
             "gdzie": [
-              16.9346099,
-              52.4086415
+              16.9345526,
+              52.4084797
             ],
             "droga": "lacznik",
             "nazwa": "",
@@ -1398,7 +1675,61 @@
           },
           {
             "gdzie": [
-              16.9346614,
+              16.934582,
+              52.4085606
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346011,
+              52.4085831
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346011,
+              52.4086154
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346099,
+              52.4086478
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346275,
+              52.4086784
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346555,
+              52.4087071
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9346893,
               52.4087314
             ],
             "droga": "lacznik",
@@ -1407,20 +1738,65 @@
           },
           {
             "gdzie": [
-              16.934779,
-              52.4087691
+              16.9347319,
+              52.4087521
             ],
             "droga": "lacznik",
-            "nazwa": "wjazd w Wielką",
+            "nazwa": "",
             "podPrad": true
           },
           {
             "gdzie": [
-              16.9349701,
-              52.4087781
+              16.934779,
+              52.4087673
             ],
             "droga": "lacznik",
             "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9348025,
+              52.4087745
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9348613,
+              52.4087835
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9349201,
+              52.4087871
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9349804,
+              52.4087844
+            ],
+            "droga": "lacznik",
+            "nazwa": "",
+            "podPrad": true
+          },
+          {
+            "gdzie": [
+              16.9351465,
+              52.4087583
+            ],
+            "droga": "lacznik",
+            "nazwa": "Wielka",
             "podPrad": true
           },
           {
@@ -1973,9 +2349,40 @@
         "najmniejszyPromien": 11,
         "bariera": 1.4,
         "odDomu": 0.6,
-        "szerokosci": [],
+        "szerokosci": [
+          {
+            "gdzie": [
+              16.9345658,
+              52.4085337
+            ],
+            "dlugosc": 44,
+            "przejscie": 45,
+            "opis": "zwężenie przed Ratuszem",
+            "szerokosc": 6.6
+          },
+          {
+            "gdzie": [
+              16.9348966,
+              52.4087808
+            ],
+            "dlugosc": 12,
+            "przejscie": 10,
+            "opis": "wlot w Wielką",
+            "szerokosc": 5.4
+          }
+        ],
         "przesuniecia": [],
-        "luki": [],
+        "luki": [
+          {
+            "gdzie": [
+              16.934779,
+              52.4087673
+            ],
+            "dlugosc": 52,
+            "opis": "wlot w Wielką",
+            "promien": 4
+          }
+        ],
         "bariery": [],
         "szykany": []
       },
@@ -2157,6 +2564,76 @@
             "id": "w421808943",
             "usun": true,
             "powod": "pawilon na placu Wolności w miejscu boksów"
+          },
+          {
+            "id": "w366976786",
+            "sciana": "#8f2f2c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976813",
+            "sciana": "#b99a63",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976787",
+            "sciana": "#cfc3a2",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976788",
+            "sciana": "#c08a8c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976789",
+            "sciana": "#d3cb93",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976790",
+            "sciana": "#d9cba3",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976791",
+            "sciana": "#d08e8e",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w107589141",
+            "sciana": "#d6caa6",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w118031182",
+            "sciana": "#b98e6c",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
+          },
+          {
+            "id": "w366976808",
+            "sciana": "#b98c6e",
+            "styl": "kamienica",
+            "fasada": false,
+            "powod": "front z modelu"
           },
           {
             "id": "w360144244",
@@ -2361,6 +2838,29 @@
             "zamiast": [
               "cf9e68a6-c76a"
             ],
+            "widok": false
+          },
+          {
+            "plik": "pierzeja-wschodnia.glb",
+            "nazwa": "Pierzeja wschodnia Starego Rynku",
+            "gdzie": [
+              16.9346768,
+              52.4083223
+            ],
+            "obrot": -1.63,
+            "skala": 1,
+            "uniesienie": 0
+          },
+          {
+            "plik": "pierzeja-zachodnia.glb",
+            "nazwa": "Pierzeja zachodnia Starego Rynku",
+            "gdzie": [
+              16.9326299,
+              52.4086912
+            ],
+            "obrot": -1.63,
+            "skala": 1,
+            "uniesienie": 0,
             "widok": false
           },
           {
@@ -2765,6 +3265,20 @@
             "obrot": -1.62,
             "skala": 1,
             "uniesienie": 9.6
+          },
+          {
+            "plik": "posnania.glb",
+            "nazwa": "Posnania",
+            "gdzie": [
+              16.9561371,
+              52.3965078
+            ],
+            "obrot": -1.62,
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w390832753"
+            ]
           }
         ],
         "trybuny": [
@@ -2867,6 +3381,60 @@
           }
         ],
         "puste": [],
+        "posadzki": [
+          {
+            "nazwa": "Stary Rynek",
+            "obrys": [
+              [
+                16.9327356,
+                52.408983
+              ],
+              [
+                16.9348525,
+                52.4087673
+              ],
+              [
+                16.9345879,
+                52.4080663
+              ],
+              [
+                16.9343526,
+                52.4074912
+              ],
+              [
+                16.9323827,
+                52.4077248
+              ],
+              [
+                16.9325298,
+                52.4083
+              ]
+            ],
+            "kolor": "#a19b91"
+          },
+          {
+            "nazwa": "Chodniki wokół domów na Rynku",
+            "obrys": [
+              [
+                16.9329708,
+                52.4086954
+              ],
+              [
+                16.9342938,
+                52.4086235
+              ],
+              [
+                16.934088,
+                52.4078866
+              ],
+              [
+                16.932912,
+                52.4079944
+              ]
+            ],
+            "kolor": "#8f897f"
+          }
+        ],
         "widoki": [
           {
             "nazwa": "Stary Rynek",
