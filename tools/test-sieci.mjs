@@ -157,6 +157,8 @@ async function setup(port, delays, extra = '', again = null) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && !/WebSocket|ERR_/.test(m.text()) && errors.push(m.text()));
+    const sent = [];
+    page.on('websocket', (ws) => ws.on('framesent', ({ payload }) => sent.push(String(payload))));
     // bez rysowania 3D: kilka przeglądarek bez karty graficznej nie nadążyłoby na jednym komputerze
     await page.addInitScript(() => {
       localStorage.setItem('pitwall-jakosc', 'low');
@@ -183,6 +185,8 @@ async function setup(port, delays, extra = '', again = null) {
     return {
       page,
       errors,
+      /** Wszystko, co ten gracz wysłał przez sieć. */
+      sent,
       context,
       /** Jeden prawdziwy obraz do pliku. */
       shot: async (name) => {
@@ -284,6 +288,19 @@ const suites = {
       (await box(host, 'prz')) === null && /Boksy/.test(await text(host, '#pit')),
     );
 
+    // radio liczy się osobno u każdego: rozmowy i wybór trybu nie wychodzą poza własną grę
+    const log = (p) => p.page.evaluate(() => window.pitwall.radio.log.map((l) => l.text));
+    await until('inżynier gościa potwierdza zjazd', async () => (await log(guest)).some((t) => /boks/i.test(t)));
+    await guest.page.evaluate(() => window.pitwall.setSound({ talk: 'important' }));
+    const [ours, others] = [await log(host), await log(guest)];
+    check('gospodarz nie słyszy rozmowy gościa o zjeździe', !ours.some((t) => /boks/i.test(t)), ours.join(' | '));
+    check(
+      'tryb rozmów gościa nie zmienia trybu gospodarza',
+      (await host.page.evaluate(() => window.pitwall.radio.mode)) === 'standard',
+    );
+    const leaked = [...ours, ...others].filter((t) => [...host.sent, ...guest.sent].some((m) => m.includes(t)));
+    check('przez sieć nie idzie ani jedno zdanie z radia', !leaked.length && host.sent.length > 0, leaked.join(' | '));
+
     const faults = [];
     for (const [who, p] of [
       ['gospodarz', host],
@@ -312,6 +329,8 @@ const suites = {
         /Zjazd, okr\. \d+ potwierdzony Zmień Odwołaj/.test(await text(guest, '#pit')),
       await text(guest, '#pit'),
     );
+    const back = await log(guest);
+    check('po odświeżeniu nie wraca dawna rozmowa', !back.some((t) => /słychać|start/i.test(t)), back.join(' | '));
     await guest.page.click('#pit .change >> nth=1');
     await until(
       'odwołanie u obu',

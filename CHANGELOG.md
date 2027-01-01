@@ -4,6 +4,17 @@ Numery wersji są wewnętrzne i oznaczają kolejne etapy rozwoju. Pierwsze oficj
 
 ## Następna wersja
 
+### Dodane
+
+- Radio zespołowe na cały weekend: 310 nowych kwestii, 220 inżyniera i 90 kierowcy, tymi samymi głosami co dotąd. Inżynier mówi o odstępach, sektorach, oponach rywali, walce, pogodzie i pracy służb, a w treningu i kwalifikacjach prowadzi od wyjazdu z garażu do wyniku. Pamięta, o czym mówił przed chwilą, i sprawdza każde zdanie jeszcze raz tuż przed wypowiedzeniem.
+- W pełnych rozmowach kierowca czasem sam o coś pyta albo zgłasza kłopot, a inżynier odpowiada tym, co jest prawdą w tej chwili. Na okrążeniu pomiarowym radio milczy, poza ostrzeżeniami i samą próbą.
+- Zgodę na DRS, pracę służb, usunięty wrak, koniec żółtej flagi, stronę ustępowania i powód zjazdu po próbie słychać teraz także przez radio, w tej samej chwili co na ekranie.
+
+### Poprawione
+
+- Radio wie o zdarzeniach, które dotyczą rywali obok gracza, na przykład o zjeździe do boksu i wypadku auta z przodu. Wcześniej część z nich do niego nie docierała.
+- Inżynier nie powtarza tego samego zdania co okrążenie: w długim treningu i w walce z jednym rywalem mówi za każdym razem o czymś innym albo milczy.
+
 ## 0.8.0, 31 grudnia 2026
 
 ### Dodane

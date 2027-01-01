@@ -7,6 +7,7 @@ import { planNow } from './pit-view.ts';
 import type { CarState } from '../sim/types.ts';
 import type { DamageView } from './damage-view.ts';
 import type { People } from './people.ts';
+import { radioDetail } from './radio-detail.ts';
 import type { Tip } from './tip.ts';
 import type { WeatherView } from './weather-view.ts';
 
@@ -78,6 +79,7 @@ export function radioFacts(
     penalty: car.penalty,
     finished: car.finishTime !== null,
     over: race.phase === 'finished',
+    detail: radioDetail(race, me),
   };
 }
 

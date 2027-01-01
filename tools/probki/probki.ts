@@ -10,6 +10,7 @@ import { distanceMix, Listener, passing, type Scene } from '../../src/audio/soun
 import { loadRecordings, Surroundings } from '../../src/audio/surroundings.ts';
 import { Drive } from '../../src/audio/drive.ts';
 import { safetyTakes } from './safety.ts';
+import { backgrounds } from './tlo.ts';
 import { drive, FROM, STEP, TO, WARM, type Frame } from './przejazd.ts';
 
 const RATE = 44100;
@@ -208,7 +209,11 @@ async function samples(): Promise<void> {
 }
 
 try {
-  if (wanted === 'koszt') for (const line of await costs()) await send('log', line);
+  if (wanted === 'tlo') {
+    const { takes, plan } = await backgrounds(drive().frames);
+    for (const { name, buffer } of takes) await save(name, buffer, 0);
+    await send('plan.json', plan);
+  } else if (wanted === 'koszt') for (const line of await costs()) await send('log', line);
   else if (wanted?.startsWith('safety')) {
     for (const { name, buffer } of await safetyTakes()) if (name.startsWith(wanted)) await save(name, buffer, 0);
   } else if (wanted?.startsWith('film-')) {

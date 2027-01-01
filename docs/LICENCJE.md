@@ -34,7 +34,7 @@ Nagrania są przycięte, wyrównane głośnością i zmniejszone. Silniki, opony
 
 ## Głosy w radiu
 
-265 kwestii inżyniera i kierowcy (`src/audio/glosy`) to **mowa wygenerowana komputerowo**, a nie nagrania ludzi. Zostały wygenerowane od 28 do 31 grudnia 2026 modelem Supertonic 3 przez program sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx, Apache 2.0): inżynier to gotowy głos nr 7, kierowca to gotowy głos nr 5. Głosy nie udają żadnej prawdziwej osoby. Teksty są w `src/audio/glosy/kwestie.json`.
+575 kwestii inżyniera i kierowcy (`src/audio/glosy`) to **mowa wygenerowana komputerowo**, a nie nagrania ludzi. Zostały wygenerowane od 28 do 31 grudnia 2026 modelem Supertonic 3 przez program sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx, Apache 2.0): inżynier to gotowy głos nr 7, kierowca to gotowy głos nr 5. Głosy nie udają żadnej prawdziwej osoby. Teksty są w `src/audio/glosy/kwestie.json`.
 
 Model Supertonic 3 ma licencję BigScience Open RAIL-M. Autorzy modelu nie roszczą sobie praw do wygenerowanych nagrań, ale licencja zawiera ograniczenia użycia. Między innymi nie wolno przedstawiać takiej mowy jako nagrania człowieka, dlatego zachowaj tę informację, gdy przekazujesz grę dalej. Samego modelu w repozytorium nie ma.
 
