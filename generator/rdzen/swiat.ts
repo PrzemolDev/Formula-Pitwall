@@ -3,7 +3,7 @@
  * zdjęć lotniczych: podłoże rysuje się w przeglądarce z tych samych linii mapy, z których powstał tor.
  */
 import { clamp, mod, naOdcinek, odleglosc, pole, wWielokacie, Kratki, type Pkt } from './pomoc.ts';
-import type { ObiektBoksow, Wariant } from './format.ts';
+import type { ObiektBoksow, StylDomu, Wariant } from './format.ts';
 import { domyslnaWysokosc, type Trawniki } from './mapa.ts';
 import { naTekst, odczyt } from './teren.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
@@ -75,7 +75,9 @@ export interface Swiat {
       obrys: Obrys,
       otwory?: readonly Obrys[],
       /** Zmierzona kalenica: punkt, kierunek i spadek; 0: dach zmierzony i płaski. */
-      kalenica?: readonly number[] | 0,
+      kalenica?: readonly number[] | 0 | null,
+      /** Ściana: rodzaj domu (numer dla shadera) i barwa. */
+      sciana?: readonly [number, string],
     ]
   >;
   readonly st: ReadonlyArray<readonly [number, Obrys, number, string, (readonly [number, number])?]>;
@@ -125,6 +127,34 @@ const DACHY = {
   spadzisty: ['9a5b46', '8c5242', '7c6358', '6d6764', 'a0674c'],
   plaski: ['8f8e8a', '9d9b95', '84858a', 'a5a29a'],
 };
+/** Ściany: numer rodzaju domu dla shadera i barwy tynku, płyt, blachy i cegły spotykane w polskich miastach. */
+const SCIANY: Record<StylDomu, readonly [number, readonly string[]]> = {
+  kamienica: [1, 'cabc9b bca889 cfc8b8 b6bcae c5b09f b4b1ab c2bcaf abb5b9 c6b28b b19283 d6d2c9 bbaf99'.split(' ')],
+  blok: [2, 'd1cec5 ced0ce cfc4ad c8ced1 cdc0b5 d7d4cd'.split(' ')],
+  dom: [3, 'd6d2c8 cbc2a6 c3c0b7 c5b498 bcc0b7 dbd7ce bfad96'.split(' ')],
+  hala: [4, 'a8abaa 999da0 b0aca2 858a8d babab5 a2a49f'.split(' ')],
+  cegla: [5, '8f5140 86493b 9b5b45 7d463a'.split(' ')],
+};
+const PROSTE =
+  'garage garages industrial warehouse shed service roof carport shelter farm_auxiliary greenhouse parking';
+const MALE = 'house detached semidetached_house outbuilding presbytery';
+/** Jaki to dom: najpierw rodzaj z mapy, potem wielkość rzutu, wysokość i dach. */
+export function stylDomu(
+  rodzaj: string | undefined,
+  pole: number,
+  wys: number,
+  skosny: boolean,
+  los: number,
+): StylDomu {
+  if (rodzaj && PROSTE.split(' ').includes(rodzaj)) return 'hala';
+  if (rodzaj === 'supermarket' || wys < 3.6 || (pole > 1300 && wys < 9)) return 'hala';
+  if (rodzaj === 'hospital' || rodzaj === 'chapel') return 'cegla';
+  if (rodzaj && MALE.split(' ').includes(rodzaj)) return 'dom';
+  if (wys > 17 || (rodzaj === 'apartments' && !skosny && wys > 9.5) || (!skosny && wys > 12 && pole > 420))
+    return 'blok';
+  if (pole < 190 && wys < 9.5) return 'dom';
+  return skosny && los > 0.86 ? 'cegla' : 'kamienica';
+}
 /** Obrót na mapie (stopnie od północy, zgodnie z zegarem) jako kierunek w metrach gry. */
 const kierunek = (stopnie: number): number => ((stopnie - 90) * Math.PI) / 180;
 
@@ -189,12 +219,19 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     const h = Math.round(wys * 10) / 10;
     const otwory = (d.b.otwory ?? []).map((o) => pierscien(o.map(m)));
     const kal = d.b.kalenica;
+    const los = zNapisu(`${d.id} ściana`);
+    const styl = zmiana?.styl ?? stylDomu(d.b.rodzaj, Math.abs(pole(d.obrys)), wys, d.b.dach === 'spadzisty', los);
+    const [nr, tynki] = SCIANY[styl];
+    const sciana = [
+      nr,
+      zmiana?.sciana?.replace('#', '') ?? tynki[Math.floor(((los * 7.3) % 1) * tynki.length)]!,
+    ] as const;
     if (d.b.barwaDachu) {
       const [kx, kz] = kal ? m(kal.gdzie) : [0, 0];
       const a = kierunek(kal?.obrot ?? 0);
       const [ux, uz] = [Math.round(Math.cos(a) * 1e4) / 1e4, Math.round(Math.sin(a) * 1e4) / 1e4];
-      b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0]);
-    } else b.push(otwory.length ? [h, 0, dach, r, otwory] : [h, 0, dach, r]);
+      b.push([h, 0, dach, r, otwory, kal && !otwory.length ? [r2(kx), r2(kz), ux, uz, kal.spad] : 0, sciana]);
+    } else b.push([h, 0, dach, r, otwory, null, sciana]);
     if (szczegoly.length && daleko < 34) {
       const sciany: number[] = [];
       const o = d.obrys;

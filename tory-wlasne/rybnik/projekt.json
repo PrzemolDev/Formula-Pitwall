@@ -535,6 +535,166 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
           }
         ],
         "trybuny": [
@@ -1158,6 +1318,166 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
           }
         ],
         "trybuny": [
@@ -1626,6 +1946,166 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
           }
         ],
         "trybuny": [
@@ -2315,6 +2795,166 @@
               50.0895304
             ],
             "obrot": 0
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "737481db-4bfe",
+            "plik": "ratusz.glb",
+            "nazwa": "Ratusz na Rynku",
+            "gdzie": [
+              18.5412889,
+              50.0959463
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w236882053",
+            "plik": "kosciol-mb-bolesnej.glb",
+            "nazwa": "Kościół Matki Boskiej Bolesnej",
+            "gdzie": [
+              18.5421432,
+              50.0975906
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237464684",
+            "plik": "starostwo.glb",
+            "nazwa": "Starostwo Powiatowe",
+            "gdzie": [
+              18.5448957,
+              50.0899012
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": [
+              "w623770635",
+              "w237090745",
+              "w623770636"
+            ],
+            "plik": "juliusz.glb",
+            "nazwa": "Juliusz: dawny szpital, kaplica i Edukatorium",
+            "gdzie": [
+              18.5434376,
+              50.0911838
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270276",
+            "plik": "okraglak.glb",
+            "nazwa": "Okrąglak",
+            "gdzie": [
+              18.5467419,
+              50.096691
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36889695",
+            "plik": "parowozownia.glb",
+            "nazwa": "Parowozownia",
+            "gdzie": [
+              18.5461386,
+              50.0887491
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w270432324",
+            "plik": "klasztor-franciszkanow.glb",
+            "nazwa": "Klasztor Franciszkanów",
+            "gdzie": [
+              18.5365436,
+              50.0939221
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w268001709",
+            "plik": "boromeuszki.glb",
+            "nazwa": "Klasztor Boromeuszek",
+            "gdzie": [
+              18.5482878,
+              50.0909851
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w237039714",
+            "plik": "urszulanki.glb",
+            "nazwa": "Klasztor Urszulanek",
+            "gdzie": [
+              18.5437633,
+              50.090316
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w36270275",
+            "plik": "biblioteka.glb",
+            "nazwa": "Biblioteka",
+            "gdzie": [
+              18.5457798,
+              50.0949041
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w240285505",
+            "plik": "k1.glb",
+            "nazwa": "Biurowiec K1",
+            "gdzie": [
+              18.5433667,
+              50.0879096
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "0473995c-6024",
+            "plik": "policja.glb",
+            "nazwa": "Komenda policji",
+            "gdzie": [
+              18.5423987,
+              50.0882387
+            ],
+            "obrot": -0.35
+          },
+          {
+            "skala": 1,
+            "uniesienie": 0,
+            "zamiast": "w260502088",
+            "plik": "urzad-miasta.glb",
+            "nazwa": "Urząd Miasta",
+            "gdzie": [
+              18.5423448,
+              50.0936077
+            ],
+            "obrot": -0.35
           }
         ],
         "trybuny": [

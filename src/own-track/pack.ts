@@ -56,7 +56,9 @@ export interface TrackWorld {
       roof: string,
       ring: Ring,
       holes?: readonly Ring[],
-      ridge?: readonly number[] | 0,
+      ridge?: readonly number[] | 0 | null,
+      /** Ściana: rodzaj domu (1 kamienica, 2 blok, 3 dom, 4 hala, 5 cegła) i barwa. */
+      wall?: readonly [number, string],
     ]
   >;
   readonly podloze: {

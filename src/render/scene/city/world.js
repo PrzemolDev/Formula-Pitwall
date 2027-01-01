@@ -19,6 +19,7 @@ import { sway } from '../../life/wind.ts';
 import { makeEnv, trackSky } from '../env.ts';
 import { openVerge } from '../verge.ts';
 import { BUILD } from './facade.js';
+import { BUILD_STREET } from './facade-street.js';
 import { landmarks } from './land.js';
 import { INTERLAGOS_META } from './interlagos.js';
 import { MONACO_META } from './monaco.js';
@@ -1799,11 +1800,13 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
   /* ---------- zabudowa ---------- */
   {
     const n = { p: [], n: [], c: [], r: [], q: [], i: [] },
+      /* domy z opisem ściany (tory z generatora): rodzaj domu i miejsce każdego wierzchołka na jego ścianie */
+      along = [],
       col = new T.Color(),
       wal = new T.Color(),
       pal = (M.pal || ['#d6cdbd', '#c9bfae', '#d9d6cf', '#bdb6aa', '#cfc3b2']).map((c) => new T.Color(c));
     const tall = M.glass || 42,
-      face_ = (ring, cw, y0, y1, h0, seed, gl, roof = y1) => {
+      face_ = (ring, cw, y0, y1, h0, seed, gl, roof = y1, look = 0) => {
         let u = 0;
         for (let k = 0; k < ring.length; k++) {
           const a = ring[k],
@@ -1819,8 +1822,9 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
           for (let e = 0; e < 4; e++) {
             n.n.push(nx, 0, nz);
             n.c.push(wal.r, wal.g, wal.b);
-            n.q.push(1, gl, 0, 0);
+            n.q.push(1, gl, 0, look);
           }
+          if (look) along.push([v, L]);
           const H = (typeof roof === 'function' ? Math.min(ta, tb) : roof) - h0;
           n.r.push(u, y0 - h0, H, seed, u + L, y0 - h0, H, seed, u + L, tb - h0, H, seed, u, ta - h0, H, seed);
           n.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
@@ -1838,7 +1842,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       return [x - P.TZ[i] * ps * back, z + P.TX[i] * ps * back];
     };
     const list = detail ? D.b : D.b.slice(0, 1500);
-    for (const [h, mh, hex, rr, holes, ridge] of list) {
+    for (const [h, mh, hex, rr, holes, ridge, skin] of list) {
       let ring = ringOf(rr);
       if (ring.length < 3) continue;
       if (M.snug && face) ring = ring.map(behindGarages);
@@ -1858,24 +1862,26 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         y0 = mh ? gy + mh : lo - 2.5,
         /* okiennice i balkony maluje shader z ziarna domu: tory z generatora biorą tylko ziarna bez okiennic */
         seed = M.noShutters ? noShutters(R()) : R(),
-        gl = h > tall && seed < 0.75 ? 1 : 0,
+        gl = !skin && h > tall && seed < 0.75 ? 1 : 0,
+        look = skin ? skin[0] : 0,
         /* z kamery wyścigu widać dachy tylko przy torze, więc tylko tam są dopracowane */
         dressed = detail > 0 && !mh && near(ring[0][0], ring[0][1], 130)[0] < 130;
       col.set('#' + hex);
       const l = col.r * 0.3 + col.g * 0.6 + col.b * 0.1;
       if (l < 0.06) col.lerp(new T.Color('#6d6a66'), 0.4);
       wal.copy(pal[(seed * pal.length) | 0]).lerp(col, 0.28);
+      if (skin) wal.set('#' + skin[1]);
       if (gl) wal.set('#7f8f9c').lerp(pal[(seed * 3) | 0], 0.25);
       /* dach zmierzony z góry: prawdziwa kalenica, spadek i barwa połaci */
       if (ridge && !mh && !(holes || []).length) {
         const { walls, slopes } = ridgeRoof(ring, top, gy, ridge);
-        face_(walls, 1, y0, ({ y }) => y, gy, seed, gl);
+        face_(walls, 1, y0, ({ y }) => y, gy, seed, gl, undefined, look);
         slopes(n, col);
         continue;
       }
       const hip = dressed && ridge !== 0 && hipped(ring, h, seed),
         rim = dressed && !hip && !(holes || []).length;
-      face_(ring, 1, y0, rim ? top + RIM : top, gy, seed, gl, top);
+      face_(ring, 1, y0, rim ? top + RIM : top, gy, seed, gl, top, look);
       if (hip) {
         hipRoof(n, ring, top, seed);
         continue;
@@ -1885,7 +1891,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         hs = (holes || []).map((q) => {
           const r = ringOf(q);
           if (area(r) > 0) r.reverse();
-          face_(r, -1, y0, top, gy, seed, gl);
+          face_(r, -1, y0, top, gy, seed, gl, top, look);
           return r.map((e) => new T.Vector2(e[0], e[1]));
         });
       let tr = [];
@@ -1910,8 +1916,14 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     g.setAttribute('color', new T.Float32BufferAttribute(n.c, 3));
     g.setAttribute('aR', new T.Float32BufferAttribute(n.r, 4));
     g.setAttribute('aQ', new T.Float32BufferAttribute(n.q, 4));
+    if (along.length) {
+      const at = new Float32Array((n.p.length / 3) * 2);
+      for (const [v, L] of along) at.set([0, L, L, L, L, L, 0, L], v * 2);
+      g.setAttribute('aV', new T.BufferAttribute(at, 2));
+    }
     g.setIndex(n.i);
-    add(g, inject(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }), BUILD, { reveal: true }), {
+    const skin = along.length ? BUILD_STREET : BUILD;
+    add(g, inject(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }), skin, { reveal: true }), {
       cast: true,
       cull: false,
     });
@@ -2697,10 +2709,21 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         continue;
       if (isW(x, z) || clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r * 0.8)) continue;
       const u = R(),
-        kind = u < pr ? 'palm' : R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0)) ? 'con' : 'a',
+        grown = tall ? tall[i] : 0,
+        kind =
+          u < pr
+            ? 'palm'
+            : grown < 15 && R() < clamp(cn + nz(x, z) * 0.35 * (cn > 0.05 && cn < 0.95 ? 1 : 0))
+              ? 'con'
+              : 'a',
         key = kind + '_' + ((((x - ob[0]) / os) * CH * 2) | 0) + '_' + ((((z - ob[1]) / os) * CH * 2) | 0);
       (ch[key] = ch[key] || { kind, a: [] }).a.push([x, hB(x, z) - 0.3, z, 0.7 + R() * 0.75, R() * 6.3, R()]);
-      if (tall) ch[key].a.at(-1)[3] = clamp(tall[i] / 8, 0.45, 2.4);
+      if (tall) {
+        /* zmierzone drzewo: wysokie jest smukłe, więc korona rośnie wszerz wolniej niż w górę */
+        const s = clamp(grown / 8, 0.45, 2.9);
+        ch[key].a.at(-1)[3] = s;
+        ch[key].a.at(-1)[6] = s < 1.3 ? s : 1.3 + (s - 1.3) * 0.5;
+      }
     }
     const tm = inject(
       new T.MeshStandardMaterial({ vertexColors: true, side: pr ? T.DoubleSide : T.FrontSide }),
@@ -2746,10 +2769,10 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
         g = gs[kind] || (gs[kind] = track(cards ? crownGeometry(kind) : mkTree(kind))),
         m = new T.InstancedMesh(g, cards ? lm : tm, a.length);
       if (cards) m.customDepthMaterial = ld;
-      a.forEach(([x, y, z, s, r, c], i) => {
+      a.forEach(([x, y, z, s, r, c, wide = s], i) => {
         o.position.set(x, y, z);
         o.rotation.y = r;
-        o.scale.set(s, s * (0.85 + c * 0.4), s);
+        o.scale.set(wide, s * (0.85 + c * 0.4), wide);
         o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
         m.setColorAt(i, tc.copy(cr[((c * 97) | 0) % cr.length]).multiplyScalar(0.85 + c * 0.4));
