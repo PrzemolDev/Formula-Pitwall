@@ -541,7 +541,7 @@ export function KrokWeekend(): ReactNode {
                   pole: 'odstep',
                   etykieta: 'Co ile metrów',
                   jednostka: 'm',
-                  min: 13.5,
+                  min: 14,
                   max: 25,
                   krok: 0.5,
                 },

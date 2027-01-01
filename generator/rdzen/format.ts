@@ -174,6 +174,26 @@ export interface ZmianaBudynku {
   readonly styl?: StylDomu;
   readonly powod: string;
 }
+/** Plac z kostki albo płyt: barwa i wzór powtarzany od podanego środka. */
+export interface Posadzka {
+  readonly nazwa: string;
+  readonly obrys: readonly LonLat[];
+  readonly kolor: string;
+  readonly wzor?: {
+    /** Kręgi wokół środka, kratka kwadratowych ramek albo linie rozchodzące się od środka. */
+    readonly rodzaj: 'kregi' | 'kratka' | 'promienie';
+    readonly srodek: LonLat;
+    /** Kierunek kratki od północy (stopnie). */
+    readonly obrot: number;
+    /** Odstęp powtórzeń i szerokość rysowanej linii (m). Przy promieniach odstęp mierzy się na podanym promieniu. */
+    readonly co: number;
+    readonly szerokosc: number;
+    /** Jak daleko od środka sięgają kręgi, bok ramki w kratce albo promień, na którym mierzy się odstęp linii (m). */
+    readonly rozmiar: number;
+    readonly kolor: string;
+  };
+}
+
 export interface Otoczenie {
   /** Budynki stoją tylko tak daleko od toru (m). */
   readonly pas: number;
@@ -183,6 +203,8 @@ export interface Otoczenie {
   readonly moduly: readonly ObiektBoksow[];
   /** Miejsca, przy których kamera na chwilę się odsuwa. Własne modele przy torze są nimi same z siebie. */
   readonly widoki?: ReadonlyArray<{ readonly nazwa: string; readonly gdzie: LonLat; readonly wysokosc: number }>;
+  /** Posadzki placów z rysunkiem widocznym z góry. */
+  readonly posadzki?: readonly Posadzka[];
   /** Odcinki, na których domy dostają gzymsy, witryny i lukarny. */
   readonly szczegoly: readonly Miejsce[];
   /** Obszary oczyszczone z budynków, na przykład teren po fabryce. */

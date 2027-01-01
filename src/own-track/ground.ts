@@ -127,6 +127,44 @@ async function lawns(w: TrackWorld): Promise<{ image: HTMLCanvasElement; kind: S
   return { image: c, kind };
 }
 
+type Pattern = NonNullable<NonNullable<TrackWorld['podloze']['posadzki']>[number][2]>;
+/** Wzór posadzki w granicach wyciętego placu: kręgi, kratka ramek albo linie od środka. */
+function paving(
+  x: CanvasRenderingContext2D,
+  [kind, px, pz, turn, step, line, size, color]: Pattern,
+  k: number,
+  box: Box,
+): void {
+  x.translate((px - box[0]) * k, (pz - box[1]) * k);
+  x.rotate(turn);
+  x.scale(k, k);
+  x.strokeStyle = color;
+  x.lineWidth = line;
+  x.lineJoin = 'miter';
+  const far = 90;
+  x.beginPath();
+  if (kind === 'kregi')
+    for (let r = step / 2; r <= size; r += step) {
+      x.moveTo(r, 0);
+      x.arc(0, 0, r, 0, Math.PI * 2);
+    }
+  else if (kind === 'kratka')
+    for (let a = -Math.ceil(far / step); a * step <= far; a++)
+      for (let b = -Math.ceil(far / step); b * step <= far; b++) {
+        const inner = size - line;
+        x.rect(a * step - inner / 2, b * step - inner / 2, inner, inner);
+      }
+  else {
+    const count = Math.round((Math.PI * 2 * size) / step);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      x.moveTo(Math.cos(a) * 2, Math.sin(a) * 2);
+      x.lineTo(Math.cos(a) * size * 3, Math.sin(a) * size * 3);
+    }
+  }
+  x.stroke();
+}
+
 function picture(w: TrackWorld, size: number, box: Box, grass: HTMLCanvasElement | null): HTMLCanvasElement {
   const { x, path, k, c } = painter(size, box, '#97a074');
   const t = w.podloze.nawierzchnia ?? w.podloze.trawa;
@@ -168,6 +206,16 @@ function picture(w: TrackWorld, size: number, box: Box, grass: HTMLCanvasElement
       x.fillStyle = ROUNDABOUT[kind] ?? '#a9a59c';
       x.fill();
     }
+  }
+  for (const [color, ring, pattern] of w.podloze.posadzki ?? []) {
+    path(ring);
+    x.fillStyle = color;
+    x.fill();
+    if (!pattern) continue;
+    x.save();
+    x.clip();
+    paving(x, pattern, k, box);
+    x.restore();
   }
   if (w.podloze.plac) {
     path(w.podloze.plac);

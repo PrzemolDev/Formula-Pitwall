@@ -66,6 +66,14 @@ export interface TrackWorld {
     readonly obszary: ReadonlyArray<readonly [string, Ring]>;
     readonly drogi: ReadonlyArray<readonly [string, number, Ring]>;
     readonly plac: Ring | null;
+    /** Posadzki placów: barwa, obrys i wzór [rodzaj, x, z, kierunek (rad), odstęp, szerokość linii, rozmiar, barwa]. */
+    readonly posadzki?: ReadonlyArray<
+      readonly [
+        string,
+        Ring,
+        (readonly ['kregi' | 'kratka' | 'promienie', number, number, number, number, number, number, string])?,
+      ]
+    >;
     /** Rodzaj nawierzchni po cztery bity na oczko, w tym samym układzie co trawa. */
     readonly nawierzchnia?: TrackWorld['podloze']['trawa'];
     readonly trawa?: {
