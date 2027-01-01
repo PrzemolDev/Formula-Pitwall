@@ -14,7 +14,8 @@
     system-ui,
     sans-serif;
 }
-.zw button {
+.zw button,
+.zw select {
   padding: 8px 12px;
   border: 0;
   background: rgb(19 20 22 / 88%);
@@ -22,10 +23,12 @@
   font: inherit;
   cursor: pointer;
 }
-.zw button:hover {
+.zw button:hover,
+.zw select:hover {
   background: #33363b;
 }
-.zw button:focus-visible {
+.zw button:focus-visible,
+.zw select:focus-visible {
   outline: 2px solid #6fc3ff;
   outline-offset: 2px;
 }
@@ -42,6 +45,9 @@
   font-weight: 500;
   text-align: center;
 }
+.bez-menu .zw {
+  display: none;
+}
 .zwiedzanie .zw {
   max-width: min(1100px, 92vw);
 }
@@ -52,4 +58,19 @@
 .zwiedzanie #root canvas[aria-label] {
   visibility: visible !important;
   cursor: grab;
+}
+
+/* dopóki miasto się buduje, zamiast menu gry widać, na co się czeka */
+body.wczytuje::after {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  background: #131416;
+  color: #fff;
+  content: 'Buduję miasto i stawiam bolidy…';
+  font:
+    600 20px 'Archivo Variable',
+    sans-serif;
+  place-items: center;
 }

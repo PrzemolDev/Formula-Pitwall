@@ -219,11 +219,13 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
   const surowe = new Float64Array(m);
   const odchylenie = new Float64Array(m);
   const wPol = new Float64Array(m);
-  for (let i = 0, j = 0; i < m; i++) {
+  for (let i = 0, j = 0, tu = 0, droga = 0; i < m; i++) {
     const q: Pkt = [FX[i]!, FZ[i]!];
     let best = Infinity;
-    const od0 = i ? j : 0;
-    for (let k = -30; k <= 30; k++) {
+    // miejsce wynika z przebytej drogi, a nie z samej bliskości: trasa może wracać tą samą ulicą albo się przecinać
+    for (let l = 0; tu < n - 1 && droga + (l = odleglosc(punkty[tu]!, punkty[tu + 1]!)) <= i * fds; tu++) droga += l;
+    const od0 = tu;
+    for (let k = -3; k <= 3; k++) {
       const c = mod(od0 + k, n);
       const e = odleglosc(q, [PX[c]!, PZ[c]!]);
       if (e < best) [best, j] = [e, c];

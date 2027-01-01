@@ -16,6 +16,7 @@ const JEZDNIA: Readonly<Record<string, number>> = {
 };
 /** Rondo w metrach gry, zapisane jak inne linie. */
 export interface RondoUlic {
+  readonly nazwa: string;
   readonly jezdnia: readonly number[];
   readonly wyspa: readonly number[];
   readonly pierscien: readonly [string, readonly number[]] | null;
@@ -305,7 +306,7 @@ export function ulice(g: GotowyTor, p: Podklad, plac: readonly Pkt[] | null, mos
     ...(tramwaje.length ? { tramwaje } : {}),
     ...skrzyzowania(drogi, daleko, wRondzie, zapis),
     ronda: ronda.map(({ r, jezdnia }) => ({
-      ...{ jezdnia: zapis(jezdnia), wyspa: zapis(r.wyspa.map(m)) },
+      ...{ nazwa: r.nazwa, jezdnia: zapis(jezdnia), wyspa: zapis(r.wyspa.map(m)) },
       pierscien: r.pierscien ? ([r.pierscien.co, zapis(r.pierscien.obrys.map(m))] as const) : null,
       wnetrze: r.wnetrze.map((k) => [k.co, zapis(k.obrys.map(m))] as const),
       wysepki: r.wysepki.map((k) => [k.co, zapis(k.obrys.map(m))] as const),

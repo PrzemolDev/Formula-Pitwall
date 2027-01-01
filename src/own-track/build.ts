@@ -169,12 +169,15 @@ function garages(c: BuildTools, lane: PitLane): void {
 function laneWalls(c: BuildTools, lane: PitLane): void {
   const { solid, P } = c;
   const [from, to] = [lane.stalls[0]! - 14, lane.stalls.at(-1)! + 14];
+  // Safety Car czeka w połowie drogi od ostatniego stanowiska do końca ogranicznika: mur robi tam miejsce na zatokę
+  const parking = (lane.stalls.at(-1)! + lane.limitTo) / 2;
+  const bay = (u: number): number => Math.min(1, Math.max(0, (parking + 11 - u) / 5));
   for (const side of [-1, 1] as const) {
     let last: { x: number; y: number; z: number; nx: number; nz: number } | null = null;
     let n = 0;
     for (let u = 0; u < lane.n; u += 2) {
       const [tx, tz] = [lane.tx[u]!, lane.tz[u]!];
-      const off = c.laneW + 0.75;
+      const off = c.laneW + 0.75 + (side === lane.garages && u > from ? 3 * bay(u) : 0);
       const [x, z] = [lane.x[u]! - tz * off * side, lane.z[u]! + tx * off * side];
       const [d, i] = c.near(x, z, 60, true);
       const right = i >= 0 && (x - P.X[i]!) * -P.TZ[i]! + (z - P.Z[i]!) * P.TX[i]! > 0;

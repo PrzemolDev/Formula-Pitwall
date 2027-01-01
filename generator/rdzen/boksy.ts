@@ -13,13 +13,15 @@ import { naTorze } from './weekend.ts';
 const NA_TORZE = 1.9;
 /** Na tylu metrach auto zjeżdża z jezdni i na nią wraca. */
 const ZJAZD = 26;
-/** Bliżej siebie stanowisk nie da się obsłużyć: auto nie ominie sąsiada. */
-export /**
+/**
  * Ogranicznik kończy się tyle metrów za ostatnim garażem. W połowie tej drogi czeka Safety Car, a auto z ostatniego
  * stanowiska musi zdążyć przed nim zjechać na szybki pas.
  */
 const ZA_GARAZAMI = 42;
-const NAJGESCIEJ = 13.5;
+/** Bliżej siebie stanowisk nie da się obsłużyć, gdy zjadą wszyscy naraz: auto nie ominie sąsiada. */
+const NAJGESCIEJ = 14;
+/** Odstęp w nowym projekcie, taki sam jak na gotowych torach gry. */
+const ODSTEP = 15.3;
 
 export interface Aleja {
   readonly dane: PitData;
@@ -159,10 +161,10 @@ export function proponujBoksy(t: Track, gdzie: Pkt, mapa: (p: Pkt) => LonLat): B
     const k = Math.round(mod(m, t.length) / t.ds) % t.n;
     return mapa([t.x[k]! - t.tz[k]! * w, t.z[k]! + t.tx[k]! * w]);
   };
-  const polowa = (9 * 14) / 2;
+  const polowa = (9 * ODSTEP) / 2;
   return {
     ...{ strona, garaze: strona, wjazd: obok(s - polowa - 95, 0), wyjazd: obok(s + polowa + 95, 0), przez: [] },
-    ...{ promien: 16, odToru, stanowiska: 10, odstep: 14, srodek: obok(s, znak * odToru), ograniczenie: 80 },
+    ...{ promien: 16, odToru, stanowiska: 10, odstep: ODSTEP, srodek: obok(s, znak * odToru), ograniczenie: 80 },
     plac: [
       obok(s - polowa - 20, znak * (odToru + 5)),
       obok(s + polowa + 20, znak * (odToru + 5)),

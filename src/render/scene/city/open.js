@@ -46,6 +46,8 @@ export function lanePath(P, lane, surf) {
     TX[k] = lane.tx[u];
     TZ[k] = lane.tz[u];
     [D[k], TR[k]] = P.near(X[k], Z[k], 130);
+    /* stanowiska na osobnym placu mogą stać dalej od toru, niż sięga zwykłe szukanie */
+    if (TR[k] < 0) [D[k], TR[k]] = P.near(X[k], Z[k], Math.max(300, P.len ?? 0));
     S[k] = lane.s[u];
     LAT[k] = lane.lateral[u];
     Y[k] = surf(X[k], Z[k]);

@@ -50,7 +50,7 @@ export function urzadzenie(klasa: string | undefined, linia: readonly LonLat[]):
 /** Zapytanie do Overpass o wszystko, czego potrzebuje generator, w prostokącie: zachód, południe, wschód, północ. */
 export const zapytanieOverpass = ([w, s, e, n]: readonly [number, number, number, number]): string => {
   const b = `(${s},${w},${n},${e})`;
-  return `[out:json][timeout:90];(way["highway"]${b};way["railway"="rail"]${b};way["building"]${b};relation["building"]${b};way["natural"~"water|wood|scrub"]${b};way["landuse"]${b};way["leisure"~"park|garden|pitch|playground"]${b};way["amenity"="parking"]${b};way["place"="square"]${b};node["natural"="tree"]${b};node["barrier"]${b};node["historic"]${b};node["amenity"~"fountain|bench|waste_basket"]${b};node["highway"~"street_lamp|crossing|bus_stop|traffic_signals|give_way|stop"]${b};node["power"="catenary_mast"]${b};node["emergency"="fire_hydrant"]${b};way["barrier"]${b};);out tags geom;`;
+  return `[out:json][timeout:90];(way["highway"]${b};way["railway"~"^(rail|tram)$"]${b};way["building"]${b};relation["building"]${b};way["natural"~"water|wood|scrub"]${b};way["landuse"]${b};way["leisure"~"park|garden|pitch|playground"]${b};way["amenity"="parking"]${b};way["place"="square"]${b};node["natural"="tree"]${b};node["barrier"]${b};node["historic"]${b};node["amenity"~"fountain|bench|waste_basket"]${b};node["highway"~"street_lamp|crossing|bus_stop|traffic_signals|give_way|stop"]${b};node["power"="catenary_mast"]${b};node["emergency"="fire_hydrant"]${b};way["barrier"]${b};);out tags geom;`;
 };
 
 const para = (g: Element['geometry']): LonLat[] =>

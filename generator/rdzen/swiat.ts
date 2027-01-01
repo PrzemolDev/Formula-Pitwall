@@ -18,6 +18,14 @@ export interface PodlozeSwiata {
   readonly obszary: ReadonlyArray<readonly [klasa: string, Obrys]>;
   readonly drogi: ReadonlyArray<readonly [klasa: string, szerokosc: number, Obrys]>;
   readonly plac: Obrys | null;
+  /** Posadzki: barwa, obrys i wzór [rodzaj, x, z, kierunek (rad), odstęp, szerokość linii, rozmiar, barwa]. */
+  readonly posadzki?: ReadonlyArray<
+    readonly [
+      string,
+      Obrys,
+      (readonly ['kregi' | 'kratka' | 'promienie', number, number, number, number, number, number, string])?,
+    ]
+  >;
   /** Zmierzone trawniki: siatka PL-1992 i jej położenie na torze (róg oraz krok w obu kierunkach, m). */
   readonly nawierzchnia?: PodlozeSwiata['trawa'];
   readonly trawa?: {
@@ -43,8 +51,7 @@ export interface ModelSwiata {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
-  /** Budynek tła: nie ma go na liście zwiedzania. */
-  readonly tlo?: boolean;
+  readonly tlo?: true;
 }
 /** Dom z dopracowaną fasadą: numer na liście domów i numery ścian od strony toru. */
 export type Fasada = readonly [dom: number, sciany: readonly number[]];
@@ -406,6 +413,17 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
       .filter(([, , r]) => wOb(r))
       .map(([k, s, r]) => [k, s, obrys(r)]),
     plac: plac && pierscien(plac),
+    ...(w.otoczenie.posadzki?.length
+      ? {
+          posadzki: w.otoczenie.posadzki.map(({ kolor, obrys: o, wzor: q }) => {
+            const ring = pierscien(o.map(m));
+            if (!q) return [kolor, ring] as const;
+            const [x, z] = m(q.srodek);
+            const kat = Math.round(kierunek(q.obrot) * 1e4) / 1e4;
+            return [kolor, ring, [q.rodzaj, r2(x), r2(z), kat, q.co, q.szerokosc, q.rozmiar, q.kolor]] as const;
+          }),
+        }
+      : {}),
     ...(p.mapa.trawa ? { trawa: trawniki(p.mapa.trawa, m) } : {}),
     ...(p.mapa.nawierzchnia ? { nawierzchnia: trawniki(p.mapa.nawierzchnia, m) } : {}),
   };
@@ -516,7 +534,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         obrot: q.obrot,
         skala: q.skala,
         uniesienie: q.uniesienie,
-        ...(q.widok === false ? { tlo: true } : {}),
+        ...(q.widok === false ? { tlo: true as const } : {}),
       };
     }),
     ...(w.otoczenie.widoki?.length

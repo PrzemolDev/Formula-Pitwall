@@ -6,7 +6,7 @@ import { buildLane } from '../../src/sim/pit/lane.ts';
 import { halfAt } from '../../src/sim/track.ts';
 import type { Projekt } from './format.ts';
 import { przeciecia } from './os.ts';
-import { dlugosc, Kratki, mod, przeciecie, roznica, srodek, wWielokacie, type Pkt } from './pomoc.ts';
+import { dlugosc, Kratki, mod, odleglosc, przeciecie, roznica, srodek, wWielokacie, type Pkt } from './pomoc.ts';
 import { NiePrzejezdna, samaOs, zbudujTor, type GotowyTor, type Podklad } from './tor.ts';
 import { naTorze } from './weekend.ts';
 
@@ -17,6 +17,8 @@ export interface Uwaga {
   /** Miejsce w metrach projektu i metr toru, jeśli uwaga dotyczy konkretnego miejsca. */
   readonly gdzie: Pkt | null;
   readonly s: number | null;
+  /** Budynki, które trzeba usunąć w grze, żeby uwaga zniknęła. */
+  readonly domy?: readonly string[];
 }
 const m0 = (v: number): string => `${Math.round(v)} m`;
 const m1 = (v: number): string => `${(Math.round(v * 10) / 10).toFixed(1).replace('.', ',')} m`;
@@ -127,7 +129,15 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     const m = g.surowe[Math.round(mod(s, L) / ds) % n]!;
     return g.trasa.odcinki.find((o) => m >= o.od && m <= o.do)?.droga?.poziom ?? 0;
   };
+  // dwa splecione odcinki przecinają się wiele razy, a autorowi wystarczy jedna uwaga na miejsce
+  const zgloszone: Pkt[] = [];
+  const nowe = (q: Pkt): boolean => {
+    if (zgloszone.some((w) => odleglosc(w, q) < 30)) return false;
+    zgloszone.push(q);
+    return true;
+  };
   for (const [a, b, q] of przeciecia(t.x, t.z, ds)) {
+    if (!nowe(q)) continue;
     const [pa, pb] = [wysoko(a), wysoko(b)];
     if (pa === pb)
       dodaj('przeciecie', 'blad', `Tor przecina sam siebie na jednym poziomie (${m0(a)} i ${m0(b)}).`, a, q);
@@ -145,7 +155,8 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
     return d;
   }, 0.6);
   for (const o of obok)
-    if (o.dl > 8) dodaj('powtorka', 'blad', `Dwa odcinki toru zajmują to samo miejsce na długości ${m0(o.dl)}.`, o.s);
+    if (o.dl > 8 && nowe(miejsce(o.s)))
+      dodaj('powtorka', 'blad', `Dwa odcinki toru zajmują to samo miejsce na długości ${m0(o.dl)}.`, o.s);
 
   // zakręty, szerokość i ściany
   const luk = odcinki((i) => 1 / Math.max(1e-6, Math.abs(t.curvature[i]!)), NAJCIASNIEJ);
@@ -279,15 +290,21 @@ export function sprawdzTor(g: GotowyTor, p: Podklad, pr: Projekt, klucz: string)
       dodaj('aleja-przecina', 'blad', 'Aleja przecina tor albo wchodzi na jezdnię.', s, punkt(u));
       break;
     }
-    const zle = new Set<string>();
+    const zle = new Map<string, string>();
+    let pierwszyDom: Pkt | null = null;
     for (let u = 0; u < lane.n; u += 2)
       for (const bok of [-2.5, 0, 2.5]) {
         const i = Math.min(lane.n - 1, u);
         const dom = wDomu([lane.x[i]! - lane.tz[i]! * bok, lane.z[i]! + lane.tx[i]! * bok]);
         if (!dom || zle.has(dom.id)) continue;
-        zle.add(dom.id);
-        dodaj('aleja-dom', 'blad', 'Aleja serwisowa wchodzi w budynek.', null, punkt(u));
+        zle.set(dom.id, dom.b.nazwa ?? '');
+        pierwszyDom ??= punkt(u);
       }
+    if (zle.size) {
+      const nazwy = [...zle.values()].filter(Boolean);
+      const tekst = `Aleja serwisowa wchodzi w budynki: ${zle.size}${nazwy.length ? ` (${nazwy.join(', ')})` : ''}.`;
+      out.push({ ...{ kod: 'aleja-dom', poziom: 'blad', tekst, s: null }, gdzie: pierwszyDom, domy: [...zle.keys()] });
+    }
     if (!w.boksy!.plac.length)
       dodaj('plac', 'ostrzezenie', 'Boksy nie mają placu: teren nie zostanie wyrównany.', null, punkt(pierwsze));
   }

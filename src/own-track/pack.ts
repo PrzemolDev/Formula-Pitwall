@@ -34,10 +34,12 @@ export interface WorldModel {
   readonly obrot: number;
   readonly skala: number;
   readonly uniesienie: number;
-  readonly tlo?: boolean;
+  /** Zwykły budynek, na przykład sklep: nie ma go na liście miejsc do obejrzenia. */
+  readonly tlo?: true;
 }
 /** Rondo: jezdnia z wlotami, wyspa z wnętrzem, pierścień, wysepki i linie. */
 export interface Roundabout {
+  readonly nazwa?: string;
   readonly jezdnia: Ring;
   readonly wyspa: Ring;
   readonly pierscien: readonly [kind: string, Ring] | null;
@@ -67,6 +69,14 @@ export interface TrackWorld {
     readonly obszary: ReadonlyArray<readonly [string, Ring]>;
     readonly drogi: ReadonlyArray<readonly [string, number, Ring]>;
     readonly plac: Ring | null;
+    /** Posadzki placów: barwa, obrys i wzór [rodzaj, x, z, kierunek (rad), odstęp, szerokość linii, rozmiar, barwa]. */
+    readonly posadzki?: ReadonlyArray<
+      readonly [
+        string,
+        Ring,
+        (readonly ['kregi' | 'kratka' | 'promienie', number, number, number, number, number, number, string])?,
+      ]
+    >;
     /** Rodzaj nawierzchni po cztery bity na oczko, w tym samym układzie co trawa. */
     readonly nawierzchnia?: TrackWorld['podloze']['trawa'];
     readonly trawa?: {

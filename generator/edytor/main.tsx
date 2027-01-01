@@ -30,6 +30,7 @@ import {
   wybierzWariant,
   zapiszNaDysk,
   zmien,
+  zmienWariant,
   type Krok,
 } from './stan.ts';
 import './styl.css';
@@ -47,7 +48,7 @@ export let mapaEdytora: MapaEdytora | null = null;
 
 function Mapa(): ReactNode {
   const el = useRef<HTMLCanvasElement>(null);
-  const { projekt, po } = useStan();
+  const { projekt, po, podglad } = useStan();
   useEffect(() => {
     const m = new MapaEdytora(el.current!);
     mapaEdytora = m;
@@ -56,9 +57,14 @@ function Mapa(): ReactNode {
     return () => m.zamknij();
   }, []);
   const id = projekt?.id;
+  // kadr ustawia się na miasto, a potem raz na gotowy tor
+  const policzony = !!podglad;
+  const ustawiony = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (po) mapaEdytora?.calosc();
-  }, [id, po]);
+    if (!po || ustawiony.current === id) return;
+    mapaEdytora?.calosc();
+    if (policzony) ustawiony.current = id;
+  }, [id, po, policzony]);
   return (
     <canvas
       ref={el}
@@ -74,6 +80,21 @@ const POZIOMY: Readonly<Record<Uwaga['poziom'], string>> = {
   ostrzezenie: 'Uwaga',
   info: 'Zmiana',
 };
+/** Budynki znikają tylko w grze i w tym wariancie. W danych miasta zostają, a zmiana jest widoczna na liście. */
+const usunDomy = (domy: readonly string[]): void =>
+  zmienWariant((w) => ({
+    ...w,
+    otoczenie: {
+      ...w.otoczenie,
+      budynki: [
+        ...w.otoczenie.budynki.filter((b) => !domy.includes(b.id)),
+        ...domy.map((id) => ({
+          ...(w.otoczenie.budynki.find((b) => b.id === id) ?? { id, powod: 'miejsce na boksy' }),
+          usun: true,
+        })),
+      ],
+    },
+  }));
 function Uwagi(): ReactNode {
   const { uwagi, liczy, podglad } = useStan();
   const pokaz = (u: Uwaga): void => {
@@ -96,6 +117,11 @@ function Uwagi(): ReactNode {
             <button type="button" className={u.poziom} disabled={!u.gdzie} onClick={() => pokaz(u)}>
               <b>{POZIOMY[u.poziom]}</b> {u.tekst}
             </button>
+            {u.domy && (
+              <button type="button" onClick={() => usunDomy(u.domy!)}>
+                Usuń te budynki w grze
+              </button>
+            )}
           </li>
         ))}
       </ul>
