@@ -117,6 +117,14 @@ export function garaze(g: GotowyTor): Array<{ srodek: Pkt; kat: number; dlugosc:
   });
 }
 
+/** Plan samych boksów: kawałek mapy wokół całej alei z opisem stanowisk i obiektów. */
+export function planBoksow(projekt: Projekt, p: Podklad, klucz: string, g: GotowyTor, o: OpcjePlanu = {}): string {
+  if (!g.aleja) throw new Error('Ten wariant nie ma jeszcze boksów.');
+  const [xs, zs] = [g.aleja.osie.map((q) => q[0]), g.aleja.osie.map((q) => q[1])];
+  const wycinek = [Math.min(...xs) - 60, Math.min(...zs) - 40, Math.max(...xs) + 60, Math.max(...zs) + 40] as const;
+  return planSvg(projekt, p, [[klucz, g]], { ...o, wycinek, boksy: true });
+}
+
 export function planSvg(
   projekt: Projekt,
   p: Podklad,

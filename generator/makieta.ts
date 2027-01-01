@@ -15,6 +15,8 @@ export interface OpisWariantu {
   readonly kolor: string;
   /** Pary: co i ile. */
   readonly liczby: ReadonlyArray<readonly [string, string]>;
+  /** Co tor zmienia w prawdziwym mieście, zdanie po zdaniu. */
+  readonly zmiany: readonly string[];
 }
 export interface OpisMakiety {
   readonly nazwa: string;
@@ -43,7 +45,11 @@ async function start(): Promise<void> {
   document.title = `${opis.nazwa}: makieta`;
   const strona = document.getElementById('mapa')!;
   const plan = el('div', 'plan');
-  plan.innerHTML = await dane('plan');
+  const ramy = { trasa: el('div', 'rama'), boksy: el('div', 'rama') };
+  ramy.trasa.innerHTML = await dane('plan');
+  przesuwanie(ramy.trasa);
+  let widok: keyof typeof ramy = 'trasa';
+  let wBoksach = '';
   const bok = el('aside');
   bok.append(el('h1', '', opis.nazwa), el('p', 'miejsce', opis.miejsce));
   let wybrany = opis.warianty.find((w) => w.glowny) ?? opis.warianty[0]!;
@@ -97,17 +103,48 @@ async function start(): Promise<void> {
   jedz.type = 'button';
   bok.append(jedz);
 
+  const widoki = el('div', 'widoki');
+  const zakladki = (
+    [
+      ['trasa', 'Cała trasa'],
+      ['boksy', 'Boksy z góry'],
+    ] as const
+  ).map(([co, tekst]) => {
+    const b = el('button', '', tekst);
+    b.type = 'button';
+    b.onclick = () => {
+      widok = co;
+      odswiez();
+    };
+    widoki.append(b);
+    return [co, b] as const;
+  });
+  plan.append(widoki, ramy.trasa, ramy.boksy);
+
   // warstwy planu mają klasy, więc włącza się je bez rysowania od nowa
   const warstwy = el('div', 'warstwy');
-  const wszystkie = el('input');
-  for (const [pole_, tekst] of [[wszystkie, 'Pokaż na mapie wszystkie warianty']] as const) {
+  const warstwa = (tekst: string, wlaczona: boolean): HTMLInputElement => {
     const l = el('label');
-    pole_.type = 'checkbox';
-    pole_.checked = true;
-    pole_.onchange = () => odswiez();
-    l.append(pole_, document.createTextNode(` ${tekst}`));
+    const w = Object.assign(el('input'), { type: 'checkbox', checked: wlaczona, onchange: () => odswiez() });
+    l.append(w, document.createTextNode(` ${tekst}`));
     warstwy.append(l);
+    return w;
+  };
+  const wszystkie = warstwa('Wszystkie warianty', true);
+  const miasto = warstwa('Ulice i budynki', true);
+  const zmienione = warstwa('Zmiany wobec miasta', true);
+  const lista_ = el('ul', 'zmiany');
+  const legenda = el('p', 'legenda');
+  for (const [klasa, tekst] of [
+    ['usuniete', 'dom usunięty w grze'],
+    ['deptak', 'deptak pod asfaltem'],
+    ['lacznik', 'dorysowana jezdnia'],
+  ] as const) {
+    const o = el('span', '', tekst);
+    o.prepend(el('i', klasa));
+    legenda.append(o);
   }
+  warstwy.append(legenda, lista_);
   bok.append(
     warstwy,
     el(
@@ -119,15 +156,41 @@ async function start(): Promise<void> {
   );
   strona.append(plan, bok);
   function odswiez(): void {
-    for (const [w, b] of karty) {
-      b.setAttribute('aria-pressed', String(w === wybrany));
-      for (const g of plan.querySelectorAll<SVGElement>(`.w-${w.klucz}`))
+    for (const [w, b] of karty) b.setAttribute('aria-pressed', String(w === wybrany));
+    for (const [co, b] of zakladki) b.setAttribute('aria-pressed', String(co === widok));
+    for (const w of opis.warianty)
+      for (const g of ramy.trasa.querySelectorAll<SVGElement>(`.w-${w.klucz}`))
         g.style.display = wszystkie.checked || w === wybrany ? '' : 'none';
-    }
+    // wybrany wariant leży na wierzchu, bo na wspólnych ulicach zasłaniałby go inny
+    const wybranyTor = ramy.trasa.querySelector(`.tor.w-${wybrany.klucz}`);
+    wybranyTor?.parentNode?.append(wybranyTor);
+    const pokaz = (klasy: string, tak: boolean): void => {
+      for (const g of plan.querySelectorAll<SVGElement>(klasy)) g.style.display = tak ? '' : 'none';
+    };
+    ramy.trasa.hidden = widok !== 'trasa';
+    ramy.boksy.hidden = widok !== 'boksy';
+    wszystkie.disabled = widok === 'boksy';
+    legenda.hidden = lista_.hidden = !zmienione.checked;
+    lista_.replaceChildren(...wybrany.zmiany.map((t) => el('li', '', t)));
     jedz.textContent = `Wczytaj tor ${wybrany.klucz} w 3D`;
+    const warstwyPlanu = (): void => {
+      pokaz('.obszary, .ulice, .budynki', miasto.checked);
+      pokaz('svg > .zmiany', zmienione.checked);
+    };
+    warstwyPlanu();
+    if (widok !== 'boksy' || wBoksach === wybrany.klucz) return;
+    const klucz = (wBoksach = wybrany.klucz);
+    ramy.boksy.textContent = 'Rysuję boksy…';
+    void dane(`boksy-${klucz}`)
+      .then((svg) => {
+        if (wBoksach !== klucz) return;
+        ramy.boksy.innerHTML = svg;
+        przesuwanie(ramy.boksy);
+        warstwyPlanu();
+      })
+      .catch(() => (ramy.boksy.textContent = 'Ten wariant nie ma jeszcze boksów.'));
   }
   odswiez();
-  przesuwanie(plan);
 
   jedz.onclick = () => {
     jedz.disabled = true;
@@ -150,8 +213,9 @@ async function start(): Promise<void> {
 }
 
 /** Przybliżanie i przesuwanie planu przez zmianę wycinka SVG. */
-function przesuwanie(plan: HTMLElement): void {
-  const svg = plan.querySelector('svg')!;
+function przesuwanie(rama: HTMLElement): void {
+  const plan = rama.querySelector('svg')!;
+  const svg = plan;
   const caly = svg.viewBox.baseVal;
   const pelna = caly.width;
   svg.removeAttribute('width');

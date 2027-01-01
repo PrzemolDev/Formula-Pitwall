@@ -4,7 +4,7 @@ import { proponujBoksy } from '../rdzen/boksy.ts';
 import type { Boksy, Projekt } from '../rdzen/format.ts';
 import { PUSTA_MAPA, wczytajMape, zDachami, zPomiarami } from '../rdzen/mapa.ts';
 import { zrobPaczke } from '../rdzen/paczka.ts';
-import { garaze, planSvg } from '../rdzen/plan.ts';
+import { garaze, planBoksow, planSvg } from '../rdzen/plan.ts';
 import type { Pkt } from '../rdzen/pomoc.ts';
 import { pomiary, raport, type Pomiary } from '../rdzen/raport.ts';
 import { zRondami } from '../rdzen/ronda.ts';
@@ -184,11 +184,7 @@ async function zrob(z: Zadanie): Promise<void> {
     const opcje = { tytul: z.projekt.nazwa, podtytul: z.projekt.miejsce };
     if (!z.boksy)
       return wyslij({ typ: 'tekst', nr: z.nr, id: z.projekt.id, tekst: planSvg(z.projekt, po, pary, opcje) });
-    const g = tory[0]!.tor;
-    if (!g.aleja) throw new Error('Ten wariant nie ma jeszcze boksów.');
-    const [xs, zs] = [g.aleja.osie.map((q) => q[0]), g.aleja.osie.map((q) => q[1])];
-    const wycinek = [Math.min(...xs) - 60, Math.min(...zs) - 40, Math.max(...xs) + 60, Math.max(...zs) + 40] as const;
-    const tekst = planSvg(z.projekt, po, pary.slice(0, 1), { ...opcje, wycinek, boksy: true });
+    const tekst = planBoksow(z.projekt, po, tory[0]!.klucz, tory[0]!.tor, opcje);
     return wyslij({ typ: 'tekst', nr: z.nr, id: z.projekt.id, tekst });
   }
   wyslij({ typ: 'tekst', nr: z.nr, id: z.projekt.id, tekst: raport(z.projekt, po, tory) });

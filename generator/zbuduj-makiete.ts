@@ -6,7 +6,8 @@ import { build } from 'vite';
 import * as dysk from './dysk.ts';
 import type { OpisMakiety, OpisWariantu } from './makieta.ts';
 import { zrobPaczke } from './rdzen/paczka.ts';
-import { KOLORY, planSvg } from './rdzen/plan.ts';
+import { KOLORY, planBoksow, planSvg } from './rdzen/plan.ts';
+import { sprawdzTor } from './rdzen/sprawdz.ts';
 import { podklad, zbudujTor, type GotowyTor } from './rdzen/tor.ts';
 
 const [id = 'rybnik', litery = 'ABC'] = process.argv.slice(2);
@@ -29,6 +30,12 @@ const opis: OpisMakiety = {
     return {
       ...{ klucz: k, paczka: g.id, nazwa: w.nazwa, opis: w.opis, glowny: k === projekt.glowny },
       kolor: KOLORY[k] ?? '#555',
+      zmiany: [
+        ...sprawdzTor(g, po, projekt, k)
+          .filter((u) => u.poziom === 'info')
+          .map((u) => u.tekst),
+        ...w.uwagi,
+      ],
       liczby: [
         ['Długość', `${liczba(g.track.length / 1000, 2)} km`],
         ['Okrążenie', czas(g.weekend.okrazenie)],
@@ -43,6 +50,7 @@ const wpis = (nazwa: string, tresc: string): string =>
 const dane = [
   wpis('opis', JSON.stringify(opis)),
   wpis('plan', planSvg(projekt, po, tory)),
+  ...tory.filter(([, g]) => g.aleja).map(([k, g]) => wpis(`boksy-${k}`, planBoksow(projekt, po, k, g))),
   ...tory.map(([k, g]) => wpis(g.id, JSON.stringify(zrobPaczke(g, projekt.warianty[k]!, po, modele)))),
 ].join('\n');
 
