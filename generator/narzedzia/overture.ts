@@ -22,7 +22,10 @@ interface Cecha {
       readonly between?: readonly number[] | null;
     }> | null;
     readonly width_rules?: ReadonlyArray<{ readonly value?: number }> | null;
-    readonly road_flags?: ReadonlyArray<{ readonly values?: readonly string[] }> | null;
+    readonly road_flags?: ReadonlyArray<{
+      readonly values?: readonly string[];
+      readonly between?: readonly number[] | null;
+    }> | null;
     readonly level_rules?: ReadonlyArray<{
       readonly value?: number;
       readonly between?: readonly number[] | null;
@@ -93,7 +96,8 @@ export function zOverture(
     } = c.properties;
     const id = zrodla(c);
     const t = tagi[id.slice(1)]?.opis ?? {};
-    const flagi = new Set((road_flags ?? []).flatMap((f) => f.values ?? []));
+    // flaga z zakresem dotyczy tylko kawałka linii, a ten ma już swój poziom: reszta ulicy nie jest mostem
+    const flagi = new Set((road_flags ?? []).filter((f) => !f.between).flatMap((f) => f.values ?? []));
     const zakaz = (access_restrictions ?? [])
       .filter((r) => r.access_type === 'denied' && r.when?.heading)
       .map((r) => r.when!.heading);

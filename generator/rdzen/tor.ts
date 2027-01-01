@@ -92,7 +92,8 @@ export function samaOs(
   const usuniete = p.domy.filter(znika);
   const mur = sciany([...domy, ...p.wyspy], p.wyspy);
   const trasa = wyznacz(p.graf, w);
-  const os = w.trasa.zamknieta && trasa.linia.length > 2 && trasa.dlugosc > 100 ? osToru(trasa.linia, w.asfalt, p.u, mur) : null;
+  const os =
+    w.trasa.zamknieta && trasa.linia.length > 2 && trasa.dlugosc > 100 ? osToru(trasa.linia, w.asfalt, p.u, mur) : null;
   return { trasa, os, sciany: mur, domy, usuniete };
 }
 
