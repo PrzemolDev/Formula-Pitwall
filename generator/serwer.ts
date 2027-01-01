@@ -88,8 +88,8 @@ async function teren(ramka: Ramka): Promise<string | null> {
     ['REQUEST', 'GetCoverage'],
     ['COVERAGEID', 'DTM_PL-KRON86-NH_TIFF'],
     ['FORMAT', 'image/tiff'],
-    ['SUBSET', `x(${y0},${y1})`],
-    ['SUBSET', `y(${x0},${x1})`],
+    ['SUBSET', `x(${x0},${x1})`],
+    ['SUBSET', `y(${y0},${y1})`],
     ['SCALEFACTOR', '0.2'],
   ]);
   const r = await pobierz(`${NMT}?${q}`, { headers: PRZEDSTAW }, 60);
@@ -122,7 +122,7 @@ const wpisz = (plik: string, d: string | Uint8Array): void => {
 };
 
 const PLIK = /^[a-z0-9][a-z0-9._-]*$/i;
-const ZRODLA: ReadonlySet<string> = new Set(['mapa.json', 'teren.json', 'pomiary.json', 'ronda.json']);
+const ZRODLA: ReadonlySet<string> = new Set(['mapa.json', 'teren.json', 'pomiary.json', 'dachy.json', 'ronda.json']);
 const TYP: Readonly<Record<string, string>> = {
   ...{ json: 'application/json', svg: 'image/svg+xml', md: 'text/markdown; charset=utf-8', png: 'image/png' },
   glb: 'model/gltf-binary',

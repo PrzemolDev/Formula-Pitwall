@@ -28,7 +28,7 @@ import { drawOval, footbridges, lanePath, openBarriers, openPit, ovalShape, padd
 import { dec, makePath, ringOf } from './path.js';
 import { pitPath } from './pit.js';
 import { POZNAN_META } from './poznan.js';
-import { area, flatRoof, hipped, hipRoof, ridgeRoof, RIM } from './roofs.js';
+import { area, flatRoof, hipped, hipRoof, measuredRoof, ridgeRoof, RIM } from './roofs.js';
 import { SPA_META } from './spa.js';
 import { SPIELBERG_META } from './spielberg.js';
 
@@ -1872,6 +1872,30 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
       wal.copy(pal[(seed * pal.length) | 0]).lerp(col, 0.28);
       if (skin) wal.set('#' + skin[1]);
       if (gl) wal.set('#7f8f9c').lerp(pal[(seed * 3) | 0], 0.25);
+      /* dach z modelu 3D budynku: każda połać na swoim miejscu */
+      if (ridge && ridge[0]?.length) {
+        const { walls, slopes } = measuredRoof(ridge, gy);
+        for (const [a, b, u, L, eave] of walls) {
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+            [nx, nz] = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l],
+            v = n.p.length / 3,
+            H = eave - gy;
+          n.p.push(a[0], y0, a[1], b[0], y0, b[1], b[0], b.y, b[1], a[0], a.y, a[1]);
+          for (let e = 0; e < 4; e++) {
+            n.n.push(nx, 0, nz);
+            n.c.push(wal.r, wal.g, wal.b);
+            n.q.push(1, gl, 0, look);
+          }
+          if (look) along.push([v, L, u, u + l]);
+          n.r.push(
+            ...[u, y0 - gy, H, seed, u + l, y0 - gy, H, seed],
+            ...[u + l, b.y - gy, H, seed, u, a.y - gy, H, seed],
+          );
+          n.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
+        }
+        slopes(n, col, h, seed);
+        continue;
+      }
       /* dach zmierzony z góry: prawdziwa kalenica, spadek i barwa połaci */
       if (ridge && !mh && !(holes || []).length) {
         const { walls, slopes } = ridgeRoof(ring, top, gy, ridge);
@@ -1918,7 +1942,7 @@ export function buildCity(id, renderer, { detail, shadow, ground, guide, clear =
     g.setAttribute('aQ', new T.Float32BufferAttribute(n.q, 4));
     if (along.length) {
       const at = new Float32Array((n.p.length / 3) * 2);
-      for (const [v, L] of along) at.set([0, L, L, L, L, L, 0, L], v * 2);
+      for (const [v, L, from = 0, to = L] of along) at.set([from, L, to, L, to, L, from, L], v * 2);
       g.setAttribute('aV', new T.BufferAttribute(at, 2));
     }
     g.setIndex(n.i);

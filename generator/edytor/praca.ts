@@ -2,7 +2,7 @@
 import { halfAt, LANES } from '../../src/sim/track.ts';
 import { proponujBoksy } from '../rdzen/boksy.ts';
 import type { Boksy, Projekt } from '../rdzen/format.ts';
-import { PUSTA_MAPA, wczytajMape, zPomiarami } from '../rdzen/mapa.ts';
+import { PUSTA_MAPA, wczytajMape, zDachami, zPomiarami } from '../rdzen/mapa.ts';
 import { zrobPaczke } from '../rdzen/paczka.ts';
 import { garaze, planSvg } from '../rdzen/plan.ts';
 import type { Pkt } from '../rdzen/pomoc.ts';
@@ -58,6 +58,7 @@ export type Zadanie =
       odniesienie: LonLat;
       mapa: unknown;
       pomiary: unknown;
+      dachy: unknown;
       ronda: unknown;
       teren: unknown;
     }
@@ -136,7 +137,7 @@ async function zrob(z: Zadanie): Promise<void> {
     po = podklad(
       { odniesienie: z.odniesienie },
       {
-        mapa: zRondami(z.pomiary ? zPomiarami(mapa, z.pomiary) : mapa, z.ronda),
+        mapa: zRondami(zDachami(z.pomiary ? zPomiarami(mapa, z.pomiary) : mapa, z.dachy), z.ronda),
         teren: z.teren ? await wczytajSiatke(z.teren as Parameters<typeof wczytajSiatke>[0]) : null,
       },
     );

@@ -105,9 +105,10 @@ Wycinki leżą w `tory-wlasne/rybnik/zrodla`. Rybnik nie wchodzi do zwykłej pac
 
 - ulice, budynki, zieleń, tory kolejowe, latarnie, przystanki, ogrodzenia i inne drobne obiekty (`mapa.json`): Overture Maps i OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0. Wycinek i dane przerobione udostępniam na tej samej licencji,
 - wysokości terenu (`teren.json`) oraz wysokości, dachy, drzewa, kolory i rodzaje nawierzchni (`pomiary.json`): pomiar autora na numerycznym modelu terenu, modelu pokrycia terenu i ortofotomapie Głównego Urzędu Geodezji i Kartografii. Te dane są udostępniane bez opłat i bez licencji (art. 40a ust. 2 pkt 1 i art. 40c ust. 5 Prawa geodezyjnego i kartograficznego). Samych zdjęć lotniczych nie ma w repozytorium,
+- kształty dachów (`dachy.json`): modele 3D budynków LoD2 Głównego Urzędu Geodezji i Kartografii z projektu CAPAP, wysokości ze skaningu z 2011 roku. Wybrane są tylko domy, których obrys i wysokość zgadzają się z nowszym pomiarem. Te same zasady co wyżej: bez opłat i bez licencji,
 - ronda (`ronda.json`): krawężniki, wyspy, wysepki i linie zmierzone ręcznie na tej samej ortofotomapie, z dokładnością około 0,5 m,
 - rzeźby na rondach (`zuzlowcy.glb`, `luki-wodzislawskie.glb`): własne, uproszczone bryły na podobieństwo rzeźb stojących na stałe przy drodze publicznej (art. 33 pkt 1 Prawa autorskiego). Kształt łuków jest oszacowany z cienia na zdjęciu lotniczym,
-- modele budynków (`tory-wlasne/rybnik/modele`): własne, zbudowane przez programy z `generator/narzedzia`. Zdjęcia z internetu posłużyły tylko do obejrzenia budynków. W modelach nie ma ich fragmentów, tekstur, znaków firm ani napisów sklepów.
+- modele budynków (`tory-wlasne/rybnik/modele`): własne, zbudowane przez programy z `generator/narzedzia`. Zdjęcia z internetu posłużyły tylko do obejrzenia budynków. W modelach nie ma ich fragmentów, tekstur, znaków firm ani napisów sklepów. Figura na fontannie na Rynku (`fontanna-rynek.glb`) to własna, umowna bryła.
 
 Do sprawdzenia kształtu Spa i Interlagos posłużyła też baza TUMFTM (LGPL-3.0). Jej plików ani punktów nie ma w repozytorium.
 

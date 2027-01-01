@@ -56,7 +56,8 @@ export interface TrackWorld {
       roof: string,
       ring: Ring,
       holes?: readonly Ring[],
-      ridge?: readonly number[] | 0 | null,
+      /** Kalenica, 0 dla płaskiego dachu albo lista połaci (x, z, wysokość w dm: pierwszy róg, potem przyrosty). */
+      ridge?: readonly number[] | ReadonlyArray<readonly number[]> | 0 | null,
       /** Ściana: rodzaj domu (1 kamienica, 2 blok, 3 dom, 4 hala, 5 cegła) i barwa. */
       wall?: readonly [number, string],
     ]

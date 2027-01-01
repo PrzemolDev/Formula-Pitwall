@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DOBRE_ID, wczytajProjekt, type Projekt } from './rdzen/format.ts';
-import { PUSTA_MAPA, wczytajMape, zPomiarami } from './rdzen/mapa.ts';
+import { PUSTA_MAPA, wczytajMape, zDachami, zPomiarami } from './rdzen/mapa.ts';
 import { zRondami } from './rdzen/ronda.ts';
 import { wczytajSiatke } from './rdzen/teren.ts';
 import type { Dane } from './rdzen/tor.ts';
@@ -30,7 +30,10 @@ export async function dane(id: string): Promise<Dane> {
   const mapa = jest('mapa.json') ? wczytajMape(json(plik('mapa.json'))) : PUSTA_MAPA;
   return {
     mapa: zRondami(
-      jest('pomiary.json') ? zPomiarami(mapa, json(plik('pomiary.json'))) : mapa,
+      zDachami(
+        jest('pomiary.json') ? zPomiarami(mapa, json(plik('pomiary.json'))) : mapa,
+        jest('dachy.json') ? json(plik('dachy.json')) : null,
+      ),
       jest('ronda.json') ? json(plik('ronda.json')) : null,
     ),
     teren: jest('teren.json')
