@@ -7,7 +7,7 @@ import { budujSwiat, scianyDomow } from './swiat.ts';
 import type { GotowyTor, Podklad } from './tor.ts';
 import { naTorze } from './weekend.ts';
 
-export const WERSJA_PACZKI = 1;
+export const WERSJA_PACZKI = 2;
 export function zrobPaczke(
   g: GotowyTor,
   w: Wariant,

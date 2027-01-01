@@ -130,7 +130,7 @@ export interface Boksy {
   readonly obiekty: readonly ObiektBoksow[];
 }
 export interface ObiektBoksow {
-  readonly rodzaj: 'trybuna' | 'kontrola' | 'podium' | 'vip' | 'ciezarowki' | 'medyczny';
+  readonly rodzaj: 'trybuna' | 'kontrola' | 'podium' | 'vip' | 'ciezarowki' | 'medyczny' | RodzajModulu;
   readonly nazwa: string;
   readonly gdzie: LonLat;
   readonly obrot: number;
@@ -138,6 +138,9 @@ export interface ObiektBoksow {
   readonly szerokosc: number;
   readonly wysokosc: number;
 }
+
+/** Gotowe elementy, które autor stawia przy torze sam. Zwykłe bandy, siatki i tablice hamowania generator dokłada bez nich. */
+export type RodzajModulu = 'bariera' | 'ogrodzenie' | 'tablica' | 'swiatla' | 'maszt';
 
 /** Własny model GLB w miejscu bryły z mapy albo obok niej. */
 export interface ModelGlb {
@@ -172,6 +175,7 @@ export interface Otoczenie {
   readonly budynki: readonly ZmianaBudynku[];
   readonly modele: readonly ModelGlb[];
   readonly trybuny: readonly Trybuna[];
+  readonly moduly: readonly ObiektBoksow[];
   /** Miejsca, przy których kamera na chwilę się odsuwa. Własne modele przy torze są nimi same z siebie. */
   readonly widoki?: ReadonlyArray<{ readonly nazwa: string; readonly gdzie: LonLat; readonly wysokosc: number }>;
   /** Odcinki, na których domy dostają gzymsy, witryny i lukarny. */
@@ -230,7 +234,7 @@ export const NOWY_WARIANT: Wariant = {
   asfalt: NOWY_ASFALT,
   weekend: { start: null, sektory: null, zakrety: [], drs: null },
   boksy: null,
-  otoczenie: { pas: 140, budynki: [], modele: [], trybuny: [], szczegoly: [], puste: [] },
+  otoczenie: { pas: 140, budynki: [], modele: [], trybuny: [], moduly: [], szczegoly: [], puste: [] },
   uwagi: [],
 };
 export const nowyProjekt = (

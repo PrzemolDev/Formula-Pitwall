@@ -9,6 +9,7 @@ import {
   dolem,
   gladko,
   kierunki,
+  klatka,
   Kratki,
   lerp,
   mod,
@@ -17,6 +18,7 @@ import {
   przeciecie,
   rowno,
   roznica,
+  wWielokacie,
   wygladz,
   type Pkt,
 } from './pomoc.ts';
@@ -32,9 +34,13 @@ export const NAJWEZIEJ = 6.4;
 export interface Sciany {
   /** Odległość od osi do pierwszej ściany w bok od punktu, najdalej DALEKO; do tego dochodzi numer budynku. */
   mierz(p: Pkt, tx: number, tz: number, strona: -1 | 1, wzdluz: number): [number, string | null];
+  /** Czy punkt leży na wyspie ronda albo bliżej jej brzegu niż `zapas`. */
+  naWyspie(p: Pkt, zapas: number): boolean;
 }
 
-export function sciany(budynki: ReadonlyArray<{ readonly id: string; readonly obrys: readonly Pkt[] }>): Sciany {
+type Obrysy = ReadonlyArray<{ readonly id: string; readonly obrys: readonly Pkt[] }>;
+export function sciany(budynki: Obrysy, wyspy: Obrysy = []): Sciany {
+  const ronda = klatka(wyspy.map((w) => w.obrys));
   const k = new Kratki<readonly [Pkt, Pkt, string]>(20);
   for (const { id, obrys } of budynki)
     obrys.forEach((a, i) => {
@@ -42,6 +48,10 @@ export function sciany(budynki: ReadonlyArray<{ readonly id: string; readonly ob
       k.dodaj(a, b, [a, b, id]);
     });
   return {
+    naWyspie: (p, zapas) =>
+      [...ronda.blisko(p, zapas)].some(
+        (r) => wWielokacie(p, r) || r.some((a, i) => naOdcinek(p, a, r[(i + 1) % r.length]!)[1] < zapas),
+      ),
     mierz: (p, tx, tz, strona, wzdluz) => {
       const [nx, nz] = [-tz * strona, tx * strona];
       let [d, kto]: [number, string | null] = [DALEKO, null];
@@ -149,6 +159,17 @@ export function osToru(surowa: readonly Pkt[], a: Asfalt, u: Uklad, s: Sciany): 
   const start = kierunki(X, Z, ds);
   let PX: Float64Array = X.map((x, i) => x - start.TZ[i]! * wlasne[i]!);
   let PZ: Float64Array = Z.map((z, i) => z + start.TX[i]! * wlasne[i]!);
+  // wygładzanie ścina rondo przez środek wyspy, a stamtąd taśma nie wie, w którą stronę uciekać: tam oś wraca na jezdnię
+  const naWyspie = Float64Array.from(PX, (x, i) => (s.naWyspie([x, PZ[i]!], cel[i]! * 0.6) ? 1 : 0));
+  if (naWyspie.some((v) => v > 0)) {
+    const sila = wygladz(
+      naWyspie.map((_, i) => Math.max(...Array.from({ length: 17 }, (_q, k) => naWyspie[mod(i + k - 8, n)]!))),
+      () => 7,
+      ds,
+    );
+    PX = PX.map((x, i) => lerp(x, X0[i]!, sila[i]!));
+    PZ = PZ.map((z, i) => lerp(z, Z0[i]!, sila[i]!));
+  }
   const [WX, WZ] = [PX, PZ];
   let czynne = new Uint8Array(n).fill(1);
   for (let r = 0; r < 60; r++) {

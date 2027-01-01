@@ -272,11 +272,28 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
         drzewa.push(q);
       }
   });
+  // zarośnięta wyspa ronda: z góry widać jedną gęstwinę, więc pomiar nie rozdziela w niej drzew
+  const dosadzone = new Map<Pkt, number>();
+  for (const [nr, r] of (p.mapa.ronda ?? []).entries())
+    for (const k of r.wnetrze) {
+      if (k.co !== 'zarosla') continue;
+      const o = k.obrys.map(m);
+      const R = los(nr * 104729 + 5);
+      const [xs, zs] = [o.map((q) => q[0]), o.map((q) => q[1])];
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += 5.5)
+        for (let z = Math.min(...zs); z < Math.max(...zs); z += 5.5) {
+          const q: Pkt = [x + R() * 4, z + R() * 4];
+          const h = 5 + R() * 6;
+          if (wWielokacie(q, o) && wolne(q, 9)) dosadzone.set(q, h);
+        }
+    }
   let wysokosci: Uint8Array | null = null;
+  if (!zmierzone) drzewa.push(...dosadzone.keys());
   if (zmierzone) {
     // najpierw drzewa najbliżej toru: słabszy sprzęt rysuje tylko początek listy
     const kolejno = drzewa
       .map((q, i) => ({ q, h: zmierzone[i]!, d: odToru(q) }))
+      .concat([...dosadzone].map(([q, h]) => ({ q, h, d: odToru(q) })))
       .filter((o) => o.d > 7 && o.d < 420 && !(plac && wWielokacie(o.q, plac)))
       .sort((a, b) => a.d - b.d);
     drzewa.splice(0, Infinity, ...kolejno.map((o) => o.q));
@@ -345,7 +362,7 @@ export function budujSwiat(g: GotowyTor, w: Wariant, p: Podklad): Swiat {
     ]);
   }
   const obiekty: ObiektSwiata[] = [];
-  for (const o of w.boksy?.obiekty ?? []) {
+  for (const o of [...(w.boksy?.obiekty ?? []), ...w.otoczenie.moduly]) {
     const [x, z] = m(o.gdzie);
     const kat = kierunek(o.obrot);
     if (o.rodzaj !== 'trybuna') {

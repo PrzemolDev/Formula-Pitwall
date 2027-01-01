@@ -143,3 +143,32 @@ export function budujAleje(t: Track, b: Boksy, metry: (p: LonLat) => Pkt, wysoko
   };
   return { dane, osie, garaze: garazeOdDo, wjazd, wyjazd, uwagi };
 }
+
+/**
+ * Propozycja boksów w miejscu wskazanym na mapie: aleja biegnie równolegle do toru po tej stronie, po której leży to
+ * miejsce, a rząd garaży ma środek naprzeciw niego. Autor może potem przesunąć każdy punkt.
+ */
+export function proponujBoksy(t: Track, gdzie: Pkt, mapa: (p: Pkt) => LonLat): Boksy {
+  const [s, d] = naTorze(t, gdzie);
+  const i = Math.round(s / t.ds) % t.n;
+  const lat = -(gdzie[0] - t.x[i]!) * t.tz[i]! + (gdzie[1] - t.z[i]!) * t.tx[i]!;
+  const strona = lat < 0 ? 'lewa' : 'prawa';
+  const znak = lat < 0 ? -1 : 1;
+  const odToru = cm(clamp(d, halfAt(t, s) + 6.5, 40));
+  const obok = (m: number, w: number): LonLat => {
+    const k = Math.round(mod(m, t.length) / t.ds) % t.n;
+    return mapa([t.x[k]! - t.tz[k]! * w, t.z[k]! + t.tx[k]! * w]);
+  };
+  const polowa = (9 * 14) / 2;
+  return {
+    ...{ strona, garaze: strona, wjazd: obok(s - polowa - 95, 0), wyjazd: obok(s + polowa + 95, 0), przez: [] },
+    ...{ promien: 16, odToru, stanowiska: 10, odstep: 14, srodek: obok(s, znak * odToru), ograniczenie: 80 },
+    plac: [
+      obok(s - polowa - 20, znak * (odToru + 5)),
+      obok(s + polowa + 20, znak * (odToru + 5)),
+      obok(s + polowa + 20, znak * (odToru + 42)),
+      obok(s - polowa - 20, znak * (odToru + 42)),
+    ],
+    obiekty: [],
+  };
+}

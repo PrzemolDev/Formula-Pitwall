@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TEAMS } from '../render/teams.ts';
 import { along, type PitLane } from '../sim/pit/lane.ts';
 import { PIT } from '../sim/pit/params.ts';
+import type { SurfaceKind } from './ground.ts';
 import type { ReadyModel } from './models.ts';
 import type { PitObject, Ring, TrackPack } from './pack.ts';
 import { streets } from './streets.ts';
@@ -41,6 +42,7 @@ interface Path {
   readonly TZ: ArrayLike<number>;
   readonly HW: ArrayLike<number>;
   readonly BD: readonly [ArrayLike<number>, ArrayLike<number>];
+  readonly deck: ArrayLike<number>;
   readonly boxFloor: (x: number, z: number) => number;
 }
 export interface BuildTools {
@@ -85,14 +87,14 @@ const random = (seed: number): (() => number) => {
   };
 };
 
-export function build(c: BuildTools, pack: TrackPack, models: readonly ReadyModel[]): void {
+export function build(c: BuildTools, pack: TrackPack, models: readonly ReadyModel[], surface: SurfaceKind): void {
   if (c.lane && pack.pit) {
     garages(c, c.lane);
     laneWalls(c, c.lane);
   }
   for (const o of pack.swiat.obiekty) pitObject(c, o);
   bridges(c, pack);
-  streets(c, pack);
+  streets(c, pack, surface);
   if (c.detail > 0) facades(c, pack);
   for (const m of models) place(c, m);
 }
@@ -223,6 +225,7 @@ function pitObject(c: BuildTools, o: PitObject): void {
   };
   const glass = night ? '#ffd993' : '#8fb0c4';
   const { dlugosc: L, szerokosc: W, wysokosc: H } = o;
+  if (MODULES.has(o.rodzaj)) return module(c, o, box);
   if (o.rodzaj === 'ciezarowki') {
     // rząd naczep: dwie na zespół, a przed nimi ciągniki
     const step = L / TEAMS.length / 1;
@@ -289,6 +292,54 @@ function pitObject(c: BuildTools, o: PitObject): void {
     const red = '#c0392b';
     box(solid, 0, W / 2 + 0.05, 1.6, 0.6, 2, 0.12, red);
     box(solid, 0, W / 2 + 0.05, 2.3, 2, 0.6, 0.12, red);
+  }
+}
+
+type Put = (
+  to: Geo,
+  l: number,
+  w: number,
+  up: number,
+  L: number,
+  H: number,
+  W: number,
+  color: string,
+  top?: string,
+) => void;
+const MODULES: ReadonlySet<string> = new Set(['bariera', 'ogrodzenie', 'tablica', 'swiatla', 'maszt']);
+/** Pojedyncze elementy postawione przez autora toru: tylko widok, bolid ich nie dotyka. */
+function module(c: BuildTools, o: PitObject, box: Put): void {
+  const { solid, lit, night } = c;
+  const { dlugosc: L, wysokosc: H } = o;
+  const steel = '#8b9196';
+  if (o.rodzaj === 'bariera') {
+    const n = Math.max(1, Math.round(L / 2));
+    for (let k = 0; k < n; k++)
+      box(solid, (k + 0.5) * (L / n) - L / 2, 0, -0.2, L / n - 0.04, H + 0.2, 0.6, k % 4 < 2 ? '#cf2f2a' : '#efece2');
+  } else if (o.rodzaj === 'ogrodzenie') {
+    for (let l = -L / 2; l <= L / 2 + 0.01; l += L / Math.max(1, Math.round(L / 3)))
+      box(solid, l, 0, -0.2, 0.08, H + 0.2, 0.08, steel);
+    for (let up = 0.25; up < H; up += 0.45) box(solid, 0, 0, up, L, 0.03, 0.03, '#a4aaae');
+  } else if (o.rodzaj === 'tablica') {
+    // jak tablice hamowania: jeden pasek na każde 50 m do zakrętu, liczba pasków w długości
+    for (const l of [-0.5, 0.5]) box(solid, l, 0, -0.2, 0.08, H, 0.08, steel);
+    box(solid, 0, 0, H - 1.2, 1.5, 1.2, 0.1, '#f4f2ec');
+    const bars = Math.max(1, Math.min(4, Math.round(L)));
+    for (let k = 0; k < bars; k++)
+      for (const side of [-0.06, 0.06])
+        box(solid, (k - (bars - 1) / 2) * 0.32, side, H - 1.1, 0.16, 1, 0.04, '#1b1d20');
+  } else if (o.rodzaj === 'swiatla') {
+    // brama startowa: dwa słupy, belka i pięć lamp
+    for (const l of [-L / 2, L / 2]) box(solid, l, 0, -0.3, 0.4, H + 0.3, 0.4, '#2b2f34');
+    box(solid, 0, 0, H - 0.5, L, 0.5, 0.5, '#2b2f34');
+    for (let k = -2; k <= 2; k++) {
+      box(solid, k * 0.9, 0, H - 1.5, 0.6, 1, 0.4, '#15171a');
+      box(lit, k * 0.9, -0.22, H - 1.2, 0.36, 0.36, 0.06, '#d8322a');
+    }
+  } else {
+    box(solid, 0, 0, -0.3, 0.35, H + 0.3, 0.35, steel);
+    box(solid, 0, 0, H, 3, 0.9, 0.3, '#3a3f45');
+    for (const l of [-1, 0, 1]) box(lit, l, 0.18, H + 0.15, 0.7, 0.6, 0.08, night ? '#fff3d0' : '#dfe6ea');
   }
 }
 
