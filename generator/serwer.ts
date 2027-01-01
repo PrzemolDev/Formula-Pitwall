@@ -213,24 +213,33 @@ function swoj(q: IncomingMessage): boolean {
   return q.headers.origin === `http://${host}`;
 }
 
+/** Odpowiada na adresy /api/. Zwraca false, gdy adres należy do kogoś innego. */
+export function api(q: IncomingMessage, r: ServerResponse): boolean {
+  const url = new URL(q.url ?? '/', 'http://127.0.0.1');
+  if (!url.pathname.startsWith('/api/')) return false;
+  const odpowiedz = (kod: number, typ: string, d: string | Uint8Array): void => {
+    r.writeHead(kod, { 'Content-Type': typ, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    r.end(d);
+  };
+  if (!swoj(q)) {
+    odpowiedz(403, 'application/json', '{"blad":"Ten adres działa tylko dla edytora."}');
+    return true;
+  }
+  obsluz(q, url).then(
+    ({ typ, dane }) => odpowiedz(200, typ, dane),
+    (e: unknown) => {
+      const tekst = e instanceof Error ? e.message : String(e);
+      odpowiedz(e instanceof Blad ? e.kod : 400, 'application/json', JSON.stringify({ blad: tekst }));
+    },
+  );
+  return true;
+}
+
 export const serwerEdytora = (): Plugin => ({
   name: 'formula-pitwall-edytor',
   configureServer(serwer) {
     serwer.middlewares.use((q: IncomingMessage, r: ServerResponse, dalej: () => void) => {
-      const url = new URL(q.url ?? '/', 'http://127.0.0.1');
-      if (!url.pathname.startsWith('/api/')) return dalej();
-      const odpowiedz = (kod: number, typ: string, d: string | Uint8Array): void => {
-        r.writeHead(kod, { 'Content-Type': typ, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-        r.end(d);
-      };
-      if (!swoj(q)) return odpowiedz(403, 'application/json', '{"blad":"Ten adres działa tylko dla edytora."}');
-      obsluz(q, url).then(
-        ({ typ, dane }) => odpowiedz(200, typ, dane),
-        (e: unknown) => {
-          const tekst = e instanceof Error ? e.message : String(e);
-          odpowiedz(e instanceof Blad ? e.kod : 400, 'application/json', JSON.stringify({ blad: tekst }));
-        },
-      );
+      if (!api(q, r)) dalej();
     });
   },
 });

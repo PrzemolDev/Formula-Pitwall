@@ -6,6 +6,8 @@ Edytor robi tor uliczny z mapy prawdziwego miasta: klikasz ulice, ustawiasz boks
 
 Kliknij dwa razy `Edytor-Torow.cmd` w głównym folderze kodu albo wpisz `npm run generator`. Przeglądarka otworzy się sama. Czarne okno musi zostać otwarte, a zamyka się je po pracy. Potrzebny jest Node.js 22.12 lub nowszy.
 
+Dla kogoś bez kodu gry jest gotowy folder: `npm run generator:folder` składa go w `dist-edytor`, a po dołożeniu `program/node.exe` wystarczy w nim kliknąć `Edytor-Torow.cmd`. Projekty zapisują się wtedy w jego folderze `tory-wlasne`. Ten folder jest prywatny i nie trafia do repozytorium.
+
 ## Siedem kroków
 
 1. **Projekt.** Wybierz gotowy tor albo utwórz nowy. Nowy tor bierze mapę z internetu dla wskazanego miejsca albo z Twojego pliku GeoJSON, GPX lub zapisu Overpass. Ślad GPX od razu staje się trasą.
